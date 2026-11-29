@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2301,12 +2302,7 @@ html[data-ios="bk"] .ny-cd{border-radius:8px}
 <canvas id="bkDots" aria-hidden="true"></canvas>
 <div id="wrap" class="role-seller" data-tab="main">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<linearGradient id="lgBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a84ff"/><stop offset=".55" stop-color="#5e5ce6"/><stop offset="1" stop-color="#bf5af2"/></linearGradient>
-<linearGradient id="lgBolt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe566"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient>
-<symbol id="lg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="url(#lgBg)"/>
-<rect x="10" y="40" width="10" height="14" rx="3" fill="#fff" opacity=".35"/><rect x="23" y="31" width="10" height="23" rx="3" fill="#fff" opacity=".55"/><rect x="36" y="21" width="10" height="33" rx="3" fill="#fff" opacity=".8"/>
-<path d="M40 5 21 35h12l-5 24 21-33H37z" fill="url(#lgBolt)" stroke="#4b3fd0" stroke-width="2.2" stroke-linejoin="round"/>
-<circle cx="52" cy="14" r="2.6" fill="#fff"/><circle cx="12" cy="17" r="1.8" fill="#fff" opacity=".7"/></symbol></defs></svg>
+<symbol id="lg" viewBox="0 0 64 64"><g fill="none" stroke="#7800E8" stroke-width="8" stroke-linecap="round"><path d="M10 23v-7a6 6 0 0 1 6-6h7"/><path d="M10 23v-7a6 6 0 0 1 6-6h7" transform="rotate(90 32 32)"/><path d="M10 23v-7a6 6 0 0 1 6-6h7" transform="rotate(180 32 32)"/><path d="M10 23v-7a6 6 0 0 1 6-6h7" transform="rotate(270 32 32)"/></g><path fill="#A6EF00" d="m32 16 16 16-16 16-16-16z"/></symbol></defs></svg>
 
 <!-- ВХОД -->
 <section id="login" class="login" hidden>
@@ -7021,7 +7017,7 @@ const wp2Off = () => { try{ return JSON.parse(store.get('wp2off')||'[]'); }catch
 const wp2Sel = () => { const off = wp2Off(); return siteReports().filter(x=>x.pres && off.indexOf(x.id)<0); };
 
 /* =================== Weekly Pulse: презентация «Собрание с управленцами» (33 слайда, дизайн сайта, Morph + анимации) =================== */
-/* логотипы для презентации лежат в wp-logo.json (167 КБ) и грузятся только при сборке — страница стала на ~45% легче */
+/* Знак для презентации загружается из wp-logo.json только при сборке. */
 const WP2_NOLOGO = 'image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 let WP2_LOGO = null;
 async function wp2Logo(){ if (WP2_LOGO) return WP2_LOGO; try{ const r = await fetch('wp-logo.json'); WP2_LOGO = await r.json(); }catch(e){ WP2_LOGO = {}; } return WP2_LOGO; }
