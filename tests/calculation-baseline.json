@@ -1,0 +1,17 @@
+{
+  "functions": {
+    "aggregate": "f5a4df0b702fd623ba7c62fdced00df2d8affc94ae514c7f1831b22253210202",
+    "attBuild": "c730f82af3317c2d8da0ef93b3a386a1e1bfc17fb3c45a37b7be1bc6b9ef7a2d",
+    "dgStat": "30ccc4fcd4acce126e48e852c67aa344992f21569b8cd0ea9182c72aca45526d",
+    "daySumPane": "c2d68e7b2b0745b69b360ef837b137645360eed2c1669b05565644d3652c683e",
+    "demoSeller": "15d57f77c7442e2044e5e1fa9d4d545dee9587bec16f84af54ab96d900257097",
+    "demoManager": "1c57fa383445eeb9fb7842034b886395003fefd6e47c484674dcc263481fe20e",
+    "bonusStored": "919a0f2a246be0a4df3e58b72ae729875f8fac47e4f0c3cf244aed4045bc5e1a",
+    "bonusKeep": "8fd97381b76a362358c5fbdda963a74d1c3eeaecff82a042d833d082abaf03ae"
+  },
+  "calculators": {
+    "1": "b03bc3f7090c142aaa650413321057c43e4e4e291f9201d56cee4aa36abc35b3",
+    "2": "9272bd520d4db14cee60b51e8ab993a80989b6b1f7fd33bffb9b8d59cc3d864d"
+  },
+  "backend": "08449d285bfbc80a7656a2766971c1db1b42edc49db9b67a5503bf90bc993610"
+}

@@ -1,0 +1,479 @@
+/* Signal keeps data and status colours distinct from action colours. */
+html:root[data-pre="signal"] {
+  color-scheme: dark;
+  --bg: #101116;
+  --card: #1b1d25;
+  --text: #f4f4f7;
+  --muted: #b9bbc9;
+  --line: #444758;
+  --track: #2a2d39;
+  --blur: #181a22;
+  --shadow: none;
+  --g-bg: #1b1d25;
+  --g-bg2: #292c38;
+  --g-hi: none;
+  --g-bd: #444758;
+  --g-sh: none;
+  --g-f: none;
+  --r: 16px;
+  --signal-action: #d8fa60;
+  --signal-action-ink: #172000;
+  --signal-hero: #302443;
+  --signal-hero-ink: #f6f0ff;
+  --signal-soft: #272333;
+  --signal-warning: #302919;
+  --signal-warning-ink: #ffe0a1;
+  --signal-focus: #d8fa60;
+  --signal-hero-label: #e1cfff;
+  --signal-selection: #d8fa60;
+  --signal-selection-ink: #172000;
+}
+
+html:root[data-pre="signal"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f2f7;
+  --card: #ffffff;
+  --text: #20212b;
+  --muted: #5e6072;
+  --line: #c5c5d2;
+  --track: #e9e8f0;
+  --blur: #ffffff;
+  --g-bg: #ffffff;
+  --g-bg2: #eeebf5;
+  --g-bd: #c5c5d2;
+  --signal-hero: #302443;
+  --signal-hero-ink: #f6f0ff;
+  --signal-soft: #eee9fa;
+  --signal-warning: #fff1d2;
+  --signal-warning-ink: #684300;
+  --signal-focus: #6240c7;
+}
+
+html:root[data-pre="signal"] body {
+  background: var(--bg) !important;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -.015em;
+}
+
+html:root[data-pre="signal"] body::before,
+html:root[data-pre="signal"] #bkDots {
+  display: none !important;
+}
+
+html:root[data-pre="signal"] body.isdemo::after {
+  opacity: .28;
+}
+
+html:root[data-pre="signal"] :is(.card,.rp-c,.rp-mc,.bnc,.dlc,.ncard,.at-tr,.m) {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html:root[data-pre="signal"] .card {
+  padding: 24px;
+}
+
+html:root[data-pre="signal"] :is(.top,.tabbar,.mnav,.th-pan,.nt-pan,.ms-p,.vm-mc,.dd-pop,.vm-pop,.sr-box,.atq-in) {
+  background: var(--card) !important;
+  background-image: none !important;
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html:root[data-pre="signal"] .top {
+  border-bottom: 1px solid var(--line);
+}
+
+html:root[data-pre="signal"] .top-in {
+  gap: 8px;
+}
+
+html:root[data-pre="signal"] :is(.vm-modal,.sr-bg,.ms-bg,.atq) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html:root[data-pre="signal"] .demo-banner {
+  background: var(--track) !important;
+  color: var(--text) !important;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+html:root[data-pre="signal"] :is(.hero,.rp-c.tot) {
+  background: var(--signal-hero) !important;
+  background-image: none !important;
+  color: var(--signal-hero-ink);
+  border: 1px solid #746084;
+  box-shadow: none !important;
+}
+
+html:root[data-pre="signal"] .hero {
+  gap: 20px;
+}
+
+html:root[data-pre="signal"] .hero .eyebrow {
+  color: var(--signal-hero-label);
+}
+
+html:root[data-pre="signal"] .hero-big {
+  font-weight: 750;
+  font-size: clamp(44px, 6vw, 66px);
+  letter-spacing: -.045em;
+}
+
+html:root[data-pre="signal"] .hero-big small {
+  color: var(--signal-hero-label);
+  opacity: 1;
+}
+
+html:root[data-pre="signal"] .hero-row > div {
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid #8c799e;
+  padding: 12px 0 0;
+  backdrop-filter: none;
+}
+
+html:root[data-pre="signal"] .hero-row span {
+  opacity: 1;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+html:root[data-pre="signal"] .hero .hero-row :is(span,b) {
+  color: var(--signal-hero-ink);
+}
+
+html:root[data-pre="signal"] .hero :is(.dg-vs,.badge-place) {
+  color: var(--signal-hero-label);
+  opacity: 1;
+  background: transparent;
+}
+
+html:root[data-pre="signal"] :is(h1,h2,h3) {
+  text-wrap: balance;
+}
+
+html:root[data-pre="signal"] h1 {
+  font-size: clamp(27px, 3vw, 38px);
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+
+html:root[data-pre="signal"] h2 {
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+html:root[data-pre="signal"] .eyebrow {
+  font-size: 12px;
+  letter-spacing: .035em;
+}
+
+html:root[data-pre="signal"] :is(button,a[href],summary,select,label[for],[role="button"]) {
+  cursor: pointer;
+}
+
+html:root[data-pre="signal"] :is(button,input,select,textarea,summary):focus-visible {
+  outline: 3px solid var(--signal-focus) !important;
+  outline-offset: 3px;
+  box-shadow: none !important;
+}
+
+html:root[data-pre="signal"] :is(button,.chipb,.btn,.icon-btn,.vm-sel) {
+  border-radius: 10px;
+  box-shadow: none !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+
+html:root[data-pre="signal"] :is(.icon-btn,.btn2,.nf-clip,.chipb,.vm-sel) {
+  background-color: var(--track);
+  color: var(--text);
+  border: 1px solid var(--line);
+  min-height: 44px;
+}
+
+html:root[data-pre="signal"] .icon-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+html:root[data-pre="signal"] .btn:not(.ghost),
+html:root[data-pre="signal"] #login .login-card .btn:not(.ghost) {
+  background: var(--signal-action) !important;
+  color: var(--signal-action-ink) !important;
+  border: 1px solid var(--signal-action);
+  font-weight: 750;
+  min-height: 44px;
+}
+
+html:root[data-pre="signal"] :is(button[aria-pressed="true"],.seg button.on,.mn-i.on,.ms-t.on) {
+  background: var(--signal-selection) !important;
+  color: var(--signal-selection-ink) !important;
+  border-color: var(--signal-selection);
+  box-shadow: none !important;
+}
+
+html:root[data-pre="signal"] .tabbar #tabseg > button.on {
+  background: var(--signal-selection) !important;
+  color: var(--signal-selection-ink) !important;
+  font-weight: 750;
+  box-shadow: none !important;
+}
+
+html:root[data-pre="signal"] .tabbar #tabseg > button {
+  text-align: left !important;
+  color: var(--text);
+  min-height: 44px;
+  padding-left: 16px;
+}
+
+html:root[data-pre="signal"] .seg-lens {
+  display: none !important;
+}
+
+html:root[data-pre="signal"] :is(.nr-br-mts,.nr-br-mf) .nr-b {
+  color: #101116 !important;
+}
+
+html:root[data-pre="signal"] .th-pre button[aria-pressed="true"] :is(b,small) {
+  color: var(--signal-selection-ink);
+  opacity: 1;
+}
+
+html:root[data-pre="signal"] :is(.mn-i.on,.ms-t.on) :is(svg,.ms-ic,.mn-ic) {
+  color: var(--signal-selection-ink) !important;
+  background: transparent;
+}
+
+html:root[data-pre="signal"] button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+html:root[data-pre="signal"] button.dl {
+  background: var(--signal-action);
+  color: var(--signal-action-ink);
+  min-height: 44px;
+}
+
+html:root[data-pre="signal"] .at-miss {
+  color: var(--pink);
+}
+
+html:root[data-pre="signal"] button:hover:not(:disabled) {
+  filter: brightness(1.12);
+  transform: none;
+}
+
+html:root[data-pre="signal"] button:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(.96);
+}
+
+html:root[data-pre="signal"] :is(input,select,textarea,.field) {
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px;
+  box-shadow: none;
+  min-height: 44px;
+}
+
+html:root[data-pre="signal"] input::placeholder,
+html:root[data-pre="signal"] textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+html:root[data-pre="signal"] :is(.tbl,.mtable,.rp-gridw,.dr-wide) {
+  scrollbar-color: var(--muted) var(--track);
+  scrollbar-width: auto;
+  border-radius: 8px;
+}
+
+html:root[data-pre="signal"] :is(table,.rp-t,.dr-t,.dr-t2,.vm-t) {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+html:root[data-pre="signal"] :is(table th,table td) {
+  border-color: var(--line);
+}
+
+html:root[data-pre="signal"] table thead th {
+  background: var(--track);
+  color: var(--text);
+  font-size: 12px;
+}
+
+html:root[data-pre="signal"] table tbody th {
+  background: var(--card);
+  color: var(--text);
+}
+
+html:root[data-pre="signal"] :is(.bnc-body,.bns,.at-tk,.dl-hero,.rp-box) {
+  background: var(--card);
+  color: var(--text);
+}
+
+html:root[data-pre="signal"] .dw-c {
+  background: var(--signal-warning) !important;
+  color: var(--signal-warning-ink);
+  border-color: #8b7346;
+  padding: 10px 16px;
+}
+
+html:root[data-pre="signal"] .dw-c > summary {
+  min-height: 44px;
+  font-weight: 650;
+  padding-right: 40px;
+  color: var(--signal-warning-ink);
+}
+
+html:root[data-pre="signal"] .th-pre button {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+html:root[data-pre="signal"] :is(.th-pre button[aria-pressed="true"],.sr-i.on) {
+  background: var(--signal-soft);
+  color: var(--text);
+  border-color: var(--blue);
+}
+
+html:root[data-pre="signal"] :is(.th-pan,.nt-pan) {
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+}
+
+html:root[data-pre="signal"] .sr-h input {
+  padding: 8px;
+}
+
+html:root[data-pre="signal"] #login .login-card {
+  background: var(--card) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line);
+  border-radius: 20px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+html:root[data-pre="signal"] #login :is(.zf,.zs,.login-emoji,.login-chips) {
+  display: none;
+}
+
+html:root[data-pre="signal"] #login .login-card :is(p,small,.login-lead) {
+  color: var(--muted);
+}
+
+html:root[data-pre="signal"] :is(.rv,.fade,.card,.ncard,.seg-lens) {
+  opacity: 1 !important;
+  animation: none !important;
+  transform: none;
+}
+
+html:root[data-pre="signal"] *,
+html:root[data-pre="signal"] *::before,
+html:root[data-pre="signal"] *::after {
+  animation: none !important;
+}
+
+html:root[data-pre="signal"] .card::before,
+html:root[data-pre="signal"] .card::after {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  html:root[data-pre="signal"] button {
+    min-height: 44px;
+  }
+  html:root[data-pre="signal"] button[aria-label] {
+    min-width: 44px;
+  }
+  html:root[data-pre="signal"] .top-in {
+    padding: 10px 12px;
+    gap: 4px;
+  }
+  html:root[data-pre="signal"] .top-in .brand {
+    display: flex !important;
+    min-width: 28px;
+    width: 28px;
+    flex: 0 0 28px;
+    gap: 0;
+  }
+  html:root[data-pre="signal"] .brand > :not(svg) {
+    display: none !important;
+  }
+  html:root[data-pre="signal"] .brand svg {
+    width: 28px;
+    height: 28px;
+    filter: none;
+    animation: none;
+  }
+  html:root[data-pre="signal"] .top-in .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  html:root[data-pre="signal"] .card {
+    padding: 18px;
+    border-radius: 14px;
+  }
+  html:root[data-pre="signal"] main {
+    padding: 20px 12px calc(110px + env(safe-area-inset-bottom));
+  }
+  html:root[data-pre="signal"] .hero-row {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    gap: 14px;
+  }
+  html:root[data-pre="signal"] .hero-row b {
+    font-size: 19px;
+    overflow-wrap: anywhere;
+  }
+  html:root[data-pre="signal"] .mnav {
+    left: 8px;
+    right: 8px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+  }
+  html:root[data-pre="signal"] .ms-p {
+    border-radius: 18px;
+  }
+  html:root[data-pre="signal"] .ms-t {
+    border-radius: 12px;
+    min-height: 88px;
+  }
+  html:root[data-pre="signal"] .mn-i {
+    border-radius: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-pre="signal"] *,
+  html:root[data-pre="signal"] *::before,
+  html:root[data-pre="signal"] *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

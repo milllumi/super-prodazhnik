@@ -15,7 +15,22 @@
 <meta name="apple-mobile-web-app-title" content="PROдажник">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>SUPER PROдажник</title>
-<script>(function(){try{var q=localStorage.getItem('ios16');if(q==='1')document.documentElement.setAttribute('data-ios','16');else if(q==='px')document.documentElement.setAttribute('data-ios','px');else if(q==='cm')document.documentElement.setAttribute('data-ios','cm');else if(q==='bk')document.documentElement.setAttribute('data-ios','bk');var pr=localStorage.getItem('prefx');if(pr)document.documentElement.setAttribute('data-pre',pr)}catch(e){}})();</script>
+<link rel="stylesheet" href="signal.css">
+<script>
+(function(){
+  try {
+    const profile = localStorage.getItem('ios16');
+    if (profile === '1') document.documentElement.dataset.ios = '16';
+    else if (profile === 'px' || profile === 'cm' || profile === 'bk') document.documentElement.dataset.ios = profile;
+    const preset = localStorage.getItem('prefx');
+    if (preset) document.documentElement.dataset.pre = preset;
+    if (preset === 'signal') {
+      const saved = JSON.parse(localStorage.getItem('theme:' + (localStorage.getItem('login') || 'guest')) || '{}');
+      document.documentElement.dataset.theme = saved.mode === 'light' ? 'light' : 'dark';
+    }
+  } catch (e) {}
+})();
+</script>
 <style>
 
 :root{
@@ -3748,6 +3763,7 @@ async function api(body){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
+  try{ ATTR=null; ATT_UI={f:'all',per:'',salon:'',wk:''}; DLSRC=null; DLV='rate'; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{ MYVMR = null; ANCACHE = {}; }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
@@ -4138,6 +4154,7 @@ function dataWarnMain_(d){
   if (!(g && g.n)) return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Не учтены группы товаров</b></div><p>${og.map(x=>esc(x.g)+': '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Нет ни карточки, ни ставки бонуса — проверьте группу в каталоге 1С.</p></div>`;
   const rub = v => fmt(Math.round(v||0))+' ₽', rest = g.n-g.fixN;
   const top = (g.top||[]).slice(0,5).map(x=>`<li><span>${esc(String(x.n).replace(/\s*НЕМАРКИРУЕМЫЙ ТОВАР/i,''))}</span><b>${rub(x.sum)}</b></li>`).join('');
+  if(THEME.pre==='signal') return `<details class="card dw-c"><summary>Группы товаров: проверить ${fmt(g.n)} чеков на ${rub(g.sum)}</summary><p>${g.models||0} позиций без группы в 1С. По названию как телефоны учтены ${fmt(g.fixN||0)} чеков на ${rub(g.fixSum)}. Не учтены ${fmt(rest)} чеков. Проверьте группы в каталоге 1С.</p>${og.length?`<p>Другие группы: ${og.map(x=>esc(x.g)+': '+fmt(x.n)+' чеков на '+rub(x.sum)).join('; ')}.</p>`:''}<ul class="dw-l">${top}</ul></details>`;
   return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Чеков без группы товара: ${g.n} на ${rub(g.sum)}</b><span>${g.models||''} поз.</span></div>
     <p>В выгрузке из 1С у этих товаров группа «нет». ${g.fixN?`Как телефоны учтены ${g.fixN} чеков на ${rub(g.fixSum)} (по названию «Смартфон», «Мобильный телефон», «Планшет»). `:''}${rest>0?`<b>Не учтены: ${rest} чеков на ${rub(g.sum-g.fixSum)}.</b> `:''}Чтобы цифры в таблице и на сайте совпали, поставьте этим позициям группу в каталоге 1С.</p>
     ${og.length?`<p><b>Ещё не учтены:</b> ${og.map(x=>esc(x.g)+' — '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Для них нет ни карточки, ни ставки бонуса.</p>`:''}<details><summary>Самые крупные позиции</summary><ul class="dw-l">${top}</ul></details></div>`;
@@ -4488,7 +4505,7 @@ function renderNews(){
   el.innerHTML = `<div class="fade"><div class="eyebrow">Новости</div><h1>Что нового</h1></div>
     ${NEWS_FORM?`<form class="card nform fade" id="nForm"><h2 style="margin:0">${tm?'Новая новость':'Предложить новость'}</h2>
       ${tm?'':'<div class="sub">Предложение уйдёт на модерацию ТМ и появится в ленте после одобрения.</div>'}
-      <input id="nTitle" maxlength="100" placeholder="Заголовок" required><textarea id="nText" maxlength="1500" placeholder="Текст новости (можно вставить картинку из буфера или перетащить файл)" required></textarea>
+      <label for="nTitle">Заголовок</label><input id="nTitle" maxlength="100" placeholder="Коротко о событии" required><label for="nText">Текст новости</label><textarea id="nText" maxlength="1500" placeholder="Подробности, сроки и действия для команды" required></textarea>
       <div class="nf-att" id="nfAtt"></div>
       <div class="nf-tools"><button type="button" class="nf-clip" id="nClip">📎 Прикрепить файл</button><input type="file" id="nFile" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"><span class="sub">до 3 файлов, каждый до 1 МБ; фото сжимаются автоматически</span></div>
       <div class="row"><button class="btn" type="submit">${tm?'Опубликовать':'Отправить на модерацию'}</button><button type="button" class="btn2" id="nCancel">Отмена</button><span class="sub" id="nMsg"></span></div></form>`
@@ -4545,7 +4562,7 @@ function accessPane(r){
   const row = g => `<div class="gr-row"><div class="gr-n"><b>${esc(g.name)}</b><small>${esc(g.role)} · выдал ${esc(g.by||'—')}${g.sections?' · '+esc(GR_SECS.filter(x=>g.sections.indexOf(x[0])>=0).map(x=>x[1]).join(', ')):''}</small></div><div class="gr-u"><b>${g.active?esc(grLeft(g.until)):(g.revoked?'отозван':'закончился')}</b><small>${g.active?'до ':''}${esc(grFmt(g.until))}</small></div>${g.active?`<button class="btn ghost gr-x" data-grrev="${esc(g.key)}" type="button">Закрыть</button>`:'<span></span>'}</div>`;
   return `<div class="card fade"><h2>Доступ к отчётам на время</h2>
     <p class="note-s" style="margin:0 0 12px">Выберите РТТ/УТТ, срок и отметьте разделы — они откроются в виде ТМ (по всей сети). Исключение: «Сотрудники ДЛ» и «ВМР» — только его сотрудники и салоны. Без доступа РТТ/УТТ видят только свои салоны и сотрудников. Не открываются: «Бонус ТМ», «Входы», «Ссылки», «Weekly Pulse» и эта страница. Доступ закрывается сам.</p>
-    <div class="gr-form"><select id="grWho" class="vm-sel"><option value="">Кому открыть…</option>${opts}</select>
+    <div class="gr-form"><label for="grWho">Сотрудник</label><select id="grWho" class="vm-sel"><option value="">Кому открыть…</option>${opts}</select>
       <div class="seg gr-days" id="grDays">${[[1,'1 день'],[3,'3 дня'],[7,'7 дней'],[14,'14 дней'],[30,'30 дней'],[0,'До даты']].map(x=>`<button type="button" data-grd="${x[0]}" aria-pressed="${GRD===x[0]}">${x[1]}</button>`).join('')}</div>
       <div class="gr-secs" id="grSecs">${GR_SECS.map(x=>`<label class="gr-sec"><input type="checkbox" data-grs="${x[0]}" ${GRS.has(x[0])?'checked':''}><span>${x[1]}</span></label>`).join('')}</div>
       <label class="gr-date" id="grDateW" ${GRD===0?'':'hidden'}><span>Включительно до</span><input type="date" id="grDate" min="${isoD(new Date())}" max="${isoD(new Date(Date.now()+120*864e5))}" value="${isoD(tmr)}"></label>
@@ -4609,6 +4626,10 @@ function demoApi(b){
   if (b.action==='cards_get') return Promise.resolve(demoCards(b.by));
   if (b.action==='recon_get') return Promise.resolve(demoRecon());
   if (b.action==='tm_report'){
+    if (!DEMO_TM() && ROLE==='manager' && b.name==='dl' && !b.guest){
+      const report=DEMO_RPT.dl, shops=(DATA?.salons||demoManager().salons).map(s=>rpShort(s.name));
+      return Promise.resolve(Object.assign({},report,{at:new Date().toISOString(),grid:report.grid.filter((row,i)=>i<2||shops.includes(rpShort(row[1]||'')))}));
+    }
     if (!DEMO_TM() && !(b.guest && b.name==='dl')) return Promise.resolve({error:'forbidden'});
     if (b.name==='vmr') return Promise.resolve({name:'отчет по вмр ММБ', grid:demoVmrGrid(), at:new Date().toISOString()});
     return Promise.resolve(Object.assign({at:new Date().toISOString()},DEMO_RPT[b.name]||{missing:true,name:b.name}));
@@ -5621,8 +5642,8 @@ function dayComboDraw(d){
   const tabs = [['sum','Салоны × направления'],...(withPlan?[['plan','План на день']]:[])];
   if (!tabs.some(t=>t[0]===DAYTOP)) DAYTOP = 'sum';
   const res = dayResPane(viewD(d,'dayres'));             // выбирает день и рисует переключатель дней
-  const seg = tabs.length>1 ? `<div class="chips dr-top" role="tablist" aria-label="Раздел">${tabs.map(t=>`<button class="chipb" role="tab" data-dtop="${t[0]}" aria-pressed="${t[0]===DAYTOP}">${t[1]}</button>`).join('')}</div>` : '';
-  const mode = `<div class="chips dr-mode" role="group" aria-label="Период">${[['month','Месяц'],['day','Сегодня']].map(m=>`<button class="chipb" data-dmode="${m[0]}" aria-pressed="${m[0]===DAYMODE}">${m[1]}</button>`).join('')}</div>`;
+  const seg = tabs.length>1 ? `<div class="chips dr-top" role="group" aria-label="Раздел">${tabs.map(t=>`<button class="chipb" data-dtop="${t[0]}" aria-pressed="${t[0]===DAYTOP}">${t[1]}</button>`).join('')}</div>` : '';
+  const mode = `<div class="chips dr-mode" role="group" aria-label="Период">${[['month','Месяц'],['day','За день']].map(m=>`<button class="chipb" data-dmode="${m[0]}" aria-pressed="${m[0]===DAYMODE}">${m[1]}</button>`).join('')}</div>`;
   let body = '', pre = '';
   if (DAYTOP==='sum'){
     pre = mode;
@@ -6335,7 +6356,8 @@ const THEME_PRE = [
  {id:'classic',  n:'Классика', a:'#0a84ff', b:'#bf5af2', lo:'#ff375f', mid:'#ff9f0a', hi:'#30d158', amb:true,  ios:0,    d:'iOS 27 · жидкое стекло'},
  {id:'pixel',    n:'Pixel',    a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, ios:'px', d:'Material You'},
  {id:'style',    n:'Стиль',    a:'#5B3DF5', b:'#8E78FF', lo:'#D6383D', mid:'#C96A00', hi:'#1E8E55', amb:false, ios:'bk', d:'Фиолетовый акцент, лайм и живой фон'},
- {id:'comic',    n:'Комикс',   a:'#1F4FBF', b:'#E62429', lo:'#E62429', mid:'#F2A900', hi:'#12A150', amb:false, ios:'cm', d:'Панели, контуры и растровые точки'}
+ {id:'comic',    n:'Комикс',   a:'#1F4FBF', b:'#E62429', lo:'#E62429', mid:'#F2A900', hi:'#12A150', amb:false, ios:'cm', d:'Панели, контуры и растровые точки'},
+ {id:'signal',   n:'Сигнал',   a:'#AE96FF', b:'#D8FA60', lo:'#FF92A5', mid:'#FFD280', hi:'#73E7AD', amb:false, ios:0, d:'Графит, лайм и точные акценты'}
 ];
 
 /* «Стиль»: живой фон из точек (как в «Бонус-калькуляторе») */
@@ -6365,10 +6387,14 @@ function preGuess(p){ if (p.pre && preById(p.pre)) return p.pre; if (p.ios==='px
 function themeLoad(){ let p = {}; try{ p = JSON.parse(store.get(themeKey())||'{}')||{}; }catch(e){}
   if (!store.get(themeKey())){ const q = store.get('ios16'); if (q==='1') p = {ios:16}; else if (q==='px') p = {ios:'px'}; else if (q==='bk') p = {ios:'bk'}; else if (q==='cm') p = {ios:'cm'}; }
   const id = preGuess(Object.assign({}, THEME_DEF, p)), x = preById(id);
-  THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:id});      // только пресеты: свои цвета, режим и фон больше не сохраняются
+  THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:id, mode:id==='signal'&&p.mode==='light'?'light':'auto'});
   themeApply(false); }
-function themeSave(){ try{ store.set('ios16', THEME.ios===16?'1':THEME.ios==='px'?'px':THEME.ios==='bk'?'bk':THEME.ios==='cm'?'cm':''); store.set('prefx', THEME.pre||'classic'); }catch(e){} try{ store.set(themeKey(), JSON.stringify({pre:THEME.pre||'classic'})); }catch(e){} }
+function themeSave(){ try{ store.set('ios16', THEME.ios===16?'1':THEME.ios==='px'?'px':THEME.ios==='bk'?'bk':THEME.ios==='cm'?'cm':''); store.set('prefx', THEME.pre||'classic'); }catch(e){} try{ store.set(themeKey(), JSON.stringify({pre:THEME.pre||'classic',mode:THEME.pre==='signal'?THEME.mode:'auto'})); }catch(e){} }
 function themeApply(repaint){
+  if (THEME.pre==='signal'){
+    const light=THEME.mode==='light';
+    Object.assign(THEME,{a:light?'#6240C7':'#AE96FF',b:light?'#566D00':'#D8FA60',lo:light?'#B4233E':'#FF92A5',mid:light?'#865300':'#FFD280',hi:light?'#137343':'#73E7AD'});
+  }
   const T = THEME, [r,g,b] = th2rgb(T.a), [r2,g2,b2] = th2rgb(T.b), mid = thMix(T.a, T.b, .55), [r3,g3,b3] = th2rgb(T.mid);
   let st = document.getElementById('themeCss'); if (!st){ st = document.createElement('style'); st.id = 'themeCss'; document.head.appendChild(st); }
   st.textContent = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
@@ -6379,6 +6405,7 @@ ${T.bg?`html:root body{background-color:${T.bg}!important}`:''}${T.bgi?`html:roo
 body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r},${g},${b},.16),transparent 70%),radial-gradient(560px 420px at 92% 22%,rgba(${r2},${g2},${b2},.13),transparent 70%),radial-gradient(520px 420px at 60% 98%,rgba(${r3},${g3},${b3},.11),transparent 70%)`:'none'}!important}`;
   STC.hi = T.hi; STC.mid = T.mid; STC.lo = T.lo; AN_PAL[0] = T.a; GRP_COL[0] = T.a; VMR_SCC['Обслуживание'] = T.a; VMR_SCC['Подключение'] = T.b;
   const de = document.documentElement; de.removeAttribute('data-theme'); de.dataset.pre = T.pre||'classic';
+  if (T.pre==='signal') de.dataset.theme=T.mode==='light'?'light':'dark';
   if (T.ios===16) de.dataset.ios = '16'; else if (T.ios==='px') de.dataset.ios = 'px'; else if (T.ios==='cm'){ de.dataset.ios = 'cm'; if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ de.dataset.ios = 'bk'; if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } } else de.removeAttribute('data-ios');
   if (repaint && DATA && !$('#app').hidden){ try{ paint(DATA); if (WRAP.dataset.tab==='analytics'){ loadAnalytics(); } if (WRAP.dataset.tab==='vmr'){ loadMyVmr(); } if (WRAP.dataset.tab==='auth') loadAuth(); }catch(e){} }
   { if (!themeApply.pal) themeApply.pal = {an:AN_PAL.slice(), gr:GRP_COL.slice()};
@@ -6392,11 +6419,20 @@ function themePanel(){
     p = document.createElement('div'); p.id = 'themePanel'; p.className = 'th-pan'; p.hidden = true; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Оформление');
     p.innerHTML = `<div class="th-h"><div><b>Оформление</b><small id="thWho"></small></div><button type="button" class="icon-btn" id="thX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="th-sec"><span>Темы</span><div class="th-pre th-pre2">${THEME_PRE.map(x=>`<button type="button" data-pre="${x.id}" aria-pressed="false"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i><span><b>${x.n}</b><small>${x.d}</small></span></button>`).join('')}</div></div>
+<div class="th-sec" id="signalScheme" hidden><span>Версия «Сигнала»</span><div class="chips" role="group" aria-label="Цветовая схема"><button type="button" class="chipb" data-signal-mode="auto">Графит</button><button type="button" class="chipb" data-signal-mode="light">Светлая</button></div></div>
 <div class="th-sec"><span>Праздник</span><div class="th-pre th-pre2"><button type="button" id="nyTg" aria-pressed="false"><i style="background:linear-gradient(135deg,#e5243b,#30d158)"></i><span><b>Новый год</b><small>снег, гирлянда, шапка</small></span></button></div></div>
 <div class="th-f"><small>Тема хранится для вашего логина</small></div>`;
     document.body.appendChild(p);
     p._sync = () => { p.querySelectorAll('[data-pre]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.pre===(THEME.pre||'classic')))); const ny = p.querySelector('#nyTg'); if (ny){ ny.setAttribute('aria-pressed', String(!!NY.on)); const sec = ny.closest('.th-sec'); if (sec) sec.hidden = !nyReleased(); } };
     p.querySelectorAll('[data-pre]').forEach(b=>b.onclick = () => { const x = preById(b.dataset.pre); if (!x) return; THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:x.id}); themeApply(false); themeSave(); setTimeout(()=>themeApply(true), 220); p._sync(); });
+    const syncPreset=p._sync;
+    p._sync=()=>{
+      syncPreset(); p.querySelector('#signalScheme').hidden=THEME.pre!=='signal';
+      p.querySelectorAll('[data-signal-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.signalMode===THEME.mode)));
+    };
+    p.querySelectorAll('[data-signal-mode]').forEach(b=>b.onclick=()=>{
+      THEME.mode=b.dataset.signalMode; themeApply(true); themeSave(); p._sync();
+    });
     p.querySelector('#nyTg').onclick = () => nyToggle();
     p.querySelector('#thX').onclick = () => { p.hidden = true; };
     document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#themePanel,#btnTheme')) p.hidden = true; });
@@ -6858,7 +6894,7 @@ function attPane(r){
     <div class="hero-row num"><div><b>${fmt(T.phn)}</b><span>Телефонов продано</span></div><div><b>${fmt(T.pcs)}</b><span>Допов, шт</span></div><div><b>${rub(rubPh)}</b><span>Допов на телефон, ₽</span></div><div><b>${fmt(noneP)}%</b><span>Чеков без допов (${fmt(T.none)} из ${fmt(T.n)})</span></div></div></div>`;
   const where = [];
   const w0 = weak[0]; if (w0) where.push(`📉 Хуже всего: <b>${esc(w0.t)}</b> — добавляют только в ${fmt(w0.p)}% чеков (${w0.fail>=99.5?'ни в одном':'в '+fmt(w0.fail)+'% — мимо'})`);
-  const bestC = weak[weak.length-1]; if (bestC && bestC!==w0) where.push(`💪 Лучше всего: <b>${esc(bestC.t)}</b> — ${fmt(bestC.p)}% чеков`);
+  const bestC = weak[weak.length-1]; if (bestC && bestC!==w0) where.push(`Ближе всего к ориентиру: <b>${esc(bestC.t)}</b>, ${fmt(bestC.p)}% чеков при ориентире ${fmt(bestC.tgt)}%`);
   const seg = (arr, nm, label, min) => { const a = arr.filter(z=>z.n>=min).map(z=>({z,np:attPct(z.none,z.n)})).sort((a,b)=>b.np-a.np)[0]; return a && a.np>noneP+5 ? `${label}: <b>${esc(nm(a.z))}</b> — ${fmt(a.np)}% чеков без допов (в среднем ${fmt(noneP)}%)` : null; };
   if (!mine){ where.push(seg(r.salon, z=>rpShort(z.k), '🏪 Слабый салон', 3)); where.push(seg(r.seller, z=>z.k.split('|')[0], '👤 Слабый сотрудник', 3)); }
   where.push(seg(r.band, z=>z.k, '💰 Слабый ценник телефона', 3));
@@ -6987,8 +7023,14 @@ function siteReports(){
   return out;
 }
 function srGo(it){ try{ if (it.rpt) RPT = it.rpt; setTab(it.tab); scrollTo({top:0, behavior:'smooth'}); }catch(e){} }
-let SR_SEL = 0, SR_LIST = [];
-function srClose(){ const p = $('#srPan'); if (p) p.hidden = true; }
+let SR_SEL = 0, SR_LIST = [], SR_RETURN = null;
+function srClose(){
+  const p=$('#srPan'); if(!p||p.hidden) return;
+  p.hidden=true;
+  for(const [node,previous] of p._background||[]) node.inert=previous;
+  p._background=[];
+  if(SR_RETURN?.isConnected) SR_RETURN.focus();
+}
 function srDraw(){
   const p = $('#srPan'); if (!p) return; const q = srNorm($('#srIn').value).split(/\s+/).filter(Boolean), all = siteReports();
   const scored = all.map(it=>{ const hay = srNorm(it.t+' '+it.g+' '+it.kw); if (!q.every(w=>hay.indexOf(w)>=0)) return null; const t = srNorm(it.t); return {it, s: q.length ? (t.indexOf(q[0])===0 ? 0 : t.indexOf(q[0])>0 ? 1 : 2) : 0}; }).filter(Boolean).sort((a,b)=>a.s-b.s);
@@ -6998,13 +7040,24 @@ function srDraw(){
 }
 function srOpen(){
   let p = $('#srPan');
+  if(p&&!p.hidden){ $('#srIn').focus(); return; }
   if (!p){ p = document.createElement('div'); p.id = 'srPan'; p.className = 'sr-pan'; p.hidden = true; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Поиск по отчётам');
-    p.innerHTML = '<div class="sr-bg"></div><div class="sr-box"><div class="sr-h"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><input id="srIn" type="search" placeholder="Найти отчёт или раздел…" autocomplete="off" aria-label="Поиск"><button type="button" class="sr-x" id="srX" aria-label="Закрыть">Esc</button></div><div class="sr-r" id="srRes" role="listbox"></div></div>';
+    p.innerHTML = '<div class="sr-bg"></div><div class="sr-box"><div class="sr-h"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg><input id="srIn" type="search" placeholder="Найти отчёт или раздел…" autocomplete="off" aria-label="Поиск"><button type="button" class="sr-x" id="srX" aria-label="Закрыть">Esc</button></div><div class="sr-r" id="srRes" role="group" aria-label="Результаты поиска"></div></div>';
     document.body.appendChild(p); p.querySelector('.sr-bg').onclick = srClose; $('#srX').onclick = srClose;
     $('#srIn').oninput = () => { SR_SEL = 0; srDraw(); };
     $('#srIn').onkeydown = e => { if (e.key==='ArrowDown'){ e.preventDefault(); SR_SEL = Math.min(SR_LIST.length-1, SR_SEL+1); srDraw(); const o = $('#srRes .on'); if (o) o.scrollIntoView({block:'nearest'}); }
       else if (e.key==='ArrowUp'){ e.preventDefault(); SR_SEL = Math.max(0, SR_SEL-1); srDraw(); const o = $('#srRes .on'); if (o) o.scrollIntoView({block:'nearest'}); }
       else if (e.key==='Enter'){ e.preventDefault(); const it = SR_LIST[SR_SEL]; if (it){ srClose(); srGo(it); } } }; }
+  SR_RETURN=document.activeElement; p.setAttribute('aria-modal','true');
+  p._background=[...document.body.children].filter(n=>n!==p&&n instanceof HTMLElement).map(n=>[n,n.inert]);
+  for(const [n] of p._background) n.inert=true;
+  p.onkeydown=e=>{
+    if(e.key!=='Tab') return;
+    const controls=[...p.querySelectorAll('input,button')].filter(n=>!n.disabled&&n.getClientRects().length);
+    const first=controls[0],last=controls[controls.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+  };
   p.hidden = false; $('#srIn').value = ''; SR_SEL = 0; srDraw(); setTimeout(()=>{ try{ $('#srIn').focus(); }catch(e){} }, 30);
 }
 document.addEventListener('keydown', e => { if (e.key==='Escape'){ const p = $('#srPan'); if (p && !p.hidden) srClose(); return; }
@@ -7608,7 +7661,7 @@ function diagPane(d, A){
   const gapRub = money.reduce((t,z)=>t+z.gap,0);
   const needSum = money.reduce((t,z)=>t+z.need,0), paceSum = money.reduce((t,z)=>t+z.pace,0), ratio = paceSum>0 ? needSum/paceSum : 0;
   const red = dirSt.filter(z=>z.fcPct<ST_WARN).length, amb = dirSt.filter(z=>z.fcPct>=ST_WARN && z.fcPct<ST_OK).length, grn = dirSt.filter(z=>z.fcPct>=ST_OK).length;
-  const verdict = fcAvg>=ST_OK ? ['✅','План будет выполнен','Темп достаточный — задача удержать его и добрать слабые направления.'] : fcAvg>=ST_WARN ? ['⚠️','План под угрозой','Прогноз близок к плану: нужен небольшой, но заметный рывок в проблемных направлениях.'] : ['🔥','Риск срыва плана','Текущий темп не закрывает план — нужны немедленные действия по самым большим провалам.'];
+  const verdict = fcAvg>=ST_OK ? ['✅','Текущий темп закрывает план','Прогноз при сохранении темпа завершённых дней. Это оценка, а не гарантия выполнения.'] : fcAvg>=ST_WARN ? ['⚠️','План под угрозой','Прогноз близок к плану: нужен небольшой, но заметный рывок в проблемных направлениях.'] : ['🔥','Риск срыва плана','Текущий темп не закрывает план — нужны немедленные действия по самым большим провалам.'];
   const best = dirSt.slice().sort((a,b)=>b.fcPct-a.fcPct)[0], worst = dirSt.slice().sort((a,b)=>a.fcPct-b.fcPct)[0];
   const wSal = sal.filter(z=>z.avg!=null).sort((a,b)=>a.avg-b.avg)[0];
   const bullets = [
