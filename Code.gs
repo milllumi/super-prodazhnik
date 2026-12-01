@@ -48,8 +48,21 @@ const DIR_ORDER  = ['phones', 'acc', 'serv', 'sim', 'ins'];
 
 /* ---------- скорость: книга открывается один раз, тяжёлые чтения — в кэше (gzip, кусками) ---------- */
 const TTL_ = 21600;                                 // кэш данных: 6 ч (максимум CacheService); warmCache() обновляет его после выгрузки продаж (08:20 и 15:20)
-const CACHE_EPOCH = 'e14';
-let SS_ = null, FRESH_ = false, KB_ = undefined, MEM_ = {};
+const CACHE_EPOCH = 'e15-approved-fixes';
+let SS_ = null, FRESH_ = false, KB_ = undefined, MEM_ = {}, AUTH_LIVE_ = false, AUTH_SHOPS_ = null;
+function userScopeSignature_(user, shops, access) {
+  return JSON.stringify([
+    user.key, norm_(user.roleTitle), !!user.manager,
+    (shops || []).map(norm_).sort(),
+    (access || []).map(function (a) { return [a.key, norm_(a.roleTitle), !!a.manager]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })
+  ]);
+}
+function userDataKey_(ss, user, access) {
+  const shops = (kpiShops_(ss, access) || {})[user.key] || [];
+  const revision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision);
+  return 'u:scope2:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+}
 function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)); }
 function freshAllowed_(action) {
   if (action === 'import_checks') return true;
@@ -57,7 +70,7 @@ function freshAllowed_(action) {
   return true;
 }
 function softDrop_(req) {                                   // «Обновить» во время чужого пересчёта: сбрасываем только личный ответ, общие модели уже пересчитываются
-  try { if (req.action === 'data' && req.token) { const raw = CacheService.getScriptCache().get('t:' + req.token); if (raw) cacheDrop_('u:' + JSON.parse(raw).key); } } catch (e) {}
+  try { if (req.action === 'data' && req.token) { const ss = ss_(), user = sessionUser_(ss, req.token); if (user) cacheDrop_(userDataKey_(ss, user, readAccessRaw_(ss))); } } catch (e) {}
 }
 function cacheDrop_(key) { try { CacheService.getScriptCache().remove('c:' + CACHE_EPOCH + ':' + key); } catch (e) {} }
 function cachePut_(key, ttl, val) {              // записать значение в тот же кэш, что читает cached_ (gzip, кусками)
@@ -98,7 +111,7 @@ function doPost(e) {
   let out;
   try {
     const req = JSON.parse((e.parameter && e.parameter.payload) || e.postData.contents);   // payload — отправка формой (автовыгрузка из DataLens)
-    FRESH_ = !!req.fresh; MEM_ = {};
+    FRESH_ = !!req.fresh; MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
     if (FRESH_ && !freshAllowed_(req.action)) { FRESH_ = false; softDrop_(req); }   // не чаще раза в 3 минуты на всех: одновременные полные пересчёты упираются в лимит 6 минут
     if (req.action === 'start') out = start_(req);
     else if (req.action === 'setpin') out = setpin_(req);
@@ -127,6 +140,8 @@ function doPost(e) {
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
     else if (req.action === 'notif_list') out = notifList_(req);
+    else if (req.action === 'tariffs_get') out = tariffsGet_(req);
+    else if (req.action === 'tariffs_set') out = tariffsSet_(req);
     else out = { error: 'bad_request' };
   } catch (err) { out = { error: 'server', message: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -247,23 +262,25 @@ function data_(req) {
   if (!raw) return { error: 'auth' };
   const key = JSON.parse(raw).key;
   const ss = ss_();
-  const access = readAccess_(ss);
+  const access = readAccessRaw_(ss);
   const user = access.filter(function (a) { return a.key === key; })[0];
   if (!user) return { error: 'auth' };                // убрали из списка «Доступ» — доступ закрыт сразу
+  AUTH_LIVE_ = true; AUTH_SHOPS_ = null;
   try { maintain_(ss); } catch (e) {}
   try { const vk = 'vis:' + key, cc = CacheService.getScriptCache(); if (!cc.get(vk)) { cc.put(vk, '1', 3600); authLog_(user, 'визит', req.dev); } } catch (e) {}
-  const out0 = cached_('u:' + key, TTL_, function () {
+  const accessRevision = userDataKey_(ss, user, access);
+  const out0 = cached_(accessRevision, TTL_, function () {
     const d = user.manager ? managerData_(ss, user, access) : sellerData_(ss, user, access);
     d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d;
   });
-  const lead = leadersLive_(ss, access), out = Object.assign({}, out0, { leaders: lead });
+  const lead = leadersLive_(ss, access), out = Object.assign({}, out0, { leaders: lead, accessRevision: accessRevision, calcRevision: PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '' });
   if (user.roleTitle === 'ТМ') { try { const sm = salesModel_(ss), ng = sm.noGroup, og = sm.otherGroups || []; const cr = creditRows_(ss), cw = cr.src === 'error' ? cr.err : ''; if ((ng && ng.n) || og.length || cw) out.dataWarn = { noGroup: ng, other: og, credits: cw }; } catch (e) {} }          // сторож: чеки без группы          // звания — всегда свежие, вне кэша личных данных
   const g = user.manager && user.roleTitle !== 'ТМ' ? grantActive_(ss, user) : null;     // временный доступ к отчётам — вне кэша данных
   if (!g) return out;
   const res = Object.assign({}, out, { guest: { until: new Date(g.until).toISOString(), sections: g.secs } });
   if (['dayres', 'dayplan', 'analytics'].some(function (k) { return g.secs.indexOf(k) >= 0; })) {      // «вид ТМ»: данные по всей сети ТМ
     const tmU = access.filter(function (a) { return a.roleTitle === 'ТМ' && a.manager; })[0];
-    if (tmU) res.tmData = cached_('u:' + tmU.key, TTL_, function () { const d = managerData_(ss, tmU, access); d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d; }); if (res.tmData) res.tmData = Object.assign({}, res.tmData, { leaders: lead });
+    if (tmU) res.tmData = cached_(userDataKey_(ss, tmU, access), TTL_, function () { const d = managerData_(ss, tmU, access); d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d; }); if (res.tmData) res.tmData = Object.assign({}, res.tmData, { leaders: lead });
   }
   return res;
 }
@@ -334,8 +351,8 @@ function warm_(fresh) {
   try { dlBonusFull_(ss); } catch (e) {}                              // «Бонус»: считаем заранее, при открытии вкладки — из кэша
   let cut = false;
   access.forEach(function (u) {                                   // готовые ответы для руководителей и продавцов (в пределах лимита времени)
-    if (Date.now() - T0 > 270000) { cut = true; if (fresh) cacheDrop_('u:' + u.key); return; }      // не успели — сбросим старый кэш, продолжение пересчитает
-    try { cached_('u:' + u.key, TTL_, function () { const d = u.manager ? managerData_(ss, u, access) : sellerData_(ss, u, access); d.updated = new Date().toISOString(); return d; }); } catch (e) {}
+    if (Date.now() - T0 > 270000) { cut = true; if (fresh) cacheDrop_(userDataKey_(ss, u, access)); return; }
+    try { cached_(userDataKey_(ss, u, access), TTL_, function () { const d = u.manager ? managerData_(ss, u, access) : sellerData_(ss, u, access); d.updated = new Date().toISOString(); return d; }); } catch (e) {}
   });
   FRESH_ = false; MEM_ = {};
   if (cut) scheduleMore_(1);
@@ -579,7 +596,9 @@ function sessionUser_(ss, token) {
   const raw = CacheService.getScriptCache().get('t:' + token);
   if (!raw) return null;
   const key = JSON.parse(raw).key;
-  return readAccess_(ss).filter(function (a) { return a.key === key; })[0] || null;
+  const user = readAccessRaw_(ss).filter(function (a) { return a.key === key; })[0] || null;
+  if (user) AUTH_LIVE_ = true;
+  return user;
 }
 function linksGet_(req) {
   const ss = ss_();
@@ -649,8 +668,9 @@ function kpiBook_(ss) { if (KB_ === undefined) { const id = kpiSpreadsheetId_(ss
 //  2) лист «закрепление» (если когда-нибудь появится);
 //  3) «Сотрудники по салонам» (A — сотрудник, B — магазин) — только для тех, кого нет в источниках выше (ТТ продавцов).
 function kpiShops_(ss, access) {
+  if (AUTH_LIVE_ && AUTH_SHOPS_) return AUTH_SHOPS_;
   const cache = CacheService.getScriptCache();
-  const hit = FRESH_ ? null : cache.get('kpiShops2');
+  const hit = (FRESH_ || AUTH_LIVE_) ? null : cache.get('kpiShops2');
   if (hit) return JSON.parse(hit);
   const book = kpiBook_(ss), map = {}, tmBy = {}, emp = {};
   const add = function (m, n, shop) { if (!n || !shop) return; (m[n] = m[n] || []); if (m[n].indexOf(shop) < 0) m[n].push(shop); };
@@ -702,6 +722,7 @@ function kpiShops_(ss, access) {
     if (list && list.length) { const u = list.slice(); (map[a.key] || []).forEach(function (x) { if (u.indexOf(x) < 0) u.push(x); }); map[a.key] = u; }
   });
   try { cache.put('kpiShops2', JSON.stringify(map), TTL_); } catch (e) {}
+  if (AUTH_LIVE_) AUTH_SHOPS_ = map;
   return map;
 }
 
@@ -1259,12 +1280,85 @@ function readMonthPlanRaw_(ss) {
 /* ---------- Страницы отчётов для ТМ: лист целиком (значения как в таблице), разбор и оформление — на странице ---------- */
 // ВМР: сырые проверки берутся из отдельной таблицы (лист «Лист1»). ID можно переопределить в свойствах скрипта: VMR_SPREADSHEET_ID.
 const VMR_SPREADSHEET_ID = '1Y0erbIsvDKxKALsvk2MC3cW0bUcgN2XfhA2uoPzyzqY';
+function vmrHeaderInfo_(grid) {
+  const clean = function (v) { return String(v == null ? '' : v).replace(/\uFEFF/g, '').toLowerCase().replace(/ё/g, 'е').replace(/[()%:,;]/g, ' ').replace(/\s+/g, ' ').trim(); };
+  const aliases = {
+    tt: ['тт', 'торговая точка', 'салон', 'название тт'],
+    score: ['оценка', 'итоговая оценка', 'общая оценка', 'результат проверки'],
+    tm: ['тм', 'территориальный менеджер'],
+    fio: ['фио сотрудника', 'фио', 'сотрудник'],
+    date: ['дата проверки', 'дата'],
+  };
+  for (let r = 0; r < Math.min((grid || []).length, 30); r++) {
+    const h = grid[r].map(clean), columns = {};
+    Object.keys(aliases).forEach(function (key) {
+      columns[key] = -1;
+      aliases[key].some(function (label) { const i = h.indexOf(label); if (i < 0) return false; columns[key] = i; return true; });
+    });
+    if (columns.tt >= 0 && columns.score >= 0) return { row: r, columns: columns };
+  }
+  return null;
+}
+function vmrValidCount_(grid, header) {
+  if (!header) return 0;
+  return grid.slice(header.row + 1).filter(function (row) {
+    const raw = row[header.columns.score], value = String(raw == null ? '' : raw).replace(/\s/g, '').replace(',', '.').replace('%', '');
+    return String(row[header.columns.tt] || '').trim() && value !== '' && isFinite(Number(value));
+  }).length;
+}
 function vmrSheet_() {
   try {
     const id = PropertiesService.getScriptProperties().getProperty('VMR_SPREADSHEET_ID') || VMR_SPREADSHEET_ID;
-    const book = SpreadsheetApp.openById(id), all = book.getSheets();
-    return all.filter(function (x) { return norm_(x.getName()) === norm_('Лист1'); })[0] || all[0] || null;
+    const all = SpreadsheetApp.openById(id).getSheets().slice().sort(function (a, b) { return Number(norm_(b.getName()) === 'лист1') - Number(norm_(a.getName()) === 'лист1'); });
+    let empty = null;
+    for (let i = 0; i < all.length; i++) {
+      try {
+        const sh = all[i], rows = Math.min(sh.getLastRow(), 30), cols = Math.min(sh.getLastColumn(), 130);
+        if (!rows || !cols) continue;
+        const g = sh.getRange(1, 1, rows, cols).getDisplayValues(), h = vmrHeaderInfo_(g);
+        if (!h) continue;
+        if (vmrValidCount_(g, h)) return sh;
+        if (!empty) empty = sh;
+      } catch (e) {}
+    }
+    return empty;
   } catch (e) { return null; }   // нет доступа — используем лист «отчет по вмр ММБ» в основной таблице
+}
+function vmrReport_(ss) {
+  const diagnostics = [];
+  try {
+    return cached_('rep:vmr:schema2', TTL_, function () {
+      const candidates = [], ext = vmrSheet_();
+      if (ext) candidates.push({ sheet: ext, source: 'external' });
+      else diagnostics.push('external_unavailable_or_schema');
+      const local = sheetByName_(ss, 'отчет по вмр ММБ');
+      if (local) candidates.push({ sheet: local, source: 'main' });
+      ss.getSheets().forEach(function (sh) {
+        if (/отч[её]т.*вмр/i.test(sh.getName()) && !candidates.some(function (c) { return c.sheet === sh; })) candidates.push({ sheet: sh, source: 'main' });
+      });
+      let empty = null;
+      for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i], sh = candidate.sheet;
+        try {
+          const sourceRows = sh.getLastRow(), rows = Math.min(sourceRows, 6000), cols = Math.min(sh.getLastColumn(), 130);
+          if (!rows || !cols) { diagnostics.push(candidate.source + '_empty'); continue; }
+          const grid = sh.getRange(1, 1, rows, cols).getDisplayValues(), header = vmrHeaderInfo_(grid);
+          if (!header) { diagnostics.push(candidate.source + '_schema'); continue; }
+          const labels = { tt: 'ТТ', score: 'Оценка', tm: 'ТМ', fio: 'Фио сотрудника', date: 'Дата проверки' };
+          Object.keys(labels).forEach(function (key) { const c = header.columns[key]; if (c >= 0) grid[header.row][c] = labels[key]; });
+          const count = vmrValidCount_(grid, header), result = {
+            name: sh.getName(), grid: grid, at: new Date().toISOString(), source: candidate.source,
+            fallback: candidate.source === 'main', checks: count, truncated: sourceRows > rows,
+            rowsRead: rows, sourceRows: sourceRows, diagnostics: diagnostics.slice()
+          };
+          if (count) return result;
+          if (!empty) empty = result;
+        } catch (e) { diagnostics.push(candidate.source + '_read_error'); }
+      }
+      if (empty) return empty;
+      throw new Error('vmr_no_valid_source');
+    });
+  } catch (e) { return { error: 'vmr_source', name: 'отчет по вмр ММБ', diagnostics: diagnostics }; }
 }
 const TM_REPORTS = { details: 'Детали продаж салоны', summary: 'общий свод', fact: 'Факт продаж', dl: 'Сотрудники ДЛ', sim: 'Детализация СИМ', recon: 'Сопоставления 1с и рег', vmr: 'отчет по вмр ММБ' };
 function tmReport_(req) {
@@ -1281,6 +1375,7 @@ function tmReport_(req) {
   return Object.assign({}, rep, { grid: grid });
 }
 function tmReportRaw_(ss, name) {
+  if (name === 'vmr') return vmrReport_(ss);
   const title = TM_REPORTS[name];
   return cached_('rep:' + name, TTL_, function () {
     const virt = { details: detailsGrid_, summary: summaryGrid_, fact: factGrid_, sim: simGrid_, dl: dlGrid_ }[name];      // эти страницы считаем на сайте из чеков
@@ -1598,7 +1693,8 @@ function salesAgg_(data) {
   const rows = data.rows || [], excl = data.excl || {};
   let ym = 0;
   rows.forEach(function (r) { const p = r.d.split('.'); ym = Math.max(ym, Number(p[2]) * 12 + Number(p[1])); });
-  const ng = { n: 0, sum: 0, fixN: 0, fixSum: 0, items: {} };          // чеки с группой «нет» (товар без группы в каталоге 1С)
+  const ng = { n: 0, lines: 0, sum: 0, fixN: 0, fixSum: 0, unfixedN: 0, items: {} };
+  const ngSeen = new Set(), fixSeen = new Set(), unfixedSeen = new Set(), otherSeen = {};
   const ng2 = {};                                                        // группы, которые сайт не учитывает ни в карточках, ни в бонусе
   const out = { noGroup: ng, otherGroups: ng2, cards: {}, ecards: {}, empSalons: {}, empDays: {}, emp: {}, month: ym ? ((ym - 1) % 12) + 1 : 0, year: ym ? Math.floor((ym - 1) / 12) : 0, maxDay: 0, salonsAll: {} };
   const put = function (key, salon, day, val) {
@@ -1611,12 +1707,13 @@ function salesAgg_(data) {
     s[day] = (s[day] || 0) + val;
   };
   const eadd = function (e, key, val) { const o = out.emp[e] = out.emp[e] || { phones: 0, acc: 0, serv: 0, sim: 0, ins: 0 }; o[key] += val; };
-  rows.forEach(function (r) {
+  rows.forEach(function (r, rowIndex) {
     const p = r.d.split('.'); if (Number(p[1]) + Number(p[2]) * 12 !== ym) return;      // только текущий месяц листа
     const day = Number(p[0]); out.maxDay = Math.max(out.maxDay, day); out.salonsAll[r.s] = 1;
     const f = saleFlags_(r, excl), g = r.g;
-    if (g === 'нет') { ng.n++; ng.sum += r.k; const fx = isPhoneRow_(r); if (fx) { ng.fixN++; ng.fixSum += r.k; } const it = ng.items[r.n] = ng.items[r.n] || { n: r.n, q: 0, sum: 0, fix: fx }; it.q += r.q; it.sum += r.k; }
-    if (g !== 'нет' && !isPhoneRow_(r) && KNOWN_GROUPS_.indexOf(g) < 0) { const o = ng2[g] = ng2[g] || { g: g, n: 0, sum: 0 }; o.n++; o.sum += r.k; }
+    const receiptKey = JSON.stringify([r.s, r.d, r.c ? ['check', r.c] : ['line', rowIndex]]);
+    if (g === 'нет') { ng.lines++; if (!ngSeen.has(receiptKey)) { ng.n++; ngSeen.add(receiptKey); } ng.sum += r.k; const fx = isPhoneRow_(r); if (fx) { if (!fixSeen.has(receiptKey)) { ng.fixN++; fixSeen.add(receiptKey); } ng.fixSum += r.k; } else if (!unfixedSeen.has(receiptKey)) { ng.unfixedN++; unfixedSeen.add(receiptKey); } const it = ng.items[r.n] = ng.items[r.n] || { n: r.n, q: 0, sum: 0, fix: fx }; it.q += r.q; it.sum += r.k; }
+    if (g !== 'нет' && !isPhoneRow_(r) && KNOWN_GROUPS_.indexOf(g) < 0) { const o = ng2[g] = ng2[g] || { g: g, n: 0, lines: 0, sum: 0 }, seen = otherSeen[g] = otherSeen[g] || new Set(); o.lines++; if (!seen.has(receiptKey)) { o.n++; seen.add(receiptKey); } o.sum += r.k; }
     if (isPhoneRow_(r) && f.tm) { put('phones', r.s, day, r.k); eadd(r.e, 'phones', r.k); }
     if (g === 'Аксессуары') { put('acc', r.s, day, r.k); if (f.tm) eadd(r.e, 'acc', r.k); }
     if (g === 'Услуги' && f.serv) { put('serv', r.s, day, r.k); eadd(r.e, 'serv', r.k); }
@@ -1820,6 +1917,90 @@ function ratesBook_(ss) {
     return out;
   });
 }
+function tariffRevision_(rows) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rows)).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+}
+function tariffsSnapshot_(ss) {
+  const sh = sheetByName_(ss, RAW_.TARIFFS), rates = sheetByName_(ss, RAW_.RATES);
+  if (!sh) return { error: 'missing_tariffs' };
+  const grid = sh.getDataRange().getDisplayValues(), rateGrid = rates ? rates.getDataRange().getDisplayValues() : [], groups = Object.create(null), valid = Object.create(null);
+  const categories = rateGrid.length ? [rateGrid[0][1], rateGrid[0][2], rateGrid[0][3]] : [];
+  for (let r = 2; r < Math.min(rateGrid.length, 40); r++) {
+    const name = String(rateGrid[r][0] || '').trim();
+    if (!name) continue;
+    valid[name] = { label: name, rates: rateGrid[r].slice(1, 4) };
+    if (/bundle|базов|sim|сим|золото|комбо|premium|премиум|абон/i.test(name)) groups[name] = true;
+  }
+  const rows = [], names = new Set();
+  for (let r = 1; r < grid.length; r++) {
+    const name = String(grid[r][0] || '').trim(); if (!name) continue;
+    const group = String(grid[r][1] || '').trim(), addon = String(grid[r][2] || '').trim();
+    if (group) groups[group] = true;
+    if (addon) groups[addon] = true;
+    const effective = !names.has(lcase_(name)); names.add(lcase_(name));
+    rows.push({ row: r + 1, name: name, group: group, addon: addon, effective: effective, groupError: !!group && !valid[group] });
+  }
+  const missing = new Set(), diagnostics = [];
+  try {
+    const raw = sheetByName_(ss, RAW_.SHEET);
+    if (raw && raw.getLastRow() > 1) raw.getRange(2, 1, raw.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) {
+      const name = String(r[1] || '').trim();
+      if (String(r[0] || '').trim() === 'Сим-карты' && name && !names.has(lcase_(name))) missing.add(name);
+    });
+  } catch (e) { diagnostics.push('sales_tariffs_unavailable'); }
+  const newNames = Array.from(missing).sort().filter(function (name) {
+    const key = lcase_(name); if (names.has(key)) return false; names.add(key); return true;
+  });
+  newNames.forEach(function (name, i) {
+    rows.push({ row: -i - 1, name: name, group: '', addon: '', effective: true, missing: true, groupError: false });
+  });
+  return { rows: rows, groups: Object.keys(groups).sort(), rateGroups: valid, categories: categories, diagnostics: diagnostics,
+    revision: tariffRevision_(grid.concat(newNames.map(function (name) { return [name]; }))), goldenGroup: GOLD_, at: new Date().toISOString() };
+}
+function tariffsGet_(req) {
+  const ss = ss_(), user = sessionUser_(ss, req.token);
+  if (!user) return { error: 'auth' };
+  if (user.roleTitle !== 'ТМ') return { error: 'forbidden' };
+  return tariffsSnapshot_(ss);
+}
+function tariffsSet_(req) {
+  const ss = ss_(), user = sessionUser_(ss, req.token);
+  if (!user) return { error: 'auth' };
+  if (user.roleTitle !== 'ТМ') return { error: 'forbidden' };
+  if (!Array.isArray(req.changes) || !req.changes.length || req.changes.length > 50) return { error: 'bad_request' };
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  const applied = [];
+  try {
+    const before = tariffsSnapshot_(ss);
+    if (before.error) return before;
+    if (before.revision !== req.revision) return { error: 'conflict' };
+    const seen = Object.create(null), updates = [];
+    for (let i = 0; i < req.changes.length; i++) {
+      const change = req.changes[i], row = Number(change.row), current = before.rows.filter(function (r) { return r.row === row; })[0];
+      const group = String(change.group || '').trim(), addon = String(change.addon || '').trim();
+      if (!current || current.effective === false || seen[row] || change.name !== current.name || group.length > 200 || addon.length > 200) return { error: 'bad_request' };
+      if (group && (!before.groups.includes(group) || !before.rateGroups[group])) return { error: 'unknown_group' };
+      if (addon && (group !== GOLD_ || group === addon || !before.groups.includes(addon) || !before.rateGroups[addon])) return { error: 'bad_addon' };
+      seen[row] = true; updates.push({ row: row, name: current.name, group: group, addon: addon });
+    }
+    const sh = sheetByName_(ss, RAW_.TARIFFS);
+    let nextRow = sh.getLastRow() + 1;
+    for (let i = 0; i < updates.length; i++) {
+      try {
+        const update = updates[i], row = update.row < 0 ? nextRow++ : update.row;
+        if (update.row < 0) sh.getRange(row, 1, 1, 3).setValues([[safeCell_(update.name), safeCell_(update.group), safeCell_(update.addon)]]);
+        else sh.getRange(row, 2, 1, 2).setValues([[safeCell_(update.group), safeCell_(update.addon)]]);
+        applied.push(row);
+      }
+      catch (e) { break; }
+    }
+    if (applied.length) {
+      PropertiesService.getScriptProperties().setProperty('TARIFFS_REV', String(Date.now()));
+      ['sales:rates', 'sales:income', 'sales:simgrid', 'dl:bonus', 'plan'].forEach(cacheDrop_);
+    }
+    return { ok: applied.length === updates.length, partial: applied.length !== updates.length, applied: applied, revision: tariffsSnapshot_(ss).revision, refreshData: applied.length > 0 };
+  } finally { lock.releaseLock(); }
+}
 const GOLD_ = 'Золото / Комбо сим 3 мес (доп. к оплате за ТП Sim)';
 // Бонус по одной строке чека (колонки AP…AX листа «Группа товаров»)
 // Категория салона для ставок: точное название → тот же салон (sameSalon_) → тот же город (первое слово названия: КЗН, НЧ, ПРМ…) — берётся самая частая категория города
@@ -1844,7 +2025,7 @@ function rowBonus_(r, f, T) {
   const g = r.g; let b = 0;
   if (f.serv === 1) b += r.k * rt('Услуги | Настройки') * SEASON_;
   if (g === 'Страхование и защита') b += r.k * rt('Страхование остальное / КСЖ /') * SEASON_;
-  if (g === 'Сим-карты' && f.excl === 0) { const t = T.tariffs[lcase_(r.n.trim())]; if (t && t.grp) b += rt(t.grp) * SEASON_; }
+  if (g === 'Сим-карты' && f.excl === 0) { const t = T.tariffs[lcase_(r.n.trim())]; if (t && t.grp) { b += rt(t.grp) * SEASON_; if (t.grp === GOLD_ && t.abon && t.abon !== t.grp) b += rt(t.abon) * SEASON_; } }
   if (g === 'Телефоны и планшеты' || (g === 'нет' && isPhoneRow_(r))) b += (f.L === 'мобильный' || f.L === 'сотовый') ? r.k * 0.1 : r.k * 0.01 * SEASON_;
   if (g === 'Аксессуары') b += r.k * rt('Аксессуары и носимая электроника 10%') * SEASON_;
   if (g === 'Финансовые продукты') b += r.k * 0.003;
@@ -1922,7 +2103,7 @@ function factGrid_(ss) {
   h2.push('Пленки', 'Часы', 'ПЗУ', 'Чистки', 'Промо сим', 'Пакет услуг', 'БП'); grid.push(h2, h3);
   const sum = {};
   S.rows.forEach(function (o, i) {
-    const r = [o.name], isTM = i === 0;
+    const r = [o.name], isTM = norm_(o.name) === norm_(RAW_.TM);
     SUMMARY_DIRS_.forEach(function (d) {
       const x = o.dirs[d[0]]; let f = 0;
       if (isTM) Object.keys(m.cards[d[0]] || {}).forEach(function (s) { f += todayOf(d[0], s) || 0; }); else f = todayOf(d[0], o.name) || 0;
@@ -2318,7 +2499,7 @@ function newsFileGet_(req) {
 
 
 /* ---------- Attachment: проникновение допродаж в чеки со смартфоном ---------- */
-const ATT_ = { PHONE_MIN: 4000, ITEM_MIN: 100, GROUPS: { 'Аксессуары': 1, 'Услуги': 1, 'Страхование и защита': 1 }, MAXCHECKS: 5000 };
+const ATT_ = { PHONE_MIN: 4000, ITEM_MIN: 100, GROUPS: { 'Аксессуары': 1, 'Услуги': 1, 'Страхование и защита': 1 } };
 const ATT_CATS_ = [
   { k: 'film', t: 'Плёнка / стекло' }, { k: 'case', t: 'Чехол' }, { k: 'chg', t: 'Зарядка / кабель' },
   { k: 'audio', t: 'Наушники / колонки' }, { k: 'acc', t: 'Прочие аксессуары' }, { k: 'serv', t: 'Услуги' }, { k: 'ins', t: 'Страховки' }
@@ -2361,16 +2542,16 @@ function attachModel_(rows, mgrOf) {
   const grp = function (m, k, ch) { add(m[k] = m[k] || mk(), ch); };
   checks.forEach(function (ch) {
     add(tot, ch); grp(bySalon, ch.s, ch); grp(bySeller, ch.e + '|' + ch.s, ch); grp(byDay, ch.d, ch);
-    grp(byHour, String(ch.h), ch); grp(byPay, ch.p || 'нет', ch); grp(byBand, bandOf(ch.ph.k), ch);
+    grp(byHour, String(ch.h), ch); grp(byPay, ch.p || 'нет', ch); grp(byBand, bandOf(ch.ph.k / ch.ph.q), ch);
   });
   const flat = function (m, nameKey) { return Object.keys(m).map(function (k) { const z = m[k]; z[nameKey || 'k'] = k; return z; }); };
   const list = checks.slice().sort(function (a, b) {
     const f = function (x) { const p = x.d.split('.'); return Number(p[2]) * 10000 + Number(p[1]) * 100 + Number(p[0]); };
     return f(b) - f(a) || b.h - a.h;
-  }).slice(0, ATT_.MAXCHECKS).map(function (ch) {
+  }).map(function (ch) {
     return { c: ch.c, d: ch.d, h: ch.h, mi: ch.mi, s: ch.s, e: ch.e, p: ch.p, m: ch.m, ph: { n: ch.ph.n, k: ch.ph.k, q: ch.ph.q }, it: ch.it };
   });
-  return { cfg: { phoneMin: ATT_.PHONE_MIN, itemMin: ATT_.ITEM_MIN }, cats: ATT_CATS_, tot: tot, salon: flat(bySalon), seller: flat(bySeller), day: flat(byDay), hour: flat(byHour), pay: flat(byPay), band: flat(byBand), checks: list };
+  return { cfg: { phoneMin: ATT_.PHONE_MIN, itemMin: ATT_.ITEM_MIN, bandMethod: 'average_phone_unit_price' }, cats: ATT_CATS_, tot: tot, salon: flat(bySalon), seller: flat(bySeller), day: flat(byDay), hour: flat(byHour), pay: flat(byPay), band: flat(byBand), checks: list, checksComplete: true, checkCount: checks.length };
 }
 function attachReport_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);

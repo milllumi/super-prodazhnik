@@ -1,0 +1,24 @@
+html:root[data-pre] :is(svg[data-app-chart],.vm-svg,.an-svg,.rc-svg){font-family:var(--chart-font,inherit);background:transparent}
+html:root[data-pre] :is(.vm-ax,.an-ax,.rc-ax){fill:var(--chart-muted,var(--muted));font-family:var(--chart-font,inherit)}
+html:root[data-pre] :is(.vm-dn,.vm-vl){font-family:var(--chart-font,inherit)}
+html:root[data-pre] .vm-bar{fill:color-mix(in srgb,var(--chart-primary,var(--blue)) 24%,var(--card))}
+html:root[data-pre] svg[data-app-chart] [stroke="#0a84ff" i]{stroke:var(--chart-primary,var(--blue))}
+html:root[data-pre] svg[data-app-chart] [fill="#0a84ff" i]{fill:var(--chart-primary,var(--blue))}
+html:root[data-pre] svg[data-app-chart] stop[stop-color="#0a84ff" i]{stop-color:var(--chart-primary,var(--blue))}
+html:root[data-pre] .bars .bar i{background:var(--chart-primary,var(--blue));background-image:none;border-radius:var(--chart-radius,6px)}
+html:root[data-pre] .bars .bar.last i{background:var(--chart-highlight,var(--orange))}
+html:root[data-pre] .legend i[style*="#0a84ff" i]{background:var(--chart-primary,var(--blue))!important}
+html:root[data-pre] .legend i[style*="#ff9f0a" i]{background:var(--chart-highlight,var(--orange))!important}
+html:root[data-pre] .an-leg span[style*="#ff375f" i]{--c:var(--chart-negative,var(--pink))!important}
+html:root[data-pre] .an-leg span[style*="#ff9f0a" i]{--c:var(--chart-highlight,var(--orange))!important}
+html:root[data-pre] .an-leg span[style*="#30d158" i]{--c:var(--chart-positive,var(--green))!important}
+html:root[data-pre] #tmb{--fg:var(--text);--fg2:var(--muted);--fg3:var(--muted);--card:var(--chart-surface);--ring1:var(--chart-primary);--ring2:var(--chart-secondary);--ring3:var(--chart-highlight);--card-solid:var(--chart-surface);--fill:var(--chart-track);--fill2:var(--chart-track);--good:var(--chart-positive);--bad:var(--chart-negative);--accent:var(--chart-primary)}
+html:root[data-pre] #calc{--ink:var(--text);--mute:var(--muted);--card:var(--chart-surface);--card2:var(--chart-track);--in-bg:var(--chart-track);--in-line:var(--muted);--good:var(--chart-positive);--bad:var(--chart-negative);--accent:var(--chart-primary);--grid:var(--chart-grid);--neutral:var(--chart-track);--c-sal:var(--chart-primary);--c-eco:var(--chart-secondary);--c-adm:var(--chart-positive);--c-op:var(--chart-highlight);--c-chs:var(--chart-negative)}
+html:root[data-pre] #calc .rp{background:var(--chart-surface)!important;color:var(--chart-ink)!important;font-family:var(--chart-font,inherit)}
+html:root[data-pre] #calc .rp :is(h2,h3,b,td,th){color:var(--chart-ink)!important}
+html:root[data-pre] #calc .rp :is(.rk>div,.rtip,thead th){background:var(--chart-track)!important;border-color:var(--chart-grid)!important}
+html:root[data-pre] #calc .rp :is(.rh,.rf,table,td,th){border-color:var(--chart-grid)!important}
+html:root[data-pre] #calc .rp :is(.rf,small){color:var(--chart-muted)!important}
+html:root[data-pre="signal"][data-local="cyberpunk"] :is(.vm-svg,.an-svg,.rc-svg) rect{rx:0;ry:0}
+html:root[data-pre="signal"][data-local="cyberpunk"] svg[data-app-chart] text{font-family:CyberUI,sans-serif}
+html:root[data-pre="comic"] svg[data-app-chart]{stroke-width:2}

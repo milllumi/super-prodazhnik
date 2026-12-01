@@ -1,8 +1,8 @@
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}   // push (OneSignal); без интернета оболочка работает как раньше
 // Кэшируется только «оболочка» приложения. Данные таблиц (Apps Script) не кэшируются здесь —
 // они хранятся в браузере самим приложением и обновляются раз в 30 минут.
-const V = 'pro-shell-v10-signal';
-const SHELL = ['./', 'index.html', 'signal.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-maskable-512.png'];
+const V = 'release-2026-12-01-tm-tariffs-v4';
+const SHELL = ['./', 'index.html', 'signal.css', 'cyberpunk.css', 'tm-tools.css', 'chart-theme.css', 'chart-theme.js', 'pivot-core.js', 'tm-tools.js', 'fonts/RobotoCondensed-Regular.ttf', 'fonts/RobotoCondensed-Medium.ttf', 'fonts/RobotoCondensed-Semibold.ttf', 'fonts/RobotoCondensed-Bold.ttf', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));

@@ -13,15 +13,26 @@ scripts.forEach((source, i) => new vm.Script(source, { filename: `inline-${i}.js
 new vm.Script(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'));
 
 for (const [name, expected] of Object.entries(baseline.functions)) {
+  if ((baseline.approvedChanges.client || []).includes(name)) continue;
   const pattern = new RegExp(`^(?:async )?function ${name}\\([^\\n]*(?:\\n(?!^(?:async )?function |^(?:const|let) ).*)*`, 'm');
   const match = html.match(pattern);
   assert.ok(match, `Missing calculation function: ${name}`);
   assert.equal(hash(match[0]), expected, `Calculation changed: ${name}`);
 }
-for (const [index, expected] of Object.entries(baseline.calculators)) {
-  assert.equal(hash(scripts[Number(index)]), expected, `Calculator changed: ${index}`);
+for (const part of baseline.calculationSegments) {
+  const source=scripts[part.index];
+  if(part.exactFunction){
+    const match=source.match(new RegExp(`^function ${part.exactFunction}\\([^]*?^\\}`,'m'));
+    assert.ok(match);assert.equal(hash(match[0]),part.hash,'Calculator arithmetic changed');
+  }else{
+    const start=source.indexOf(part.start),end=source.indexOf(part.end,start+part.start.length);
+    assert.ok(start>=0&&end>start);assert.equal(hash(source.slice(start,end)),part.hash,'Calculator constants or arithmetic changed');
+  }
 }
-assert.equal(hash(fs.readFileSync(path.join(root, 'Code.gs'))), baseline.backend, 'Backend changed');
+const backend = fs.readFileSync(path.join(root, 'Code.gs'), 'utf8'), backendContext = {};
+vm.createContext(backendContext); vm.runInContext(backend, backendContext);
+for (const [name, expected] of Object.entries(baseline.backendFunctions)) assert.equal(hash(backendContext[name].toString()), expected, `Unapproved backend calculation changed: ${name}`);
+assert.equal(backend.match(/^const SEASON_ =.*$/m)[0], baseline.seasonLine, 'Seasonality method changed without approval');
 assert.ok(html.includes("id:'signal'"));
 assert.ok(html.includes('href="signal.css"'));
 assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes("'signal.css'"));
@@ -49,7 +60,8 @@ async function testDemoScope() {
 }
 
 testDemoScope().then(() => {
-  console.log('PASS: JavaScript syntax, eight calculation functions, both calculators, backend integrity, theme assets and demo role scope.');
+  console.log('PASS: syntax, unchanged calculation functions and both calculators, 17 unapproved backend bodies preserved, theme assets and demo role scope.');
+  require('./approved-fixes.cjs');
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

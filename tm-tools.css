@@ -1,0 +1,51 @@
+.cp-nav-short{display:none}
+#m-pivot .pv-app,#m-tariffs .pv-app{background:var(--card);color:var(--text);padding:24px;border:1px solid var(--line);border-radius:var(--r,16px);font-family:inherit}
+#m-pivot .pv-app *,#m-tariffs .pv-app *{box-sizing:border-box}
+#m-pivot .pv-app :is(h1,h2,h3),#m-tariffs .pv-app :is(h1,h2,h3){color:var(--text)!important;letter-spacing:inherit}
+#m-pivot .pv-app h1,#m-tariffs .pv-app h1{font-size:var(--ui-title-size,34px)!important;line-height:1.15}
+#m-pivot .pv-app h2,#m-tariffs .pv-app h2{font-size:21px!important;margin:14px 0}
+#m-pivot .pv-title,#m-tariffs .pv-title{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:18px}
+#m-pivot .pv-title p,#m-tariffs .pv-title p{margin:8px 0 0;color:var(--muted)}
+#m-pivot .pv-eyebrow,#m-tariffs .pv-eyebrow{display:block;color:var(--blue);font-size:13px;font-weight:600;letter-spacing:.04em;margin-bottom:8px}
+#m-pivot .pv-selection{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--track);border:1px solid var(--line);padding:10px 14px;margin-bottom:20px;font-size:15px}
+#m-pivot .pv-status{color:var(--text);font-weight:700}
+#m-pivot .pv-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:22px;align-items:start}
+#m-pivot .pv-builder{display:flex;flex-direction:column;gap:7px;background:var(--card);border:1px solid var(--line);border-radius:min(var(--r,12px),12px);padding:18px}
+#m-pivot .pv-result{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:min(var(--r,12px),12px);padding:18px}
+#m-pivot .pv-app label,#m-tariffs .pv-app label{color:var(--text);font-size:15px;margin-top:8px}
+#m-pivot .pv-app :is(input,select),#m-tariffs .pv-app :is(input,select){background:var(--track)!important;color:var(--text)!important;border:1px solid var(--muted)!important;border-radius:min(var(--r,10px),10px)!important;font-size:16px!important;min-height:44px;width:100%;padding:8px 10px}
+#m-pivot .pv-app input::placeholder,#m-tariffs .pv-app input::placeholder{color:var(--muted)!important}
+#m-pivot .pv-app :is(button,input,select):focus-visible,#m-tariffs .pv-app :is(button,input,select):focus-visible{outline:3px solid var(--signal-focus,var(--blue))!important;outline-offset:3px}
+#m-pivot .pv-app button,#m-tariffs .pv-app button{background:var(--track)!important;color:var(--text)!important;border:1px solid var(--muted)!important;border-radius:min(var(--r,10px),10px)!important;min-height:44px;padding:8px 14px;font-size:16px;box-shadow:none!important;cursor:pointer;clip-path:none!important}
+#m-pivot .pv-app button.pv-primary,#m-tariffs .pv-app button.pv-primary{background:var(--ui-action,var(--blue))!important;color:var(--ui-on-action,var(--text))!important;border-color:var(--ui-action,var(--blue))!important;font-weight:700;margin-top:10px}
+#m-pivot .pv-app button:hover:not(:disabled),#m-tariffs .pv-app button:hover:not(:disabled){filter:brightness(.93)!important}
+#m-pivot .pv-app button:disabled,#m-tariffs .pv-app button:disabled{opacity:.55;cursor:not-allowed}
+#m-pivot .pv-app select:disabled,#m-pivot .pv-app input:disabled,#m-tariffs .pv-app select:disabled{opacity:.65}
+#m-pivot .pv-actions,#m-tariffs .pv-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+#m-tariffs .pv-actions input{max-width:400px}
+#m-pivot .pv-note,#m-tariffs .pv-note{color:var(--muted);line-height:1.45;font-size:15px}
+#m-pivot .pv-summary{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+#m-pivot .pv-summary>span{display:flex;flex-direction:column;gap:4px;border-top:2px solid var(--blue);padding:10px 12px;color:var(--muted);font-size:14px;background:var(--track)}
+#m-pivot .pv-summary b{font-size:24px;color:var(--text);font-variant-numeric:tabular-nums}
+#m-pivot .pv-table-wrap,#m-tariffs .pv-table-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);scrollbar-color:var(--muted) var(--track)}
+#m-pivot .pv-app table,#m-tariffs .pv-app table{width:100%;border-collapse:collapse;font-size:16px!important;color:var(--text)}
+#m-pivot .pv-app caption{color:var(--muted);font-size:15px;text-align:left;padding:10px;background:var(--track)}
+#m-pivot .pv-app table :is(th,td),#m-tariffs .pv-app table :is(th,td){padding:11px 14px;border:1px solid var(--line);color:var(--text)!important;white-space:nowrap;font-size:15px!important;line-height:1.4}
+#m-pivot .pv-app table thead th,#m-tariffs .pv-app table thead th{background:var(--track)!important;color:var(--text)!important;border-bottom:2px solid var(--blue)!important}
+#m-pivot .pv-app table tbody th,#m-tariffs .pv-app table tbody th{background:var(--card)!important;color:var(--text)!important;text-align:left}
+#m-pivot .pv-app table tbody td,#m-tariffs .pv-app table tbody td{background:var(--card)!important;text-align:right;font-variant-numeric:tabular-nums}
+#m-pivot .pv-app table tbody tr:nth-child(even) td,#m-tariffs .pv-app table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--text) 4%,var(--card))!important}
+#m-pivot .pv-app table tfoot :is(th,td),#m-pivot .pv-app td.pv-total{background:color-mix(in srgb,var(--blue) 12%,var(--card))!important;color:var(--text)!important;font-weight:700;border-top:2px solid var(--blue)}
+#m-tariffs .pv-app select{min-width:230px;max-width:440px}
+#m-pivot .pv-empty{padding:24px;color:var(--muted)}
+#m-pivot #pvError,#m-tariffs #tfMessage{color:var(--text);font-size:16px;line-height:1.5}
+#m-pivot #pvMessage{color:var(--text);min-height:24px}
+#m-pivot .pv-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+#m-pivot .pv-save label{grid-column:1/-1}
+html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app{border-radius:0}
+html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app :is(h1,h2,h3){color:#ff8894!important;text-transform:uppercase!important;letter-spacing:.045em}
+html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app table thead th{color:#ffb4c1!important}
+html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app :is(button,input,select){border-radius:0!important}
+html:root[data-pre="signal"][data-local="cyberpunk"] #m-pivot .pv-summary b{color:#75f4f4}
+@media(max-width:1050px){#m-pivot .pv-layout{grid-template-columns:230px minmax(0,1fr)}}
+@media(max-width:700px){#m-pivot .pv-layout{grid-template-columns:1fr}#m-pivot .pv-app,#m-tariffs .pv-app{padding:14px}#m-pivot .pv-title,#m-tariffs .pv-title{flex-direction:column}#m-pivot .pv-title h1,#m-tariffs .pv-title h1{font-size:28px!important}#m-pivot .pv-save{grid-template-columns:1fr}#m-pivot .pv-actions button{flex:1}}

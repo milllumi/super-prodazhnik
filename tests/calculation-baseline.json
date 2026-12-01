@@ -13,5 +13,66 @@
     "1": "b03bc3f7090c142aaa650413321057c43e4e4e291f9201d56cee4aa36abc35b3",
     "2": "9272bd520d4db14cee60b51e8ab993a80989b6b1f7fd33bffb9b8d59cc3d864d"
   },
-  "backend": "08449d285bfbc80a7656a2766971c1db1b42edc49db9b67a5503bf90bc993610"
+  "backend": "08449d285bfbc80a7656a2766971c1db1b42edc49db9b67a5503bf90bc993610",
+  "backendFunctions": {
+    "dlModel_": "4cf7f6359862617e79e487ac76175f7f5175131ce12ffd64097c2d785da9228c",
+    "dlBonusCompute_": "d0c9e34219f2a383d8ab4bf7fd1eae7ee503c892f75a494cd7e41fd26925daa0",
+    "dlMonthPlanFor_": "33cd562a9ac5043da78feaa587a75c8270edc0467132084429b91a291bff7d29",
+    "incomeModel_": "8500c293c15bb6519acd86b65151677f505fd150bd62ed88972fbbac5f6279d9",
+    "detailsGrid_": "d05be4352c4ec71ed50407f7acdf920db120bf368897d6fc57d8f284c192a341",
+    "summaryRows_": "410d2002e723c4361324abcd946728c6cdbf1560946de857692d510dfc8b61f8",
+    "readGoalsTable_": "2af356eb565ac285c4cb3ba5496357e0ba7e7c7c457a5cdfa8e97ae7358651df",
+    "readDayWeights_": "da64b851d790ef5fe5c1068d610e731d7cb560d6b5ad3a98a9035f93bd895df2",
+    "planCtx_": "ae0601cc96eb345be7fff2b1fabd259984be4e70f2ac8c276700b2915560a2de",
+    "salonResults_": "af337ad0bc967d990750ec04bb2029bcd53ab20c1c73ed86a9d4e3ab81dedd65",
+    "readPlanRaw_": "60f2caa4b974cdfd2087e1d2f10418c7d782d484f6dece3bc6152eb9b991dedd",
+    "dlGrid_": "686fd3cc52e88d36c327c3769189279cdc5b183a5cac15bd3fac3de8226646c8",
+    "readScheduleRaw_": "d401c80b938f62eb93ac0e8a2a93056d8787ab5488df58b5d1adc788e4bd3920",
+    "salaryBook_": "689a3fdd847dfeae8b9da6f104e66ace9956a8eb061f45666cb5c39d99f9c3ae",
+    "salonRate_": "91732a0eb2ce1822cd9a7e60ad91fa42646524091b046acdd34a9778c6c75323",
+    "sellerData_": "450793fa40f207c69861b8740f9dcc4c9c059a8440c3a376f5d2adf99d28bc94",
+    "importChecks_": "1052675cca808e9333d3be286e4314b6b61a718b90bea33c5be9a5c503540077"
+  },
+  "seasonLine": "const SEASON_ = (new Date().getMonth() + 1) <= 6 ? 1.1 : 0.9;   // «коэфф. сезонности»: январь–июнь 1,1 · июль–декабрь 0,9 (по месяцу выгрузки)",
+  "approvedChanges": {
+    "client": [
+      "attBuild"
+    ],
+    "backend": [
+      "salesAgg_",
+      "attachModel_",
+      "factGrid_",
+      "rowBonus_",
+      "data_",
+      "sessionUser_",
+      "kpiShops_",
+      "vmrSheet_",
+      "tmReportRaw_"
+    ]
+  },
+  "calculationSegments": [
+    {
+      "index": 1,
+      "start": "const GR=",
+      "end": "let S=",
+      "hash": "6251fccc13f3202748f4cf2a9946d6423ea40b582e7a2ede12d23bce9b28de7d"
+    },
+    {
+      "index": 1,
+      "start": "const kkp=",
+      "end": "const nf=",
+      "hash": "ddc9c80dae95a09be5121274f1c555a10982d64ac1d5092521260474e4d4f11c"
+    },
+    {
+      "index": 2,
+      "start": "const f0 =",
+      "end": "function calc(V)",
+      "hash": "ce6f5875ea5d509ef311b75702fda7af1e2fb76c6b4b87c3df220c3daf169a74"
+    },
+    {
+      "index": 2,
+      "exactFunction": "calc",
+      "hash": "f25de6122a73981597919fb35aea67b686cdba290ad28db5424463b3108aacdf"
+    }
+  ]
 }

@@ -16,13 +16,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>SUPER PROдажник</title>
 <link rel="stylesheet" href="signal.css">
+<link rel="stylesheet" href="cyberpunk.css">
+<link rel="stylesheet" href="tm-tools.css">
+<link rel="stylesheet" href="chart-theme.css">
 <script>
 (function(){
+  document.documentElement.dataset.local = 'cyberpunk';
   try {
     const profile = localStorage.getItem('ios16');
     if (profile === '1') document.documentElement.dataset.ios = '16';
     else if (profile === 'px' || profile === 'cm' || profile === 'bk') document.documentElement.dataset.ios = profile;
-    const preset = localStorage.getItem('prefx');
+    const preset = localStorage.getItem('prefx') || 'signal';
     if (preset) document.documentElement.dataset.pre = preset;
     if (preset === 'signal') {
       const saved = JSON.parse(localStorage.getItem('theme:' + (localStorage.getItem('login') || 'guest')) || '{}');
@@ -2370,6 +2374,7 @@ html[data-ios="bk"] .ny-cd{border-radius:8px}
   </div></header>
   <div class="upd-line" id="updLine" aria-live="polite"></div>
 
+  <nav class="tabbar" id="tabnav" aria-label="Разделы отчётов"><div class="mbar"><div class="mgrip" id="mgrip" title="Меню">Меню</div><button class="mcol" id="mcol" type="button" title="Свернуть" aria-label="Свернуть меню">—</button></div><button class="mfab" id="mfab" type="button" title="Открыть меню" aria-label="Открыть меню">☰</button><button type="button" class="cp-nav-scroll" id="cpNavPrev" aria-label="Прокрутить меню влево">‹</button><div class="seg" id="tabseg"></div><button type="button" class="cp-nav-scroll" id="cpNavNext" aria-label="Прокрутить меню вправо">›</button></nav>
   <main>
     <div id="loading" class="loading">Загружаем данные…</div>
 
@@ -2404,6 +2409,8 @@ html[data-ios="bk"] .ny-cd{border-radius:8px}
       <section class="pane" data-pane="auth" id="m-auth" hidden></section>
       <section class="pane" data-pane="access" id="m-access" hidden></section>
       <section class="pane" data-pane="vmr" id="m-vmr" hidden></section>
+      <section class="pane" data-pane="pivot" id="m-pivot" hidden></section>
+      <section class="pane" data-pane="tariffs" id="m-tariffs" hidden></section>
       <section class="pane" data-pane="cards" id="m-cards" hidden></section>
       <section class="pane" data-pane="recon" id="m-recon" hidden></section>
       <section class="pane" data-pane="links" id="m-links" hidden></section>
@@ -2458,7 +2465,6 @@ html[data-ios="bk"] .ny-cd{border-radius:8px}
     </div>
   </main>
 
-  <nav class="tabbar" id="tabnav"><div class="mbar"><div class="mgrip" id="mgrip" title="Меню">Меню</div><button class="mcol" id="mcol" type="button" title="Свернуть" aria-label="Свернуть меню">—</button></div><button class="mfab" id="mfab" type="button" title="Открыть меню" aria-label="Открыть меню">☰</button><div class="seg" id="tabseg"></div></nav>
   <nav class="mnav" id="mnav" aria-label="Разделы" hidden></nav>
   <div class="msheet" id="msheet" hidden></div>
 </div>
@@ -2630,7 +2636,7 @@ function onInput(e){
 }
 
 /* ---------- графики ---------- */
-const COL=()=>{const cs=getComputedStyle(document.getElementById('calc'));const g=n=>cs.getPropertyValue(n).trim();
+const COL=()=>{if(typeof window.getAppChartTheme==='function')return window.getAppChartTheme();const cs=getComputedStyle(document.getElementById('calc'));const g=n=>cs.getPropertyValue(n).trim();
   return{ink:g('--ink'),mute:g('--mute'),grid:g('--grid'),card:g('--card'),neutral:g('--neutral'),sal:g('--c-sal'),eco:g('--c-eco'),adm:g('--c-adm'),op:g('--c-op'),chs:g('--c-chs'),good:g('--good'),bad:g('--bad'),accent:g('--accent')}};
 const LIGHT={ink:'#14122B',mute:'#6A6790',grid:'#ECEAF7',card:'#FFFFFF',neutral:'#C9C6E3',sal:'#0a84ff',eco:'#5e5ce6',adm:'#12a594',op:'#ff9f0a',chs:'#ff375f',good:'#1E8E55',bad:'#D6383D',accent:'#0a84ff'};
 function opts(T,o={}){const h=!!o.h;
@@ -2682,6 +2688,7 @@ const DEFS={
 const live={};
 function mount(canvas,id,r,T,store){
   const cfg=DEFS[id](r,T);
+  if(typeof window.styleAppChart==='function')window.styleAppChart(cfg);
   if(store&&store[id]){const c=store[id];c.data=cfg.data;c.options=cfg.options;c.update();return c}
   const c=new Chart(canvas,cfg);if(store)store[id]=c;return c;
 }
@@ -2828,7 +2835,7 @@ function tables(r){
 /* ---------- рендер ---------- */
 let R=null;
 function render(){
-  const r=compute(S);R=r;const C=COL();C.anim=undefined; Chart.defaults.color=C.mute; Chart.defaults.font.family = document.documentElement.dataset.ios==='cm' ? "Nunito,'Russo One',Impact,sans-serif" : "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,'Segoe UI',Roboto,sans-serif";
+  const r=compute(S);R=r;const C=COL();C.anim=undefined;Chart.defaults.color=C.mute;Chart.defaults.font.family=C.font||getComputedStyle(document.body).fontFamily;
   /* KPI */
   const K=r.T;
   document.getElementById('kpis').innerHTML=
@@ -2854,7 +2861,7 @@ async function exportPDF(){
   const rep=document.getElementById('rep');
   try{
     await (document.fonts&&document.fonts.ready);
-    const r=compute(S),T=LIGHT;r.T=r.T;const D=digests(r),TB=tables(r);
+    const r=compute(S),T=COL();r.T=r.T;const D=digests(r),TB=tables(r);
     const A=analyze(S);applyAI(D,A);
     const today=new Date().toLocaleDateString('ru-RU');
     const page=(inner,n)=>`<div class="rp"><div class="rh"><b>Бонус-калькулятор</b><span>${today} · ${GR.find(g=>g[0]===S.grade)[1]}, салонов: ${S.salons}</span></div>${inner}<div class="rf"><span>Бонус-калькулятор · Билайн</span><span>Стр. ${n}</span></div></div>`;
@@ -2871,12 +2878,12 @@ async function exportPDF(){
     const p4=`<h2>Чёрный список</h2>${dg('chs')}${cv('blA',360)}${TB.chs}`;
     rep.innerHTML=[p1,pAI,p2,p3,p4].map((p,i)=>page(p,i+1)).join('');
     const charts=[];
-    rep.querySelectorAll('canvas[data-rid]').forEach(c=>{const id=c.dataset.rid;const cfg=DEFS[id](r,Object.assign({},T,{anim:false}));cfg.options.animation=false;cfg.options.responsive=false;cfg.options.maintainAspectRatio=false;charts.push(new Chart(c,cfg))});
+    rep.querySelectorAll('canvas[data-rid]').forEach(c=>{const id=c.dataset.rid;const cfg=DEFS[id](r,Object.assign({},T,{anim:false}));if(typeof window.styleAppChart==='function')window.styleAppChart(cfg);cfg.options.animation=false;cfg.options.responsive=false;cfg.options.maintainAspectRatio=false;charts.push(new Chart(c,cfg))});
     await new Promise(res=>setTimeout(res,150));
     const pdf=new window.jspdf.jsPDF({unit:'px',format:[794,1123],orientation:'portrait',hotfixes:['px_scaling']});
     const pages=[...rep.querySelectorAll('.rp')];
     for(let i=0;i<pages.length;i++){
-      const cnv=await html2canvas(pages[i],{scale:2,backgroundColor:'#ffffff',logging:false});
+      const cnv=await html2canvas(pages[i],{scale:2,backgroundColor:T.card,logging:false});
       if(i)pdf.addPage([794,1123],'portrait');
       pdf.addImage(cnv.toDataURL('image/jpeg',0.92),'JPEG',0,0,794,1123);
     }
@@ -2921,7 +2928,7 @@ function sub(name){
   setTimeout(()=>{render();Object.keys(live).forEach(k=>{try{live[k].resize()}catch(e){}})},30);
 }
 function setup(){
-  Chart.defaults.font.family="-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,'Segoe UI',Roboto,sans-serif";Chart.defaults.font.size=12;
+  Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.font.size=12;
   buildForms();buildSummary();
   document.addEventListener('input',onInput);document.addEventListener('change',onInput);
   document.getElementById('dl').addEventListener('click',exportPDF);
@@ -3764,6 +3771,10 @@ async function api(body){
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
   try{ ATTR=null; ATT_UI={f:'all',per:'',salon:'',wk:''}; DLSRC=null; DLV='rate'; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
+  try{ VMRS={tm:null,m:'all',sc:'all',tt:[],dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
+  try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
+  ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
+  ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-auth','m-access','m-pivot','m-tariffs'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{ MYVMR = null; ANCACHE = {}; }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
@@ -3832,7 +3843,7 @@ $('#loginForm').addEventListener('submit', async e=>{
   b.disabled = false;
 });
 $('#btnLogout').onclick = ()=>{ GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
-$('#btnRefresh').onclick = ()=>{ if (WRAP.dataset.tab==='reports') loadReports(true); if (WRAP.dataset.tab==='dl') loadDL(true); if (WRAP.dataset.tab==='teambonus') loadTeamBonus(true); if (WRAP.dataset.tab==='dayres') loadDayPlan(true); if (WRAP.dataset.tab==='analytics') ANCACHE={}; if (WRAP.dataset.tab==='auth') loadAuth(true); load(true,true); };
+$('#btnRefresh').onclick = ()=>{ if (WRAP.dataset.tab==='vmr') return loadMyVmr(true); if (WRAP.dataset.tab==='pivot') return loadPivot(true); if (WRAP.dataset.tab==='tariffs') return loadTariffs(true); if (WRAP.dataset.tab==='reports') loadReports(true); if (WRAP.dataset.tab==='dl') loadDL(true); if (WRAP.dataset.tab==='teambonus') loadTeamBonus(true); if (WRAP.dataset.tab==='dayres') loadDayPlan(true); if (WRAP.dataset.tab==='analytics') ANCACHE={}; if (WRAP.dataset.tab==='auth') loadAuth(true); load(true,true); };
 
 /* ---------- вкладки ---------- */
 const TABS = {
@@ -3846,6 +3857,7 @@ const gOn = (d,k) => GV && gHas(d,k);
 const viewD = (d,k) => (gOn(d,k) && d.tmData) ? d.tmData : d;                                // «вид ТМ» для открытых разделов
 function tabsFor(role,d){
   const t = TABS[role].slice();
+  if(role==='manager' && d && d.roleTitle==='ТМ' && d.canLinks) t.push(['pivot','Сводная таблица'],['tariffs','Группы тарифов']);
   if (role==='manager' && d){
     const bi = () => t.findIndex(x=>x[0]==='bonus');
     t.splice(bi(),0,['cards','Карточки']);
@@ -3871,7 +3883,8 @@ function tabsFor(role,d){
 function buildTabs(role,d){ menuInit(); try{ themeLoad(); }catch(e){}
   let T = tabsFor(role,d); TABSET = role+':'+T.map(x=>x[0]).join();
   T = menuOrdered(T);
-  $('#tabseg').innerHTML = T.map(t=>`<button data-tab="${t[0]}">${t[1]}</button>`).join('');
+  const shortLabels={results:'Месяц',dayres:'Итоги',days:'Дни',vmr:'ВМР',forecast:'Прогноз',pulse:'Неделя',attach:'Допы',analytics:'Аналитика',cards:'Карточки',pivot:'Сводная',reports:'Отчёты',dl:'ДЛ',auth:'Входы',access:'Доступы',tariffs:'Тарифы',tmbonus:'Бонус ТМ',links:'Ссылки',bonus:'Бонус',main:'Результаты',point:'Точка',rating:'Рейтинг',recon:'Сверка',dayplan:'План дня',summary:'Свод',teambonus:'Команда'};
+  $('#tabseg').innerHTML = T.map(t=>{const label=shortLabels[t[0]]||(t[0].startsWith('g_')?(shortLabels[t[0].slice(2)]||t[1])+' +':t[1]);return `<button data-tab="${t[0]}" aria-label="${esc(t[1])}" title="${esc(t[1])}"><span class="cp-nav-full">${esc(t[1])}</span><span class="cp-nav-short" aria-hidden="true">${esc(label)}</span></button>`;}).join('');
   $('#tabseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if (MENU_DRAG) return; setTab(b.dataset.tab); scrollTo({top:0,behavior:'smooth'}); });
   menuGroups(); setTab(T[0][0]); menuApply();
   try{ const nv=$('#mnav'); if (nv) nv.hidden=false; mnavBuild(tabsFor(role,d), role); }catch(e){}
@@ -3897,7 +3910,7 @@ function setTab(t){
   document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
   if (t==='bonus') ensureCalc();
   if (t==='tmbonus') ensureTmb();
-  { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'); }
+  { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'); }
   if (t==='links') loadLinks();
   if (t==='reports') loadReports();
   if (t==='dl') loadDL();
@@ -3907,6 +3920,8 @@ function setTab(t){
   if (t==='auth') loadAuth();
   if (t==='access') loadAccess();
   if (t==='vmr') loadMyVmr();
+  if (t==='pivot') loadPivot();
+  if (t==='tariffs') loadTariffs();
   if (t==='attach') loadAttach();
   if (t==='pulse') loadPulse();
   if (t==='cards') cardsLoad($('#m-cards'));
@@ -3930,24 +3945,38 @@ let LAST=0;
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && store.get('token') && !$('#app').hidden && Date.now()-LAST>30*60*1000) load(true); });
 
 function paint(d){
+  const accessChanged=!!(DATA&&d.accessRevision&&DATA.accessRevision!==d.accessRevision);
+  if(accessChanged){
+    rpClear();ATTR=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
+    VMRS={tm:null,m:'all',sc:'all',tt:[],dd:false};VMR_OWN=false;
+    ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
+    ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-auth','m-access','m-pivot','m-tariffs'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+    if(typeof resetTmTools==='function') resetTmTools();
+  }
+  if(d.calcRevision!==undefined && store.get('calcRevision:'+(store.get('login')||''))!==d.calcRevision){
+    ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k)); TBD=null; DLB=null; DLBG=null; ANCACHE={};
+    store.set('calcRevision:'+(store.get('login')||''),d.calcRevision); if(typeof resetTmTools==='function') resetTmTools();
+  }
   if (DEMO && DEMO_TM() && !d.dataWarn) d.dataWarn = {other:[{g:'Продукты оператора',n:1,sum:2940},{g:'(не исп) Неактуальные номенклатуры',n:2,sum:600}],noGroup:{n:122,sum:1412888,fixN:122,fixSum:1412888,models:73,top:[{n:'Смартфон Samsung A07s 4/128Gb Black РСТ НЕМАРКИРУЕМЫЙ ТОВАР',sum:96880},{n:'Смартфон Honor X7d 8/256Gb НЕМАРКИРУЕМЫЙ ТОВАР',sum:81990},{n:'Мобильный телефон Olmio X14 Black НЕМАРКИРУЕМЫЙ ТОВАР',sum:60400}]}};
   DATA = d; LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
   if (d.role==='manager') renderManager(d); else renderSeller(d);
   applyView();
+  if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active);}
   { const lc=lcFor(d); $('#upd').textContent = lc ? 'чек '+lc.d.slice(0,5)+(lc.t?' '+lc.t:'') : 'обновлено '+new Date(d.updated).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); } updLine(d);
 }
 async function load(silent, fresh){
   const token = store.get('token'); if(!token) return showLogin();
-  if (!DATA && !fresh){ try{ const c=JSON.parse(store.get('dc')||'null'); if (c && c.tk===token.slice(-12) && c.d){ paint(c.d); } }catch(e){} }
+  const identity=store.get('login'), sequence=load.sequence=(load.sequence||0)+1;
   if (!load.once) newsFetch().catch(()=>{});            // новости запрашиваем параллельно с данными, а не после них
   const btn = $('#btnRefresh'); btn.classList.add('spin');
   const slowT = (!silent && !DATA) ? setTimeout(()=>{ if (!DATA && !$('#loading').hidden) $('#loading').textContent='Сервер собирает данные заново (так бывает, когда кэш устарел) — подождите до минуты…'; }, 7000) : 0;
   try{
     const d = await api({action:'data', token, fresh:!!fresh});
+    if(store.get('token')!==token || store.get('login')!==identity || load.sequence!==sequence) return;
     if (d.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
     if (d.error) throw new Error(d.error);
     LAST = Date.now();
-    paint(d); store.set('dc', JSON.stringify({tk:token.slice(-12), d}));
+    paint(d); store.del('dc');
     if (!load.once){ load.once=1; newsGate(); setTimeout(checkNewsDot, 2500); setTimeout(notifPoll, 3500); setTimeout(()=>{ lib('chart').catch(()=>{}); lib('h2c').catch(()=>{}); lib('pdf').catch(()=>{}); }, 6000); }
   }catch(e){
     if(!silent) $('#loading').textContent='Не удалось загрузить данные. Нажмите «Обновить».';
@@ -4057,7 +4086,7 @@ function renderSeller(d){
   const q = d.quality||{};
   $('#mainc').innerHTML = `
     <div class="fade"><div class="eyebrow">${esc(d.month)}</div>
-      <h1>Привет, ${esc(first[1]||first[0])} 👋</h1>${leadTags(d.name)?'<div>'+leadTags(d.name)+'</div>':''}
+      <h1>${THEME.pre==='signal'?'Личные показатели':'Привет, '+esc(first[1]||first[0])+' 👋'}</h1>${leadTags(d.name)?'<div>'+leadTags(d.name)+'</div>':''}
       ${d.tt?`<div class="sub">${esc(d.tt)}</div>`:''}</div>
 
     <div class="card hero fade">
@@ -4152,7 +4181,7 @@ function dataWarnHTML(d){
 function dataWarnMain_(d){
   const W = d && d.dataWarn, g = W && W.noGroup, og = (W && W.other) || []; if (!W || (!(g && g.n) && !og.length)) return '';
   if (!(g && g.n)) return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Не учтены группы товаров</b></div><p>${og.map(x=>esc(x.g)+': '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Нет ни карточки, ни ставки бонуса — проверьте группу в каталоге 1С.</p></div>`;
-  const rub = v => fmt(Math.round(v||0))+' ₽', rest = g.n-g.fixN;
+  const rub = v => fmt(Math.round(v||0))+' ₽', rest = g.unfixedN==null?g.n-g.fixN:g.unfixedN;
   const top = (g.top||[]).slice(0,5).map(x=>`<li><span>${esc(String(x.n).replace(/\s*НЕМАРКИРУЕМЫЙ ТОВАР/i,''))}</span><b>${rub(x.sum)}</b></li>`).join('');
   if(THEME.pre==='signal') return `<details class="card dw-c"><summary>Группы товаров: проверить ${fmt(g.n)} чеков на ${rub(g.sum)}</summary><p>${g.models||0} позиций без группы в 1С. По названию как телефоны учтены ${fmt(g.fixN||0)} чеков на ${rub(g.fixSum)}. Не учтены ${fmt(rest)} чеков. Проверьте группы в каталоге 1С.</p>${og.length?`<p>Другие группы: ${og.map(x=>esc(x.g)+': '+fmt(x.n)+' чеков на '+rub(x.sum)).join('; ')}.</p>`:''}<ul class="dw-l">${top}</ul></details>`;
   return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Чеков без группы товара: ${g.n} на ${rub(g.sum)}</b><span>${g.models||''} поз.</span></div>
@@ -4170,7 +4199,7 @@ function renderManager(d){
 
   $('#mgrHead').innerHTML = `
     <div class="fade"><div class="eyebrow">${esc(d.month)} · ${esc(d.roleTitle)}</div>
-      <h1>Привет, ${esc(first[1]||first[0])} 👋</h1>
+      <h1>${THEME.pre==='signal'?'Показатели продаж':'Привет, '+esc(first[1]||first[0])+' 👋'}</h1>
       ${d.salons.length?'':'<div class="sub">Салон не найден в таблице</div>'}</div>
     ${dataWarnHTML(d)}
     ${d.salons.length>1?`<div class="chips" role="group" aria-label="Салон">
@@ -4592,7 +4621,38 @@ function demoGrants(b){
 }
 
 /* ---------- ДЕМО-данные (работают, пока API_URL пуст) ---------- */
+function demoTariffs(request){
+  if(!DEMO_TM()) return {error:'forbidden'};
+  const gold='Золото / Комбо сим 3 мес (доп. к оплате за ТП Sim)';
+  const groups=['Базовые ТП','High Bundle ++ ТП',gold,'Абонемент 3 месяца'];
+  if(!demoTariffs.data) demoTariffs.data={version:1,rows:[
+    {row:2,name:'Билайн 300р',group:'Базовые ТП',addon:'',effective:true},
+    {row:3,name:'Билайн 500р',group:'High Bundle ++ ТП',addon:'',effective:true},
+    {row:4,name:'Комбо SIM 3 месяца',group:gold,addon:'Абонемент 3 месяца',effective:true},
+    {row:-1,name:'Новый тариф из продаж',group:'',addon:'',effective:true,missing:true}
+  ]};
+  const data=demoTariffs.data;
+  if(request.action==='tariffs_set'){
+    if(request.revision!==String(data.version)) return {error:'conflict'};
+    if(!Array.isArray(request.changes)||!request.changes.length||request.changes.length>50) return {error:'bad_request'};
+    const seen=new Set();
+    for(const c of request.changes){
+      const current=data.rows.find(r=>r.row===c.row);
+      if(!current||seen.has(c.row)||current.name!==c.name||c.group&&!groups.includes(c.group)) return {error:'bad_request'};
+      if(c.addon&&(c.group!==gold||c.group===c.addon||!groups.includes(c.addon))) return {error:'bad_addon'};
+      seen.add(c.row);
+    }
+    request.changes.forEach(c=>{
+      const current=data.rows.find(r=>r.row===c.row);
+      Object.assign(current,{group:c.group,addon:c.addon});
+      if(current.row<0){current.row=Math.max(...data.rows.map(r=>r.row))+1;current.missing=false;}
+    });
+    data.version++;return {ok:true,applied:request.changes.map(c=>c.row),revision:String(data.version)};
+  }
+  return JSON.parse(JSON.stringify({rows:data.rows,groups,revision:String(data.version),goldenGroup:gold,categories:[],rateGroups:{},demo:true}));
+}
 function demoApi(b){
+  if(b.action==='tariffs_get'||b.action==='tariffs_set') return Promise.resolve(demoTariffs(b));
   if (b.action==='auth_log') return Promise.resolve(demoAuthLog());
   if (b.action==='grants_get' || b.action==='grants_set') return Promise.resolve(demoGrants(b));
   if (b.action==='dl_bonus') return Promise.resolve(demoDlBonus());
@@ -4771,16 +4831,13 @@ async function rpLoad(key, force, host, guest){
   if (key==='cards') return cardsLoad(el, force);
   if (key==='recon') return reconLoad(el, force);
   const sk = rpKey(guest ? key+':g' : key);
-  let cached = null; try{ cached = JSON.parse(store.get(sk)||'null'); }catch(e){}
-  if (cached && !force) rpDraw(key, cached, host);
-  else if (!cached) el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем лист…</div>';
+  el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Проверяем доступ и загружаем лист…</div>';
   try{
     const r = await api({action:'tm_report', token:store.get('token'), name:key, fresh:!!force, guest:guest||undefined});
-    if (r && r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if (!cached) el.innerHTML = '<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>'; return; }
-    const same = cached && !force && JSON.stringify(cached.grid)===JSON.stringify(r.grid);
-    store.set(sk, JSON.stringify(r));
-    if ((host||RPT===key) && !same) rpDraw(key, r, host);
-  }catch(e){ if (!cached) el.innerHTML = '<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; }
+    if (r && r.error){store.del(sk);if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');el.innerHTML = '<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;}
+    store.del(sk);
+    if (host||RPT===key) rpDraw(key, r, host);
+  }catch(e){ el.innerHTML = '<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; }
 }
 function loadDayPlan(){ if (DATA) dayComboDraw(DATA); }
 let DLV = 'rate', DLB = null, DLBG = null;
@@ -6050,15 +6107,32 @@ function loadAnalytics(){
     anBind();
   })();
 }
-async function loadTmVmr(){            // ВМР у ТМ — отдельная страница (раньше был блоком «Аналитики»)
-  if (VMR_OWN){ VMR_OWN = false; ANCACHE.vmrRows = null; }
-  const host = $('#m-vmr'); if (!host) return;
-  if (!ANCACHE.vmrRows) host.innerHTML = '<div class="stack"><div id="anVmr"><div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ВМР…</div></div></div>';
-  else host.innerHTML = '<div class="stack"><div id="anVmr"></div></div>';
-  if (!ANCACHE.vmrRows){ const vm = ANCACHE.vmr || await anFetch('vmr'); ANCACHE.vmr = vm; if (!$('#anVmr')) return;
-    ANCACHE.vmrRows = vm && vm.grid ? vmrParse(vm.grid) : null;
-    if (!ANCACHE.vmrRows){ $('#anVmr').innerHTML = `<div class="card empty">${vm&&vm.missing?'Лист «отчет по вмр ММБ» не найден в таблице.':'Не удалось загрузить ВМР.'}</div>`; return; } }
-  $('#anVmr').innerHTML = anVmr(ANCACHE.vmrRows); vmrBind();
+async function loadTmVmr(force){
+  if (VMR_OWN){ VMR_OWN=false; force=true; VMRS={tm:null,m:'all',sc:'all',tt:[],dd:false}; }
+  const host=$('#m-vmr'); if(!host) return;
+  const owner=store.get('login'), sequence=loadTmVmr.sequence=(loadTmVmr.sequence||0)+1;
+  if(force){delete ANCACHE.vmr;delete ANCACHE.vmrRows;}
+  host.innerHTML='<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
+  $('#vmrRetry').onclick=()=>loadTmVmr(true);
+  try{
+    const report=await api({action:'tm_report',name:'vmr',token:store.get('token'),fresh:!!force});
+    if(owner!==store.get('login')||sequence!==loadTmVmr.sequence||!$('#anVmr')) return;
+    if(!report||report.error) throw new Error(report&&report.error||'network');
+    const rows=vmrParse(report.grid);
+    if(!rows) throw new Error(report.missing?'missing':'schema');
+    ANCACHE.vmr=report;ANCACHE.vmrRows=rows;
+    const tms=new Set(rows.map(r=>r.tm.toLowerCase()));
+    if(VMRS.tm&&VMRS.tm!=='all'&&!tms.has(String(VMRS.tm).toLowerCase())) VMRS.tm=null;
+    if(VMRS.m!=='all'&&!rows.some(r=>r.m===VMRS.m)) VMRS.m='all';
+    if(VMRS.sc!=='all'&&!rows.some(r=>r.scen===VMRS.sc)) VMRS.sc='all';
+    VMRS.tt=VMRS.tt.filter(t=>rows.some(r=>r.tt===t));
+    $('#vmrSource').textContent=' Источник: '+(report.name||'ВМР')+(report.fallback?' · резервный лист основной книги':'')+' · проверок: '+rows.length+(report.truncated?' · источник ограничил количество строк':'');
+    $('#anVmr').innerHTML=rows.length?anVmr(rows):'<div class="card empty">Источник доступен, проверок пока нет.</div>';vmrBind();
+  }catch(e){
+    delete ANCACHE.vmr;delete ANCACHE.vmrRows;
+    const messages={auth:'Сессия истекла. Войдите снова.',forbidden:'Недостаточно прав для ВМР.',schema:'Не распознаны заголовки ВМР: нужны торговая точка и оценка.',missing:'Лист ВМР не найден.',vmr_source:'Не найден доступный источник с корректной структурой ВМР.'};
+    if(owner===store.get('login')&&sequence===loadTmVmr.sequence&&$('#anVmr')) $('#anVmr').innerHTML='<div class="card empty" role="alert">'+esc(messages[e.message]||'Не удалось загрузить ВМР. Повторите загрузку.')+'</div>';
+  }
 }
 function anBind(){
   const el = $('#m-analytics'); if (!el) return;
@@ -6179,12 +6253,19 @@ const vmrAv = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
 const vmrMe = () => { const t = String((DATA&&DATA.name)||store.get('demoName')||'').split(/\s+/).filter(x=>x&&!/^(тм|руководитель)$/i.test(x)); return t[0]||''; };
 let VMR_H = [];
 const vmrUrl = t => { const m = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/i.exec(String(t||'')); return m ? (/^www\./i.test(m[1]) ? 'https://'+m[1] : m[1]) : ''; };
+function vmrHeaderInfo(g){
+  const clean=v=>String(v==null?'':v).replace(/\uFEFF/g,'').toLowerCase().replace(/ё/g,'е').replace(/[()%:,;]/g,' ').replace(/\s+/g,' ').trim();
+  const aliases={tt:['тт','торговая точка','салон','название тт'],s:['оценка','итоговая оценка','общая оценка','результат проверки'],tm:['тм','территориальный менеджер'],fio:['фио сотрудника','фио','сотрудник'],m:['месяц','месяц проверки'],sc:['сценарий'],pos:['должность'],d:['дата проверки','дата'],link:['ссылка на видео','видео'],w:['неделя'],cm:['комментарий']};
+  for(let row=0;row<Math.min((g||[]).length,30);row++){
+    const h=g[row].map(clean),columns={};
+    Object.keys(aliases).forEach(key=>{columns[key]=-1;aliases[key].some(a=>{const i=h.indexOf(a);if(i<0)return false;columns[key]=i;return true;});});
+    if(columns.tt>=0&&columns.s>=0) return {row,columns};
+  }
+  return null;
+}
 function vmrParse(g){
-  if (!g || !g.length) return null;
-  const hi = g.findIndex(r=>r.some(c=>String(c).trim()==='ТТ') && r.some(c=>/^оценка$/i.test(String(c).trim())));
-  if (hi<0) return null;
-  const H = g[hi].map(c=>String(c).trim()), ix = n=>H.findIndex(c=>c.toLowerCase()===n);
-  const c = {tm:ix('тм'), tt:ix('тт'), m:ix('месяц'), sc:ix('сценарий'), fio:ix('фио сотрудника'), pos:ix('должность'), s:ix('оценка'), d:ix('дата проверки'), link:ix('ссылка на видео'), w:ix('неделя'), cm:ix('комментарий')}; VMR_H = H;
+  const header=vmrHeaderInfo(g);if(!header) return null;
+  const hi=header.row,H=g[hi].map(c=>String(c==null?'':c).replace(/\s+/g,' ').trim()),c=header.columns;VMR_H=H;
   if (c.tt<0 || c.s<0) return null;
   const crc = {}; H.forEach((h,i)=>{ const m = h.match(/^(\d+(?:\.\d+)?)\.?\s/); if (m && crc[m[1]]==null) crc[m[1]] = i; });
   const g2 = (r,i) => i<0 ? '' : String(r[i]==null?'':r[i]).trim(), rows = [];
@@ -6201,16 +6282,18 @@ function vmrFiltered(rows, withMonth){ const me = (VMRS.tm||'all').toLowerCase()
 const vmrBg = p => { if (p==null) return 'transparent'; const a = p>=ST_OK ? Math.min(55, 24+(p-ST_OK)/3) : p>=ST_WARN ? 26 : Math.min(62, 30+(ST_WARN-p)*0.6); return `color-mix(in srgb, ${stCol(p)} ${a}%, transparent)`; };
 const vmrCell = (p,extra='') => `<td class="hm" style="background:${vmrBg(p)}">${p==null?'—':fmt(p)+'%'}${extra}</td>`;
 const vmrTT = n => String(n).replace(/^КЗН\s+/,'').replace(/\s+(БЛН|МТС|МФ)\b.*$/,'').trim() || n;
+let vmrChartSerial = 0;
 function vmrLine(ms){   // ms: [{m, avg, n}] — линия средней оценки + столбики числа проверок
   if (!ms.length) return '';
+  const gradientId = 'vmg-' + (++vmrChartSerial);
   const W=window.innerWidth<560?340:680, H=262, L=38, R=14, T=18, B=44, vals = ms.map(x=>x.avg), lo = Math.max(0, Math.floor((Math.min(...vals,60)-5)/10)*10), hi = Math.max(110, Math.ceil((Math.max(...vals)+3)/10)*10);
   const x = i => ms.length===1 ? (L+W-R)/2 : L+34 + (W-L-R-68)*i/(ms.length-1), y = v => T + (H-T-B)*(1-(v-lo)/(hi-lo)), mxn = Math.max(...ms.map(z=>z.n),1);
   const grid = [ST_WARN, ST_OK].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${stCol(v)}" stroke-dasharray="4 4" opacity=".55"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" class="vm-ax">${v}%</text>`).join('');
   const bars = ms.map((z,i)=>{ const bh = (H-T-B)*0.28*z.n/mxn; return `<rect x="${x(i)-14}" y="${H-B-bh}" width="28" height="${bh}" rx="6" class="vm-bar"/>`; }).join('');
   const pts = ms.map((z,i)=>`${x(i).toFixed(1)},${y(z.avg).toFixed(1)}`).join(' ');
-  const area = ms.length>1 ? `<polygon points="${x(0).toFixed(1)},${H-B} ${pts} ${x(ms.length-1).toFixed(1)},${H-B}" fill="url(#vmg)" opacity=".5"/>` : '';
+  const area = ms.length>1 ? `<polygon points="${x(0).toFixed(1)},${H-B} ${pts} ${x(ms.length-1).toFixed(1)},${H-B}" fill="url(#${gradientId})" opacity=".5"/>` : '';
   const dots = ms.map((z,i)=>`<circle cx="${x(i)}" cy="${y(z.avg)}" r="6" fill="var(--card)" stroke="${stCol(z.avg)}" stroke-width="3"/><text x="${x(i)}" y="${y(z.avg)-13}" text-anchor="middle" class="vm-vl" style="fill:${stCol(z.avg)}">${fmt(z.avg)}%</text><text x="${x(i)}" y="${H-20}" text-anchor="middle" class="vm-ax" style="fill:var(--text)">${z.l||MN_RU[z.m]||z.m}</text><text x="${x(i)}" y="${H-6}" text-anchor="middle" class="vm-ax">${z.n} пров.</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" class="vm-svg" role="img" aria-label="Динамика оценки ВМР по месяцам"><defs><linearGradient id="vmg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0a84ff" stop-opacity=".35"/><stop offset="1" stop-color="#0a84ff" stop-opacity="0"/></linearGradient></defs>${grid}${bars}${area}<polyline points="${pts}" fill="none" stroke="#0a84ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="vm-svg" role="img" aria-label="Динамика оценки ВМР по месяцам"><defs><linearGradient id="${gradientId}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--chart-primary,var(--blue))" stop-opacity=".35"/><stop offset="1" stop-color="var(--chart-primary,var(--blue))" stop-opacity="0"/></linearGradient></defs>${grid}${bars}${area}<polyline points="${pts}" fill="none" stroke="var(--chart-primary,var(--blue))" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
 }
 function vmrDonut(parts){   // parts: [{n, v, c}]
   const tot = parts.reduce((a,p)=>a+p.v,0)||1, R=52, C=2*Math.PI*R; let off=0;
@@ -6227,9 +6310,10 @@ function anVmr(all){
   const ttOpts = Object.keys(ttc).sort((a,b)=>ttc[b]-ttc[a]); VMRS.tt = VMRS.tt.filter(t=>ttc[t]);
   const ttLbl = !VMRS.tt.length ? 'Все ТТ' : VMRS.tt.length===1 ? vmrTT(VMRS.tt[0]) : VMRS.tt.length+' ТТ';
   const ttDD = `<div class="vm-dd${VMRS.dd?' open':''}"><button type="button" class="chipb" data-vmdd="btn" aria-haspopup="listbox" aria-expanded="${VMRS.dd}" aria-pressed="${VMRS.tt.length>0}">${esc(ttLbl)}</button><div class="vm-pop" role="listbox" aria-label="Торговые точки" aria-multiselectable="true"><label class="vm-opt all"><input type="checkbox" data-vmtt="all"${VMRS.tt.length?'':' checked'}><span>Все торговые точки</span><small>${tmRows.length}</small></label><div class="vm-list">${ttOpts.map(t=>`<label class="vm-opt"><input type="checkbox" data-vmtt="${esc(t)}"${VMRS.tt.includes(t)?' checked':''}><span title="${esc(t)}">${esc(vmrTT(t))}</span><small>${ttc[t]}</small></label>`).join('')}</div></div></div>`;
-  const base = vmrFiltered(all,false), cur = vmrFiltered(all,true);
+  const base = vmrFiltered(all,false);
   const months = [...new Set(base.map(r=>r.m).filter(Boolean))].sort((a,b)=>a-b);
   if (VMRS.m!=='all' && !months.includes(VMRS.m)) VMRS.m = 'all';
+  const cur = vmrFiltered(all,true);
   const ctrl = `<div class="vm-ctl">${VMR_OWN?'':`<label class="vm-l">ТМ<select class="vm-sel" data-vm="tm"><option value="all"${VMRS.tm==='all'?' selected':''}>Все</option>${tms.map(t=>`<option value="${esc(t)}"${t.toLowerCase()===String(VMRS.tm).toLowerCase()?' selected':''}>${esc(t)} · ${tmc[t]}</option>`).join('')}</select></label>`}${ttDD}
     <div class="chips" role="group" aria-label="Месяц"><button class="chipb" data-vm="m" data-v="all" aria-pressed="${VMRS.m==='all'}">Все месяцы</button>${months.map(m=>`<button class="chipb" data-vm="m" data-v="${m}" aria-pressed="${VMRS.m===m}">${MN_RU[m]||m}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Сценарий"><button class="chipb" data-vm="sc" data-v="all" aria-pressed="${VMRS.sc==='all'}">Все сценарии</button>${VMR_SC.map(s=>`<button class="chipb" data-vm="sc" data-v="${s}" aria-pressed="${VMRS.sc===s}">${s}</button>`).join('')}</div></div>`;
@@ -6350,14 +6434,14 @@ function demoVmrGrid(){
 function devInfo(){ const u = navigator.userAgent||''; const os = /iPhone|iPad|iPod/.test(u)?'iPhone':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'?'; const br = /YaBrowser/.test(u)?'Яндекс':/SamsungBrowser/.test(u)?'Samsung':/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome|CriOS/.test(u)?'Chrome':/Firefox|FxiOS/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'?'; const pwa = (navigator.standalone || (matchMedia && matchMedia('(display-mode: standalone)').matches)) ? ' · PWA' : ''; return os+' · '+br+pwa; }
 
 /* =================== Оформление: персональные цвета (на каждого сотрудника, хранится по логину) =================== */
-const THEME_DEF_ = {a:'#0a84ff', b:'#bf5af2', lo:'#ff375f', mid:'#ff9f0a', hi:'#30d158', mode:'auto', amb:true, bg:'', bgi:'', ios:0, pre:'classic'};
+const THEME_DEF_ = {a:'#ff6375', b:'#75f4f4', lo:'#ff6375', mid:'#fcee0a', hi:'#6de7b3', mode:'auto', amb:false, bg:'', bgi:'', ios:0, pre:'signal'};
 const THEME_DEF = THEME_DEF_;
 const THEME_PRE = [
  {id:'classic',  n:'Классика', a:'#0a84ff', b:'#bf5af2', lo:'#ff375f', mid:'#ff9f0a', hi:'#30d158', amb:true,  ios:0,    d:'iOS 27 · жидкое стекло'},
  {id:'pixel',    n:'Pixel',    a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, ios:'px', d:'Material You'},
  {id:'style',    n:'Стиль',    a:'#5B3DF5', b:'#8E78FF', lo:'#D6383D', mid:'#C96A00', hi:'#1E8E55', amb:false, ios:'bk', d:'Фиолетовый акцент, лайм и живой фон'},
  {id:'comic',    n:'Комикс',   a:'#1F4FBF', b:'#E62429', lo:'#E62429', mid:'#F2A900', hi:'#12A150', amb:false, ios:'cm', d:'Панели, контуры и растровые точки'},
- {id:'signal',   n:'Сигнал',   a:'#AE96FF', b:'#D8FA60', lo:'#FF92A5', mid:'#FFD280', hi:'#73E7AD', amb:false, ios:0, d:'Графит, лайм и точные акценты'}
+ {id:'signal',   n:'Сигнал / Cyberpunk 2077', a:'#ff6375', b:'#75f4f4', lo:'#ff6375', mid:'#fcee0a', hi:'#6de7b3', amb:false, ios:0, d:'Игровое меню: типографика, панели, навигация'}
 ];
 
 /* «Стиль»: живой фон из точек (как в «Бонус-калькуляторе») */
@@ -6393,7 +6477,7 @@ function themeSave(){ try{ store.set('ios16', THEME.ios===16?'1':THEME.ios==='px
 function themeApply(repaint){
   if (THEME.pre==='signal'){
     const light=THEME.mode==='light';
-    Object.assign(THEME,{a:light?'#6240C7':'#AE96FF',b:light?'#566D00':'#D8FA60',lo:light?'#B4233E':'#FF92A5',mid:light?'#865300':'#FFD280',hi:light?'#137343':'#73E7AD'});
+    Object.assign(THEME,{a:light?'#ff8894':'#ff6375',b:'#75f4f4',lo:'#ff8894',mid:'#fcee0a',hi:'#6de7b3'});
   }
   const T = THEME, [r,g,b] = th2rgb(T.a), [r2,g2,b2] = th2rgb(T.b), mid = thMix(T.a, T.b, .55), [r3,g3,b3] = th2rgb(T.mid);
   let st = document.getElementById('themeCss'); if (!st){ st = document.createElement('style'); st.id = 'themeCss'; document.head.appendChild(st); }
@@ -6407,10 +6491,14 @@ body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r}
   const de = document.documentElement; de.removeAttribute('data-theme'); de.dataset.pre = T.pre||'classic';
   if (T.pre==='signal') de.dataset.theme=T.mode==='light'?'light':'dark';
   if (T.ios===16) de.dataset.ios = '16'; else if (T.ios==='px') de.dataset.ios = 'px'; else if (T.ios==='cm'){ de.dataset.ios = 'cm'; if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ de.dataset.ios = 'bk'; if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } } else de.removeAttribute('data-ios');
+  if(typeof window.getAppChartTheme==='function'){
+    const palette=window.getAppChartTheme(),series=palette.series;
+    STC.hi=palette.good;STC.mid=palette.op;STC.lo=palette.bad;
+    AN_PAL.splice(0,AN_PAL.length,...series);GRP_COL.splice(0,GRP_COL.length,...series);
+    VMR_SC.forEach((name,i)=>VMR_SCC[name]=series[i]);
+    try{Object.keys(ATT_COL).forEach((key,i)=>ATT_COL[key]=series[i%series.length]);}catch(e){}
+  }
   if (repaint && DATA && !$('#app').hidden){ try{ paint(DATA); if (WRAP.dataset.tab==='analytics'){ loadAnalytics(); } if (WRAP.dataset.tab==='vmr'){ loadMyVmr(); } if (WRAP.dataset.tab==='auth') loadAuth(); }catch(e){} }
-  { if (!themeApply.pal) themeApply.pal = {an:AN_PAL.slice(), gr:GRP_COL.slice()};
-    const cm = T.ios==='cm', CMP = ['#1F4FBF','#E62429','#F2A900','#12A150','#B5179E','#0E9BD8','#7A4B1E','#111111'];
-    AN_PAL.splice(0, AN_PAL.length, ...(cm ? CMP : themeApply.pal.an)); GRP_COL.splice(0, GRP_COL.length, ...(cm ? CMP : themeApply.pal.gr)); if (!cm){ AN_PAL[0] = T.a; GRP_COL[0] = T.a; } }
   try{ bkDotsSync(); menuApply(); if (window.__calcRedraw) window.__calcRedraw(); }catch(e){}
 }
 function themePanel(){
@@ -6419,7 +6507,7 @@ function themePanel(){
     p = document.createElement('div'); p.id = 'themePanel'; p.className = 'th-pan'; p.hidden = true; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Оформление');
     p.innerHTML = `<div class="th-h"><div><b>Оформление</b><small id="thWho"></small></div><button type="button" class="icon-btn" id="thX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="th-sec"><span>Темы</span><div class="th-pre th-pre2">${THEME_PRE.map(x=>`<button type="button" data-pre="${x.id}" aria-pressed="false"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i><span><b>${x.n}</b><small>${x.d}</small></span></button>`).join('')}</div></div>
-<div class="th-sec" id="signalScheme" hidden><span>Версия «Сигнала»</span><div class="chips" role="group" aria-label="Цветовая схема"><button type="button" class="chipb" data-signal-mode="auto">Графит</button><button type="button" class="chipb" data-signal-mode="light">Светлая</button></div></div>
+<div class="th-sec" id="signalScheme" hidden><span>Версия игрового интерфейса</span><div class="chips" role="group" aria-label="Цветовая схема"><button type="button" class="chipb" data-signal-mode="auto">Ночной город</button><button type="button" class="chipb" data-signal-mode="light">Высокий контраст</button></div></div>
 <div class="th-sec"><span>Праздник</span><div class="th-pre th-pre2"><button type="button" id="nyTg" aria-pressed="false"><i style="background:linear-gradient(135deg,#e5243b,#30d158)"></i><span><b>Новый год</b><small>снег, гирлянда, шапка</small></span></button></div></div>
 <div class="th-f"><small>Тема хранится для вашего логина</small></div>`;
     document.body.appendChild(p);
@@ -6456,7 +6544,7 @@ function nyClock(now){ now = now==null ? Date.now() : now; const m = new Date(no
 function nyReleased(){ return nyClock().released; }
 function nyPreview(){ return false; }                                       // до старта никаких предпросмотров: тема включается строго по расписанию
 function nySeason(){ return nyReleased() || nyPreview(); }                  // таймер и оформление доступны
-function nyWanted(){ return nySeason() && store.get('ny')!=='0'; }          // оформление (снег, гирлянда…) — можно выключить в «Оформлении»
+function nyWanted(){ if(document.documentElement.dataset.local==='cyberpunk'&&THEME.pre==='signal')return false;return nySeason() && store.get('ny')!=='0'; }
 function nyPlural(n, a){ const n10 = n%10, n100 = n%100; return (n10===1&&n100!==11)?a[0]:(n10>=2&&n10<=4&&(n100<10||n100>=20))?a[1]:a[2]; }
 function nyCountText(){ const c = nyClock(); if (c.newYear) return 'С Новым '+c.year+' годом!'; const days = Math.floor((c.target-Date.now())/864e5); if (days<=0) return 'Сегодня Новый год!'; return 'До Нового года '+days+' '+nyPlural(days,['день','дня','дней']); }
 function nyGarland(){
@@ -6808,7 +6896,7 @@ function rvBind(root, k, getBase){
   box.querySelectorAll('[data-rv]').forEach(b=>b.onclick = () => { const f = b.dataset.rv, v = b.dataset.v; REV[k][f] = (f==='m'||f==='w') ? (v==='all'?'all':Number(v)) : f==='all' ? v==='1' : v; if (f==='m') REV[k].w = 'all'; rr(); });
 }
 async function loadMyVmr(force){
-  if (DATA && (DATA.canLinks || gOn(DATA,'vmr'))) return loadTmVmr();
+  if (DATA && (DATA.canLinks || gOn(DATA,'vmr'))) return loadTmVmr(force);
   const host = $(ROLE==='manager' ? '#m-vmr' : '#vmrc'); if (!host) return;
   if (!MYVMR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token:store.get('token')}); MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ MYVMR = {err:'net'}; } }
   if (!MYVMR.rows) { host.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
@@ -6837,7 +6925,7 @@ function attBuild(checks){                      // клиентская копи
   const add = (z,ch) => { z.n++; z.phn += ch.ph.q; z.sum += ch.ph.k; let p = 0; const seen = {}; ch.it.forEach(i=>{ p += i.q; z.dsum += i.k; const c = z.cats[i.c]; c.pcs += i.q; if (!seen[i.c]){ seen[i.c]=1; c.ch++; } }); z.pcs += p; if (!p) z.none++; };
   const T = mk(), M = {s:{},e:{},d:{},h:{},p:{},b:{}}, band = v => v<10000?'4–10 тыс.':v<20000?'10–20 тыс.':v<40000?'20–40 тыс.':'40 тыс.+';
   const g = (m,k,ch) => add(m[k]=m[k]||mk(), ch);
-  checks.forEach(ch=>{ add(T,ch); g(M.s,ch.s,ch); g(M.e,ch.e+'|'+ch.s,ch); g(M.d,ch.d,ch); g(M.h,String(ch.h),ch); g(M.p,ch.p||'нет',ch); g(M.b,band(ch.ph.k),ch); });
+  checks.forEach(ch=>{ add(T,ch); g(M.s,ch.s,ch); g(M.e,ch.e+'|'+ch.s,ch); g(M.d,ch.d,ch); g(M.h,String(ch.h),ch); g(M.p,ch.p||'нет',ch); g(M.b,band(ch.ph.k/ch.ph.q),ch); });
   const fl = m => Object.keys(m).map(k=>Object.assign(m[k],{k}));
   return {cfg:{phoneMin:4000,itemMin:100}, cats:CATS.map(c=>({k:c[0],t:c[1]})), tot:T, salon:fl(M.s), seller:fl(M.e), day:fl(M.d), hour:fl(M.h), pay:fl(M.p), band:fl(M.b), checks:checks};
 }
@@ -6864,14 +6952,14 @@ function demoAttach(){
 async function loadAttach(force){
   const host = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!host) return;
   if (!ATTR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Считаем чеки со смартфонами…</div>';
-    try{ const r = await api({action:'attach', token:store.get('token')}); ATTR = r && r.tot ? r : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ ATTR = {err:'net'}; } }
+    try{ const r = await api({action:'attach', token:store.get('token'),fresh:!!force}); ATTR = r && r.tot ? r : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ ATTR = {err:'net'}; } }
   if (!ATTR.tot){ host.innerHTML = `<div class="card empty">${ATTR.missing?'Лист «Группа товаров» не найден.':'Не удалось загрузить данные Attachment.'}</div>`; return; }
   if (ATTR.tot && ROLE!=='manager' && !(DATA&&DATA.canLinks) && ATTR.scope!=='me'){      // ПТТ/СП: только свои чеки, даже если сервер вернул больше
-    const mt = nmKey((DATA&&DATA.name)||store.get('demoName')||'').split(' ').slice(0,2).join(' ');
-    ATTR = Object.assign({}, ATTR, {scope:'me', checks:(ATTR.checks||[]).filter(c=>mt && nmKey(c.e).startsWith(mt))}); }
+    host.innerHTML='<div class="card empty">Источник вернул неверную область доступа. Обновите данные или войдите снова.</div>'; ATTR=null; return; }
   host.innerHTML = attView(); attBind(host);
 }
 function attView(){
+  if(ATTR.tot && (ATTR.checks||[]).length!==ATTR.tot.n) return '<div class="card empty" role="status">Источник передал неполную детализацию. Ниже показана полная серверная сводка без фильтров; для фильтрации требуется новая версия Apps Script.</div>'+attPane(Object.assign({},ATTR,{checks:[]}));
   const all = ATTR.checks||[], isos = all.map(c=>attIso(c.d)).filter(Boolean).sort(), mn = isos[0]||'', mx = isos[isos.length-1]||'';
   const salons = [...new Set(all.map(c=>c.s))].sort(), u = ATT_UI;
   const from = u.per && mx ? attShift(mx, Number(u.per)-1) : '';
@@ -6926,7 +7014,7 @@ function attPane(r){
 
   const barRows = (arr, lab) => arr.map(z=>{ const p = attPct(z.none,z.n), col = attNoneCol(p); return `<div class="at-r at-r2"><div class="at-n">${lab(z)}<small>${fmt(z.phn)} тел. · ${dec1(z.phn>0?z.pcs/z.phn:0)} шт/тел</small></div><div class="at-b"><i style="width:${p}%;background:${col}"></i></div><div class="at-v" style="color:${col}">${fmt(p)}%</div></div>`; }).join('');
   const bandOrd = ['4–10 тыс.','10–20 тыс.','20–40 тыс.','40 тыс.+'];
-  const bandCard = `<div class="card fade"><h2>Цена телефона и оплата</h2><div class="dg-sub">Цена смартфона</div><div class="at-l">${barRows(r.band.slice().sort((a,b)=>bandOrd.indexOf(a.k)-bandOrd.indexOf(b.k)), z=>esc(z.k))}</div>
+  const bandCard = `<div class="card fade"><h2>Цена телефона и оплата</h2><div class="dg-sub">Средняя цена одного смартфона в чеке</div><div class="at-l">${barRows(r.band.slice().sort((a,b)=>bandOrd.indexOf(a.k)-bandOrd.indexOf(b.k)), z=>esc(z.k))}</div>
     <div class="dg-sub">Тип оплаты</div><div class="at-l">${barRows(r.pay.slice().sort((a,b)=>b.n-a.n), z=>esc(z.k))}</div></div>`;
 
   const me_ = nmKey((DATA&&DATA.name)||''), list = (r.checks||[]).filter(c=>!mine || !me_ || nmKey(c.e).startsWith(me_.split(' ').slice(0,2).join(' '))), f = ATT_UI.f, shown = list.filter(c=>f==='all'||(f==='none'?!c.it.length:c.it.length));
@@ -6989,7 +7077,7 @@ function wpLib(){ if (window.PptxGenJS) return Promise.resolve(); return _lp.ppt
 function loadPulse(){
   const el = $('#m-pulse'); if (!el) return;
   if (!DATA || !DATA.canLinks){ el.innerHTML = '<div class="card empty">Weekly Pulse доступен только ТМ.</div>'; return; }
-  el.innerHTML = `<div class="stack"><div class="card fade wp-c"><div class="eyebrow">Собрание с управленцами</div><h2>Презентация в новом дизайне</h2><div class="at-s">37 слайдов: бизнес-процессы, СИМ, экономический блок. Графики и таблицы строятся из данных сайта на момент нажатия, с анимациями и переходами Morph. Вручную заполняются: остатки сим, ген. уборка, заявки, комбо, не зарегистрированные.</div><div class="wp-th"><b>Тема презентации</b><div class="wp-pre" role="group" aria-label="Тема презентации">${THEME_PRE.map(x=>`<button type="button" class="th-pre-b${wpPre().id===x.id?' on':''}" data-wpt="${x.id}" aria-pressed="${wpPre().id===x.id}"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i>${esc(x.n)}</button>`).join('')}</div></div><div class="wp-act"><button type="button" class="btn" id="wpGo2">Скачать презентацию (37 слайдов)</button><span class="note-s" id="wpSt2"></span></div><div class="wp-sel"><details><summary>Отчёты в презентации (<span id="wpSelN"></span>)</summary><div id="wpSelL"></div><div class="wp-b"><button type="button" class="btn ghost" id="wpAll">Выбрать все</button><button type="button" class="btn ghost" id="wpNone">Снять все</button></div><div class="note-s">Основные 33 слайда остаются как есть. Если выбраны другие отчёты сайта, они добавляются в конец отдельным блоком. Новые отчёты сайта появляются здесь автоматически.</div></details></div></div></div>`;
+  el.innerHTML = `<div class="stack"><div class="card fade wp-c"><div class="eyebrow">Собрание с управленцами</div><h2>Презентация в новом дизайне</h2><div class="at-s">Бизнес-процессы, СИМ, экономический блок. Число слайдов зависит от выбранных отчётов. Графики и таблицы строятся из данных сайта на момент нажатия, с анимациями и переходами Morph. Вручную заполняются: остатки сим, ген. уборка, заявки, комбо, не зарегистрированные.</div><div class="wp-th"><b>Тема презентации</b><div class="wp-pre" role="group" aria-label="Тема презентации">${THEME_PRE.map(x=>`<button type="button" class="th-pre-b${wpPre().id===x.id?' on':''}" data-wpt="${x.id}" aria-pressed="${wpPre().id===x.id}"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i>${esc(x.n)}</button>`).join('')}</div></div><div class="wp-act"><button type="button" class="btn" id="wpGo2">Скачать презентацию</button><span class="note-s" id="wpSt2"></span></div><div class="wp-sel"><details><summary>Отчёты в презентации (<span id="wpSelN"></span>)</summary><div id="wpSelL"></div><div class="wp-b"><button type="button" class="btn ghost" id="wpAll">Выбрать все</button><button type="button" class="btn ghost" id="wpNone">Снять все</button></div><div class="note-s">Основные слайды сохраняются. Если выбраны другие отчёты сайта, они добавляются в конец отдельным блоком. Новые отчёты сайта появляются здесь автоматически.</div></details></div></div></div>`;
   el.querySelectorAll('[data-wpt]').forEach(b=>b.onclick = () => { WP_UI.pre = b.dataset.wpt; el.querySelectorAll('[data-wpt]').forEach(x=>{ x.classList.toggle('on', x===b); x.setAttribute('aria-pressed', x===b); }); });
   $('#wpGo2').onclick = wp2Build;
   const selDraw = () => { const L = siteReports().filter(x=>x.pres), off = wp2Off(), gs = []; L.forEach(x=>{ if (gs.indexOf(x.g)<0) gs.push(x.g); });
@@ -7013,6 +7101,7 @@ async function wpData(){
 /* =================== Реестр отчётов сайта и поиск =================== */
 const SR_KW = {results:'месяц итоги план факт выполнение', dayres:'день вчера итоги дня', days:'по дням календарь динамика', forecast:'прогноз темп', dayplan:'план на день ежедневный остаток', summary:'общий свод минимальный прогноз', pulse:'weekly pulse презентация слайды pptx собрание управленцы', diag:'диагностика потери проблемы причины', attach:'attachment аттачмент допы аксессуары привязка телефон', analytics:'аналитика тепловая карта темп сотрудники sim', cards:'карточки защита экрана пзу часы наушники', recon:'сопоставления 1с регистрации трафик конверсия', reports:'отчеты выгрузки', dl:'сотрудники дл рейтинг продавцы', bonus:'бонус доход зарплата премия', tmbonus:'бонус тм калькулятор', vmr:'вмр качество проверки анкеты видео', auth:'входы журнал авторизации', links:'ссылки таблицы доступы настройки', main:'результаты главная', point:'точка салон торговая точка', rating:'рейтинг место'};
 const SR_RPT_KW = {details:'детали продаж салоны чеки', fact:'факт продаж план', sim:'детализация сим тарифы группы', recon:'сопоставления 1с регистрации трафик конверсия'};
+Object.assign(SR_KW,{pivot:'сводная таблица конструктор аналитика pivot qlik',tariffs:'группы тарифов сим ставки абонемент настройка'});
 const SR_NOPRES = ['bonus','tmbonus','auth','access','links','pulse','rating','main','point','reports'];   // разделы без данных для презентации
 const SR_COVERED = ['tab:analytics','tab:attach','tab:vmr','tab:summary','tab:dl','tab:cards','rpt:sim'];   // уже есть в основной презентации (33 слайда)
 const srNorm = s => String(s||'').toLowerCase().replace(/ё/g,'е');
@@ -7616,7 +7705,7 @@ document.addEventListener('pointerdown', e => {
 })();
 
 /* группы меню: подписи над первой кнопкой каждой группы (ПК — вертикальная панель, телефон — разделители) */
-const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','forecast','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','links']]];
+const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','forecast','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon','pivot']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','links','tariffs']]];
 const tabGroup = id => { if (DATA && DATA.guest && !DATA.canLinks && (id.indexOf('g_')===0 || id==='reports')) return 'Предоставили доступ'; for (const g of TAB_GROUPS) if (g[1].indexOf(id)>=0) return g[0]; return ''; };
 function menuGroups(){
   const seg = document.getElementById('tabseg'); if (!seg) return; const mgr = !!(DATA && DATA.role==='manager'); let prev = null;
@@ -7754,6 +7843,11 @@ function diagPane(d, A){
   }
   return hero + lossCard + reachCard + actCard + wdCard + trCard;
 }
+document.addEventListener('app-chart-theme-ready',()=>{try{themeApply(true);}catch(e){}});
+document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}catch(e){}});
 </script>
+<script src="chart-theme.js"></script>
+<script src="pivot-core.js"></script>
+<script src="tm-tools.js"></script>
 </body>
 </html>

@@ -1,0 +1,191 @@
+(function () {
+  'use strict';
+  const P = globalThis.SuperPivot;
+  const E = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const $tool = id => document.getElementById(id);
+  const tm = () => !!(DATA && DATA.roleTitle === 'ТМ' && DATA.canLinks);
+  const owner = () => store.get('login') || '';
+  const operations = { sum: 'Сумма', avg: 'Среднее исходных строк', min: 'Минимум', max: 'Максимум', count: 'Количество строк', distinct: 'Уникальные сотрудники' };
+  let state = { sequence: 0, owner: '', source: 'sales', dataset: null, result: null, config: null };
+  let tariffState = { sequence: 0, owner: '', data: null, edits: new Map() };
+  const defaults = id => ({ row: 'salon', row2: '', col: id === 'sales' ? 'direction' : '', metric: id === 'vmr' ? 'score' : 'money', op: id === 'vmr' ? 'avg' : 'sum', filters: { from: '', to: '', field: '', value: '' } });
+  const options = (values, selected) => values.map(([key, label]) => `<option value="${E(key)}"${key === selected ? ' selected' : ''}>${E(label)}</option>`).join('');
+  const message = (host, text) => { if (host) host.innerHTML = `<div class="card empty" role="status">${E(text)}</div>`; };
+  const errText = code => ({
+    auth: 'Сессия истекла. Войдите снова.', forbidden: 'Раздел доступен только ТМ.',
+    vmr_source: 'Не удалось прочитать источник ВМР. Обновите Apps Script и проверьте доступ к источнику.',
+    missing_tariffs: 'В книге отсутствует лист «Разбивка по тарифам».', conflict: 'Справочник изменён другим пользователем. Обновите его перед сохранением.',
+    unknown_group: 'Для выбранной группы нет настроенной ставки.', bad_addon: 'Проверьте группу и доплату абонемента.',
+    bad_request: 'Сервер отклонил запрос. Проверьте конфигурацию и версию Apps Script.'
+  }[code] || 'Не удалось загрузить данные. Повторите попытку.');
+  async function dataset(id, force) {
+    const current=await api({action:'data',token:store.get('token')});
+    if(!current||current.error) throw new Error(current&&current.error||'network');
+    if(current.roleTitle!=='ТМ'||!current.canLinks) throw new Error('forbidden');
+    if (id === 'sales') return Object.assign(P.sales(current), { sourceName: 'Дневной факт салонов', note: 'Рубли и SIM считаются раздельно. Месячный план не дублируется по дням.' });
+    const report = await api({ action: 'tm_report', name: id === 'vmr' ? 'vmr' : 'dl', token: store.get('token'), fresh: !!force });
+    if (!report || report.error) throw new Error(report && report.error || 'network');
+    let data;
+    if (id === 'vmr') {
+      const rows = vmrParse(report.grid);
+      if (!rows) throw new Error('schema');
+      data = P.vmr(rows);
+    } else {
+      const rows = anParseDL(report.grid);
+      if (!rows) throw new Error('schema');
+      data = P.employees(rows, current.month);
+    }
+    return Object.assign(data, { sourceName: report.name || (id === 'vmr' ? 'ВМР' : 'Сотрудники ДЛ'), note: report.truncated ? 'Источник ограничил строки: итог относится только к полученной выборке.' : id === 'vmr' ? 'Средняя оценка и итоги считаются по исходным проверкам, не как среднее средних.' : 'Месячный факт из ДЛ. Привязка сотрудников и суммы наследуются из исходного отчёта.', at: report.at });
+  }
+  function savedViews() {
+    try { const list = JSON.parse(store.get('pivotViews:' + owner()) || '[]'); return Array.isArray(list) ? list.slice(0, 20) : []; }
+    catch (e) { return []; }
+  }
+  async function loadPivot(force, config) {
+    const host = $tool('m-pivot'); if (!host) return;
+    if (!tm()) { state.dataset = null; state.result = null; return message(host, 'Сводная таблица доступна только ТМ.'); }
+    const id = config && config.source || state.source || 'sales', login = owner(), sequence = ++state.sequence;
+    message(host, 'Загружаем данные для сводной таблицы…');
+    try {
+      const data = await dataset(id, force);
+      if (!tm() || owner() !== login || sequence !== state.sequence) return;
+      state = Object.assign(state, { owner: login, source: id, dataset: data, result: null, config: config || (state.owner === login && state.source === id && state.config) || defaults(id) });
+      renderPivot();
+    } catch (e) {
+      if (sequence !== state.sequence || owner() !== login) return;
+      state.dataset = null; state.result = null;
+      host.innerHTML = `<div class="card"><h1>Сводная таблица</h1><p role="alert">${E(e.message === 'schema' ? 'Не распознана структура источника.' : errText(e.message))}</p><button type="button" class="chipb" id="pvRetry">Повторить загрузку</button></div>`;
+      $tool('pvRetry').onclick = () => loadPivot(true, config);
+    }
+  }
+  function renderPivot() {
+    if (!tm() || state.owner !== owner()) return;
+    const host = $tool('m-pivot'), d = state.dataset, c = state.config, metrics = Object.entries(d.metrics).map(([k, m]) => [k, m.label]);
+    if (!d.metrics[c.metric]) c.metric = metrics[0][0];
+    if (!d.metrics[c.metric].ops.includes(c.op)) c.op = d.metrics[c.metric].ops[0];
+    const dims = [['', 'Не выбрано']].concat(d.dims.map(k => [k, P.dimensions[k]]));
+    const field = c.filters.field, filterValues = field ? [...new Set(d.records.map(r => String(r[field] || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru', { numeric: true })) : [];
+    host.innerHTML = `<div class="pv-app">
+      <header class="pv-title"><div><span class="pv-eyebrow">Рабочее пространство ТМ</span><h1>Сводная таблица</h1><p>Выберите поля, задайте отбор и соберите свой отчёт.</p></div><button type="button" id="pvReload">Обновить источник</button></header>
+      <div class="pv-selection"><span class="pv-status">Источник загружен</span><span>${E(d.sourceName)} · ${d.records.length} строк</span></div>
+      <div class="pv-layout"><form id="pvForm" class="pv-builder">
+        <h2>Поля сводной</h2>
+        <label for="pvSource">Источник</label><select id="pvSource">${options([['sales', 'Продажи по салонам и дням'], ['employees', 'Сотрудники ДЛ'], ['vmr', 'Проверки ВМР']], state.source)}</select>
+        <label for="pvRow">Строки</label><select id="pvRow">${options(dims, c.row)}</select>
+        <label for="pvRow2">Второй уровень строк</label><select id="pvRow2">${options(dims, c.row2)}</select>
+        <label for="pvCol">Столбцы</label><select id="pvCol">${options(dims, c.col)}</select>
+        <label for="pvMetric">Показатель</label><select id="pvMetric">${options(metrics, c.metric)}</select>
+        <label for="pvOp">Расчёт</label><select id="pvOp">${options(d.metrics[c.metric].ops.map(k => [k, operations[k]]), c.op)}</select>
+        <h2>Отбор данных</h2>
+        <label for="pvFrom">С даты</label><input id="pvFrom" type="date" value="${E(c.filters.from)}"${d.dated ? '' : ' disabled'}>
+        <label for="pvTo">По дату включительно</label><input id="pvTo" type="date" value="${E(c.filters.to)}"${d.dated ? '' : ' disabled'}>
+        <label for="pvFilter">Поле фильтра</label><select id="pvFilter">${options([['', 'Без фильтра']].concat(d.dims.map(k => [k, P.dimensions[k]])), field)}</select>
+        <label for="pvValue">Значение</label><select id="pvValue"${field ? '' : ' disabled'}>${options([['', 'Все значения']].concat(filterValues.map(v => [v, v])), c.filters.value)}</select>
+        <button type="submit" class="pv-primary">Собрать сводную</button><button type="button" id="pvReset">Сбросить поля</button>
+      </form><section class="pv-result" aria-label="Результат сводной">
+        <div class="pv-actions"><button type="button" id="pvCsv">Скачать CSV</button><button type="button" id="pvCopy">Копировать таблицу</button></div>
+        <p class="pv-note">${E(d.note)}</p><div id="pvSummary" class="pv-summary"></div><div id="pvError" role="alert"></div><div id="pvTable" class="pv-table-wrap"></div>
+        <div class="pv-save"><label for="pvName">Имя вида</label><input id="pvName" maxlength="60" placeholder="Например, продажи по салонам"><button type="button" id="pvSave">Сохранить вид</button><label for="pvViews">Мои виды</label><select id="pvViews">${options([['', 'Выберите сохранённый вид']].concat(savedViews().map((v, i) => [String(i), v.name])), '')}</select><button type="button" id="pvOpenView">Открыть вид</button></div>
+        <p class="pv-note">Виды сохраняются только в этом браузере для вашего логина. В рабочую Google Таблицу ничего не записывается. Среднее и уникальные итоги считаются по исходным строкам, не как сумма или среднее видимых итогов.</p><div id="pvMessage" role="status"></div>
+      </section></div></div>`;
+    const read = () => ({ source: state.source, row: $tool('pvRow').value, row2: $tool('pvRow2').value, col: $tool('pvCol').value, metric: $tool('pvMetric').value, op: $tool('pvOp').value, filters: { from: $tool('pvFrom').value, to: $tool('pvTo').value, field: $tool('pvFilter').value, value: $tool('pvValue').value } });
+    $tool('pvForm').onsubmit = e => { e.preventDefault(); state.config = read(); buildPivot(); };
+    $tool('pvSource').onchange = e => { state.source = e.target.value; state.config = null; loadPivot(false); };
+    $tool('pvMetric').onchange = () => { const next = read(); next.op = d.metrics[next.metric].ops[0]; state.config = next; renderPivot(); };
+    $tool('pvFilter').onchange = () => { const next = read(); next.filters.value = ''; state.config = next; renderPivot(); };
+    $tool('pvReload').onclick = () => loadPivot(true, read());
+    $tool('pvReset').onclick = () => { state.config = defaults(state.source); renderPivot(); };
+    $tool('pvCsv').onclick = () => exportPivot();
+    $tool('pvCopy').onclick = async () => { try { await navigator.clipboard.writeText(P.tsv(matrix())); $tool('pvMessage').textContent = 'Таблица скопирована.'; } catch (e) { $tool('pvMessage').textContent = 'Не удалось скопировать. Используйте CSV.'; } };
+    $tool('pvSave').onclick = () => {
+      if (!state.result) return;
+      const name = $tool('pvName').value.trim(); if (!name) { $tool('pvMessage').textContent = 'Укажите имя вида.'; return; }
+      const views = savedViews().filter(v => v.name !== name); views.unshift({ name, config: read(), version: 1 });
+      store.set('pivotViews:' + owner(), JSON.stringify(views.slice(0, 20))); state.config = read(); renderPivot(); $tool('pvMessage').textContent = 'Вид сохранён.';
+    };
+    $tool('pvOpenView').onclick = () => { const value = $tool('pvViews').value; if (value === '') return; const view = savedViews()[Number(value)]; if (view && view.version === 1) loadPivot(false, view.config); };
+    buildPivot();
+  }
+  function buildPivot() {
+    try {
+      const r = P.build(state.dataset, state.config); state.result = r;
+      $tool('pvError').textContent = '';
+      const number = value => value == null ? '—' : new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
+      $tool('pvSummary').innerHTML = `<span>Строк в выборке <b>${r.count}</b></span><span>Групп <b>${r.rows.length}</b></span><span>${E(operations[r.op])} <b>${number(r.total)} ${E(r.metric.unit)}</b></span>`;
+      $tool('pvTable').innerHTML = !r.rows.length ? '<p class="pv-empty">По выбранным условиям данных нет. Измените отбор или источник.</p>' : `<table><caption>${E(r.metric.label)} · ${E(operations[r.op])}</caption><thead><tr><th scope="col">${E(r.rowFields.map(k => P.dimensions[k]).join(' / ') || 'Группа')}</th>${r.cols.map(([, k]) => `<th scope="col">${E(k.join(' / ') || r.metric.label)}</th>`).join('')}<th scope="col">Итого</th></tr></thead><tbody>${r.rows.map(([, key], i) => `<tr><th scope="row">${E(key.join(' / ') || 'Итого')}</th>${r.cells[i].map(v => `<td>${number(v)}</td>`).join('')}<td class="pv-total">${number(r.rowTotals[i])}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Итого</th>${r.colTotals.map(v => `<td>${number(v)}</td>`).join('')}<td>${number(r.total)}</td></tr></tfoot></table>`;
+      $tool('pvCsv').disabled = $tool('pvCopy').disabled = !r.rows.length;
+    } catch (e) {
+      state.result = null; $tool('pvTable').innerHTML = ''; $tool('pvSummary').innerHTML = '';
+      $tool('pvError').textContent = e.message; $tool('pvCsv').disabled = $tool('pvCopy').disabled = true;
+    }
+  }
+  function matrix() {
+    const r = state.result; if (!r) return [];
+    return [[r.rowFields.map(k => P.dimensions[k]).join(' / ') || 'Группа', ...r.cols.map(([, key]) => key.join(' / ') || r.metric.label), 'Итого'],
+      ...r.rows.map(([, key], i) => [key.join(' / ') || 'Итого', ...r.cells[i], r.rowTotals[i]]), ['Итого', ...r.colTotals, r.total]];
+  }
+  function exportPivot() {
+    if (!tm() || !state.result) return;
+    const url = URL.createObjectURL(new Blob([P.csv(matrix())], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
+    a.href = url; a.download = 'Сводная_' + state.source + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function loadTariffs(force) {
+    const host = $tool('m-tariffs'); if (!host) return;
+    if (!tm()) { tariffState.data = null; tariffState.edits.clear(); return message(host, 'Группы тарифов доступны только ТМ.'); }
+    const sequence = ++tariffState.sequence, login = owner(); message(host, 'Загружаем справочник тарифов…');
+    try {
+      const data = await api({ action: 'tariffs_get', token: store.get('token'), fresh: !!force });
+      if (!tm() || owner() !== login || sequence !== tariffState.sequence) return;
+      if (!data || data.error) throw new Error(data && data.error || 'network');
+      tariffState.owner = login; tariffState.data = data; tariffState.edits.clear(); renderTariffs();
+    } catch (e) {
+      if (sequence !== tariffState.sequence || owner() !== login) return;
+      tariffState.data = null;
+      host.innerHTML = `<div class="card"><h1>Группы тарифов</h1><p role="alert">${E(errText(e.message))}</p><button type="button" class="chipb" id="tfRetry">Повторить загрузку</button></div>`;
+      $tool('tfRetry').onclick = () => loadTariffs(true);
+    }
+  }
+  function renderTariffs(query) {
+    const host = $tool('m-tariffs'), data = tariffState.data;
+    if (!tm() || !data || tariffState.owner !== owner()) return;
+    const q = String(query || '').trim().toLowerCase(), rows = data.rows;
+    host.innerHTML = `<div class="pv-app"><header class="pv-title"><div><span class="pv-eyebrow">Настройка расчётов ТМ</span><h1>Группы тарифов</h1><p>Назначьте тарифной номенклатуре группу из действующего справочника ставок.</p></div><button type="button" id="tfReload">Обновить</button></header>
+      <p class="pv-note">${DEMO ? 'Демо: изменения не записываются в Google Таблицу и не меняют условные бонусы демо.' : 'Существующие тарифы: меняются только группа и абонемент. Новые тарифы из продаж добавляются в справочник после вашего сохранения. Ставки не изменяются.'} Тарифы без группы и с ошибками показаны для ручного назначения. Доплата абонемента применяется только для группы «Золото / Комбо сим 3 мес».</p>
+      ${(data.diagnostics || []).length ? '<p role="alert">Не удалось прочитать тарифы из продаж. Показан доступный справочник; обновите источник, чтобы проверить новые тарифы.</p>' : ''}
+      <div class="pv-actions"><label for="tfSearch">Найти тариф</label><input id="tfSearch" type="search" value="${E(query || '')}" placeholder="Название или группа"><button type="button" id="tfSave" class="pv-primary"${tariffState.edits.size ? '' : ' disabled'}>Сохранить изменения (${tariffState.edits.size})</button></div>
+      <p><span id="tfCount">${rows.filter(r=>(r.name+' '+r.group).toLowerCase().includes(q)).length}</span> из ${data.rows.length} строк. Не больше 50 изменений за сохранение.</p>
+      <div class="pv-table-wrap"><table><thead><tr><th>Тарифная номенклатура</th><th>Группа</th><th>Доплата абонемента</th></tr></thead><tbody>${rows.map(row => {
+        const edit = tariffState.edits.get(row.row) || row;
+        const choices = [['', 'Не назначено']].concat(data.groups.map(g => [g, g]));
+        return `<tr data-tf-search="${E((row.name+' '+edit.group).toLowerCase())}"${(row.name+' '+edit.group).toLowerCase().includes(q)?'':' hidden'}><th scope="row">${E(row.name)}${row.effective===false?'<small>Дубликат: используется первая строка справочника.</small>':row.missing?'<small>Новый тариф из продаж. Назначьте группу.</small>':row.groupError?'<small>Группа не распознана. Выберите действующую группу.</small>':!row.group?'<small>Группа не назначена.</small>':''}</th><td><select aria-label="Группа: ${E(row.name)}" data-tf-row="${row.row}" data-tf-key="group"${row.effective===false?' disabled':''}>${options(choices, edit.group)}</select></td><td><select aria-label="Абонемент: ${E(row.name)}" data-tf-row="${row.row}" data-tf-key="addon"${edit.group === data.goldenGroup&&row.effective!==false ? '' : ' disabled'}>${options(choices, edit.addon)}</select></td></tr>`;
+      }).join('')}</tbody></table></div><p id="tfMessage" role="status"></p></div>`;
+    $tool('tfSearch').oninput = e => { const text=e.target.value.toLowerCase(); let count=0;host.querySelectorAll('[data-tf-search]').forEach(row=>{row.hidden=!row.dataset.tfSearch.includes(text);if(!row.hidden)count++;});$tool('tfCount').textContent=String(count); };
+    $tool('tfReload').onclick = () => loadTariffs(true);
+    host.querySelectorAll('[data-tf-row]').forEach(select => select.onchange = () => {
+      const row = data.rows.find(r => r.row === Number(select.dataset.tfRow)), next = Object.assign({}, tariffState.edits.get(row.row) || row);
+      next[select.dataset.tfKey] = select.value; if (next.group !== data.goldenGroup) next.addon = '';
+      if (next.group === row.group && next.addon === row.addon) tariffState.edits.delete(row.row); else tariffState.edits.set(row.row, next);
+      renderTariffs($tool('tfSearch').value);
+    });
+    $tool('tfSave').onclick = async () => {
+      if (!tm() || !tariffState.edits.size) return;
+      const changes = [...tariffState.edits.values()]; if (changes.length > 50) { $tool('tfMessage').textContent = 'Сохраните не больше 50 строк за один раз.'; return; }
+      $tool('tfSave').disabled = true;
+      try {
+        const result = await api({ action: 'tariffs_set', token: store.get('token'), revision: data.revision, changes: changes.map(r => ({ row: r.row, name: r.name, group: r.group, addon: r.addon })) });
+        if (!tm() || tariffState.owner !== owner()) return;
+        if (!result || result.error) throw new Error(result && result.error || 'network');
+        await loadTariffs(true);
+        $tool('tfMessage').textContent = result.ok ? 'Изменения сохранены.' : 'Сохранено только ' + (result.applied || []).length + ' строк. Справочник перечитан; проверьте результат перед повторным сохранением.';
+        if (!DEMO && result.refreshData) load(true, true);
+      } catch (e) { if ($tool('tfMessage')) { $tool('tfMessage').textContent = errText(e.message) + ' Если связь прервалась, сначала обновите справочник, не повторяйте сохранение вслепую.'; $tool('tfSave').disabled = true; } }
+    };
+  }
+  globalThis.loadPivot = loadPivot;
+  globalThis.loadTariffs = loadTariffs;
+  globalThis.resetTmTools = function () {
+    state = { sequence: state.sequence + 1, source: 'sales', owner: '', dataset: null, result: null, config: null };
+    tariffState = { sequence: tariffState.sequence + 1, owner: '', data: null, edits: new Map() };
+    ['m-pivot','m-tariffs'].forEach(id=>{const host=$tool(id);if(host)host.innerHTML='';});
+  };
+})();
