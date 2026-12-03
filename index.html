@@ -6214,9 +6214,8 @@ async function loadTmVmr(force){
   const host=$('#m-vmr'); if(!host) return;
   const owner=store.get('login'), sequence=loadTmVmr.sequence=(loadTmVmr.sequence||0)+1;
   if(force){delete ANCACHE.vmr;delete ANCACHE.vmrRows;}
-  host.innerHTML='<div class="stack"><div id="anManual"><div class="card empty">Загружаем ручные замеры…</div></div><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
+  host.innerHTML='<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
   $('#vmrRetry').onclick=()=>loadTmVmr(true);
-  loadManualVmr(force);
   try{
     const report=await api({action:'tm_report',name:'vmr',token:store.get('token'),fresh:!!force});
     if(owner!==store.get('login')||sequence!==loadTmVmr.sequence||!$('#anVmr')) return;
@@ -7007,9 +7006,8 @@ async function loadMyVmr(force){
   if (DATA && (DATA.canLinks || gOn(DATA,'vmr'))) return loadTmVmr(force);
   const host = $(ROLE==='manager' ? '#m-vmr' : '#vmrc'); if (!host) return;
   if (ROLE==='manager'){
-    // РТТ/УТТ: всегда показываем ручной замер по чек-листу + обычные проверки по их ТТ
-    host.innerHTML = '<div class="stack"><div id="anManual"></div><div id="anVmr"></div></div>';
-    loadManualVmr(force);
+    // РТТ/УТТ: проверки по их ТТ (ручные замеры — в «Заданиях»)
+    host.innerHTML = '<div class="stack"><div id="anVmr"></div></div>';
     const box = $('#anVmr');
     if (!MYVMR || force){ box.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token:store.get('token')}); MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ MYVMR = {err:'net'}; } }
     if (!MYVMR.rows) { box.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
@@ -7076,18 +7074,15 @@ const mvWeekAvg = r => {          // «Средний балл» за недел
   const s = same.map(x=>x.score).filter(v=>v!=null);
   return s.length ? Math.round(s.reduce((a,b)=>a+b,0)/s.length) : null;
 };
-async function loadManualVmr(force){
-  const host = $('#anManual'); if (!host) return;
-  if (!MANUAL || force){
-    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ручные замеры…</div>';
-    try { MANUAL = await api({action:'vmr_manual_get', token:store.get('token')}); } catch(e){ MANUAL = {err:'net'}; }
-  }
-  if (MANUAL && MANUAL.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
-  const items = (MANUAL && MANUAL.items) || [];
-  MVLIST = items.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||'')));
-  host.innerHTML = (MANUAL && MANUAL.err) ? '<div class="card empty">Не удалось загрузить ручные замеры. Нажмите «Обновить».</div>' : manualCard();
-  manualBind();
-  tasksRefresh();
+let MANUAL_REQ = null;
+function manualEnsure(){          // загружает ручные замеры один раз (карточка живёт в «Заданиях»)
+  if (MANUAL || MANUAL_REQ) return MANUAL_REQ || Promise.resolve(MANUAL);
+  MANUAL_REQ = api({action:'vmr_manual_get', token:store.get('token')}).then(r=>{ MANUAL = r; MVLIST = ((r&&r.items)||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||''))); return MANUAL; }).catch(()=>{ MANUAL = {err:'net'}; return MANUAL; }).finally(()=>{ MANUAL_REQ = null; });
+  return MANUAL_REQ;
+}
+function manualRefreshView(){    // перерисовать карточку замеров, если открыты «Задания»
+  try{ const host = $('#tkBody'); if (host && TASK_OPEN && TASK_TAB==='vmr') tasksBodyVmr(host); }catch(e){}
+  try{ tasksRefresh(); }catch(e){}
 }
 function manualKp(t,v,s,c){ return `<div class="vm-k"><span>${t}</span><b style="${c?'color:'+c:''}">${v}</b><small>${s}</small></div>`; }
 function manualRows(items, showName){
@@ -7127,12 +7122,12 @@ function manualCard(){
   const hist = history.length ? `<h3 class="an-h3" style="margin-top:18px">Мои прошлые замеры</h3>${manualRows(history,false)}` : '';
   return `<div class="card fade"><div class="eyebrow">ВМР · ручной замер</div><h2>Ручной замер по чек-листу</h2>${head}${hist}</div>`;
 }
-function manualBind(){
-  const host = $('#anManual'); if (!host) return;
+function manualBind(root){
+  const host = root || $('#tkBody'); if (!host) return;
   host.querySelectorAll('[data-mvm]').forEach(b=>b.onclick=()=>{ const r = MVLIST[+b.dataset.mvm]; if (r) manualOpenView(r); });
   const st = host.querySelector('#mvmStart'); if (st) st.onclick = ()=>manualOpenForm();
   const ed = host.querySelector('#mvmEdit'); if (ed) ed.onclick = ()=>manualOpenForm();
-  host.querySelectorAll('[data-mvf]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mvf, v=b.dataset.v; MVF[k]=v; const h=$('#anManual'); if (h){ h.innerHTML = manualCard(); manualBind(); } });
+  host.querySelectorAll('[data-mvf]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mvf, v=b.dataset.v; MVF[k]=v; host.innerHTML = manualCard(); manualBind(host); });
 }
 let MV_EMP_CACHE = null, MV_EMP_REQ = null;
 function mvEmps(){          // список сотрудников для выбора (из отчёта «Сотрудники ДЛ»)
@@ -7149,6 +7144,7 @@ function mvEmps(){          // список сотрудников для выб
 }
 function manualOpenForm(){
   if (ROLE!=='manager') return;
+  if (TASK_OPEN){ const tm=$('#tasksModal'); if (tm) tm.remove(); TASK_OPEN=false; document.body.style.overflow=''; }
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   const salons = (DATA && DATA.salons) || [];
   const today = manualDate();
@@ -7175,7 +7171,7 @@ function manualOpenForm(){
     const b = m.querySelector('#mvmSave'); if (b){ b.disabled = true; b.textContent = 'Сохраняем…'; }
     try{
       const r = await api({action:'vmr_manual_save', token:store.get('token'), date:today, tt:st.tt, scen:st.scen, fio:st.fio.trim(), act:st.act.trim(), answers:st.answers, comment:st.comment.trim()});
-      if (r && r.ok){ MANUAL = null; close(); loadManualVmr(true); xToast('✅ Замер сохранён'+(tm?' — сотруднику отправлено уведомление':'')); return; }
+      if (r && r.ok){ MANUAL = null; close(); manualRefreshView(); xToast('✅ Замер сохранён'+(tm?' — сотруднику отправлено уведомление':'')); return; }
       const msg = {bad_comment:'Комментарий обязателен (от 3 символов).', bad_target:'Выберите торговую точку и сотрудника.', forbidden:'Эта торговая точка не привязана к вам.', bad_date:'Неверная дата.', bad_value:'Отметьте хотя бы один пункт чек-листа.'}[r && r.error] || 'Не удалось сохранить замер.';
       xToast(msg); if (b){ b.disabled = false; b.textContent = 'Сохранить замер'; }
     }catch(e){ xToast('Нет связи. Попробуйте ещё раз.'); if (b){ b.disabled = false; b.textContent = 'Сохранить замер'; } }
@@ -7215,7 +7211,7 @@ function manualOpenView(r){
 }
 
 /* =================== «Задания» — отдельная подсвеченная кнопка (вне меню) =================== */
-let TASK_TAB = 'vmr', TASK_OPEN = false;
+let TASK_TAB = 'vmr', TASK_OPEN = false, TASKS_PREF = false;
 function tasksCounts(){
   const today = manualDate();
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
@@ -7228,6 +7224,7 @@ function tasksCounts(){
 }
 function tasksRefresh(){
   const d = $('#tasksDot'); if (!d) return;
+  if (!MANUAL && !TASKS_PREF && ROLE==='manager'){ TASKS_PREF = true; manualEnsure().then(()=>{ try{ tasksRefresh(); }catch(e){} }); }   // подтянуть замеры для точного счётчика
   const c = tasksCounts(), n = c.vmr+c.att+c.rev+c.news;
   d.hidden = !n; d.textContent = n>99 ? '99' : String(n);
   d.title = `Замеры: ${c.vmr} · Комментарии: ${c.att} · Разбор: ${c.rev} · Модерация: ${c.news}`;
@@ -7255,14 +7252,11 @@ function tasksBody(host){
 }
 async function tasksBodyVmr(host){
   if (ROLE!=='manager'){ host.innerHTML = '<div class="tk-empty">Ручные замеры ВМР ведут руководители: РТТ/УТТ — по своим салонам каждый день, ТМ — на сотрудника. Вам доступны анкеты на вкладке «На разбор» и ваши комментарии.</div>'; return; }
-  const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
-  if (!MANUAL){ try { MANUAL = await api({action:'vmr_manual_get', token:store.get('token')}); MVLIST = (MANUAL&&MANUAL.items||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||''))); }catch(e){ MANUAL={err:'net'}; } }
-  const today = manualDate(), items = (MANUAL && MANUAL.items || []);
-  const todayItems = items.filter(r=>r.date===today);
-  const btn = tm ? `<button type="button" class="btn" id="tkDoVmr">Провести замер на сотрудника</button>` : (todayItems.length?`<button type="button" class="btn ghost" id="tkDoVmr">Изменить сегодняшний замер</button>`:`<button type="button" class="btn" id="tkDoVmr">Пройти чек-лист</button>`);
-  host.innerHTML = `<div class="sub">Замеров сегодня: <b>${todayItems.length}</b>${tm?` · всего: <b>${items.length}</b>`:''}</div>${btn}${todayItems.length?manualRows(todayItems,tm):(tm?'<div class="tk-empty">Сегодня ещё никто не заполнил чек-лист.</div>':'<div class="tk-empty">Сегодняшний замер ещё не заполнен.</div>')}${tm?'':'<div class="tk-empty">Замер видит ТМ; заполняется каждый день.</div>'}`;
-  const b = host.querySelector('#tkDoVmr'); if (b) b.onclick=()=>{ const mm=$('#tasksModal'); if (mm){ mm.remove(); TASK_OPEN=false; document.body.style.overflow=''; } manualOpenForm(); };
-  host.querySelectorAll('[data-mvm]').forEach(x=>x.onclick=()=>{ const r = MVLIST[+x.dataset.mvm]; if (r) manualOpenView(r); });
+  if (!MANUAL){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ручные замеры…</div>'; await manualEnsure(); }
+  if (MANUAL && MANUAL.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
+  if (MANUAL && MANUAL.err){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить замеры. Нажмите «Обновить» в шапке.</div>'; return; }
+  host.innerHTML = manualCard();
+  manualBind(host);
 }
 async function tasksBodyAtt(host){
   host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем комментарии к чекам…</div>';
