@@ -2657,9 +2657,9 @@ function vmrMine_(req) {
   return { name: rep.name, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) };
 }
 
-/* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ видит все ---------- */
+/* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ — на сотрудника, ТМ видит все ---------- */
 const MANUAL_VMR_HEAD = ['ID', 'Ключ', 'ФИО', 'Роль', 'ТТ', 'Дата', 'Оценка', 'Критерии', 'Комментарий', 'Отправлен'];
-const MANUAL_VMR_KEYS = ['1', '2', '3', '5', '5.1', '6', '6.2', '6.3', '7', '11', '12'];
+const MANUAL_VMR_SCORED = ['1', '2', '3', '5', '5.1', '6', '6.2', '7', '11'];   // формула из таблицы «Общее» (Билайн)
 function manualVmrSheet_(ss) {
   let sh = ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR);
   if (!sh) { sh = ss.insertSheet(CONFIG.SHEET_MANUAL_VMR); sh.getRange(1, 1, 1, MANUAL_VMR_HEAD.length).setValues([MANUAL_VMR_HEAD]); sh.setFrozenRows(1); }
@@ -2669,8 +2669,9 @@ function manualVmrAllRaw_(ss) {
   const v = manualVmrSheet_(ss).getDataRange().getDisplayValues(), out = [];
   for (let i = 1; i < v.length; i++) {
     const id = String(v[i][0] || '').trim(); if (!id) continue;
-    let crit = {}; try { crit = JSON.parse(String(v[i][7] || '{}') || '{}'); } catch (e) { crit = {}; }
-    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, crit: crit, comment: String(v[i][8] || ''), at: String(v[i][9] || '') });
+    let c = {}; try { c = JSON.parse(String(v[i][7] || '{}') || '{}'); } catch (e) { c = {}; }
+    const answers = (c && c.answers && typeof c.answers === 'object') ? c.answers : c;   // старый формат — плоский {пункт: 1/0}
+    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || '') });
   }
   return out;
 }
@@ -2678,7 +2679,7 @@ function manualVmrAll_(ss) { return cached_('manual:vmr', 60, function () { retu
 function vmrManualGet_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
-  if (!u.manager) return { error: 'forbidden' };                       // замеры ведут только руководители (РТТ/УТТ) и видит ТМ
+  if (!u.manager) return { error: 'forbidden' };                       // замеры ведут руководители (РТТ/УТТ/ТМ) и видит ТМ
   const all = manualVmrAll_(ss);
   if (u.roleTitle === 'ТМ') return { items: all, tm: true, at: new Date().toISOString() };
   const mine = all.filter(function (r) { return r.key === u.key; });
@@ -2687,32 +2688,48 @@ function vmrManualGet_(req) {
 function vmrManualSave_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
-  if (!u.manager || u.roleTitle === 'ТМ') return { error: 'forbidden' };   // заполняют только РТТ/УТТ
-  const crit = req.crit && typeof req.crit === 'object' ? req.crit : {};
+  if (!u.manager) return { error: 'forbidden' };                       // РТТ/УТТ — замер по своей ТТ, ТМ — замер на сотрудника
+  const isTm = u.roleTitle === 'ТМ';
+  const answers = req.answers && typeof req.answers === 'object' ? req.answers : {};
   const tt = String(req.tt || '').trim();
   const comment = String(req.comment || '').trim();
+  const scen = String(req.scen || '').trim();
+  const fio = String(req.fio || '').trim();
+  const act = String(req.act || '').trim();
   const date = /^\d{2}\.\d{2}\.\d{4}$/.test(String(req.date || '')) ? String(req.date) : '';
   if (!date) return { error: 'bad_date' };
   if (comment.length < 3 || comment.length > 1000) return { error: 'bad_comment' };
+  if (isTm && (!tt || !fio)) return { error: 'bad_target' };           // ТМ обязательно выбирает ТТ и сотрудника
   const clean = {}; let done = 0, total = 0;
-  MANUAL_VMR_KEYS.forEach(function (k) { const v = crit[k]; clean[k] = (v === 1 || v === 0) ? v : null; if (clean[k] !== null) { total++; if (clean[k]) done++; } });
+  Object.keys(answers).forEach(function (k) { const v = answers[k]; if (v === 1 || v === 0 || v === null) clean[k] = (v === 1 || v === 0) ? v : null; });
+  MANUAL_VMR_SCORED.forEach(function (k) { const v = clean[k]; if (v === 1 || v === 0) { total++; if (v === 1) done++; } });
   if (!total) return { error: 'bad_value' };
-  const score = Math.round(done / total * 100);
+  let score = done / total * 100;
+  if (clean['12'] === 1) score += 7;                       // «Бонус блок» — +7 п.п. из формулы таблицы
+  score = Math.round(score * 100) / 100;
   const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
-  if (shops.length && tt && !shops.some(function (sh) { return sameSalon_(tt, sh); })) return { error: 'forbidden' };   // ТТ вне салонов руководителя
+  if (!isTm && shops.length && tt && !shops.some(function (sh) { return sameSalon_(tt, sh); })) return { error: 'forbidden' };   // ТТ вне салонов РТТ/УТТ
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = manualVmrSheet_(ss), v = sh.getDataRange().getDisplayValues();
     let row = -1;
     for (let i = 1; i < v.length; i++) if (String(v[i][1]) === u.key && String(v[i][5]) === date) { row = i + 1; break; }
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
-    const item = { id: Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, crit: clean, comment: comment, at: when };
+    const meta = { scen: scen, fio: fio, act: act, answers: clean };
+    const item = { id: Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, scen: scen, fio: fio, act: act, answers: clean, comment: comment, at: when };
     const rg = (row > 0) ? sh.getRange(row, 1, 1, MANUAL_VMR_HEAD.length) : sh.getRange(sh.getLastRow() + 1, 1, 1, MANUAL_VMR_HEAD.length);
-    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, item.tt, item.date, String(score), JSON.stringify(clean), safeCell_(comment), when]]);
+    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, item.tt, item.date, String(score), JSON.stringify(meta), safeCell_(comment), when]]);
     cacheDrop_('manual:vmr');
     try {
-      const tms = readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).map(function (a) { return { to: a.key, kind: 'vmr', tab: 'vmr', title: '📋 Ручной замер ВМР', text: short_(u.name) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' }; });
-      if (tms.length) notifyMany_(ss, tms);
+      const notes = [];
+      if (isTm) {                                                     // замер на сотрудника — уведомляем его
+        const emp = findUser_(readAccess_(ss), fio);
+        if (emp.status === 'ok') notes.push({ to: emp.user.key, kind: 'vmr', tab: 'vmr', title: '📋 На тебя провели ручной замер ВМР', text: short_(u.name) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' });
+      }
+      readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).forEach(function (a) {
+        notes.push({ to: a.key, kind: 'vmr', tab: 'vmr', title: '📋 Ручной замер ВМР', text: short_(u.name) + ' · ' + (fio ? short_(fio) : (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ')) + ' · ' + score + '%' });
+      });
+      if (notes.length) notifyMany_(ss, notes);
     } catch (e) {}
     return { ok: true, item: item };
   } finally { lock.releaseLock(); }
@@ -2936,3 +2953,4 @@ function leaders_(ss, access) {
 function turnover_(s) { return s.metrics.filter(function (m) { return m.key !== 'sim'; }).reduce(function (a, m) { return a + (m.fact || 0); }, 0); }
 // звания считаем отдельно от личных кэшей: короткий кэш (2 мин), чтобы звание сразу переходило новому лидеру
 function leadersLive_(ss, access) { return cached_('leaders', 120, function () { return leaders_(ss, access); }); }
+
