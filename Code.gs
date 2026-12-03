@@ -26,6 +26,7 @@ const CONFIG = {
   SHEET_LINKS:   'Ссылки',
   SHEET_NEWS:    'Новости',
   SHEET_ATT_COM: 'Комментарии аттачмент',   // создаётся автоматически: чек, автор, комментарий, статус, кто подтвердил
+  SHEET_MANUAL_VMR: 'Ручные замеры ВМР',   // создаётся автоматически: ежедневные самооценки РТТ/УТТ по чек-листу ВМР
   SHEET_NEWS_READ: 'Прочтения новостей',   // создаётся автоматически: ID новости, ключ, ФИО, роль, когда прочитал                   // создаётся автоматически: ID, Дата, Автор, Роль, Заголовок, Текст, Статус, Модератор
   LINK_KPI_KEY:  'kpi осс текущий месяц',     // название строки на вкладке «Ссылки» (регистр не важен)
   KPI_SHEET:     'Сотрудники по салонам',     // лист в KPI ОСС: A — менеджер, B — магазин
@@ -136,6 +137,8 @@ function doPost(e) {
     else if (req.action === 'grants_set') out = grantsSet_(req);
     else if (req.action === 'import_checks') out = importChecks_(req);
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
+    else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
+    else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
     else if (req.action === 'attach') out = attachReport_(req);
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
@@ -2654,10 +2657,73 @@ function vmrMine_(req) {
   return { name: rep.name, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) };
 }
 
+/* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ видит все ---------- */
+const MANUAL_VMR_HEAD = ['ID', 'Ключ', 'ФИО', 'Роль', 'ТТ', 'Дата', 'Оценка', 'Критерии', 'Комментарий', 'Отправлен'];
+const MANUAL_VMR_KEYS = ['1', '2', '3', '5', '5.1', '6', '6.2', '6.3', '7', '11', '12'];
+function manualVmrSheet_(ss) {
+  let sh = ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR);
+  if (!sh) { sh = ss.insertSheet(CONFIG.SHEET_MANUAL_VMR); sh.getRange(1, 1, 1, MANUAL_VMR_HEAD.length).setValues([MANUAL_VMR_HEAD]); sh.setFrozenRows(1); }
+  return sh;
+}
+function manualVmrAllRaw_(ss) {
+  const v = manualVmrSheet_(ss).getDataRange().getDisplayValues(), out = [];
+  for (let i = 1; i < v.length; i++) {
+    const id = String(v[i][0] || '').trim(); if (!id) continue;
+    let crit = {}; try { crit = JSON.parse(String(v[i][7] || '{}') || '{}'); } catch (e) { crit = {}; }
+    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, crit: crit, comment: String(v[i][8] || ''), at: String(v[i][9] || '') });
+  }
+  return out;
+}
+function manualVmrAll_(ss) { return cached_('manual:vmr', 60, function () { return manualVmrAllRaw_(ss); }); }
+function vmrManualGet_(req) {
+  const ss = ss_(), u = sessionUser_(ss, req.token);
+  if (!u) return { error: 'auth' };
+  if (!u.manager) return { error: 'forbidden' };                       // замеры ведут только руководители (РТТ/УТТ) и видит ТМ
+  const all = manualVmrAll_(ss);
+  if (u.roleTitle === 'ТМ') return { items: all, tm: true, at: new Date().toISOString() };
+  const mine = all.filter(function (r) { return r.key === u.key; });
+  return { items: mine, tm: false, name: u.name, key: u.key, role: u.roleTitle, at: new Date().toISOString() };
+}
+function vmrManualSave_(req) {
+  const ss = ss_(), u = sessionUser_(ss, req.token);
+  if (!u) return { error: 'auth' };
+  if (!u.manager || u.roleTitle === 'ТМ') return { error: 'forbidden' };   // заполняют только РТТ/УТТ
+  const crit = req.crit && typeof req.crit === 'object' ? req.crit : {};
+  const tt = String(req.tt || '').trim();
+  const comment = String(req.comment || '').trim();
+  const date = /^\d{2}\.\d{2}\.\d{4}$/.test(String(req.date || '')) ? String(req.date) : '';
+  if (!date) return { error: 'bad_date' };
+  if (comment.length < 3 || comment.length > 1000) return { error: 'bad_comment' };
+  const clean = {}; let done = 0, total = 0;
+  MANUAL_VMR_KEYS.forEach(function (k) { const v = crit[k]; clean[k] = (v === 1 || v === 0) ? v : null; if (clean[k] !== null) { total++; if (clean[k]) done++; } });
+  if (!total) return { error: 'bad_value' };
+  const score = Math.round(done / total * 100);
+  const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
+  if (shops.length && tt && !shops.some(function (sh) { return sameSalon_(tt, sh); })) return { error: 'forbidden' };   // ТТ вне салонов руководителя
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = manualVmrSheet_(ss), v = sh.getDataRange().getDisplayValues();
+    let row = -1;
+    for (let i = 1; i < v.length; i++) if (String(v[i][1]) === u.key && String(v[i][5]) === date) { row = i + 1; break; }
+    const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
+    const item = { id: Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, crit: clean, comment: comment, at: when };
+    const rg = (row > 0) ? sh.getRange(row, 1, 1, MANUAL_VMR_HEAD.length) : sh.getRange(sh.getLastRow() + 1, 1, 1, MANUAL_VMR_HEAD.length);
+    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, item.tt, item.date, String(score), JSON.stringify(clean), safeCell_(comment), when]]);
+    cacheDrop_('manual:vmr');
+    try {
+      const tms = readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).map(function (a) { return { to: a.key, kind: 'vmr', tab: 'vmr', title: '📋 Ручной замер ВМР', text: short_(u.name) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' }; });
+      if (tms.length) notifyMany_(ss, tms);
+    } catch (e) {}
+    return { ok: true, item: item };
+  } finally { lock.releaseLock(); }
+}
+
 /* =================== Уведомления и новости об обновлениях =================== */
 const NOTIF_SHEET = 'Уведомления';
 // ВАЖНО: при каждом обновлении сайта добавляйте сюда запись (новая версия `v`) — она сама станет новостью и уведомлением для всех.
 const RELEASES = [
+  { v: '2026-12-13', title: 'Ручные замеры ВМР по чек-листу',
+    text: 'Что нового:\n• РТТ и УТТ могут каждый день проходить ручной замер ВМР по чек-листу прямо в приложении: вкладка «ВМР» → «Пройти чек-лист». Внизу обязательно оставить комментарий.\n• Оценка считается автоматически: выполненные пункты из отмеченных. «Не применимо» на оценку не влияет. Замер можно править в течение дня.\n• ТМ видит все ручные замеры РТТ/УТТ в отдельном окне на вкладке «ВМР»: сколько замеров, средняя оценка, кто и когда заполнил, с раскрытием полного чек-листа и комментария.\n• Новый замер РТТ/УТТ сразу приходит ТМ уведомлением.' },
   { v: '2026-12-12', title: 'Итоги дня одной таблицей, Attachment и компактные блоки',
     text: 'Что нового:\n• «Итоги дня»: переключатель разделов (Сводка · Итог дня · План на день · Факт продаж). В «Сводке» — одна таблица план / факт / % / план на завтра по направлениям, её можно скопировать текстом или картинкой.\n• Attachment: в списке «Чеки со смартфоном» добавлен фильтр по торговой точке.\n• Аттачмент в результатах точки показывается в шт на смартфон (раньше ошибочно в %).\n• «Салоны рядом» — только трафик и конверсия, цифры в строках выровнены. «Сотрудники ДЛ» — единый список-таблица с меню в стиле сайта. Разбор ВМР: фильтры свёрнуты, разделы На разбор / Динамика / Комбо.\n• «Бонус команды»: компактные карточки по салонам и новая таблица «Динамика по группам» по неделям.\n• Прогноз: если потерь нет, «Где теряем деньги» показывает позиции с минимальным запасом.\n• Столбцы по дням: при наведении видно значение по каждому салону.\n• Новости: после входа сначала показываются непрочитанные новости, пока все не отмечены «Прочитано» — дальше не пускает. ТМ видит, кто и когда прочитал каждую новость. «Фишки» оформлены фиолетовым с обводкой, новости от ТМ — в стиле «Калькулятор» со шрифтом темы.\n• Attachment: к чекам со смартфоном без допов можно оставить комментарий (нажмите на название телефона — быстрый просмотр). Отправить можно один раз; ТМ подтверждает, после подтверждения комментарий не меняется.\n• Оформление: больше выделения главного — крупные жирные числа, акцентные кромки у плиток, подсвеченные итоговые строки, заметный выбранный фильтр и видимый фокус клавиатуры.\n• «Отчёты» и «Карточки»: при копировании картинки в буфер кладётся и текст (есть и отдельная кнопка «Копировать текстом»): точка — прогноз — продажи за последний день — динамика прогноза, с группами «🏆 Лидеры прогноза» и «⚠️ Аутсайдеры прогноза». В «Отчётах» добавлена строка «🎯 Цель дня» — закрытие плана за последний день. Скорость: страница легче почти вдвое (логотипы презентации вынесены в wp-logo.json и грузятся только при сборке), сайт открывается сразу из кэша и тихо обновляется (баннер «Вышла новая версия»), новости запрашиваются параллельно с данными; на сервере уведомления и комментарии к чекам лежат в кэше, фоновая уборка не задерживает опрос. «Сотрудники ДЛ» → «Бонус» (для ТМ): блок «Защита бонуса по салонам» — прогноз выплаты защиты на месяц, доплата на сегодня и число сотрудников на защите по каждому салону. Новости грузятся быстрее: лента и «кто прочитал» в кэше, отметка «Прочитано» мгновенная, на сервер уходит одной пачкой. «Разбор» ВМР — отдельными блоками «Динамика» и «Комбо и рассрочка»; вкладка «Прогноз» вернулась (в «Ещё»). Attachment: «Сотрудники» сортируются по шт/тел от большего к меньшему, строка красная при аттачменте ниже 1; фильтр по неделям и выбор точки в «Проникновении по группам»; вместо вкладки «Прогноз» в меню — «ВМР». Строка ТМ/«Итого» теперь всегда последняя в таблицах и карточках; в «Салонах рядом» бренды выделены цветом (МФ зелёный, МТС красный, БЛН жёлтый, Т2 чёрный). Текст «Карточек» — общий факт и факт за последний день, группы «🟢 Продажи были» и «🔴 Не было продаж» (с числом дней без продаж).\n• «Сотрудники ДЛ»: переосмыслены кнопки. Вид — «Список» / «Как в таблице»; сортировка по рейтингу, любому направлению (по прогнозу) или имени; группировка «По салонам» / «Без групп» (салоны идут в том же порядке, что и сортировка); у поиска счётчик «Найдено N из M». В виде «Как в таблице» лишние кнопки скрыты с пояснением.\n• «Карточки»: при наведении на любой столбец диаграммы показываются торговые точки и факт продаж по каждой.\n• Чеки: показываются часы и минуты пробития. В рейтинге сотрудников убраны проценты справа.\n• Гостевой доступ: разделы, выданные на время, вынесены в отдельный блок меню «Предоставили доступ», свои разделы остаются как были.' },
   { v: '2026-12-11', title: 'Бонус по салонам, «Сопоставления», доступы',

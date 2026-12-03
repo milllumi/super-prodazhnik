@@ -2314,6 +2314,36 @@ html[data-ios="bk"] .ny-cd{border-radius:8px}
 }
 @media (max-width:420px){.at-flt .at-fr{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){.vm-ax,.vm-vl,.an-svg text,.vm-svg text{font-size:12.5px}.vm-vl{font-size:13px}}
+/* ===== Ручные замеры ВМР по чек-листу ===== */
+.mvm-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.mvm-score{display:inline-flex;align-items:baseline;gap:6px;font-size:clamp(26px,5vw,34px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.mvm-score small{font-size:13px;color:var(--muted);font-weight:600}
+.mvm-f{display:grid;gap:10px;margin-top:12px}
+.mvm-cr{display:grid;gap:8px;padding:11px 13px;background:var(--track);border-radius:16px}
+.mvm-cr .mvm-l{font-size:14px;font-weight:600;line-height:1.3}
+.mvm-cr .mvm-l small{display:block;color:var(--muted);font-size:11.5px;font-weight:500;margin-top:2px}
+.mvm-opts{display:flex;flex-wrap:wrap;gap:6px}
+.mvm-opts .chipb{padding:7px 12px;font-size:13px}
+.mvm-opts .chipb[aria-pressed="true"][data-v="1"]{background:linear-gradient(180deg,rgba(48,209,88,.95),rgba(38,178,74,.94));color:#fff;border-color:rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(48,209,88,.38),inset 0 1px 0 rgba(255,255,255,.5)}
+.mvm-opts .chipb[aria-pressed="true"][data-v="0"]{background:linear-gradient(180deg,rgba(255,55,95,.96),rgba(232,42,80,.94));color:#fff;border-color:rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(255,55,95,.36),inset 0 1px 0 rgba(255,255,255,.5)}
+.mvm-opts .chipb[aria-pressed="true"][data-v="-"]{background:linear-gradient(180deg,rgba(120,120,135,.92),rgba(100,100,114,.9));color:#fff;border-color:rgba(255,255,255,.4)}
+.mvm-ta{width:100%;min-height:96px;resize:vertical;box-sizing:border-box;border:1px solid var(--g-bd);background:var(--g-bg);background-image:var(--g-hi);border-radius:14px;padding:12px 13px;font:inherit;font-size:14px;line-height:1.5;color:var(--text)}
+.mvm-ta:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}
+.mvm-ta::placeholder{color:var(--muted)}
+.mvm-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:4px}
+.mvm-list{display:grid;gap:8px;margin-top:12px}
+.mvm-item{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;align-items:start;background:var(--track);border-radius:16px;padding:11px 13px;cursor:pointer;transition:transform .35s var(--spring),box-shadow .25s;text-align:left;border:0;font:inherit;color:inherit;width:100%}
+.mvm-item:hover{transform:translateY(-2px);box-shadow:var(--g-sh)}
+.mvm-item>i{font-style:normal;font-weight:800;color:#fff;text-align:center;border-radius:11px;padding:9px 0;font-size:14px;font-variant-numeric:tabular-nums;display:block}
+.mvm-item b{display:block;font-size:14.5px}
+.mvm-item small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.mvm-item .mvm-cm{margin-top:7px;font-size:13px;line-height:1.45;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mvm-item .mvm-cm::before{content:"💬 ";opacity:.7}
+.mvm-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.mvm-meta em{font-style:normal;font-size:11px;font-weight:600;color:var(--muted);background:color-mix(in srgb,var(--text) 7%,transparent);padding:3px 9px;border-radius:99px}
+.mvm-cm-full{font-size:14px;line-height:1.55;margin-top:8px;white-space:pre-wrap}
+.mvm-cm-full::before{content:"💬 Комментарий";display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
+@media(max-width:560px){.mvm-item{grid-template-columns:50px 1fr}.mvm-cr{padding:10px 11px}}
 </style>
 </head>
 <body>
@@ -4653,6 +4683,8 @@ function demoTariffs(request){
 }
 function demoApi(b){
   if(b.action==='tariffs_get'||b.action==='tariffs_set') return Promise.resolve(demoTariffs(b));
+  if (b.action==='vmr_manual_get') return Promise.resolve(demoManualGet());
+  if (b.action==='vmr_manual_save') return Promise.resolve(demoManualSave(b));
   if (b.action==='auth_log') return Promise.resolve(demoAuthLog());
   if (b.action==='grants_get' || b.action==='grants_set') return Promise.resolve(demoGrants(b));
   if (b.action==='dl_bonus') return Promise.resolve(demoDlBonus());
@@ -4723,6 +4755,53 @@ function demoApi(b){
     return Promise.resolve(DEMO_TM() ? {ok:true} : {error:'forbidden'});
   }
   return Promise.resolve(store.get('demoRole')==='manager' ? demoManager() : demoSeller());
+}
+/* --- ручные замеры ВМР в демо: храним в localStorage, чтобы можно было попробовать у РТТ/УТТ и посмотреть у ТМ --- */
+function demoManualKey(){ return String(store.get('demoName')||'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function demoManualPrev(n){ const d = new Date(Date.now()-n*864e5); return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); }
+function demoManualMake(d, key, name, role, tt, crit, comment){
+  let done=0, tot=0; Object.keys(crit).forEach(k=>{ if(crit[k]===1||crit[k]===0){ tot++; if(crit[k]===1) done++; } });
+  return { id:'m'+key.replace(/[^a-z0-9а-я]/g,'')+d.replace(/\./g,''), key, name, role, tt, date:d, score: tot?Math.round(done/tot*100):0, crit, comment, at:d+' 09:30' };
+}
+function demoManualSeed(){
+  const rows = [
+    demoManualMake(demoManualPrev(3), 'ашрапова виктория', 'Ашрапова Виктория', 'УТТ', 'КЗН Мира 30а БЛН', {'1':1,'2':1,'3':1,'5':1,'5.1':1,'6':1,'6.2':1,'6.3':1,'7':1,'11':1,'12':1}, 'Салон в порядке, все пункты закрыты.'),
+    demoManualMake(demoManualPrev(2), 'нигматулин', 'Нигматулин', 'РТТ', 'КЗН Ершова 62 БЛН', {'1':1,'2':1,'3':1,'5':1,'5.1':1,'6':1,'6.2':0,'6.3':1,'7':1,'11':1,'12':1}, 'Не отработано возражение по цене — разберём на планёрке.'),
+    demoManualMake(demoManualPrev(0), 'ашрапова виктория', 'Ашрапова Виктория', 'УТТ', 'КЗН Мира 30а БЛН', {'1':1,'2':1,'3':1,'5':1,'5.1':1,'6':1,'6.2':1,'6.3':0,'7':1,'11':1,'12':1}, 'Сегодня всё закрыли, кроме кредита/рассрочки — был низкий трафик.')
+  ];
+  if (!DEMO_TM()){
+    const me = demoManualKey(), myName = String(store.get('demoName')||'Руководитель').trim();
+    rows.push(demoManualMake(demoManualPrev(2), me, myName, 'РТТ', 'КЗН Зорге 75 БЛН', {'1':1,'2':1,'3':1,'5':1,'5.1':1,'6':1,'6.2':1,'6.3':1,'7':0,'11':1,'12':1}, 'Почти всё по стандарту. Не предложили рассрочку на смартфон — завтра закрепим.'));
+    rows.push(demoManualMake(demoManualPrev(1), me, myName, 'РТТ', 'КЗН Мира 30а БЛН', {'1':1,'2':1,'3':1,'5':1,'5.1':0,'6':1,'6.2':1,'6.3':1,'7':1,'11':1,'12':1}, 'Не отработали MNP-предложение. Вечером прогоню скрипт с командой.'));
+  }
+  return rows;
+}
+function demoManualAll(){
+  try { const s = store.get('demoManualVmr'); if (s) return JSON.parse(s); } catch(e){}
+  const seed = demoManualSeed(); try { store.set('demoManualVmr', JSON.stringify(seed)); } catch(e){}
+  return seed;
+}
+function demoManualGet(){
+  const all = demoManualAll();
+  if (DEMO_TM()) return { items: all, tm: true, at: new Date().toISOString() };
+  const key = demoManualKey();
+  return { items: all.filter(r=>r.key===key), tm: false, name: store.get('demoName')||'', key: key, role: 'РТТ', at: new Date().toISOString() };
+}
+function demoManualSave(b){
+  if (DEMO_TM()) return { error:'forbidden' };
+  const all = demoManualAll(), key = demoManualKey();
+  const crit = b.crit && typeof b.crit==='object' ? b.crit : {};
+  const comment = String(b.comment||'').trim(), date = String(b.date||'');
+  if (!/^\d{2}\.\d{2}\.\d{4}$/.test(date)) return { error:'bad_date' };
+  if (comment.length < 3) return { error:'bad_comment' };
+  const clean = {}; let done=0, tot=0;
+  VMR_CR.forEach(([k])=>{ const v=crit[k]; clean[k]=(v===1||v===0)?v:null; if(clean[k]!==null){ tot++; if(clean[k]) done++; } });
+  if (!tot) return { error:'bad_value' };
+  const item = demoManualMake(date, key, String(store.get('demoName')||'Руководитель').trim(), 'РТТ', String(b.tt||'').trim(), clean, comment);
+  const idx = all.findIndex(r=>r.key===key && r.date===date);
+  if (idx >= 0) all[idx] = item; else all.push(item);
+  try { store.set('demoManualVmr', JSON.stringify(all)); } catch(e){}
+  return { ok:true, item: item };
 }
 const DEMO_FILES = {};
 const DEMO_ATC = {};
@@ -6112,8 +6191,9 @@ async function loadTmVmr(force){
   const host=$('#m-vmr'); if(!host) return;
   const owner=store.get('login'), sequence=loadTmVmr.sequence=(loadTmVmr.sequence||0)+1;
   if(force){delete ANCACHE.vmr;delete ANCACHE.vmrRows;}
-  host.innerHTML='<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
+  host.innerHTML='<div class="stack"><div id="anManual"><div class="card empty">Загружаем ручные замеры…</div></div><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
   $('#vmrRetry').onclick=()=>loadTmVmr(true);
+  loadManualVmr(force);
   try{
     const report=await api({action:'tm_report',name:'vmr',token:store.get('token'),fresh:!!force});
     if(owner!==store.get('login')||sequence!==loadTmVmr.sequence||!$('#anVmr')) return;
@@ -6898,10 +6978,119 @@ function rvBind(root, k, getBase){
 async function loadMyVmr(force){
   if (DATA && (DATA.canLinks || gOn(DATA,'vmr'))) return loadTmVmr(force);
   const host = $(ROLE==='manager' ? '#m-vmr' : '#vmrc'); if (!host) return;
+  if (ROLE==='manager'){
+    // РТТ/УТТ: всегда показываем ручной замер по чек-листу + обычные проверки по их ТТ
+    host.innerHTML = '<div class="stack"><div id="anManual"></div><div id="anVmr"></div></div>';
+    loadManualVmr(force);
+    const box = $('#anVmr');
+    if (!MYVMR || force){ box.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token:store.get('token')}); MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ MYVMR = {err:'net'}; } }
+    if (!MYVMR.rows) { box.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
+    if (!MYVMR.rows.length){ box.innerHTML = '<div class="card fade"><div class="eyebrow">ВМР</div><h2>Проверки по вашим ТТ</h2><div class="empty">Проверок пока нет.</div></div>'; return; }
+    VMR_OWN = true; ANCACHE.vmrRows = MYVMR.rows; box.innerHTML = anVmr(MYVMR.rows); vmrBind();
+    return;
+  }
   if (!MYVMR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token:store.get('token')}); MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ MYVMR = {err:'net'}; } }
   if (!MYVMR.rows) { host.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
   if (!MYVMR.rows.length){ host.innerHTML = `<div class="card fade"><div class="eyebrow">ВМР</div><h2>${ROLE==='manager'?'Проверки по вашим ТТ':'Ваши проверки'}</h2><div class="empty">Проверок пока нет.</div></div>`; return; }
   VMR_OWN = true; ANCACHE.vmrRows = MYVMR.rows; host.innerHTML = '<div class="stack"><div id="anVmr"></div></div>'; $('#anVmr').innerHTML = anVmr(MYVMR.rows); vmrBind();
+}
+
+/* =================== Ручные замеры ВМР по чек-листу (РТТ/УТТ заполняют, ТМ видит все) =================== */
+let MANUAL = null, MVLIST = [];
+const manualDate = () => { const d = new Date(); return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); };
+const manualScoreOf = c => { let done=0, tot=0; VMR_CR.forEach(([k])=>{ const v = c && c[k]; if (v===1 || v===0){ tot++; if (v===1) done++; } }); return tot ? Math.round(done/tot*100) : null; };
+async function loadManualVmr(force){
+  const host = $('#anManual'); if (!host) return;
+  if (!MANUAL || force){
+    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ручные замеры…</div>';
+    try { MANUAL = await api({action:'vmr_manual_get', token:store.get('token')}); } catch(e){ MANUAL = {err:'net'}; }
+  }
+  if (MANUAL && MANUAL.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
+  const items = (MANUAL && MANUAL.items) || [];
+  MVLIST = items.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||'')));
+  host.innerHTML = (MANUAL && MANUAL.err) ? '<div class="card empty">Не удалось загрузить ручные замеры. Нажмите «Обновить».</div>' : manualCard();
+  manualBind();
+}
+function manualKp(t,v,s,c){ return `<div class="vm-k"><span>${t}</span><b style="${c?'color:'+c:''}">${v}</b><small>${s}</small></div>`; }
+function manualRows(items, showName){
+  if (!items || !items.length) return '';
+  const rows = items.map(r=>{ const miss = VMR_CR.filter(([k])=>r.crit && r.crit[k]===0).map(([k,l])=>l);
+    return `<button type="button" class="mvm-item" data-mvm="${MVLIST.indexOf(r)}" title="Открыть замер полностью"><i style="background:${stCol(r.score)}">${fmt(r.score)}%</i><span><b>${esc(vmrTT(r.tt)||'—')}${showName?' · '+esc(r.name||''):''}</b><small>${esc(r.date||'')} · ${esc(r.role||'')}${r.at?' · отправлен '+esc(r.at.slice(0,10)):''}</small>${r.comment?`<span class="mvm-cm">${esc(r.comment)}</span>`:''}${miss.length?`<span class="mvm-meta">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</span>`:''}</span></button>`;
+  }).join('');
+  return `<div class="mvm-list">${rows}</div>`;
+}
+function manualCard(){
+  const tm = !!(MANUAL && MANUAL.tm);
+  if (tm){
+    const sc = MVLIST.map(i=>i.score).filter(v=>v!=null), avg = sc.length ? Math.round(sc.reduce((a,b)=>a+b,0)/sc.length) : null;
+    const today = manualDate(), todayN = MVLIST.filter(i=>i.date===today).length;
+    return `<div class="card fade"><div class="eyebrow">ВМР · ручные замеры</div><h2>Ручные замеры по чек-листу</h2><div class="vm-ks">${manualKp('Замеров', fmt(MVLIST.length), 'всего от РТТ/УТТ')}${manualKp('Средняя оценка', avg==null?'—':fmt(avg)+'%', 'по чек-листу', avg==null?'':stCol(avg))}${manualKp('Сегодня', fmt(todayN), 'замеров за сегодня')}</div>${MVLIST.length?manualRows(MVLIST,true):'<div class="empty" style="margin-top:12px">Ручных замеров пока нет. РТТ/УТТ заполняют чек-лист на вкладке «ВМР» — замер появится здесь.</div>'}</div>`;
+  }
+  const today = manualDate(), ti = MVLIST.find(i=>i.date===today);
+  const answered = ti ? Object.keys(ti.crit||{}).filter(k=>ti.crit[k]===1||ti.crit[k]===0).length : 0;
+  const head = ti
+    ? `<div class="vm-ks">${manualKp('Сегодня', fmt(ti.score)+'%', 'замер за '+esc(today)+' сохранён', stCol(ti.score))}${manualKp('Чек-лист', fmt(answered)+' из '+VMR_CR.length, 'пунктов отмечено')}</div><div class="mvm-h"><button type="button" class="btn" id="mvmEdit">Изменить замер</button><span class="sub">Можно править в течение дня</span></div>`
+    : `<div class="sub" style="margin-top:2px">Заполните чек-лист ВМР за сегодня — это займёт пару минут. Результат увидят ТМ.</div><div class="mvm-h"><button type="button" class="btn" id="mvmStart">Пройти чек-лист</button><span class="sub">Замер за ${esc(today)}</span></div>`;
+  const history = MVLIST.filter(i=>i.date!==today);
+  const hist = history.length ? `<h3 class="an-h3" style="margin-top:18px">Мои прошлые замеры</h3>${manualRows(history,false)}` : '';
+  return `<div class="card fade"><div class="eyebrow">ВМР · ручной замер</div><h2>Ручной замер по чек-листу</h2>${head}${hist}</div>`;
+}
+function manualBind(){
+  const host = $('#anManual'); if (!host) return;
+  host.querySelectorAll('[data-mvm]').forEach(b=>b.onclick=()=>{ const r = MVLIST[+b.dataset.mvm]; if (r) manualOpenView(r); });
+  const st = host.querySelector('#mvmStart'); if (st) st.onclick = ()=>manualOpenForm();
+  const ed = host.querySelector('#mvmEdit'); if (ed) ed.onclick = ()=>manualOpenForm();
+}
+function manualOpenForm(){
+  if (ROLE!=='manager') return;
+  const salons = (DATA && DATA.salons) || [];
+  const today = manualDate();
+  const prev = (MANUAL && MANUAL.items || []).find(i=>i.date===today);
+  const st = { tt: prev ? prev.tt : (salons[0] ? salons[0].name : ''), crit: (prev && prev.crit) ? Object.assign({}, prev.crit) : {}, comment: prev ? (prev.comment||'') : '', busy:false };
+  const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Ручной замер ВМР');
+  const score = () => manualScoreOf(st.crit);
+  const ttSel = salons.length>1 ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<select class="vm-sel" id="mvmTt">${salons.map(s=>`<option value="${esc(s.name)}"${s.name===st.tt?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>` : (st.tt ? `<div class="sub" style="margin:12px 0 4px">Торговая точка: <b>${esc(vmrTT(st.tt))}</b></div>` : '');
+  const critHTML = () => VMR_CR.map(([k,l])=>{ const v = st.crit[k];
+    const opt = (val,label)=>`<button type="button" class="chipb" data-mv="${esc(k)}" data-v="${val}" aria-pressed="${val==='1'?v===1:val==='0'?v===0:v===null}">${label}</button>`;
+    return `<div class="mvm-cr"><div class="mvm-l">${esc(l)}<small>пункт ${esc(k)}</small></div><div class="mvm-opts">${opt('1','✅ Выполнено')}${opt('0','❌ Не выполнено')}${opt('-','— Не применимо')}</div></div>`;
+  }).join('');
+  const refresh = () => {
+    const sc = score();
+    const sEl = m.querySelector('#mvmScore'); if (sEl){ sEl.style.color = sc==null?'var(--muted)':stCol(sc); sEl.innerHTML = sc==null?'—':fmt(sc)+'<small>%</small>'; }
+    m.querySelectorAll('[data-mv]').forEach(b=>{ const k=b.dataset.mv, v=b.dataset.v, val=st.crit[k]; b.setAttribute('aria-pressed', String(v==='1'?val===1:v==='0'?val===0:val===null)); });
+    const sv = m.querySelector('#mvmSave'); if (sv) sv.disabled = score()==null || st.comment.trim().length<3;
+  };
+  const save = async () => {
+    if (st.busy) return; st.busy = true;
+    const b = m.querySelector('#mvmSave'); if (b){ b.disabled = true; b.textContent = 'Сохраняем…'; }
+    try{
+      const r = await api({action:'vmr_manual_save', token:store.get('token'), date:today, tt:st.tt, crit:st.crit, comment:st.comment.trim()});
+      if (r && r.ok){ MANUAL = null; close(); loadManualVmr(true); xToast('✅ Замер сохранён'); return; }
+      const msg = {bad_comment:'Комментарий обязателен (от 3 символов).', forbidden:'Эта торговая точка не привязана к вам.', bad_date:'Неверная дата.', bad_value:'Отметьте хотя бы один пункт чек-листа.'}[r && r.error] || 'Не удалось сохранить замер.';
+      xToast(msg); if (b){ b.disabled = false; b.textContent = 'Сохранить замер'; }
+    }catch(e){ xToast('Нет связи. Попробуйте ещё раз.'); if (b){ b.disabled = false; b.textContent = 'Сохранить замер'; } }
+    st.busy = false;
+  };
+  const close = ()=>{ m.remove(); document.removeEventListener('keydown', onk); document.body.style.overflow=''; };
+  const onk = e=>{ if (e.key==='Escape') close(); };
+  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:var(--blue)">📋</i><div><b>Ручной замер ВМР</b><small>${esc(today)} · чек-лист из ${VMR_CR.length} пунктов</small></div><button type="button" class="icon-btn" id="mvmX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="vm-mb"><div class="sub" style="margin:0 0 4px">Отметьте каждый пункт чек-листа. «Не применимо» на оценку не влияет.</div>${ttSel}<div class="mvm-h"><span class="mvm-score" id="mvmScore">—</span><span class="sub">текущая оценка</span></div><div class="mvm-f">${critHTML()}</div><label class="vm-l" style="margin:14px 0 4px">Комментарий <em style="color:var(--pink)">обязательно</em></label><textarea class="mvm-ta" id="mvmCm" placeholder="Что проверили, что не получилось, что сделаете завтра…">${esc(st.comment)}</textarea><div class="mvm-foot"><button type="button" class="btn" id="mvmSave" disabled>Сохранить замер</button><span class="sub">Замер за ${esc(today)} · можно менять в течение дня</span></div></div></div>`;
+  m.onclick = e=>{ if (e.target===m) close(); };
+  m.querySelector('#mvmX').onclick = close;
+  m.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mv, v=b.dataset.v; st.crit[k] = v==='1'?1:v==='0'?0:null; refresh(); });
+  const cm = m.querySelector('#mvmCm'); if (cm) cm.oninput=()=>{ st.comment = cm.value; refresh(); };
+  const tt = m.querySelector('#mvmTt'); if (tt) tt.onchange=()=>{ st.tt = tt.value; };
+  m.querySelector('#mvmSave').onclick = save;
+  document.addEventListener('keydown', onk);
+  document.body.style.overflow='hidden'; document.body.appendChild(m);
+  refresh();
+}
+function manualOpenView(r){
+  const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true');
+  const critRows = VMR_CR.map(([k,l])=>{ const v = r.crit && r.crit[k]; return `<tr><td>${esc(l)}<span class="sub" style="display:block;font-size:11px;color:var(--muted)">пункт ${esc(k)}</span></td><td class="r ${v===1?'ok':v===0?'no':''}">${v===1?'✅ выполнено':v===0?'❌ не выполнено':'— не применимо'}</td></tr>`; }).join('');
+  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:${stCol(r.score)}">${fmt(r.score)}%</i><div><b>${esc(vmrTT(r.tt)||'—')}</b><small>${esc(r.name||'')}${r.role?' · '+esc(r.role):''}</small><small>${esc(r.date||'')}${r.at?' · отправлен '+esc(r.at):''}</small></div><button type="button" class="icon-btn" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="vm-mb"><table class="tbl vm-mt"><thead><tr><th>Критерий чек-листа</th><th>Результат</th></tr></thead><tbody>${critRows}<tr class="tot"><td>Итоговая оценка</td><td class="r"><b style="color:${stCol(r.score)}">${fmt(r.score)}%</b></td></tr></tbody></table>${r.comment?`<div class="mvm-cm-full">${esc(r.comment)}</div>`:'<div class="note-s" style="margin-top:10px">Комментария нет.</div>'}</div></div>`;
+  const close=()=>{ m.remove(); document.removeEventListener('keydown',onk); document.body.style.overflow=''; }; const onk=e=>{ if(e.key==='Escape') close(); };
+  m.onclick=e=>{ if(e.target===m) close(); }; m.querySelector('.icon-btn').onclick=close; document.addEventListener('keydown',onk);
+  document.body.style.overflow='hidden'; document.body.appendChild(m);
 }
 
 /* =================== Attachment: допродажи в чеках со смартфоном =================== */
