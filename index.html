@@ -7144,15 +7144,15 @@ function mvEmps(){          // список сотрудников для выб
 }
 function manualOpenForm(){
   if (ROLE!=='manager') return;
-  const tm = !!(MANUAL && MANUAL.tm) || DEMO_TM();
+  const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   const salons = (DATA && DATA.salons) || [];
   const today = manualDate();
   const prev = (MANUAL && MANUAL.items || []).find(i=>i.date===today);
   const st = { tt: prev ? prev.tt : (salons[0] ? salons[0].name : ''), scen: prev ? (prev.scen||MV_SC[0]) : MV_SC[0], fio: prev ? (prev.fio||'') : '', act: prev ? (prev.act||'') : '', answers: (prev && prev.answers) ? Object.assign({}, prev.answers) : {}, comment: prev ? (prev.comment||'') : '', busy:false };
   const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Ручной замер ВМР');
   const score = () => manualScoreOf(st.answers, st.tt);
-  const ttSel = salons.length>1 ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<select class="vm-sel" id="mvmTt">${salons.map(s=>`<option value="${esc(s.name)}"${s.name===st.tt?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>` : (st.tt ? `<div class="sub" style="margin:12px 0 4px">Торговая точка: <b>${esc(vmrTT(st.tt))}</b></div>` : '');
-  const helloHint = mvIsHello(st.tt) ? `<div class="note-s" style="margin:4px 0 0;color:var(--orange)">⭐ Салон проекта hello: оценка салона за неделю — средний балл проверок («Отчёт ММБ»).</div>` : '';
+  const ttSel = salons.length>1 ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<select class="vm-sel" id="mvmTt">${salons.map(s=>`<option value="${esc(s.name)}"${s.name===st.tt?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>` : (st.tt ? `<div class="sub" style="margin:12px 0 4px">Торговая точка: <b>${esc(vmrTT(st.tt))}</b></div>` : (tm ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<input class="mvm-ta" style="min-height:auto;margin-top:6px" id="mvmTtTxt" placeholder="Название салона…" value="${esc(st.tt)}"></label>` : ''));
+  const helloHint = `<div class="note-s" id="mvmHello" style="margin:4px 0 0;color:var(--orange);display:${mvIsHello(st.tt)?'':'none'}">⭐ Салон проекта hello: оценка салона за неделю — средний балл проверок («Отчёт ММБ»).</div>`;
   const empSel = tm ? `<label class="vm-l" style="margin:12px 0 4px">Сотрудник <em style="color:var(--pink)">обязательно</em><input class="mvm-ta" style="min-height:auto;margin-top:6px" id="mvmFio" list="mvEmpList" placeholder="Фамилия Имя сотрудника…" value="${esc(st.fio)}"><datalist id="mvEmpList">${(MV_EMP_CACHE||[]).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>` : '';
   const critRow = ([k,l],tag) => { const v = st.answers[k];
     const opt = (val,label)=>`<button type="button" class="chipb" data-mv="${esc(k)}" data-v="${val}" aria-pressed="${val==='1'?v===1:val==='0'?v===0:v===null}">${label}</button>`;
@@ -7185,6 +7185,7 @@ function manualOpenForm(){
   const cm = m.querySelector('#mvmCm'); if (cm) cm.oninput=()=>{ st.comment = cm.value; refresh(); };
   const act = m.querySelector('#mvmAct'); if (act) act.oninput=()=>{ st.act = act.value; };
   const tt = m.querySelector('#mvmTt'); if (tt) tt.onchange=()=>{ st.tt = tt.value; const h = m.querySelector('#mvmHello'); if (h) h.style.display = mvIsHello(st.tt)?'':'none'; };
+  const ttTxt = m.querySelector('#mvmTtTxt'); if (ttTxt) ttTxt.oninput=()=>{ st.tt = ttTxt.value; const h = m.querySelector('#mvmHello'); if (h) h.style.display = mvIsHello(st.tt)?'':'none'; };
   const sc = m.querySelector('#mvmSc'); if (sc) sc.onchange=()=>{ st.scen = sc.value; };
   const fio = m.querySelector('#mvmFio'); if (fio) fio.oninput=()=>{ st.fio = fio.value; refresh(); };
   m.querySelector('#mvmSave').onclick = save;
@@ -7212,7 +7213,9 @@ function manualOpenView(r){
 let TASK_TAB = 'vmr', TASK_OPEN = false;
 function tasksCounts(){
   const today = manualDate();
-  const vmrN = (MANUAL && MANUAL.items || []).filter(r=>r.date===today).length;
+  const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
+  let vmrN = 0;
+  if (ROLE==='manager') vmrN = tm ? (MANUAL && MANUAL.items || []).filter(r=>r.date===today).length : ((MANUAL && MANUAL.items || []).some(r=>r.date===today) ? 0 : 1);   // РТТ/УТТ: незаполненный замер дня = задание
   const attN = ATTR && ATTR.comments ? Object.keys(ATTR.comments).filter(k=>ATTR.comments[k] && !ATTR.comments[k].ok).length : 0;
   const revN = ((MYVMR && MYVMR.rows) || (ANCACHE.vmrRows) || []).filter(r=>r.s<REV_LOW).length;
   const newsN = (NEWS || []).filter(n=>n.status==='на модерации').length;
@@ -7246,7 +7249,8 @@ function tasksBody(host){
   tasksBodyNews(host);
 }
 async function tasksBodyVmr(host){
-  const tm = !!(MANUAL && MANUAL.tm) || DEMO_TM();
+  if (ROLE!=='manager'){ host.innerHTML = '<div class="tk-empty">Ручные замеры ВМР ведут руководители: РТТ/УТТ — по своим салонам каждый день, ТМ — на сотрудника. Вам доступны анкеты на вкладке «На разбор» и ваши комментарии.</div>'; return; }
+  const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   if (!MANUAL){ try { MANUAL = await api({action:'vmr_manual_get', token:store.get('token')}); MVLIST = (MANUAL&&MANUAL.items||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||''))); }catch(e){ MANUAL={err:'net'}; } }
   const today = manualDate(), items = (MANUAL && MANUAL.items || []);
   const todayItems = items.filter(r=>r.date===today);
