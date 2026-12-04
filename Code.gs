@@ -2658,7 +2658,7 @@ function vmrMine_(req) {
 }
 
 /* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ — на сотрудника, ТМ видит все ---------- */
-const MANUAL_VMR_HEAD = ['ID', 'Ключ', 'ФИО', 'Роль', 'ТТ', 'Дата', 'Оценка', 'Критерии', 'Комментарий', 'Отправлен'];
+const MANUAL_VMR_HEAD = ['ID', 'Ключ', 'ФИО', 'Роль', 'ТТ', 'Дата', 'Оценка', 'Критерии', 'Комментарий', 'Отправлен', 'Картинка'];
 const MANUAL_VMR_SCORED = ['1', '2', '3', '5', '5.1', '6', '6.2', '7', '11'];   // формула из таблицы «Общее» (Билайн)
 function manualVmrSheet_(ss) {
   let sh = ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR);
@@ -2671,7 +2671,7 @@ function manualVmrAllRaw_(ss) {
     const id = String(v[i][0] || '').trim(); if (!id) continue;
     let c = {}; try { c = JSON.parse(String(v[i][7] || '{}') || '{}'); } catch (e) { c = {}; }
     const answers = (c && c.answers && typeof c.answers === 'object') ? c.answers : c;   // старый формат — плоский {пункт: 1/0}
-    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || '') });
+    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || ''), img: String(v[i][10] || '') });
   }
   return out;
 }
@@ -2682,8 +2682,11 @@ function vmrManualGet_(req) {
   if (!u.manager) return { error: 'forbidden' };                       // замеры ведут руководители (РТТ/УТТ/ТМ) и видит ТМ
   const all = manualVmrAll_(ss);
   if (u.roleTitle === 'ТМ') return { items: all, tm: true, at: new Date().toISOString() };
-  const mine = all.filter(function (r) { return r.key === u.key; });
-  return { items: mine, tm: false, name: u.name, key: u.key, role: u.roleTitle, at: new Date().toISOString() };
+  const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
+  const mine = shops.length
+    ? all.filter(function (r) { return shops.some(function (sh) { return sameSalon_(r.tt, sh); }); })   // РТТ/УТТ видят замеры по своим салонам (в т.ч. замеры ТМ на их сотрудников)
+    : all.filter(function (r) { return r.key === u.key; });
+  return { items: mine, tm: false, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: new Date().toISOString() };
 }
 function vmrManualSave_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
@@ -2696,6 +2699,7 @@ function vmrManualSave_(req) {
   const scen = String(req.scen || '').trim();
   const fio = String(req.fio || '').trim();
   const act = String(req.act || '').trim();
+  const img = String(req.img || '').slice(0, 45000);
   const date = /^\d{2}\.\d{2}\.\d{4}$/.test(String(req.date || '')) ? String(req.date) : '';
   if (!date) return { error: 'bad_date' };
   if (comment.length < 3 || comment.length > 1000) return { error: 'bad_comment' };
@@ -2716,15 +2720,19 @@ function vmrManualSave_(req) {
     for (let i = 1; i < v.length; i++) if (String(v[i][1]) === u.key && String(v[i][5]) === date) { row = i + 1; break; }
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
     const meta = { scen: scen, fio: fio, act: act, answers: clean };
-    const item = { id: Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, scen: scen, fio: fio, act: act, answers: clean, comment: comment, at: when };
+    const item = { id: Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, scen: scen, fio: fio, act: act, answers: clean, comment: comment, at: when, img: img };
     const rg = (row > 0) ? sh.getRange(row, 1, 1, MANUAL_VMR_HEAD.length) : sh.getRange(sh.getLastRow() + 1, 1, 1, MANUAL_VMR_HEAD.length);
-    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, item.tt, item.date, String(score), JSON.stringify(meta), safeCell_(comment), when]]);
+    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, item.tt, item.date, String(score), JSON.stringify(meta), safeCell_(comment), when, img]]);
     cacheDrop_('manual:vmr');
     try {
       const notes = [];
-      if (isTm) {                                                     // замер на сотрудника — уведомляем его
+      if (isTm) {                                                     // замер на сотрудника — уведомляем его и РТТ/УТТ его салона
         const emp = findUser_(readAccess_(ss), fio);
         if (emp.status === 'ok') notes.push({ to: emp.user.key, kind: 'vmr', tab: 'vmr', title: '📋 На тебя провели ручной замер ВМР', text: short_(u.name) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' });
+        const acc = readAccess_(ss), shops = kpiShops_(ss, acc);
+        acc.filter(function (a) { return a.manager && a.roleTitle !== 'ТМ'; }).forEach(function (m) {
+          if ((shops[m.key] || []).some(function (sh) { return sameSalon_(tt, sh); })) notes.push({ to: m.key, kind: 'vmr', tab: 'vmr', title: '👥 Ручной замер на сотрудника твоего салона', text: short_(fio) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' });
+        });
       }
       readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).forEach(function (a) {
         notes.push({ to: a.key, kind: 'vmr', tab: 'vmr', title: '📋 Ручной замер ВМР', text: short_(u.name) + ' · ' + (fio ? short_(fio) : (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ')) + ' · ' + score + '%' });
