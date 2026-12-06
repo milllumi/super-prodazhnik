@@ -6,7 +6,7 @@
     root.getAppChartTheme = function () {
       const style = getComputedStyle(document.documentElement), body = getComputedStyle(document.body);
       return api.palette(name => style.getPropertyValue(name).trim(), {
-        pre: document.documentElement.dataset.pre, local: document.documentElement.dataset.local,
+        pre: document.documentElement.dataset.pre,
         font: body.fontFamily, fontSize: Number(body.fontSize.replace('px', '')) || 16
       });
     };
@@ -21,7 +21,7 @@
         '--chart-surface': theme.card, '--chart-track': theme.neutral, '--chart-positive': theme.good,
         '--chart-negative': theme.bad, '--chart-radius': theme.radius + 'px', '--chart-font': theme.font,
         '--ui-action': theme.action, '--ui-on-action': theme.onAction,
-        '--ui-title-size': theme.cyber ? 'clamp(28px,3.5vw,52px)' : '34px'
+        '--ui-title-size': '34px'
       };
       Object.entries(variables).forEach(([key, value]) => de.style.setProperty(key, value));
       document.querySelectorAll('svg[role="img"],svg.vm-svg,svg.an-svg,svg.rc-svg').forEach(svg => {
@@ -64,20 +64,20 @@
     return (l + .05) / .05 >= 1.05 / (l + .05) ? '#000000' : '#ffffff';
   };
   function palette(get, meta) {
-    const read = (key, fallback) => get(key) || fallback, cyber = meta.pre === 'signal' && meta.local === 'cyberpunk', comic = meta.pre === 'comic';
+    const read = (key, fallback) => get(key) || fallback, comic = meta.pre === 'comic';
     const theme = {
-      cyber, comic, ink: read('--text', '#1d1d1f'), mute: read('--muted', '#6c6c70'), grid: read('--line', '#cccccc'),
+      comic, ink: read('--text', '#1d1d1f'), mute: read('--muted', '#6c6c70'), grid: read('--line', '#cccccc'),
       card: read('--card', '#ffffff'), neutral: read('--track', '#dddddd'),
       sal: read('--blue', '#0a84ff'), eco: read('--purple', '#bf5af2'), adm: read('--green', '#30b855'),
       op: read('--orange', '#ff9f0a'), chs: read('--pink', '#ff375f'), good: read('--green', '#30b855'),
       bad: read('--pink', '#ff375f'), accent: read('--blue', '#0a84ff'),
       font: meta.font || 'sans-serif', fontSize: Math.max(12, Math.min(14, (meta.fontSize || 16) - 3)),
-      radius: cyber || comic ? 0 : meta.pre === 'pixel' ? 10 : 6,
-      tension: cyber || comic ? 0 : .25
+      radius: comic ? 0 : meta.pre === 'pixel' ? 10 : 6,
+      tension: comic ? 0 : .25
     };
-    theme.action = meta.pre === 'signal' ? read('--signal-action', theme.accent) : theme.accent;
+    theme.action = theme.accent;
     theme.onAction = onColor(theme.action);
-    theme.series = [theme.sal, theme.eco, theme.good, theme.op, theme.bad, read('--signal-hero-ink', theme.accent), theme.mute, theme.neutral];
+    theme.series = [theme.sal, theme.eco, theme.good, theme.op, theme.bad, theme.accent, theme.mute, theme.neutral];
     return theme;
   }
   function styleConfig(config, theme) {

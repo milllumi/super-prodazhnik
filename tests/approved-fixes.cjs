@@ -223,21 +223,21 @@ test('VMR SVG instances have distinct gradient IDs and matching references', () 
   assert.ok(second.includes(`url(#${id(second)})`));
 });
 test('Chart presentation changes do not mutate data, limits or callbacks', () => {
-  const colors={'--text':'#f2dce0','--muted':'#c49fa9','--line':'#8d3949','--card':'#190e17','--blue':'#ff6375','--signal-action':'#fcee0a'};
-  const theme=Charts.palette(key=>colors[key]||'',{pre:'signal',local:'cyberpunk',font:'CyberUI',fontSize:18});
+  const colors={'--text':'#f2dce0','--muted':'#c49fa9','--line':'#8d3949','--card':'#190e17','--blue':'#ff6375'};
+  const theme=Charts.palette(key=>colors[key]||'',{pre:'comic',font:'ComicUI',fontSize:18});
   const callback=v=>v+'%';
   const cfg={type:'line',data:{labels:['A','B'],datasets:[{data:[100,80],backgroundColor:'#0a84ff'}]},options:{plugins:{legend:false},scales:{y:{min:0,max:120,ticks:{callback}}}}};
   const values=JSON.stringify(cfg.data.datasets[0].data);
   Charts.styleConfig(cfg,theme);
   assert.equal(JSON.stringify(cfg.data.datasets[0].data),values);assert.equal(cfg.options.scales.y.max,120);assert.equal(cfg.options.scales.y.ticks.callback,callback);
-  assert.equal(cfg.options.plugins.legend,false);assert.equal(cfg.data.datasets[0].tension,0);assert.equal(cfg.data.datasets[0].borderRadius,0);assert.equal(cfg.options.font.family,'CyberUI');
+  assert.equal(cfg.options.plugins.legend,false);assert.equal(cfg.data.datasets[0].tension,0);assert.equal(cfg.data.datasets[0].borderRadius,0);assert.equal(cfg.options.font.family,'ComicUI');
 });
 test('Chart tokens follow each theme, including action contrast and category recoloring', () => {
-  const themes=['classic','pixel','style','comic','signal'];
+  const themes=['classic','pixel','style','comic'];
   for(const pre of themes){
-    const theme=Charts.palette(key=>({'--blue':'#234567','--text':'#ffffff','--card':'#111111'}[key]||''),{pre,local:'cyberpunk',font:'ThemeFont'});
+    const theme=Charts.palette(key=>({'--blue':'#234567','--text':'#ffffff','--card':'#111111'}[key]||''),{pre,font:'ThemeFont'});
     assert.equal(theme.sal,'#234567');assert.equal(theme.font,'ThemeFont');
-    assert.equal(theme.radius===0,pre==='comic'||pre==='signal');
+    assert.equal(theme.radius===0,pre==='comic');
   }
   const cfg={data:{datasets:[{data:[1,2],backgroundColor:['#112233','#abcdef']}]}};
   Charts.remapConfig(cfg,{sal:'#112233'},{sal:'#ff6375'});

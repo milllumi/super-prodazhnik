@@ -33,9 +33,34 @@ const backend = fs.readFileSync(path.join(root, 'Code.gs'), 'utf8'), backendCont
 vm.createContext(backendContext); vm.runInContext(backend, backendContext);
 for (const [name, expected] of Object.entries(baseline.backendFunctions)) assert.equal(hash(backendContext[name].toString()), expected, `Unapproved backend calculation changed: ${name}`);
 assert.equal(backend.match(/^const SEASON_ =.*$/m)[0], baseline.seasonLine, 'Seasonality method changed without approval');
-assert.ok(html.includes("id:'signal'"));
-assert.ok(html.includes('href="signal.css"'));
-assert.ok(fs.readFileSync(path.join(root, 'sw.js'), 'utf8').includes("'signal.css'"));
+assert.doesNotMatch(html, /id:'signal'|href="(?:signal|cyberpunk)\.css"/);
+const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+assert.doesNotMatch(sw, /signal\.css|cyberpunk\.css|RobotoCondensed/);
+const shell = sw.match(/^const SHELL = \[(.*)\];$/m)[1].matchAll(/'([^']+)'/g);
+for (const [, asset] of shell) assert.ok(fs.existsSync(path.join(root, asset)), 'Missing cached asset: ' + asset);
+for (const theme of ['classic', 'pixel', 'style', 'comic']) assert.ok(html.includes("id:'" + theme + "'"));
+
+function testThemeMigration() {
+  const values = new Map(), store = {get:k=>values.get(k), set:(k,v)=>values.set(k,v)};
+  const document = {documentElement:{dataset:{}}}, context = vm.createContext({document, store, localStorage:{getItem:k=>values.get(k)}});
+  const boot = scripts.find(source=>source.includes("localStorage.getItem('prefx')"));
+  const source = scripts.find(source=>source.includes('const THEME_PRE'));
+  const presets = source.slice(source.indexOf('const THEME_PRE'),source.indexOf('/* «Стиль»'));
+  const load = source.slice(source.indexOf('const preById'),source.indexOf('function themeApply'));
+  vm.runInContext(presets + 'let THEME = {}; const themeKey = () => "theme:test";' + load + 'function themeApply(){}',context);
+  for (const [saved, expected] of [['signal','classic'],['classic','classic'],['pixel','pixel'],['style','style'],['comic','comic']]) {
+    values.set('prefx',saved);
+    values.set('theme:test',JSON.stringify({pre:saved}));
+    vm.runInContext(boot,context);
+    assert.equal(document.documentElement.dataset.pre,expected);
+    assert.equal(vm.runInContext('themeLoad(); THEME.pre;',context),expected);
+  }
+  values.delete('theme:test'); values.delete('prefx'); values.set('ios16','px');
+  vm.runInContext(boot,context);
+  assert.equal(document.documentElement.dataset.ios,'px');
+  assert.equal(vm.runInContext('themeLoad(); THEME.pre;',context),'pixel');
+}
+testThemeMigration();
 
 async function testDemoScope() {
   const code = html.match(/function demoApi\(b\)\{[\s\S]*?\n\}/)[0];

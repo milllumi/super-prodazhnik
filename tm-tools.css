@@ -15,7 +15,7 @@
 #m-pivot .pv-app label,#m-tariffs .pv-app label{color:var(--text);font-size:15px;margin-top:8px}
 #m-pivot .pv-app :is(input,select),#m-tariffs .pv-app :is(input,select){background:var(--track)!important;color:var(--text)!important;border:1px solid var(--muted)!important;border-radius:min(var(--r,10px),10px)!important;font-size:16px!important;min-height:44px;width:100%;padding:8px 10px}
 #m-pivot .pv-app input::placeholder,#m-tariffs .pv-app input::placeholder{color:var(--muted)!important}
-#m-pivot .pv-app :is(button,input,select):focus-visible,#m-tariffs .pv-app :is(button,input,select):focus-visible{outline:3px solid var(--signal-focus,var(--blue))!important;outline-offset:3px}
+#m-pivot .pv-app :is(button,input,select):focus-visible,#m-tariffs .pv-app :is(button,input,select):focus-visible{outline:3px solid var(--blue)!important;outline-offset:3px}
 #m-pivot .pv-app button,#m-tariffs .pv-app button{background:var(--track)!important;color:var(--text)!important;border:1px solid var(--muted)!important;border-radius:min(var(--r,10px),10px)!important;min-height:44px;padding:8px 14px;font-size:16px;box-shadow:none!important;cursor:pointer;clip-path:none!important}
 #m-pivot .pv-app button.pv-primary,#m-tariffs .pv-app button.pv-primary{background:var(--ui-action,var(--blue))!important;color:var(--ui-on-action,var(--text))!important;border-color:var(--ui-action,var(--blue))!important;font-weight:700;margin-top:10px}
 #m-pivot .pv-app button:hover:not(:disabled),#m-tariffs .pv-app button:hover:not(:disabled){filter:brightness(.93)!important}
@@ -42,10 +42,5 @@
 #m-pivot #pvMessage{color:var(--text);min-height:24px}
 #m-pivot .pv-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
 #m-pivot .pv-save label{grid-column:1/-1}
-html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app{border-radius:0}
-html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app :is(h1,h2,h3){color:#ff8894!important;text-transform:uppercase!important;letter-spacing:.045em}
-html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app table thead th{color:#ffb4c1!important}
-html:root[data-pre="signal"][data-local="cyberpunk"] :is(#m-pivot,#m-tariffs) .pv-app :is(button,input,select){border-radius:0!important}
-html:root[data-pre="signal"][data-local="cyberpunk"] #m-pivot .pv-summary b{color:#75f4f4}
 @media(max-width:1050px){#m-pivot .pv-layout{grid-template-columns:230px minmax(0,1fr)}}
 @media(max-width:700px){#m-pivot .pv-layout{grid-template-columns:1fr}#m-pivot .pv-app,#m-tariffs .pv-app{padding:14px}#m-pivot .pv-title,#m-tariffs .pv-title{flex-direction:column}#m-pivot .pv-title h1,#m-tariffs .pv-title h1{font-size:28px!important}#m-pivot .pv-save{grid-template-columns:1fr}#m-pivot .pv-actions button{flex:1}}

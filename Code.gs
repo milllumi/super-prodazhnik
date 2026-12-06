@@ -149,7 +149,12 @@ function doPost(e) {
   } catch (err) { out = { error: 'server', message: String(err) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet() { return ContentService.createTextOutput('ok'); }
+function doGet(e) {
+  if (e && e.parameter && e.parameter.release === '1') {
+    return ContentService.createTextOutput(JSON.stringify({release:'phone-only-vmr-2026-12-06-1'})).setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput('ok');
+}
 
 /* ---------- доступ и роли ---------- */
 function readAccess_(ss) { return cached_('access', 300, function () { return readAccessRaw_(ss); }); }
@@ -1657,24 +1662,26 @@ function minOf_(v) {                                   // минуты проб�
 }
 // Чтение сырья (кэш): строки чеков + список исключений
 function salesRows_(ss) {
-  return cached_('sales:rows2', TTL_, function () {
+  return cached_('sales:rows3', TTL_, function () {
     const sh = sheetByName_(ss, RAW_.SHEET); if (!sh) return { rows: [], excl: {}, missing: true };
     const tz = ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
     const lr = sh.getLastRow(); if (lr < 2) return { rows: [], excl: {} };
-    const v = sh.getRange(2, 1, lr - 1, 11).getValues(), rows = [];
+    const v = sh.getRange(2, 1, lr - 1, 11).getValues(), rows = [], unnamed = [];
     v.forEach(function (x) {
       const d = dstr_(x[7], tz), b = String(x[1] || '').trim();
-      if (!d || !b) return;
-      rows.push({ g: String(x[0] || '').trim(), n: b, tm: String(x[3] || '').trim(), s: String(x[4] || '').trim(), e: String(x[5] || '').trim(),
+      if (!d) return;
+      const item = { g: String(x[0] || '').trim(), n: b, tm: String(x[3] || '').trim(), s: String(x[4] || '').trim(), e: String(x[5] || '').trim(),
         d: d, q: numCell_(x[9]), k: numCell_(x[10]),
-        c: String(x[6] || '').trim(), h: hourOf_(x[7]), mi: minOf_(x[7]), p: String(x[8] || '').trim() });
+        c: String(x[6] || '').trim(), h: hourOf_(x[7]), mi: minOf_(x[7]), p: String(x[8] || '').trim() };
+      if (b) rows.push(item);
+      else if (item.c && (item.q > 0 || item.k > 0)) unnamed.push(item); // для состава чека, не для аналитики
     });
     const excl = {}, es = sheetByName_(ss, RAW_.EXCL);
     if (es) es.getRange(1, 1, Math.max(1, es.getLastRow()), 2).getValues().forEach(function (x, i) {
       const nm = lcase_(String(x[0] || '').trim()); if (i === 0 || !nm || excl.hasOwnProperty(nm)) return;    // VLOOKUP берёт первое совпадение
       excl[nm] = (x[1] === '' || x[1] === null) ? '' : Number(x[1]);
     });
-    return { rows: rows, excl: excl };
+    return { rows: rows, excl: excl, unnamed: unnamed };
   });
 }
 // Дата и время последнего загруженного чека: «дд.мм.гггг чч:мм» (по листу выгрузки чеков)
@@ -2556,14 +2563,70 @@ function attachModel_(rows, mgrOf) {
   });
   return { cfg: { phoneMin: ATT_.PHONE_MIN, itemMin: ATT_.ITEM_MIN, bandMethod: 'average_phone_unit_price' }, cats: ATT_CATS_, tot: tot, salon: flat(bySalon), seller: flat(bySeller), day: flat(byDay), hour: flat(byHour), pay: flat(byPay), band: flat(byBand), checks: list, checksComplete: true, checkCount: checks.length };
 }
+// «Задания»: проверяем весь состав чека отдельно от аналитики допродаж.
+function attTaskKey_(c, s, d) { return JSON.stringify([c, s, d]); }
+function attTaskPhone_(r) {
+  const name = norm_(r.n), group = norm_(r.g);
+  if (!name || /планшет|\bipad\b|\btab\b|\bmatepad\b|\bsurface\b|^(?:чехол|накладка|стекло|пленка|адаптер|заряд|кабель|гарнитура|держатель|роутер|модем|часы|смарт[- ]часы)(?:\s|$)/.test(name)) return false;
+  if (group === 'телефоны и планшеты' || group === 'телефоны' || group === 'смартфоны') return true;
+  if (group && group !== 'нет') return false;
+  return /^(?:(?:кнопочный|мобильный|сотовый)\s+телефон|смартфон|телефон)(?=\s|$|[,:()/-])|^(?:apple\s+)?iphone\b/.test(name);
+}
+function attTaskChecks_(rows, user, shops) {
+  const checks = new Map(), idShops = new Map(), idCount = new Map(), tm = user.roleTitle === 'ТМ';
+  const allowedShop = new Map();
+  rows.forEach(function (r) {
+    if (!r.c || !r.s || !r.d) return;
+    if (!tm && user.manager) {
+      if (!allowedShop.has(r.s)) allowedShop.set(r.s, shops.some(function (sh) { return sameSalon_(r.s, sh); }));
+      if (!allowedShop.get(r.s)) return;
+    }
+    const key = attTaskKey_(r.c, r.s, r.d), shortKey = JSON.stringify([r.c, norm_(r.s)]);
+    if (!checks.has(key)) {
+      checks.set(key,{ id:key, c:r.c, s:r.s, d:r.d, soldOther:false, parts:[], shortKey:shortKey });
+      idShops.set(shortKey,(idShops.get(shortKey)||0)+1);
+      idCount.set(r.c,(idCount.get(r.c)||0)+1);
+    }
+    const check = checks.get(key);
+    // Подарки с количеством, SIM, неизвестные и недорогие позиции тоже исключают чек.
+    // Возврат (отрицательное количество) не считается продажей.
+    if (!(r.q > 0) && !(r.q >= 0 && r.k > 0)) return;
+    if (r.q > 0 && attTaskPhone_(r)) check.parts.push(r);
+    else check.soldOther = true;
+  });
+  const result = [];
+  checks.forEach(function (c) {
+    if (c.soldOther || !c.parts.length) return;
+    const visible = tm || user.manager ? c.parts : c.parts.filter(function (r) { return norm_(r.e) === user.key; });
+    if (!visible.length) return;
+    const first = visible[0], largest = visible.reduce(function (a,r) { return r.k > a.k ? r : a; }, first);
+    result.push({ id:c.id, c:c.c, s:c.s, d:c.d, e:first.e, h:first.h, mi:first.mi, p:first.p, it:[],
+      ph:{ n:largest.n, k:visible.reduce(function (n,r) { return n+r.k; },0), q:visible.reduce(function (n,r) { return n+r.q; },0) },
+      legacy: idShops.get(c.shortKey) === 1, rawUnique: idCount.get(c.c) === 1 });
+  });
+  return result;
+}
+function attTaskMatch_(ss, u, id) {
+  const data = salesRows_(ss);
+  if (data.missing) return null;
+  const shops = u.manager && u.roleTitle !== 'ТМ' ? kpiShops_(ss, readAccess_(ss))[u.key] || [] : [];
+  const checks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, shops);
+  const exact = checks.find(function (c) { return c.id === id; });
+  if (exact) return exact;
+  const legacy = checks.filter(function (c) { return c.c === id && c.rawUnique; });
+  return legacy.length === 1 ? legacy[0] : null;
+}
+function attTaskCommentMatch_(c, id, salon) {
+  return id === c.id || (c.legacy && id === c.c && norm_(salon) === norm_(c.s));
+}
 function attachReport_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   const data = salesRows_(ss); if (data.missing) return { missing: true };
-  let rows = data.rows || [], scope = 'all', mgrOf = null;
+  let rows = data.rows || [], scope = 'all', mgrOf = null, shops = [];
   if (u.roleTitle !== 'ТМ') {
     if (u.manager) {
-      const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
+      shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
       rows = rows.filter(function (r) { return shops.some(function (sh) { return sameSalon_(r.s, sh); }); }); scope = 'tt';
     } else { rows = rows.filter(function (r) { return norm_(r.e) === u.key; }); scope = 'me'; }
   }
@@ -2577,8 +2640,18 @@ function attachReport_(req) {
     };
   }
   const out = attachModel_(rows, mgrOf); out.scope = scope;
-  const all = attComAll_(ss), have = {}; (out.checks || []).forEach(function (c) { have[c.c] = 1; });
-  out.comments = {}; Object.keys(all).forEach(function (k) { if (have[k]) out.comments[k] = all[k]; });
+  const all = attComAll_(ss), taskChecks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, shops);
+  const oldIds = new Map();
+  (out.checks || []).forEach(function (c) { oldIds.set(c.c,oldIds.has(c.c) ? null : attTaskKey_(c.c,c.s,c.d)); });
+  out.comments = Object.create(null); out.taskComments = Object.create(null);
+  out.taskChecks = taskChecks.map(function (c) {
+    const comment = all[c.id] || (all[c.c] && attTaskCommentMatch_(c, c.c, all[c.c].s) ? all[c.c] : null);
+    if (comment) {
+      out.taskComments[c.id] = comment;
+      if (oldIds.get(c.c) === c.id && c.legacy) out.comments[c.c] = comment;   // для старой версии сайта
+    }
+    const item = Object.assign({},c); delete item.legacy; delete item.rawUnique; return item;
+  });
   out.canConfirm = u.roleTitle === 'ТМ';
   return out;
 }
@@ -2589,10 +2662,10 @@ function attComSheet_(ss) {
   if (!sh) { sh = ss.insertSheet(CONFIG.SHEET_ATT_COM); sh.getRange(1, 1, 1, 10).setValues([ATT_COM_HEAD]); sh.setFrozenRows(1); }
   return sh;
 }
-function attComAll_(ss) { return cached_('att:com', 300, function () { return attComAllRaw_(ss); }); }
+function attComAll_(ss) { return cached_('att:com2', 300, function () { return attComAllRaw_(ss); }); }
 function attComAllRaw_(ss) {
-  const v = attComSheet_(ss).getDataRange().getDisplayValues(), out = {};
-  for (let i = 1; i < v.length; i++) if (v[i][0]) out[String(v[i][0])] = { by: short_(v[i][2]), role: v[i][3], text: v[i][5], at: v[i][6], ok: norm_(v[i][7]) === 'подтверждён', by2: short_(v[i][8]), at2: v[i][9] };
+  const v = attComSheet_(ss).getDataRange().getDisplayValues(), out = Object.create(null);
+  for (let i = 1; i < v.length; i++) if (v[i][0]) out[String(v[i][0])] = { by: short_(v[i][2]), role: v[i][3], s: v[i][4], text: v[i][5], at: v[i][6], ok: norm_(v[i][7]) === 'подтвержден', by2: short_(v[i][8]), at2: v[i][9] };
   return out;
 }
 function attComment_(req) {
@@ -2600,16 +2673,14 @@ function attComment_(req) {
   if (!u) return { error: 'auth' };
   const id = String(req.check || '').trim(), text = String(req.text || '').trim();
   if (!id || text.length < 3 || text.length > 500) return { error: 'bad_value' };
-  const rep = attachReport_(req); if (!rep || rep.error || !rep.checks) return { error: 'forbidden' };
-  const ch = rep.checks.filter(function (c) { return c.c === id; })[0];
-  if (!ch) return { error: 'forbidden' };                                   // чек вне доступа пользователя
-  if (ch.it && ch.it.length) return { error: 'has_items' };                 // комментарии — только к чекам без допов
+  const ch = attTaskMatch_(ss, u, id);
+  if (!ch) return { error: 'forbidden' };   // только доступный чек, в котором проданы только телефоны
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = attComSheet_(ss), v = sh.getDataRange().getDisplayValues();
-    for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) return { error: 'exists' };   // отправить можно один раз
+    for (let i = 1; i < v.length; i++) if (attTaskCommentMatch_(ch, String(v[i][0]), v[i][4])) return { error: 'exists' };
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'), rg = sh.getRange(sh.getLastRow() + 1, 1, 1, 10);
-    rg.setNumberFormat('@'); rg.setValues([[id, u.key, u.name, u.roleTitle, ch.s, safeCell_(text), when, 'на проверке', '', '']]); cacheDrop_('att:com');
+    rg.setNumberFormat('@'); rg.setValues([[ch.id, u.key, u.name, u.roleTitle, ch.s, safeCell_(text), when, 'на проверке', '', '']]); cacheDrop_('att:com2');
     try { const tms = readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).map(function (a) { return { to: a.key, kind: 'attc', title: '💬 Комментарий к чеку без допов', text: short_(u.name) + ': ' + (ch.ph ? ch.ph.n : '') + '. Нужно подтвердить.', tab: 'attach' }; }); if (tms.length) notifyMany_(ss, tms); } catch (e) {}
     return { ok: true, comment: { by: short_(u.name), role: u.roleTitle, text: text, at: when, ok: false, by2: '', at2: '' } };
   } finally { lock.releaseLock(); }
@@ -2618,14 +2689,15 @@ function attConfirm_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   if (u.roleTitle !== 'ТМ') return { error: 'forbidden' };
-  const id = String(req.check || '').trim();
+  const id = String(req.check || '').trim(), ch = attTaskMatch_(ss,u,id);
+  if (!ch) return { error: 'forbidden' };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = attComSheet_(ss), v = sh.getDataRange().getDisplayValues();
-    for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) {
-      if (norm_(v[i][7]) === 'подтверждён') return { error: 'locked' };
+    for (let i = 1; i < v.length; i++) if (attTaskCommentMatch_(ch, String(v[i][0]), v[i][4])) {
+      if (norm_(v[i][7]) === 'подтвержден') return { error: 'locked' };
       const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
-      sh.getRange(i + 1, 8, 1, 3).setValues([['подтверждён', u.name, when]]); cacheDrop_('att:com');
+      sh.getRange(i + 1, 8, 1, 3).setValues([['подтверждён', u.name, when]]); cacheDrop_('att:com2');
       try { notifyMany_(ss, [{ to: String(v[i][1]), kind: 'attc', title: '✅ Комментарий подтверждён', text: 'ТМ подтвердил комментарий к чеку.', tab: 'attach' }]); } catch (e) {}
       return { ok: true, comment: { by: short_(v[i][2]), role: v[i][3], text: v[i][5], at: v[i][6], ok: true, by2: short_(u.name), at2: when } };
     }
@@ -2671,22 +2743,43 @@ function manualVmrAllRaw_(ss) {
     const id = String(v[i][0] || '').trim(); if (!id) continue;
     let c = {}; try { c = JSON.parse(String(v[i][7] || '{}') || '{}'); } catch (e) { c = {}; }
     const answers = (c && c.answers && typeof c.answers === 'object') ? c.answers : c;   // старый формат — плоский {пункт: 1/0}
-    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || ''), img: String(v[i][10] || '') });
+    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), targetKey: String((c && c.targetKey) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || ''), img: String(v[i][10] || '') });
   }
   return out;
 }
 function manualVmrAll_(ss) { return cached_('manual:vmr', 60, function () { return manualVmrAllRaw_(ss); }); }
+// Для доступа неоднозначное сокращение адреса не заменяет закрепление за конкретным салоном.
+function manualVmrSalonKey_(shop, assignments) {
+  const name = norm_(shop);
+  if (!name) return '';
+  const choices = Object.create(null);
+  Object.keys(assignments).forEach(function (key) {
+    (assignments[key] || []).forEach(function (label) { const k = norm_(label); if (k) choices[k] = label; });
+  });
+  const keys = Object.keys(choices);
+  if (keys.indexOf(name) >= 0) return name;
+  const matches = keys.filter(function (key) { return sameSalon_(shop, choices[key]); });
+  return matches.length === 1 ? matches[0] : '';
+}
 function vmrManualGet_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
-  if (!u.manager) return { error: 'forbidden' };                       // замеры ведут руководители (РТТ/УТТ/ТМ) и видит ТМ
-  const all = manualVmrAll_(ss);
-  if (u.roleTitle === 'ТМ') return { items: all, tm: true, at: new Date().toISOString() };
-  const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
-  const mine = shops.length
-    ? all.filter(function (r) { return shops.some(function (sh) { return sameSalon_(r.tt, sh); }); })   // РТТ/УТТ видят замеры по своим салонам (в т.ч. замеры ТМ на их сотрудников)
-    : all.filter(function (r) { return r.key === u.key; });
-  return { items: mine, tm: false, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: new Date().toISOString() };
+  const tm = u.roleTitle === 'ТМ';
+  const assignments = u.manager && !tm ? kpiShops_(ss, readAccessRaw_(ss)) : {};
+  const shops = assignments[u.key] || [], ownShops = shops.map(norm_);
+  const items = [], keyed = Object.create(null);
+  manualVmrAll_(ss).forEach(function (r) {
+    const mine = r.key === u.key, received = r.targetKey === u.key;
+    if (u.manager && !tm && !Object.prototype.hasOwnProperty.call(keyed, r.tt)) {
+      keyed[r.tt] = manualVmrSalonKey_(r.tt, assignments);
+    }
+    const inSalon = Boolean(u.manager && !tm && ownShops.indexOf(keyed[r.tt] || '') >= 0);
+    if (!tm && !mine && !received && !inSalon) return;
+    const item = Object.assign({}, r, {mine: mine, received: received, inSalon: inSalon});
+    delete item.targetKey;
+    items.push(item);
+  });
+  return { items: items, tm: tm, canSend: u.manager, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: new Date().toISOString() };
 }
 function vmrManualSave_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
@@ -2694,53 +2787,91 @@ function vmrManualSave_(req) {
   if (!u.manager) return { error: 'forbidden' };                       // РТТ/УТТ — замер по своей ТТ, ТМ — замер на сотрудника
   const isTm = u.roleTitle === 'ТМ';
   const answers = req.answers && typeof req.answers === 'object' ? req.answers : {};
-  const tt = String(req.tt || '').trim();
+  let tt = String(req.tt || '').trim();
   const comment = String(req.comment || '').trim();
   const scen = String(req.scen || '').trim();
   const fio = String(req.fio || '').trim();
   const act = String(req.act || '').trim();
-  const img = String(req.img || '').slice(0, 45000);
+  const img = String(req.img || '');
+  if (img && (img.length > 45000 || !/^data:image\/(?:jpeg|png|webp);base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(img) || img.endsWith(','))) return { error: 'bad_image' };
   const date = /^\d{2}\.\d{2}\.\d{4}$/.test(String(req.date || '')) ? String(req.date) : '';
-  if (!date) return { error: 'bad_date' };
+  const parts = dateParts_(date);
+  const dt = parts && new Date(Date.UTC(parts.y, parts.m - 1, parts.d));
+  if (!dt || dt.getUTCFullYear() !== parts.y || dt.getUTCMonth() + 1 !== parts.m || dt.getUTCDate() !== parts.d) return { error: 'bad_date' };
   if (comment.length < 3 || comment.length > 1000) return { error: 'bad_comment' };
-  if (isTm && (!tt || !fio)) return { error: 'bad_target' };           // ТМ обязательно выбирает ТТ и сотрудника
+  if (!tt || (isTm && !fio)) return { error: 'bad_target' };           // ТМ обязательно выбирает ТТ и сотрудника
   const clean = {}; let done = 0, total = 0;
-  Object.keys(answers).forEach(function (k) { const v = answers[k]; if (v === 1 || v === 0 || v === null) clean[k] = (v === 1 || v === 0) ? v : null; });
+  MANUAL_VMR_SCORED.concat(['4','6.3','10','12']).forEach(function (k) { const v = answers[k]; if (v === 1 || v === 0 || v === null) clean[k] = (v === 1 || v === 0) ? v : null; });
   MANUAL_VMR_SCORED.forEach(function (k) { const v = clean[k]; if (v === 1 || v === 0) { total++; if (v === 1) done++; } });
   if (!total) return { error: 'bad_value' };
   let score = done / total * 100;
   if (clean['12'] === 1) score += 7;                       // «Бонус блок» — +7 п.п. из формулы таблицы
   score = Math.round(score * 100) / 100;
-  const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
-  if (!isTm && shops.length && tt && !shops.some(function (sh) { return sameSalon_(tt, sh); })) return { error: 'forbidden' };   // ТТ вне салонов РТТ/УТТ
+  const access = readAccessRaw_(ss), assignments = kpiShops_(ss, access);
+  const shops = assignments[u.key] || [];
+  const targetMatches = isTm ? access.filter(function (a) { return a.key === norm_(fio); }) : [];
+  const targetKey = targetMatches.length === 1 ? targetMatches[0].key : '';
+  if (!isTm) {
+    const exact = shops.find(function (sh) { return norm_(tt) === norm_(sh); });
+    const matches = exact ? [exact] : shops.filter(function (sh) { return sameSalon_(tt, sh); });
+    if (matches.length !== 1) return { error: 'forbidden' };
+    tt = matches[0];
+  }
+  const salonKey = manualVmrSalonKey_(tt, assignments);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = manualVmrSheet_(ss), v = sh.getDataRange().getDisplayValues();
+    if (v.length && !v[0][10]) sh.getRange(1, 11).setValue(MANUAL_VMR_HEAD[10]);
     let row = -1;
-    for (let i = 1; i < v.length; i++) if (String(v[i][1]) === u.key && String(v[i][5]) === date) { row = i + 1; break; }
-    const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
-    const meta = { scen: scen, fio: fio, act: act, answers: clean };
-    const item = { id: Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, scen: scen, fio: fio, act: act, answers: clean, comment: comment, at: when, img: img };
-    const rg = (row > 0) ? sh.getRange(row, 1, 1, MANUAL_VMR_HEAD.length) : sh.getRange(sh.getLastRow() + 1, 1, 1, MANUAL_VMR_HEAD.length);
-    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, item.tt, item.date, String(score), JSON.stringify(meta), safeCell_(comment), when, img]]);
-    cacheDrop_('manual:vmr');
-    try {
-      const notes = [];
-      if (isTm) {                                                     // замер на сотрудника — уведомляем его и РТТ/УТТ его салона
-        const emp = findUser_(readAccess_(ss), fio);
-        if (emp.status === 'ok') notes.push({ to: emp.user.key, kind: 'vmr', tab: 'vmr', title: '📋 На тебя провели ручной замер ВМР', text: short_(u.name) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' });
-        const acc = readAccess_(ss), shops = kpiShops_(ss, acc);
-        acc.filter(function (a) { return a.manager && a.roleTitle !== 'ТМ'; }).forEach(function (m) {
-          if ((shops[m.key] || []).some(function (sh) { return sameSalon_(tt, sh); })) notes.push({ to: m.key, kind: 'vmr', tab: 'vmr', title: '👥 Ручной замер на сотрудника твоего салона', text: short_(fio) + ' · ' + (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ') + ' · ' + score + '%' });
-        });
+    const targetName = norm_(fio), targetSalon = norm_(tt);
+    for (let i = 1; i < v.length; i++) {
+      if (String(v[i][1]) !== u.key || String(v[i][5]) !== date) continue;
+      if (isTm) {  // ТМ может за день сохранить замеры разных сотрудников.
+        if (norm_(v[i][4]) !== targetSalon) continue;
+        let previous;
+        try { previous = JSON.parse(String(v[i][7] || '{}')); } catch (e) { continue; }
+        if (!previous || norm_(previous.fio) !== targetName) continue;
       }
-      readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).forEach(function (a) {
-        notes.push({ to: a.key, kind: 'vmr', tab: 'vmr', title: '📋 Ручной замер ВМР', text: short_(u.name) + ' · ' + (fio ? short_(fio) : (tt ? tt.replace(/^КЗН\s+/, '') : 'ТТ')) + ' · ' + score + '%' });
-      });
-      if (notes.length) notifyMany_(ss, notes);
-    } catch (e) {}
-    return { ok: true, item: item };
+      row = i + 1;
+      break;
+    }
+    const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
+    const meta = { scen: scen, fio: fio, act: act, answers: clean, targetKey: targetKey };
+    const item = { id: row > 0 && v[row - 1][0] ? String(v[row - 1][0]) : Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, scen: scen, fio: fio, act: act, answers: clean, comment: comment, at: when, img: img };
+    const rg = (row > 0) ? sh.getRange(row, 1, 1, MANUAL_VMR_HEAD.length) : sh.getRange(sh.getLastRow() + 1, 1, 1, MANUAL_VMR_HEAD.length);
+    rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, safeCell_(item.tt), item.date, String(score), JSON.stringify(meta), safeCell_(comment), when, img]]);
+    cacheDrop_('manual:vmr');
+    if (row < 0 || !previousSameManualVmr_(v[row - 1], item, meta)) {
+      try {
+        const notes = [], sent = Object.create(null);
+        const send = function (to, title) {
+          if (!to || to === u.key || Object.prototype.hasOwnProperty.call(sent, to)) return;
+          sent[to] = true;
+          notes.push({ to: to, kind: 'vmr', tab: 'vmr_manual:' + item.id, title: title, text: 'Откройте анкету в «Заданиях».' });
+        };
+        send(targetKey, row < 0 ? '📋 На вас отправлен ручной замер ВМР' : '📋 Ваш ручной замер ВМР обновлён');
+        access.forEach(function (a) {
+          const attached = salonKey && (assignments[a.key] || []).map(norm_).indexOf(salonKey) >= 0;
+          if (a.roleTitle === 'ТМ' || (a.manager && attached)) {
+            send(a.key, row < 0 ? '📋 Новый ручной замер ВМР' : '📋 Ручной замер ВМР обновлён');
+          }
+        });
+        if (notes.length) notifyMany_(ss, notes);
+      } catch (e) {}
+    }
+    return { ok: true, item: item, recipientMatched: !isTm || Boolean(targetKey) };
   } finally { lock.releaseLock(); }
+}
+
+function previousSameManualVmr_(row, item, meta) {
+  try {
+    const old = JSON.parse(String(row[7] || '{}')) || {};
+    const comment = String(row[8] || '');
+    return norm_(row[4]) === norm_(item.tt) && (comment === item.comment || comment === safeCell_(item.comment)) &&
+      String(row[10] || '') === item.img && String(old.scen || '') === meta.scen && String(old.fio || '') === meta.fio &&
+      String(old.act || '') === meta.act && String(old.targetKey || '') === meta.targetKey &&
+      JSON.stringify(old.answers || {}) === JSON.stringify(meta.answers);
+  } catch (e) { return false; }
 }
 
 /* =================== Уведомления и новости об обновлениях =================== */
@@ -2837,7 +2968,12 @@ function notifList_(req) {
   }), items = [], lim = new Date(Date.now() - 30 * 864e5).toISOString();
   for (let i = v.length - 1; i >= 0 && items.length < 40; i--) {
     const r = v[i], to = String(r[2]);
-    if ((to === '*' || to === u.key) && String(r[1]) >= lim) items.push({ id: String(r[0]), t: String(r[1]), kind: String(r[3]), title: String(r[4]), text: String(r[5]), tab: String(r[6]) });
+    if ((to === '*' || to === u.key) && String(r[1]) >= lim) {
+      const kind = String(r[3]), tab = String(r[6]), match = kind === 'vmr' && tab.match(/^vmr_manual:([0-9a-z-]{1,120})$/i);
+      const n = { id: String(r[0]), t: String(r[1]), kind: kind, title: String(r[4]), text: String(r[5]), tab: match ? 'vmr' : tab };
+      if (match) n.manualId = match[1];  // старая версия сайта открывает вкладку ВМР
+      items.push(n);
+    }
   }
   return { items: items, now: new Date().toISOString(), me: u.key };
 }

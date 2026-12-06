@@ -15,23 +15,18 @@
 <meta name="apple-mobile-web-app-title" content="PROдажник">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>SUPER PROдажник</title>
-<link rel="stylesheet" href="signal.css">
-<link rel="stylesheet" href="cyberpunk.css">
 <link rel="stylesheet" href="tm-tools.css">
 <link rel="stylesheet" href="chart-theme.css">
 <script>
 (function(){
-  document.documentElement.dataset.local = 'cyberpunk';
   try {
-    const profile = localStorage.getItem('ios16');
-    if (profile === '1') document.documentElement.dataset.ios = '16';
-    else if (profile === 'px' || profile === 'cm' || profile === 'bk') document.documentElement.dataset.ios = profile;
-    const preset = localStorage.getItem('prefx') || 'signal';
-    if (preset) document.documentElement.dataset.pre = preset;
-    if (preset === 'signal') {
-      const saved = JSON.parse(localStorage.getItem('theme:' + (localStorage.getItem('login') || 'guest')) || '{}');
-      document.documentElement.dataset.theme = saved.mode === 'light' ? 'light' : 'dark';
-    }
+    const de = document.documentElement;
+    const saved = localStorage.getItem('prefx');
+    const legacy = {px:'pixel', bk:'style', cm:'comic'};
+    const preset = saved || legacy[localStorage.getItem('ios16')];
+    de.dataset.pre = ['classic','pixel','style','comic'].includes(preset) ? preset : 'classic';
+    const profile = {pixel:'px', style:'bk', comic:'cm'}[de.dataset.pre];
+    if (profile) de.dataset.ios = profile;
   } catch (e) {}
 })();
 </script>
@@ -3826,7 +3821,13 @@ function showLogin(msg){
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
   ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-auth','m-access','m-pivot','m-tariffs'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
-  try{ MYVMR = null; ANCACHE = {}; }catch(e){}
+  try{
+    MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
+    MANUAL = null; MANUAL_REQ = null; MVLIST = []; MVF = {t:'all', m:'all', s:'all'};
+    MV_EMP_CACHE = null; MV_EMP_REQ = null; TASKS_PREF = false; TASK_TAB = 'vmr'; TASK_VMR_SCOPE = ''; TASK_VMR_LIMIT = 25;
+    for (const id of ['tasksModal','atq']) { const modal = document.getElementById(id); if (modal) modal.dispatchEvent(new Event('close')); }
+    document.querySelectorAll('.vm-modal').forEach(modal=>modal.dispatchEvent(new Event('close')));
+  }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
   document.body.classList.remove('menu-dock');
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
@@ -4136,7 +4137,7 @@ function renderSeller(d){
   const q = d.quality||{};
   $('#mainc').innerHTML = `
     <div class="fade"><div class="eyebrow">${esc(d.month)}</div>
-      <h1>${THEME.pre==='signal'?'Личные показатели':'Привет, '+esc(first[1]||first[0])+' 👋'}</h1>${leadTags(d.name)?'<div>'+leadTags(d.name)+'</div>':''}
+      <h1>Привет, ${esc(first[1]||first[0])} 👋</h1>${leadTags(d.name)?'<div>'+leadTags(d.name)+'</div>':''}
       ${d.tt?`<div class="sub">${esc(d.tt)}</div>`:''}</div>
 
     <div class="card hero fade">
@@ -4233,7 +4234,6 @@ function dataWarnMain_(d){
   if (!(g && g.n)) return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Не учтены группы товаров</b></div><p>${og.map(x=>esc(x.g)+': '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Нет ни карточки, ни ставки бонуса — проверьте группу в каталоге 1С.</p></div>`;
   const rub = v => fmt(Math.round(v||0))+' ₽', rest = g.unfixedN==null?g.n-g.fixN:g.unfixedN;
   const top = (g.top||[]).slice(0,5).map(x=>`<li><span>${esc(String(x.n).replace(/\s*НЕМАРКИРУЕМЫЙ ТОВАР/i,''))}</span><b>${rub(x.sum)}</b></li>`).join('');
-  if(THEME.pre==='signal') return `<details class="card dw-c"><summary>Группы товаров: проверить ${fmt(g.n)} чеков на ${rub(g.sum)}</summary><p>${g.models||0} позиций без группы в 1С. По названию как телефоны учтены ${fmt(g.fixN||0)} чеков на ${rub(g.fixSum)}. Не учтены ${fmt(rest)} чеков. Проверьте группы в каталоге 1С.</p>${og.length?`<p>Другие группы: ${og.map(x=>esc(x.g)+': '+fmt(x.n)+' чеков на '+rub(x.sum)).join('; ')}.</p>`:''}<ul class="dw-l">${top}</ul></details>`;
   return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Чеков без группы товара: ${g.n} на ${rub(g.sum)}</b><span>${g.models||''} поз.</span></div>
     <p>В выгрузке из 1С у этих товаров группа «нет». ${g.fixN?`Как телефоны учтены ${g.fixN} чеков на ${rub(g.fixSum)} (по названию «Смартфон», «Мобильный телефон», «Планшет»). `:''}${rest>0?`<b>Не учтены: ${rest} чеков на ${rub(g.sum-g.fixSum)}.</b> `:''}Чтобы цифры в таблице и на сайте совпали, поставьте этим позициям группу в каталоге 1С.</p>
     ${og.length?`<p><b>Ещё не учтены:</b> ${og.map(x=>esc(x.g)+' — '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Для них нет ни карточки, ни ставки бонуса.</p>`:''}<details><summary>Самые крупные позиции</summary><ul class="dw-l">${top}</ul></details></div>`;
@@ -4249,7 +4249,7 @@ function renderManager(d){
 
   $('#mgrHead').innerHTML = `
     <div class="fade"><div class="eyebrow">${esc(d.month)} · ${esc(d.roleTitle)}</div>
-      <h1>${THEME.pre==='signal'?'Показатели продаж':'Привет, '+esc(first[1]||first[0])+' 👋'}</h1>
+      <h1>Привет, ${esc(first[1]||first[0])} 👋</h1>
       ${d.salons.length?'':'<div class="sub">Салон не найден в таблице</div>'}</div>
     ${dataWarnHTML(d)}
     ${d.salons.length>1?`<div class="chips" role="group" aria-label="Салон">
@@ -4502,7 +4502,12 @@ let NEWS_REQ = null, NEWS_T = 0;
 function newsFetch(force){
   if (NEWS_REQ) return NEWS_REQ;
   if (!force && NEWS && Date.now()-NEWS_T < 20000) return Promise.resolve(NEWS);
-  NEWS_REQ = api({action:'news_list', token:store.get('token')}).then(r=>{ if (r && !r.error){ NEWS_T = Date.now(); NEWS = r; } return r; }).finally(()=>{ NEWS_REQ = null; });
+  const token = store.get('token');
+  const req = api({action:'news_list', token}).then(r=>{
+    if (NEWS_REQ!==req || token!==store.get('token')) return {error:'session_changed'};
+    if (r && !r.error){ NEWS_T = Date.now(); NEWS = r; } return r;
+  }).finally(()=>{ if (NEWS_REQ===req) NEWS_REQ = null; });
+  NEWS_REQ = req;
   return NEWS_REQ;
 }
 function checkNewsDot(){
@@ -4712,10 +4717,28 @@ function demoApi(b){
   if (b.action==='notif_list'){ const t = Date.now(), tm = DEMO_TM(), items = [{id:'d1',t:new Date(t-36e5).toISOString(),kind:'release',title:'🚀 Скорее беги в приложение!',text:'Там новая штука появилась 👀',tab:'news'}];
     if (ROLE==='manager') items.unshift({id:'d2',t:new Date(t-6e5).toISOString(),kind:'vmr',title:'👥 Анкета на твоего сотрудника',text:'На твоего сотрудника Зайцева Полина (Мира 30а) пришла анкета с результатом ⚠️ 74%',tab:'vmr'}); else items.unshift({id:'d3',t:new Date(t-6e5).toISOString(),kind:'vmr',title:'📋 Пришла анкета ВМР',text:'На тебя пришла анкета с результатом ⚠️ 78%',tab:'vmr'});
     if (tm) items.unshift({id:'d4',t:new Date(t-9e5).toISOString(),kind:'attc',title:'💬 Комментарий к чеку без допов',text:'Зайцева П.: Смартфон 24 990 ₽. Нужно подтвердить комментарий.',tab:'attach'});
-    return Promise.resolve({items:items}); }
-  if (b.action==='attach'){ const d = demoAttach(); d.comments = Object.assign({}, DEMO_ATC); d.canConfirm = DEMO_TM(); return Promise.resolve(d); }
-  if (b.action==='att_comment'){ if (DEMO_ATC[b.check]) return Promise.resolve({error:'exists'}); const cm = {by:(store.get('demoName')||'Демо'), role:DEMO_TM()?'ТМ':'РТТ', text:b.text, at:'24.11.2026 12:00', ok:false, by2:'', at2:''}; DEMO_ATC[b.check] = cm; return Promise.resolve({ok:true, comment:cm}); }
-  if (b.action==='att_confirm'){ const cm = DEMO_ATC[b.check]; if (!cm) return Promise.resolve({error:'not_found'}); if (cm.ok) return Promise.resolve({error:'locked'}); Object.assign(cm,{ok:true,by2:(store.get('demoName')||'ТМ Демо'),at2:'24.11.2026 12:05'}); return Promise.resolve({ok:true, comment:cm}); }
+    return Promise.resolve({items:demoManualNotices().filter(n=>n.to===demoManualKey()).concat(items)}); }
+  if (b.action==='attach'){
+    const d = demoAttach(); d.comments = {}; d.taskComments = {};
+    d.taskChecks.forEach(c=>{ if (DEMO_ATC[c.id]) { d.taskComments[c.id]=DEMO_ATC[c.id]; d.comments[c.c]=DEMO_ATC[c.id]; } });
+    d.canConfirm = DEMO_TM(); return Promise.resolve(d);
+  }
+  if (b.action==='att_comment' || b.action==='att_confirm'){
+    if (b.action==='att_confirm' && !DEMO_TM()) return Promise.resolve({error:'forbidden'});
+    const ch = demoAttach().taskChecks.find(c=>c.id===b.check || c.c===b.check);
+    if (!ch) return Promise.resolve({error:'forbidden'});
+    const old = DEMO_ATC[ch.id];
+    if (b.action==='att_comment'){
+      const tx=String(b.text||'').trim();
+      if (tx.length<3 || tx.length>500) return Promise.resolve({error:'bad_value'});
+      if (old) return Promise.resolve({error:'exists'});
+      const cm={by:store.get('demoName')||'Демо',role:DEMO_TM()?'ТМ':'РТТ',text:tx,at:'24.11.2026 12:00',ok:false,by2:'',at2:''};
+      DEMO_ATC[ch.id]=cm; return Promise.resolve({ok:true,comment:cm});
+    }
+    if (!old || old.ok) return Promise.resolve({error:old?'locked':'not_found'});
+    const cm=Object.assign({},old,{ok:true,by2:store.get('demoName')||'ТМ Демо',at2:'24.11.2026 12:05'});
+    DEMO_ATC[ch.id]=cm; return Promise.resolve({ok:true,comment:cm});
+  }
   if (b.action==='pulse_data'){ const sn = ((typeof DATA!=='undefined' && DATA && DATA.salons)||[]).map(s=>s.name), P = ['01.09.26 - 15.09.26','16.09.26 - 30.09.26','01.10.26 - 15.10.26','16.10.26 - 31.10.26','01.11.26 - 15.11.26'];
     const inv = [['','Салоны/Неделя','Регион','ТМ'].concat(P)].concat(sn.map((n,i)=>[String(i+1),n,'Казань','Миллер  '].concat(P.map((_,j)=>((i+j)%4===0?'0':'1')))));
     const cols = ['|','|','|','|Бренд','|','|','|','|Наименование ТТ','Трафик|План, чел','Трафик|Факт, чел','Конв|План, %','Конв|Факт, %','Кредиты|План, руб','Кредиты|Выпол-е,%','Ср. цена|Телефона, руб']; while (cols.length<94) cols.push('|'); cols.push('Прогн, %|','Прогн, %|','Прогн, %|','Прогн, %|','Прогн, %|','Прогн, %|','Прогн, %|');
@@ -4779,7 +4802,7 @@ function demoApi(b){
 }
 /* --- ручные замеры ВМР в демо: храним в localStorage, чтобы можно было попробовать у РТТ/УТТ и посмотреть у ТМ --- */
 function demoManualKey(){ return String(store.get('demoName')||'').toLowerCase().replace(/\s+/g,' ').trim(); }
-function demoManualPrev(n){ const d = new Date(Date.now()-n*864e5); return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); }
+function demoManualPrev(n){ return manualDate(new Date(Date.now()-n*864e5)); }
 function demoManualMake(d, key, name, role, tt, crit, comment){
   const a = (crit && crit.answers && typeof crit.answers === 'object') ? crit.answers : crit;
   let done=0, tot=0; MV_SCORED.forEach(k=>{ const v=a[k]; if(v===1||v===0){ tot++; if(v===1) done++; } });
@@ -4806,12 +4829,16 @@ function demoManualAll(){
   return seed;
 }
 function demoManualGet(){
-  const all = demoManualAll();
-  if (DEMO_TM()) return { items: all, tm: true, at: new Date().toISOString() };
-  const key = demoManualKey();
-  const salons = ['КЗН Зорге 75 БЛН','КЗН Мира 30а БЛН'];           // салоны демо-РТТ/УТТ
-  const items = all.filter(r=>r.key===key || salons.some(s=>String(r.tt||'').toLowerCase().includes(s.slice(0,10).toLowerCase())));
-  return { items: items, tm: false, name: store.get('demoName')||'', key: key, role: 'РТТ', shops: salons, at: new Date().toISOString() };
+  const all = demoManualAll(), key = demoManualKey(), tm = DEMO_TM();
+  const canSend = tm || typeof ROLE === 'undefined' || ROLE === 'manager';
+  const shops = canSend && !tm ? ['КЗН Зорге 75 БЛН','КЗН Мира 30а БЛН'] : [];
+  const norm = n=>String(n||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+  const items = all.map(r=>Object.assign({}, r, {mine:r.key===key, received:!!r.fio && norm(r.fio)===norm(key), inSalon:shops.includes(r.tt)}))
+    .filter(r=>tm || r.mine || r.received || r.inSalon);
+  return { items, tm, canSend, name:store.get('demoName')||'', key, role:tm?'ТМ':canSend?'РТТ':'ПТТ', shops, at:new Date().toISOString() };
+}
+function demoManualNotices(){
+  try { const notes=JSON.parse(store.get('demoManualNotices')||'[]'); return Array.isArray(notes)?notes:[]; } catch(e) { return []; }
 }
 function demoManualSave(b){
   const all = demoManualAll(), key = demoManualKey();
@@ -4823,9 +4850,28 @@ function demoManualSave(b){
   MV_CR.forEach(([k])=>{ const v=answers[k]; clean[k]=(v===1||v===0)?v:null; if(MV_SCORED.includes(k) && clean[k]!==null){ tot++; if(clean[k]) done++; } });
   if (!tot) return { error:'bad_value' };
   const item = demoManualMake(date, key, String(store.get('demoName')||'Руководитель').trim(), DEMO_TM()?'ТМ':'РТТ', String(b.tt||'').trim(), {scen:String(b.scen||'Обслуживание').trim(), fio:String(b.fio||'').trim(), act:String(b.act||'').trim(), img:String(b.img||'').slice(0,44000), answers:clean}, comment);
-  const idx = all.findIndex(r=>r.key===key && r.date===date);
-  if (idx >= 0) all[idx] = item; else all.push(item);
+  const isTm = item.role === 'ТМ';
+  const normTarget = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  if (isTm && (!item.tt || !item.fio)) return { error:'bad_target' };
+  const idx = all.findIndex(r => r.key === key && r.date === date &&
+    (!isTm || (normTarget(r.tt) === normTarget(item.tt) && normTarget(r.fio) === normTarget(item.fio))));
+  if (idx >= 0) {
+    item.id = all[idx].id;
+    all[idx] = item;
+  } else {
+    const baseId = item.id;
+    for (let suffix = 2; all.some(r => r.id === item.id); suffix++) item.id = baseId + '-' + suffix;
+    all.push(item);
+  }
   try { store.set('demoManualVmr2', JSON.stringify(all)); } catch(e){}
+  try{
+    const notes=demoManualNotices(), to=new Set(['тм демо']);
+    if (['КЗН Зорге 75 БЛН','КЗН Мира 30а БЛН'].includes(item.tt)) to.add('тюрин демо');
+    if (item.fio) to.add(item.fio.toLowerCase().replace(/\s+/g,' ').trim());
+    to.delete(key);
+    to.forEach(user=>notes.unshift({to:user,id:'mv-'+item.id+'-'+Date.now(),t:new Date().toISOString(),kind:'vmr',title:'📋 Новый ручной замер ВМР',text:'Откройте анкету в «Заданиях».',tab:'vmr_manual:'+item.id}));
+    store.set('demoManualNotices',JSON.stringify(notes.slice(0,100)));
+  }catch(e){}
   return { ok:true, item: item };
 }
 const DEMO_FILES = {};
@@ -6214,14 +6260,14 @@ function loadAnalytics(){
 async function loadTmVmr(force){
   if (VMR_OWN){ VMR_OWN=false; force=true; VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; }
   const host=$('#m-vmr'); if(!host) return;
-  const owner=store.get('login'), sequence=loadTmVmr.sequence=(loadTmVmr.sequence||0)+1;
+  const owner=store.get('login'), token=store.get('token'), sequence=loadTmVmr.sequence=(loadTmVmr.sequence||0)+1;
   if(force){delete ANCACHE.vmr;delete ANCACHE.vmrRows;}
   host.innerHTML='<div class="stack"><div id="anManual"><div class="card empty">Загружаем ручные замеры…</div></div><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
   $('#vmrRetry').onclick=()=>loadTmVmr(true);
   loadManualVmr(force);
   try{
-    const report=await api({action:'tm_report',name:'vmr',token:store.get('token'),fresh:!!force});
-    if(owner!==store.get('login')||sequence!==loadTmVmr.sequence||!$('#anVmr')) return;
+    const report=await api({action:'tm_report',name:'vmr',token,fresh:!!force});
+    if(owner!==store.get('login')||token!==store.get('token')||sequence!==loadTmVmr.sequence||!$('#anVmr')) return;
     if(!report||report.error) throw new Error(report&&report.error||'network');
     const rows=vmrParse(report.grid);
     if(!rows) throw new Error(report.missing?'missing':'schema');
@@ -6234,6 +6280,7 @@ async function loadTmVmr(force){
     $('#vmrSource').textContent=' Источник: '+(report.name||'ВМР')+(report.fallback?' · резервный лист основной книги':'')+' · проверок: '+rows.length+(report.truncated?' · источник ограничил количество строк':'');
     $('#anVmr').innerHTML=rows.length?anVmr(rows):'<div class="card empty">Источник доступен, проверок пока нет.</div>';vmrBind();
   }catch(e){
+    if(owner!==store.get('login')||token!==store.get('token')||sequence!==loadTmVmr.sequence) return;
     delete ANCACHE.vmr;delete ANCACHE.vmrRows;
     const messages={auth:'Сессия истекла. Войдите снова.',forbidden:'Недостаточно прав для ВМР.',schema:'Не распознаны заголовки ВМР: нужны торговая точка и оценка.',missing:'Лист ВМР не найден.',vmr_source:'Не найден доступный источник с корректной структурой ВМР.'};
     if(owner===store.get('login')&&sequence===loadTmVmr.sequence&&$('#anVmr')) $('#anVmr').innerHTML='<div class="card empty" role="alert">'+esc(messages[e.message]||'Не удалось загрузить ВМР. Повторите загрузку.')+'</div>';
@@ -6420,8 +6467,8 @@ function anVmr(all){
   if (VMRS.m!=='all' && !months.includes(VMRS.m)) VMRS.m = 'all';
   const weeks = [...new Set(baseNW.filter(r=>VMRS.m==='all'||r.m===VMRS.m).map(r=>r.w).filter(Boolean))].sort((a,b)=>a-b);
   if (VMRS.w!=='all' && !weeks.includes(VMRS.w)) VMRS.w = 'all';
-  const base = vmrFiltered(all,false);
-  const cur = vmrFiltered(all,true);
+  const cur = vmrFiltered(all,true), base = cur;
+  const visibleMonths = months.filter(m=>VMRS.m==='all'||VMRS.m===m).filter(m=>cur.some(r=>r.m===m));
   const monthChips = `<div class="chips" role="group" aria-label="Месяц"><button class="chipb" data-vm="m" data-v="all" aria-pressed="${VMRS.m==='all'}">Все месяцы</button>${months.map(m=>`<button class="chipb" data-vm="m" data-v="${m}" aria-pressed="${VMRS.m===m}">${MN_RU[m]||m}</button>`).join('')}</div>`;
   const weekChips = `<div class="chips" role="group" aria-label="Неделя"><button class="chipb" data-vm="w" data-v="all" aria-pressed="${VMRS.w==='all'}">Все недели</button>${weeks.map(w=>`<button class="chipb" data-vm="w" data-v="${w}" aria-pressed="${VMRS.w===w}">${esc(rvWeek(baseNW,w))}</button>`).join('')}</div>`;
   const scChips = `<div class="chips" role="group" aria-label="Сценарий"><button class="chipb" data-vm="sc" data-v="all" aria-pressed="${VMRS.sc==='all'}">Все сценарии</button>${VMR_SC.map(s=>`<button class="chipb" data-vm="sc" data-v="${s}" aria-pressed="${VMRS.sc===s}">${s}</button>`).join('')}</div>`;
@@ -6431,7 +6478,7 @@ function anVmr(all){
   // --- KPI
   const avgAll = vmrAv(cur.map(r=>r.s)), byTT = {}; cur.forEach(r=>(byTT[r.tt]=byTT[r.tt]||[]).push(r.s));
   const ttl = Object.keys(byTT).map(n=>({n, v:vmrAv(byTT[n]), c:byTT[n].length})).sort((a,b)=>b.v-a.v), best = ttl[0], worst = ttl[ttl.length-1], low = cur.filter(r=>r.s<ST_WARN).length;
-  const ms = months.map(m=>{ const a = base.filter(r=>r.m===m); return {m, avg:vmrAv(a.map(r=>r.s)), n:a.length}; });
+  const ms = visibleMonths.map(m=>{ const a = base.filter(r=>r.m===m); return {m, avg:vmrAv(a.map(r=>r.s)), n:a.length}; });
   const dl = ms.length>1 ? ms[ms.length-1].avg-ms[ms.length-2].avg : null;
   const kp = (t,v,s,c) => `<div class="vm-k"><span>${t}</span><b style="${c?'color:'+c:''}">${v}</b><small>${s}</small></div>`;
   const kpis = `<div class="vm-ks">${kp('Средняя оценка', fmt(avgAll,1)+'%', dl==null?'':`<em class="${dl>=0?'up':'dn'}">${dl>=0?'+':''}${fmt(dl,1)} п.п. к пред. месяцу</em>`, stCol(avgAll))}${kp('Проверок', fmt(cur.length), `ниже ${ST_WARN}%: ${low} (${fmt(low/cur.length*100)}%)`)}${kp('Лучшая ТТ', fmt(best.v)+'%', esc(vmrTT(best.n)), stCol(best.v))}${kp('Слабая ТТ', fmt(worst.v)+'%', esc(vmrTT(worst.n)), stCol(worst.v))}</div>`;
@@ -6443,10 +6490,10 @@ function anVmr(all){
     <div class="note-s" style="margin-top:6px">Линия — средняя оценка по всем проверкам месяца, столбики — число проверок. Пунктир: ${ST_WARN}% и ${ST_OK}%.</div></div>`;
   // --- сводная 1: ТТ × месяц
   const ttAll = {}; base.forEach(r=>{ (ttAll[r.tt]=ttAll[r.tt]||[]).push(r); });
-  const ttRows = Object.keys(ttAll).map(n=>{ const a = ttAll[n], pm = months.map(m=>vmrAv(a.filter(r=>r.m===m).map(r=>r.s))), got = pm.filter(v=>v!=null), tr = got.length>1 ? got[got.length-1]-got[got.length-2] : null; return {n, pm, tot:vmrAv(a.map(r=>r.s)), cnt:a.length, tr}; }).sort((a,b)=>a.tot-b.tot);
-  const mT = months.map(m=>vmrAv(base.filter(r=>r.m===m).map(r=>r.s)));
+  const ttRows = Object.keys(ttAll).map(n=>{ const a = ttAll[n], pm = visibleMonths.map(m=>vmrAv(a.filter(r=>r.m===m).map(r=>r.s))), got = pm.filter(v=>v!=null), tr = got.length>1 ? got[got.length-1]-got[got.length-2] : null; return {n, pm, tot:vmrAv(a.map(r=>r.s)), cnt:a.length, tr}; }).sort((a,b)=>a.tot-b.tot);
+  const mT = visibleMonths.map(m=>vmrAv(base.filter(r=>r.m===m).map(r=>r.s)));
   const arrow = d => d==null ? '' : `<small class="${d>=0?'up':'dn'}" style="margin-left:4px">${d>=0?'▲':'▼'}${fmt(Math.abs(d))}</small>`;
-  const t1 = `<div class="card fade"><div class="eyebrow">Сводная · оценка</div><h2>ТТ × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${months.map(m=>`<th class="g"><span class="gd">${MN_RU[m]||m}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
+  const t1 = `<div class="card fade"><div class="eyebrow">Сводная · оценка</div><h2>ТТ × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${visibleMonths.map(m=>`<th class="g"><span class="gd">${MN_RU[m]||m}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
     <tbody>${ttRows.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(vmrTT(r.n))}</th>${r.pm.map(v=>vmrCell(v)).join('')}${vmrCell(r.tot, arrow(r.tr))}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${mT.map(v=>vmrCell(v)).join('')}${vmrCell(vmrAv(base.map(r=>r.s)))}<td>${base.length}</td></tr></tbody></table></div>
     <div class="an-leg"><span style="--c:#ff375f">ниже ${ST_WARN}%</span><span style="--c:#ff9f0a">${ST_WARN}–${ST_OK}%</span><span style="--c:#30d158">от ${ST_OK}%</span></div><div class="note-s">Строки — от слабых к сильным. Стрелка у «Итого» — изменение последнего месяца к предыдущему (п.п.).</div></div>`;
   // --- сводная 2: ТТ × сценарий
@@ -6465,8 +6512,8 @@ function anVmr(all){
     <div class="note-s" style="margin-top:8px">Критерий — доля проверок, где пункт выполнен (1 из 1). Пункты, которых не было в сценарии, не учитываются. Сверху — самые проблемные пункты.</div></div>`;
   // --- сотрудники × месяц
   const fioBy = {}; base.forEach(r=>{ if (r.fio) (fioBy[r.fio]=fioBy[r.fio]||[]).push(r); });
-  const emp = Object.keys(fioBy).map(n=>{ const a = fioBy[n].filter(r=>VMRS.m==='all'||r.m===VMRS.m); return {n, pm:months.map(m=>vmrAv(fioBy[n].filter(r=>r.m===m).map(r=>r.s))), tot:vmrAv(fioBy[n].map(r=>r.s)), cnt:fioBy[n].length}; }).sort((a,b)=>b.tot-a.tot);
-  const t4 = `<div class="card fade"><div class="eyebrow">Сводная · сотрудники</div><h2>Сотрудники × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">Сотрудник</th>${months.map(m=>`<th class="g"><span class="gd">${MN_RU[m]||m}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
+  const emp = Object.keys(fioBy).map(n=>{ const a = fioBy[n].filter(r=>VMRS.m==='all'||r.m===VMRS.m); return {n, pm:visibleMonths.map(m=>vmrAv(fioBy[n].filter(r=>r.m===m).map(r=>r.s))), tot:vmrAv(fioBy[n].map(r=>r.s)), cnt:fioBy[n].length}; }).sort((a,b)=>b.tot-a.tot);
+  const t4 = `<div class="card fade"><div class="eyebrow">Сводная · сотрудники</div><h2>Сотрудники × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">Сотрудник</th>${visibleMonths.map(m=>`<th class="g"><span class="gd">${MN_RU[m]||m}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
     <tbody>${emp.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(short2(r.n))}</th>${r.pm.map(v=>vmrCell(v)).join('')}${vmrCell(r.tot)}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${mT.map(v=>vmrCell(v)).join('')}${vmrCell(vmrAv(base.map(r=>r.s)))}<td>${base.length}</td></tr></tbody></table></div></div>`;
   // --- разбор: самые слабые проверки
   const worstC = cur.filter(r=>r.s<ST_WARN).sort((a,b)=>a.s-b.s).slice(0,12);
@@ -6486,7 +6533,7 @@ function vmrBind(){
       VMRS.dd = true; rr(); const l = $('#anVmr .vm-list'); if (l) l.scrollTop = sc;
     });
   });
-  { const rc = el.querySelector('.rv-card'); if (rc) rvBind(rc, 'tm', ()=>vmrFiltered(ANCACHE.vmrRows,false,true)); }
+  { const rc = el.querySelector('.rv-card'); if (rc) rvBind(rc, 'tm', ()=>vmrFiltered(ANCACHE.vmrRows,true)); }
   if (!vmrBind.g){ vmrBind.g = 1;
     document.addEventListener('pointerdown', e=>{ if (VMRS.dd && !(e.target.closest && e.target.closest('.vm-dd'))){ VMRS.dd = false; document.querySelectorAll('#anVmr .vm-dd').forEach(d=>d.classList.remove('open')); } });
     document.addEventListener('keydown', e=>{ if (e.key==='Escape' && VMRS.dd){ VMRS.dd = false; document.querySelectorAll('#anVmr .vm-dd').forEach(d=>d.classList.remove('open')); } });
@@ -6543,15 +6590,13 @@ function demoVmrGrid(){
 function devInfo(){ const u = navigator.userAgent||''; const os = /iPhone|iPad|iPod/.test(u)?'iPhone':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'?'; const br = /YaBrowser/.test(u)?'Яндекс':/SamsungBrowser/.test(u)?'Samsung':/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome|CriOS/.test(u)?'Chrome':/Firefox|FxiOS/.test(u)?'Firefox':/Safari/.test(u)?'Safari':'?'; const pwa = (navigator.standalone || (matchMedia && matchMedia('(display-mode: standalone)').matches)) ? ' · PWA' : ''; return os+' · '+br+pwa; }
 
 /* =================== Оформление: персональные цвета (на каждого сотрудника, хранится по логину) =================== */
-const THEME_DEF_ = {a:'#ff6375', b:'#75f4f4', lo:'#ff6375', mid:'#fcee0a', hi:'#6de7b3', mode:'auto', amb:false, bg:'', bgi:'', ios:0, pre:'signal'};
-const THEME_DEF = THEME_DEF_;
 const THEME_PRE = [
  {id:'classic',  n:'Классика', a:'#0a84ff', b:'#bf5af2', lo:'#ff375f', mid:'#ff9f0a', hi:'#30d158', amb:true,  ios:0,    d:'iOS 27 · жидкое стекло'},
  {id:'pixel',    n:'Pixel',    a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, ios:'px', d:'Material You'},
  {id:'style',    n:'Стиль',    a:'#5B3DF5', b:'#8E78FF', lo:'#D6383D', mid:'#C96A00', hi:'#1E8E55', amb:false, ios:'bk', d:'Фиолетовый акцент, лайм и живой фон'},
  {id:'comic',    n:'Комикс',   a:'#1F4FBF', b:'#E62429', lo:'#E62429', mid:'#F2A900', hi:'#12A150', amb:false, ios:'cm', d:'Панели, контуры и растровые точки'},
- {id:'signal',   n:'Сигнал / Cyberpunk 2077', a:'#ff6375', b:'#75f4f4', lo:'#ff6375', mid:'#fcee0a', hi:'#6de7b3', amb:false, ios:0, d:'Игровое меню: типографика, панели, навигация'}
 ];
+const THEME_DEF = Object.assign({bg:'', bgi:'', pre:'classic'}, THEME_PRE[0]);
 
 /* «Стиль»: живой фон из точек (как в «Бонус-калькуляторе») */
 const BKD = {on:false, raf:0, P:[], W:0, H:0, mx:-9999, my:-9999, col:'rgba(91,61,245,.3)', f:0, dpr:1};
@@ -6576,18 +6621,14 @@ const themeKey = () => 'theme:'+(store.get('login')||'guest');
 const th2rgb = h => { h = String(h||'#000').replace('#',''); if (h.length===3) h = h.split('').map(c=>c+c).join(''); const n = parseInt(h,16)||0; return [n>>16&255, n>>8&255, n&255]; };
 const thMix = (a,b,t) => { const x = th2rgb(a), y = th2rgb(b); return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join(''); };
 const preById = id => THEME_PRE.find(x=>x.id===id);
-function preGuess(p){ if (p.pre && preById(p.pre)) return p.pre; if (p.ios==='px') return 'pixel'; if (p.ios==='bk') return 'style'; if (p.ios==='cm') return 'comic'; const m = THEME_PRE.find(x=>!x.ios && String(x.a).toLowerCase()===String(p.a||THEME_DEF.a).toLowerCase()); return m ? m.id : 'classic'; }
+function preGuess(p){ if (p.pre) return preById(p.pre) ? p.pre : 'classic'; if (p.ios==='px') return 'pixel'; if (p.ios==='bk') return 'style'; if (p.ios==='cm') return 'comic'; const m = THEME_PRE.find(x=>!x.ios && String(x.a).toLowerCase()===String(p.a||THEME_DEF.a).toLowerCase()); return m ? m.id : 'classic'; }
 function themeLoad(){ let p = {}; try{ p = JSON.parse(store.get(themeKey())||'{}')||{}; }catch(e){}
   if (!store.get(themeKey())){ const q = store.get('ios16'); if (q==='1') p = {ios:16}; else if (q==='px') p = {ios:'px'}; else if (q==='bk') p = {ios:'bk'}; else if (q==='cm') p = {ios:'cm'}; }
-  const id = preGuess(Object.assign({}, THEME_DEF, p)), x = preById(id);
-  THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:id, mode:id==='signal'&&p.mode==='light'?'light':'auto'});
+  const id = preGuess(p), x = preById(id);
+  THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:id});
   themeApply(false); }
-function themeSave(){ try{ store.set('ios16', THEME.ios===16?'1':THEME.ios==='px'?'px':THEME.ios==='bk'?'bk':THEME.ios==='cm'?'cm':''); store.set('prefx', THEME.pre||'classic'); }catch(e){} try{ store.set(themeKey(), JSON.stringify({pre:THEME.pre||'classic',mode:THEME.pre==='signal'?THEME.mode:'auto'})); }catch(e){} }
+function themeSave(){ try{ store.set('ios16', THEME.ios===16?'1':THEME.ios==='px'?'px':THEME.ios==='bk'?'bk':THEME.ios==='cm'?'cm':''); store.set('prefx', THEME.pre||'classic'); }catch(e){} try{ store.set(themeKey(), JSON.stringify({pre:THEME.pre||'classic'})); }catch(e){} }
 function themeApply(repaint){
-  if (THEME.pre==='signal'){
-    const light=THEME.mode==='light';
-    Object.assign(THEME,{a:light?'#ff8894':'#ff6375',b:'#75f4f4',lo:'#ff8894',mid:'#fcee0a',hi:'#6de7b3'});
-  }
   const T = THEME, [r,g,b] = th2rgb(T.a), [r2,g2,b2] = th2rgb(T.b), mid = thMix(T.a, T.b, .55), [r3,g3,b3] = th2rgb(T.mid);
   let st = document.getElementById('themeCss'); if (!st){ st = document.createElement('style'); st.id = 'themeCss'; document.head.appendChild(st); }
   st.textContent = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
@@ -6598,7 +6639,6 @@ ${T.bg?`html:root body{background-color:${T.bg}!important}`:''}${T.bgi?`html:roo
 body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r},${g},${b},.16),transparent 70%),radial-gradient(560px 420px at 92% 22%,rgba(${r2},${g2},${b2},.13),transparent 70%),radial-gradient(520px 420px at 60% 98%,rgba(${r3},${g3},${b3},.11),transparent 70%)`:'none'}!important}`;
   STC.hi = T.hi; STC.mid = T.mid; STC.lo = T.lo; AN_PAL[0] = T.a; GRP_COL[0] = T.a; VMR_SCC['Обслуживание'] = T.a; VMR_SCC['Подключение'] = T.b;
   const de = document.documentElement; de.removeAttribute('data-theme'); de.dataset.pre = T.pre||'classic';
-  if (T.pre==='signal') de.dataset.theme=T.mode==='light'?'light':'dark';
   if (T.ios===16) de.dataset.ios = '16'; else if (T.ios==='px') de.dataset.ios = 'px'; else if (T.ios==='cm'){ de.dataset.ios = 'cm'; if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ de.dataset.ios = 'bk'; if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } } else de.removeAttribute('data-ios');
   if(typeof window.getAppChartTheme==='function'){
     const palette=window.getAppChartTheme(),series=palette.series;
@@ -6616,20 +6656,11 @@ function themePanel(){
     p = document.createElement('div'); p.id = 'themePanel'; p.className = 'th-pan'; p.hidden = true; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Оформление');
     p.innerHTML = `<div class="th-h"><div><b>Оформление</b><small id="thWho"></small></div><button type="button" class="icon-btn" id="thX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="th-sec"><span>Темы</span><div class="th-pre th-pre2">${THEME_PRE.map(x=>`<button type="button" data-pre="${x.id}" aria-pressed="false"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i><span><b>${x.n}</b><small>${x.d}</small></span></button>`).join('')}</div></div>
-<div class="th-sec" id="signalScheme" hidden><span>Версия игрового интерфейса</span><div class="chips" role="group" aria-label="Цветовая схема"><button type="button" class="chipb" data-signal-mode="auto">Ночной город</button><button type="button" class="chipb" data-signal-mode="light">Высокий контраст</button></div></div>
 <div class="th-sec"><span>Праздник</span><div class="th-pre th-pre2"><button type="button" id="nyTg" aria-pressed="false"><i style="background:linear-gradient(135deg,#e5243b,#30d158)"></i><span><b>Новый год</b><small>снег, гирлянда, шапка</small></span></button></div></div>
 <div class="th-f"><small>Тема хранится для вашего логина</small></div>`;
     document.body.appendChild(p);
     p._sync = () => { p.querySelectorAll('[data-pre]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.pre===(THEME.pre||'classic')))); const ny = p.querySelector('#nyTg'); if (ny){ ny.setAttribute('aria-pressed', String(!!NY.on)); const sec = ny.closest('.th-sec'); if (sec) sec.hidden = !nyReleased(); } };
     p.querySelectorAll('[data-pre]').forEach(b=>b.onclick = () => { const x = preById(b.dataset.pre); if (!x) return; THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:x.id}); themeApply(false); themeSave(); setTimeout(()=>themeApply(true), 220); p._sync(); });
-    const syncPreset=p._sync;
-    p._sync=()=>{
-      syncPreset(); p.querySelector('#signalScheme').hidden=THEME.pre!=='signal';
-      p.querySelectorAll('[data-signal-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.signalMode===THEME.mode)));
-    };
-    p.querySelectorAll('[data-signal-mode]').forEach(b=>b.onclick=()=>{
-      THEME.mode=b.dataset.signalMode; themeApply(true); themeSave(); p._sync();
-    });
     p.querySelector('#nyTg').onclick = () => nyToggle();
     p.querySelector('#thX').onclick = () => { p.hidden = true; };
     document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#themePanel,#btnTheme')) p.hidden = true; });
@@ -6653,7 +6684,7 @@ function nyClock(now){ now = now==null ? Date.now() : now; const m = new Date(no
 function nyReleased(){ return nyClock().released; }
 function nyPreview(){ return false; }                                       // до старта никаких предпросмотров: тема включается строго по расписанию
 function nySeason(){ return nyReleased() || nyPreview(); }                  // таймер и оформление доступны
-function nyWanted(){ if(document.documentElement.dataset.local==='cyberpunk'&&THEME.pre==='signal')return false;return nySeason() && store.get('ny')!=='0'; }
+function nyWanted(){ return nySeason() && store.get('ny')!=='0'; }
 function nyPlural(n, a){ const n10 = n%10, n100 = n%100; return (n10===1&&n100!==11)?a[0]:(n10>=2&&n10<=4&&(n100<10||n100>=20))?a[1]:a[2]; }
 function nyCountText(){ const c = nyClock(); if (c.newYear) return 'С Новым '+c.year+' годом!'; const days = Math.floor((c.target-Date.now())/864e5); if (days<=0) return 'Сегодня Новый год!'; return 'До Нового года '+days+' '+nyPlural(days,['день','дня','дней']); }
 function nyGarland(){
@@ -6961,7 +6992,7 @@ function vmrRevInner(base, k){
   const weeks = Object.keys(wk).map(Number).sort((a,b)=>a-b);
   if (S.w!=='all' && !weeks.includes(S.w)) S.w = 'all';
   const cur = inM.filter(r=>S.w==='all'||r.w===S.w);
-  const ser = (S.m==='all' ? months.map(m=>({l:MN_RU[m]||m, a:b1.filter(r=>r.m===m)})) : weeks.map(w=>({l:'Н'+w, a:wk[w]}))).map(z=>({l:z.l, a:z.a, avg:vmrAv(z.a.map(r=>r.s)), n:z.a.length}));
+  const ser = (S.m==='all' ? months.map(m=>({l:MN_RU[m]||m, a:cur.filter(r=>r.m===m)})) : weeks.filter(w=>S.w==='all'||S.w===w).map(w=>({l:'Н'+w, a:wk[w]}))).filter(z=>z.a.length).map(z=>({l:z.l, a:z.a, avg:vmrAv(z.a.map(r=>r.s)), n:z.a.length}));
   const ctl = `<div class="vm-ctl">${tts.length>1?`<div class="chips" role="group" aria-label="Торговая точка"><button class="chipb" data-rv="t" data-v="all" aria-pressed="${S.t==='all'}">Все ТТ</button>${tts.map(t=>`<button class="chipb" data-rv="t" data-v="${esc(t)}" aria-pressed="${S.t===t}">${esc(vmrTT(t))}</button>`).join('')}</div>`:''}
     <div class="chips" role="group" aria-label="Месяц"><button class="chipb" data-rv="m" data-v="all" aria-pressed="${S.m==='all'}">Все месяцы</button>${months.map(m=>`<button class="chipb" data-rv="m" data-v="${m}" aria-pressed="${S.m===m}">${MN_RU[m]||m}</button>`).join('')}</div>
     <div class="chips" role="group" aria-label="Неделя"><button class="chipb" data-rv="w" data-v="all" aria-pressed="${S.w==='all'}">Все недели</button>${weeks.map(w=>`<button class="chipb" data-rv="w" data-v="${w}" aria-pressed="${S.w===w}">${esc(rvWeek(inM,w))}</button>`).join('')}</div>
@@ -7008,18 +7039,20 @@ function rvBind(root, k, getBase){
 async function loadMyVmr(force){
   if (DATA && (DATA.canLinks || gOn(DATA,'vmr'))) return loadTmVmr(force);
   const host = $(ROLE==='manager' ? '#m-vmr' : '#vmrc'); if (!host) return;
+  const token = store.get('token'), seq = loadMyVmr.seq = (loadMyVmr.seq || 0) + 1;
+  const active = ()=>host.isConnected && seq===loadMyVmr.seq && token===store.get('token');
   if (ROLE==='manager'){
     // РТТ/УТТ: статистика ручных замеров по их ТТ + проверки по их ТТ
     host.innerHTML = '<div class="stack"><div id="anManual"></div><div id="anVmr"></div></div>';
     loadManualVmr(force);
     const box = $('#anVmr');
-    if (!MYVMR || force){ box.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token:store.get('token')}); MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ MYVMR = {err:'net'}; } }
+    if (!MYVMR || force){ box.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token}); if (!active()) return; MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ if (!active()) return; MYVMR = {err:'net'}; } }
     if (!MYVMR.rows) { box.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
     if (!MYVMR.rows.length){ box.innerHTML = '<div class="card fade"><div class="eyebrow">ВМР</div><h2>Проверки по вашим ТТ</h2><div class="empty">Проверок пока нет.</div></div>'; return; }
     VMR_OWN = true; ANCACHE.vmrRows = MYVMR.rows; box.innerHTML = anVmr(MYVMR.rows); vmrBind();
     return;
   }
-  if (!MYVMR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token:store.get('token')}); MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ MYVMR = {err:'net'}; } }
+  if (!MYVMR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token}); if (!active()) return; MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ if (!active()) return; MYVMR = {err:'net'}; } }
   if (!MYVMR.rows) { host.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
   if (!MYVMR.rows.length){ host.innerHTML = `<div class="card fade"><div class="eyebrow">ВМР</div><h2>${ROLE==='manager'?'Проверки по вашим ТТ':'Ваши проверки'}</h2><div class="empty">Проверок пока нет.</div></div>`; return; }
   VMR_OWN = true; ANCACHE.vmrRows = MYVMR.rows; host.innerHTML = '<div class="stack"><div id="anVmr"></div></div>'; $('#anVmr').innerHTML = anVmr(MYVMR.rows); vmrBind();
@@ -7049,7 +7082,9 @@ const MV_SC = ['Обслуживание','Подключение','Продаж
 const MV_HELLO = ['мира 30а','ершова 62','кукмор'];      // салоны проекта hello — ⭐, итог за неделю по «Среднему баллу» из «Отчёта ММБ»
 const mvIsHello = tt => MV_HELLO.some(h => String(tt||'').toLowerCase().includes(h));
 let MANUAL = null, MVLIST = [], MVF = {t:'all', m:'all', s:'all'};
-const manualDate = () => { const d = new Date(); return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(); };
+const manualDate = (d = new Date()) => new Intl.DateTimeFormat('ru-RU', {timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'}).format(d);
+const mvDateKey = d => { const m = /^(\d{2})\.(\d{2})\.(\d{4})(.*)$/.exec(String(d || '')); return m ? m[3]+'-'+m[2]+'-'+m[1]+m[4] : ''; };
+const mvOwnToday = () => (MANUAL && MANUAL.key && MVLIST.find(r=>r.date===manualDate() && r.key===MANUAL.key)) || null;
 const mvFmt = v => fmt(v, 2);
 const manualScoreOf = (answers, tt) => {
   let done=0, tot=0;
@@ -7060,11 +7095,11 @@ const manualScoreOf = (answers, tt) => {
   return Math.round(p * 100) / 100;
 };
 const mvCombo = r => /комбо/i.test(String(r.act||'')+' '+String(r.comment||''));
-const mvCredit = r => (r.answers||{})['6.3'] === 1;
-const mvStat = (rows, pred) => { const n = rows.filter(pred).length; return { n: n, p: rows.length ? Math.round(n/rows.length*100) : null }; };
+const mvCredit = r => { const v = (r.answers||{})['6.3']; return v===1 ? true : v===0 ? false : null; };
+const mvStat = (rows, pred) => { const known = rows.map(pred).filter(v=>v!=null), n = known.filter(Boolean).length; return {n, total:known.length, p:known.length ? Math.round(n/known.length*100) : null}; };
 const mvFiltered = () => MVLIST.filter(r =>
   (MVF.t==='all' || r.tt===MVF.t) &&
-  (MVF.m==='all' || String(r.date||'').slice(3,5)===MVF.m) &&
+  (MVF.m==='all' || mvDateKey(r.date).slice(0,7)===MVF.m) &&
   (MVF.s==='all' || (r.scen||'')===MVF.s));
 const MV_MON = ['','янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
 const mvWeekAvg = r => {          // «Средний балл» за неделю для hello-салонов (механика «Отчёта ММБ»)
@@ -7079,26 +7114,40 @@ const mvWeekAvg = r => {          // «Средний балл» за недел
   return s.length ? Math.round(s.reduce((a,b)=>a+b,0)/s.length) : null;
 };
 let MANUAL_REQ = null;
-function manualEnsure(){          // загружает ручные замеры один раз (для счётчика «Заданий» и формы)
-  if (MANUAL || MANUAL_REQ) return MANUAL_REQ || Promise.resolve(MANUAL);
-  MANUAL_REQ = api({action:'vmr_manual_get', token:store.get('token')}).then(r=>{ MANUAL = r; MVLIST = ((r&&r.items)||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||''))); return MANUAL; }).catch(()=>{ MANUAL = {err:'net'}; return MANUAL; }).finally(()=>{ MANUAL_REQ = null; });
-  return MANUAL_REQ;
+function manualEnsure(force = false){
+  if (MANUAL_REQ) return MANUAL_REQ;
+  if (MANUAL && !force) return Promise.resolve(MANUAL);
+  const token = store.get('token');
+  const req = api({action:'vmr_manual_get', token}).then(r=>{
+    if (r && Array.isArray(r.items) && MANUAL_REQ===req && token===store.get('token')){
+      MANUAL = r;
+      MVLIST = r.items.slice().sort((a,b)=>mvDateKey(b.date).localeCompare(mvDateKey(a.date)) || mvDateKey(b.at).localeCompare(mvDateKey(a.at)));
+    }
+    return r || {error:'net'};
+  }).catch(()=>({error:'net'})).finally(()=>{ if (MANUAL_REQ===req) MANUAL_REQ = null; });
+  MANUAL_REQ = req;
+  return req;
 }
-async function loadManualVmr(force, host){   // статистика ручных замеров в блоке «ВМР»
+async function loadManualVmr(force, host){
   host = host || $('#anManual'); if (!host) return;
-  if (!MANUAL || force){
-    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ручные замеры…</div>';
-    try { MANUAL = await api({action:'vmr_manual_get', token:store.get('token')}); MVLIST = ((MANUAL&&MANUAL.items)||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.at||'').localeCompare(String(a.at||''))); } catch(e){ MANUAL = {err:'net'}; }
+  const token = store.get('token');
+  if (!MANUAL || force) host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ручные замеры…</div>';
+  const r = await manualEnsure(force);
+  if (!host.isConnected || token!==store.get('token')) return;
+  if (r.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
+  if (r.error || !Array.isArray(r.items)){
+    host.innerHTML = '<div class="card empty">Не удалось загрузить ручные замеры. <button type="button" class="chipb">Повторить</button></div>';
+    host.querySelector('button').onclick = ()=>loadManualVmr(true,host);
+    return;
   }
-  if (MANUAL && MANUAL.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
-  host.innerHTML = (MANUAL && MANUAL.err) ? '<div class="card empty">Не удалось загрузить ручные замеры. Нажмите «Обновить».</div>' : manualCard();
-  manualBind(host);
-  tasksRefresh();
+  host.innerHTML = manualCard(); manualBind(host); tasksRefresh();
 }
-function manualRefreshView(){    // перерисовать статистику и/или вкладку «Задания» после сохранения
-  try{ const h = $('#anManual'); if (h) loadManualVmr(true, h); }catch(e){}
-  try{ const host = $('#tkBody'); if (host && TASK_OPEN && TASK_TAB==='vmr') tasksBodyVmr(host); }catch(e){}
-  try{ tasksRefresh(); }catch(e){}
+function manualRefreshView(){
+  const h = $('#anManual');
+  if (h) loadManualVmr(true,h);
+  const host = $('#tkBody');
+  if (host && TASK_OPEN && TASK_TAB==='vmr') tasksBodyVmr(host);
+  tasksRefresh();
 }
 function manualKp(t,v,s,c){ return `<div class="vm-k"><span>${t}</span><b style="${c?'color:'+c:''}">${v}</b><small>${s}</small></div>`; }
 function manualRows(items, showName){
@@ -7112,30 +7161,30 @@ function manualRows(items, showName){
 }
 function manualFilters(){
   const tts = [...new Set(MVLIST.map(r=>r.tt).filter(Boolean))];
-  const mons = [...new Set(MVLIST.map(r=>String(r.date||'').slice(3,5)).filter(m=>m))].sort();
+  const mons = [...new Set(MVLIST.map(r=>mvDateKey(r.date).slice(0,7)).filter(Boolean))].sort();
   const scen = [...new Set(MVLIST.map(r=>r.scen).filter(Boolean))];
   const chips = (k,label,list,lbl) => `<div class="chips" role="group" aria-label="${label}"><button class="chipb" data-mvf="${k}" data-v="all" aria-pressed="${MVF[k]==='all'}">Все</button>${list.map(v=>`<button class="chipb" data-mvf="${k}" data-v="${esc(v)}" aria-pressed="${MVF[k]===v}">${esc(lbl(v))}</button>`).join('')}</div>`;
-  return `<div class="vm-ctl">${tts.length>1?chips('t','Торговая точка',tts,vmrTT):''}${mons.length>1?chips('m','Месяц',mons,v=>MV_MON[+v]||v):''}${scen.length>1?chips('s','Сценарий',scen,v=>v):''}</div>`;
+  return `<div class="vm-ctl">${tts.length>1?chips('t','Торговая точка',tts,vmrTT):''}${mons.length>1?chips('m','Месяц',mons,v=>(MV_MON[+v.slice(5)]||v.slice(5))+' '+v.slice(0,4)):''}${scen.length>1?chips('s','Сценарий',scen,v=>v):''}</div>`;
 }
 function manualCard(){
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
-  const cur = mvFiltered(), sc = MVLIST.map(i=>i.score).filter(v=>v!=null);
+  const cur = mvFiltered(), sc = cur.map(i=>i.score).filter(v=>v!=null);
   const avg = sc.length ? Math.round(sc.reduce((a,b)=>a+b,0)/sc.length) : null;
-  const today = manualDate(), todayN = MVLIST.filter(i=>i.date===today).length;
+  const today = manualDate(), todayN = cur.filter(i=>i.date===today).length;
   const comb = mvStat(cur, mvCombo), cred = mvStat(cur, mvCredit);
   const title = tm ? 'Ручные замеры по чек-листу' : 'Ручные замеры · мои салоны';
   let actBtn;
   if (tm){
     actBtn = `<div class="mvm-h"><button type="button" class="btn" id="mvmStart">Провести замер</button><span class="sub">Замер на сотрудника — уведомление придёт ему и РТТ/УТТ салона</span></div>`;
   } else {
-    const myKey = MANUAL && MANUAL.key, ti = MVLIST.find(i=>i.date===today && myKey && i.key===myKey);
+    const ti = mvOwnToday();
     actBtn = ti
       ? `<div class="mvm-h"><button type="button" class="btn" id="mvmEdit">Изменить мой замер</button><span class="sub">Сегодня: ${mvFmt(ti.score)}% · можно править в течение дня</span></div>`
       : `<div class="mvm-h"><button type="button" class="btn" id="mvmStart">Пройти чек-лист</button><span class="sub">Замер за ${esc(today)}</span></div>`;
   }
   return `<div class="card fade"><div class="eyebrow">ВМР · ручные замеры</div><h2>${title}</h2>${tm?'':'<div class="sub" style="margin-top:2px">Замеры по вашим торговым точкам: ваши и замеры ТМ на ваших сотрудников.</div>'}${actBtn}
   <div class="vm-ks">${manualKp('Замеров', fmt(cur.length)+(cur.length!==MVLIST.length?' из '+fmt(MVLIST.length):''), 'по фильтрам')}${manualKp('Средняя оценка', avg==null?'—':mvFmt(avg)+'%', 'по чек-листу', avg==null?'':stCol(avg))}${manualKp('Сегодня', fmt(todayN), 'замеров за сегодня')}</div>
-  <div class="vm-ks" style="margin-top:10px">${manualKp('🎁 Комбо', comb.p==null?'—':fmt(comb.p)+'%', comb.n+' из '+cur.length+' замеров')}${manualKp('💳 Кредит/рассрочка', cred.p==null?'—':fmt(cred.p)+'%', cred.n+' из '+cur.length+' замеров')}</div>
+  <div class="vm-ks" style="margin-top:10px">${manualKp('🎁 Комбо', comb.p==null?'—':fmt(comb.p)+'%', comb.n+' упоминаний в '+comb.total+' замерах')}${manualKp('💳 Кредит/рассрочка', cred.p==null?'—':fmt(cred.p)+'%', cred.total?cred.n+' из '+cred.total+' с ответом':'нет ответов по пункту 6.3')}</div>
   ${manualFilters()}${cur.length?manualRows(cur,true):'<div class="empty" style="margin-top:12px">Ручных замеров пока нет.</div>'}</div>`;
 }
 function manualBind(root){
@@ -7149,23 +7198,28 @@ let MV_EMP_CACHE = null, MV_EMP_REQ = null;
 function mvEmps(){          // список сотрудников для выбора (из отчёта «Сотрудники ДЛ»)
   if (MV_EMP_CACHE) return Promise.resolve(MV_EMP_CACHE);
   if (MV_EMP_REQ) return MV_EMP_REQ;
-  MV_EMP_REQ = (async()=>{
+  const token = store.get('token');
+  const request = (async()=>{
     let names = [];
-    try { const r = await api({action:'tm_report', name:'dl', token:store.get('token')}); const rows = r && r.grid ? anParseDL(r.grid) : null; if (rows) names = rows.map(x=>x.name).filter(Boolean); }catch(e){}
+    try { const r = await api({action:'tm_report', name:'dl', token}); const rows = r && r.grid ? anParseDL(r.grid) : null; if (rows) names = rows.map(x=>x.name).filter(Boolean); }catch(e){}
+    if (MV_EMP_REQ!==request || token!==store.get('token')) return [];
     try { if (!names.length && ANCACHE.vmrRows) names = ANCACHE.vmrRows.map(x=>x.fio).filter(Boolean); }catch(e){}
-    MV_EMP_CACHE = [...new Set(names)];
-    return MV_EMP_CACHE;
-  })();
-  return MV_EMP_REQ;
+    const unique = [...new Set(names)];
+    if (unique.length) MV_EMP_CACHE = unique;
+    return unique;
+  })().finally(()=>{ if (MV_EMP_REQ===request) MV_EMP_REQ = null; });
+  MV_EMP_REQ = request;
+  return request;
 }
 function manualOpenForm(){
   if (ROLE!=='manager') return;
-  if (TASK_OPEN){ const tm=$('#tasksModal'); if (tm) tm.remove(); TASK_OPEN=false; document.body.style.overflow=''; }
+  if (TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close'));
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
-  const salons = (DATA && DATA.salons) || [];
+  const salons = !tm && MANUAL?.shops?.length ? MANUAL.shops.map(name=>({name})) : (DATA && DATA.salons) || [];
+  if (!tm && !salons.length){ xToast('За вами не закреплена торговая точка.'); return; }
   const today = manualDate();
-  const prev = (MANUAL && MANUAL.items || []).find(i=>i.date===today);
-  const st = { tt: prev ? prev.tt : (salons[0] ? salons[0].name : ''), scen: prev ? (prev.scen||MV_SC[0]) : MV_SC[0], fio: prev ? (prev.fio||'') : '', act: prev ? (prev.act||'') : '', answers: (prev && prev.answers) ? Object.assign({}, prev.answers) : {}, comment: prev ? (prev.comment||'') : '', img: prev ? (prev.img||'') : '', busy:false };
+  const prev = tm ? null : mvOwnToday();
+  const st = { tt: prev && (!salons.length || salons.some(x=>x.name===prev.tt)) ? prev.tt : (salons[0] ? salons[0].name : ''), scen: prev ? (prev.scen||MV_SC[0]) : MV_SC[0], fio: prev ? (prev.fio||'') : '', act: prev ? (prev.act||'') : '', answers: (prev && prev.answers) ? Object.assign({}, prev.answers) : {}, comment: prev ? (prev.comment||'') : '', img: prev ? (prev.img||'') : '', busy:false, imagePending:false };
   const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Ручной замер ВМР');
   const score = () => manualScoreOf(st.answers, st.tt);
   const ttSel = salons.length>1 ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<select class="vm-sel" id="mvmTt">${salons.map(s=>`<option value="${esc(s.name)}"${s.name===st.tt?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>` : (st.tt ? `<div class="sub" style="margin:12px 0 4px">Торговая точка: <b>${esc(vmrTT(st.tt))}</b></div>` : (tm ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<input class="mvm-ta" style="min-height:auto;margin-top:6px" id="mvmTtTxt" placeholder="Название салона…" value="${esc(st.tt)}"></label>` : ''));
@@ -7180,34 +7234,41 @@ function manualOpenForm(){
     const sc = score();
     const sEl = m.querySelector('#mvmScore'); if (sEl){ sEl.style.color = sc==null?'var(--muted)':stCol(sc); sEl.innerHTML = sc==null?'—':mvFmt(sc)+'<small>%</small>'; }
     m.querySelectorAll('[data-mv]').forEach(b=>{ const k=b.dataset.mv, v=b.dataset.v, val=st.answers[k]; b.setAttribute('aria-pressed', String(v==='1'?val===1:v==='0'?val===0:val===null)); });
-    const sv = m.querySelector('#mvmSave'); if (sv) sv.disabled = score()==null || st.comment.trim().length<3 || (tm && !st.fio.trim());
+    const sv = m.querySelector('#mvmSave'); if (sv) sv.disabled = st.busy || st.imagePending || score()==null || st.comment.trim().length<3 || st.comment.trim().length>1000 || !st.tt.trim() || (tm && !st.fio.trim());
   };
   const save = async () => {
-    if (st.busy) return; st.busy = true;
+    if (st.busy || st.imagePending) return; st.busy = true;
     const b = m.querySelector('#mvmSave'); if (b){ b.disabled = true; b.textContent = 'Сохраняем…'; }
     try{
-      const r = await api({action:'vmr_manual_save', token:store.get('token'), date:today, tt:st.tt, scen:st.scen, fio:st.fio.trim(), act:st.act.trim(), answers:st.answers, comment:st.comment.trim(), img:st.img});
-      if (r && r.ok){ MANUAL = null; close(); manualRefreshView(); xToast('✅ Замер сохранён'+(tm?' — сотруднику отправлено уведомление':'')); return; }
-      const msg = {bad_comment:'Комментарий обязателен (от 3 символов).', bad_target:'Выберите торговую точку и сотрудника.', forbidden:'Эта торговая точка не привязана к вам.', bad_date:'Неверная дата.', bad_value:'Отметьте хотя бы один пункт чек-листа.'}[r && r.error] || 'Не удалось сохранить замер.';
+      const token = store.get('token');
+      const r = await api({action:'vmr_manual_save', token, date:today, tt:st.tt, scen:st.scen, fio:st.fio.trim(), act:st.act.trim(), answers:st.answers, comment:st.comment.trim(), img:st.img});
+      if (token!==store.get('token') || !m.isConnected) return;
+      if (r && r.ok){ MANUAL = null; MANUAL_REQ = null; TASKS_PREF = false; close(); manualRefreshView(); xToast(r.recipientMatched===false?'✅ Замер сохранён. Личный кабинет сотрудника не найден по ФИО.':'✅ Замер сохранён'); return; }
+      const msg = {bad_comment:'Комментарий должен содержать от 3 до 1000 символов.', bad_image:'Картинка не подходит по формату или размеру.', bad_target:'Выберите торговую точку и сотрудника.', forbidden:'Эта торговая точка не привязана к вам.', bad_date:'Неверная дата.', bad_value:'Отметьте хотя бы один пункт чек-листа.'}[r && r.error] || 'Не удалось сохранить замер.';
       xToast(msg); if (b){ b.disabled = false; b.textContent = 'Сохранить замер'; }
     }catch(e){ xToast('Нет связи. Попробуйте ещё раз.'); if (b){ b.disabled = false; b.textContent = 'Сохранить замер'; } }
-    st.busy = false;
+    st.busy = false; refresh();
   };
   const close = ()=>{ m.remove(); document.removeEventListener('keydown', onk); document.body.style.overflow=''; };
   const onk = e=>{ if (e.key==='Escape') close(); };
-  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:var(--blue)">📋</i><div><b>Ручной замер ВМР${tm?' · на сотрудника':''}</b><small>${esc(today)} · чек-лист Билайн · формула из таблицы</small></div><button type="button" class="icon-btn" id="mvmX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="vm-mb"><div class="sub" style="margin:0 0 4px">Отметьте пункты чек-листа. «Не применимо» не входит в знаменатель оценки.</div>${ttSel}${helloHint}${empSel}<label class="vm-l" style="margin:12px 0 4px">Сценарий<select class="vm-sel" id="mvmSc">${MV_SC.map(s=>`<option value="${s}"${s===st.scen?' selected':''}>${s}</option>`).join('')}</select></label><div class="mvm-h"><span class="mvm-score" id="mvmScore">—</span><span class="sub">текущая оценка</span></div><div class="mvm-f">${critHTML()}</div><label class="vm-l" style="margin:14px 0 4px">6.1 Какую акцию предлагали</label><input class="mvm-ta" style="min-height:auto" id="mvmAct" placeholder="Например: комбо, скидка на аксессуары…" value="${esc(st.act)}"><label class="vm-l" style="margin:14px 0 4px">Комментарий <em style="color:var(--pink)">обязательно</em></label><textarea class="mvm-ta" id="mvmCm" placeholder="Что проверили, что не получилось, что сделаете завтра… (можно вставить картинку Ctrl+V)">${esc(st.comment)}</textarea><div id="mvmImg" style="margin-top:8px;display:${st.img?'block':'none'}"><img src="${esc(st.img)}" alt="Картинка к замеру" style="max-width:100%;max-height:260px;border-radius:12px;display:block"><button type="button" class="chipb" id="mvmImgX" style="margin-top:6px">✕ Убрать картинку</button></div><div class="mvm-foot"><button type="button" class="btn" id="mvmSave" disabled>Сохранить замер</button><span class="sub">Замер за ${esc(today)} · можно менять в течение дня</span></div></div></div>`;
+  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:var(--blue)">📋</i><div><b>Ручной замер ВМР${tm?' · на сотрудника':''}</b><small>${esc(today)} · чек-лист Билайн · формула из таблицы</small></div><button type="button" class="icon-btn" id="mvmX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="vm-mb"><div class="sub" style="margin:0 0 4px">Отметьте пункты чек-листа. «Не применимо» не входит в знаменатель оценки.</div>${ttSel}${helloHint}${empSel}<label class="vm-l" style="margin:12px 0 4px">Сценарий<select class="vm-sel" id="mvmSc">${MV_SC.map(s=>`<option value="${s}"${s===st.scen?' selected':''}>${s}</option>`).join('')}</select></label><div class="mvm-h"><span class="mvm-score" id="mvmScore">—</span><span class="sub">текущая оценка</span></div><div class="mvm-f">${critHTML()}</div><label class="vm-l" style="margin:14px 0 4px">6.1 Какую акцию предлагали</label><input class="mvm-ta" style="min-height:auto" id="mvmAct" placeholder="Например: комбо, скидка на аксессуары…" value="${esc(st.act)}"><label class="vm-l" style="margin:14px 0 4px">Комментарий <em style="color:var(--pink)">обязательно</em></label><textarea class="mvm-ta" id="mvmCm" maxlength="1000" placeholder="Что проверили, что не получилось, что сделаете завтра… (можно вставить картинку Ctrl+V)">${esc(st.comment)}</textarea><div id="mvmImg" style="margin-top:8px;display:${st.img?'block':'none'}"><img src="${esc(st.img)}" alt="Картинка к замеру" style="max-width:100%;max-height:260px;border-radius:12px;display:block"><button type="button" class="chipb" id="mvmImgX" style="margin-top:6px">✕ Убрать картинку</button></div><div class="mvm-foot"><button type="button" class="btn" id="mvmSave" disabled>Сохранить замер</button><span class="sub">Замер за ${esc(today)} · можно менять в течение дня</span></div></div></div>`;
   m.onclick = e=>{ if (e.target===m) close(); };
-  m.querySelector('#mvmX').onclick = close;
+  m.querySelector('#mvmX').onclick = close; m.addEventListener('close',close);
   m.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mv, v=b.dataset.v; st.answers[k] = v==='1'?1:v==='0'?0:null; refresh(); });
   const cm = m.querySelector('#mvmCm'); if (cm){ cm.oninput=()=>{ st.comment = cm.value; refresh(); };
     cm.addEventListener('paste', e=>{ const items = (e.clipboardData||{}).items; if (!items) return;
       for (const it of items){ if (it && it.type && it.type.startsWith('image/')){ e.preventDefault(); const file = it.getAsFile();
-        if (file) compressImage(file).then(url=>{ st.img = url; renderImg(); refresh(); }).catch(()=>xToast('Не удалось вставить картинку')); return; } } }); }
+        if (file && !st.imagePending && !st.busy){
+          st.imagePending = true; refresh();
+          compressImage(file).then(url=>{ if (m.isConnected){ st.img = url; renderImg(); } })
+            .catch(()=>{ if (m.isConnected) xToast('Не удалось вставить картинку'); })
+            .finally(()=>{ st.imagePending = false; if (m.isConnected) refresh(); });
+        } return; } } }); }
   const renderImg = () => { const box = m.querySelector('#mvmImg'); if (box){ box.style.display = st.img?'block':'none'; const im = box.querySelector('img'); if (im) im.src = st.img; } };
   const imgX = m.querySelector('#mvmImgX'); if (imgX) imgX.onclick=()=>{ st.img=''; renderImg(); };
   const act = m.querySelector('#mvmAct'); if (act) act.oninput=()=>{ st.act = act.value; };
-  const tt = m.querySelector('#mvmTt'); if (tt) tt.onchange=()=>{ st.tt = tt.value; const h = m.querySelector('#mvmHello'); if (h) h.style.display = mvIsHello(st.tt)?'':'none'; };
-  const ttTxt = m.querySelector('#mvmTtTxt'); if (ttTxt) ttTxt.oninput=()=>{ st.tt = ttTxt.value; const h = m.querySelector('#mvmHello'); if (h) h.style.display = mvIsHello(st.tt)?'':'none'; };
+  const tt = m.querySelector('#mvmTt'); if (tt) tt.onchange=()=>{ st.tt = tt.value; const h = m.querySelector('#mvmHello'); if (h) h.style.display = mvIsHello(st.tt)?'':'none'; refresh(); };
+  const ttTxt = m.querySelector('#mvmTtTxt'); if (ttTxt) ttTxt.oninput=()=>{ st.tt = ttTxt.value; const h = m.querySelector('#mvmHello'); if (h) h.style.display = mvIsHello(st.tt)?'':'none'; refresh(); };
   const sc = m.querySelector('#mvmSc'); if (sc) sc.onchange=()=>{ st.scen = sc.value; };
   const fio = m.querySelector('#mvmFio'); if (fio) fio.oninput=()=>{ st.fio = fio.value; refresh(); };
   m.querySelector('#mvmSave').onclick = save;
@@ -7216,8 +7277,8 @@ function manualOpenForm(){
   refresh();
   if (tm) mvEmps().then(names=>{ const dl = m.querySelector('#mvEmpList'); if (dl) dl.innerHTML = names.map(n=>`<option value="${esc(n)}">`).join(''); });
 }
-function manualOpenView(r){
-  const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true');
+function manualOpenView(r, onBack){
+  const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Просмотр ручного замера ВМР');
   const row = ([k,l],tag) => { const v = r.answers && r.answers[k]; return `<tr><td>${esc(l)}<span class="sub" style="display:block;font-size:11px;color:var(--muted)">пункт ${esc(k)}${tag?` · ${tag}`:''}</span></td><td class="r ${v===1?'ok':v===0?'no':''}">${v===1?'✅ выполнено':v===0?'❌ не выполнено':'— не применимо'}</td></tr>`; };
   const scored = MV_SCORED.map(k=>row(MV_CR.find(x=>x[0]===k)||[k,k],'в оценку')).join('');
   const bonus = row(MV_CR.find(x=>x[0]===MV_BONUS_K),'бонус +7%');
@@ -7226,19 +7287,19 @@ function manualOpenView(r){
   const wk = mvWeekAvg(r);
   const bonusNote = r.answers && r.answers[MV_BONUS_K]===1 ? '<div class="sub" style="margin-top:8px;color:var(--green)">🎁 Бонус +7% за «Бонус блок» включён в оценку.</div>' : '';
   const imgHtml = r.img ? `<img src="${esc(r.img)}" alt="Картинка к замеру" style="max-width:100%;max-height:320px;border-radius:12px;margin-top:10px;display:block">` : '';
-  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:${stCol(r.score)}">${mvFmt(r.score)}%</i><div><b>${esc(vmrTT(r.tt)||'—')}</b><small>${who}${r.role?' · '+esc(r.role):''}</small><small>${esc(r.date||'')} · ${esc(r.scen||'—')}${r.at?' · отправлен '+esc(r.at):''}${mvIsHello(r.tt)?' · ⭐ hello':''}${wk!=null?' · средний балл за неделю: '+mvFmt(wk)+'%':''}</small></div><span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn" id="mvmCopy">📋 Копировать</button><button type="button" class="icon-btn" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div><div class="vm-mb"><table class="tbl vm-mt"><thead><tr><th>Критерий чек-листа</th><th>Результат</th></tr></thead><tbody>${scored}${bonus}${extra}<tr class="tot"><td>Итоговая оценка</td><td class="r"><b style="color:${stCol(r.score)}">${mvFmt(r.score)}%</b></td></tr></tbody></table>${bonusNote}${r.act?`<div class="sub" style="margin-top:10px">🎁 Акция (6.1): <b>${esc(r.act)}</b></div>`:''}${imgHtml}${r.comment?`<div class="mvm-cm-full">${esc(r.comment)}</div>`:'<div class="note-s" style="margin-top:10px">Комментария нет.</div>'}</div></div>`;
-  const close=()=>{ m.remove(); document.removeEventListener('keydown',onk); document.body.style.overflow=''; }; const onk=e=>{ if(e.key==='Escape') close(); };
+  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:${stCol(r.score)}">${mvFmt(r.score)}%</i><div><b>${esc(vmrTT(r.tt)||'—')}</b><small>${who}${r.role?' · '+esc(r.role):''}</small>${r.fio&&r.name?'<small>Отправил(а): '+esc(r.name)+'</small>':''}<small>${esc(r.date||'')} · ${esc(r.scen||'—')}${r.at?' · отправлен '+esc(r.at):''}${mvIsHello(r.tt)?' · ⭐ hello':''}${wk!=null?' · средний балл за неделю: '+mvFmt(wk)+'%':''}</small></div><span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn" id="mvmCopy">📋 Копировать</button><button type="button" class="icon-btn" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div><div class="vm-mb"><table class="tbl vm-mt"><thead><tr><th>Критерий чек-листа</th><th>Результат</th></tr></thead><tbody>${scored}${bonus}${extra}<tr class="tot"><td>Итоговая оценка</td><td class="r"><b style="color:${stCol(r.score)}">${mvFmt(r.score)}%</b></td></tr></tbody></table>${bonusNote}${r.act?`<div class="sub" style="margin-top:10px">🎁 Акция (6.1): <b>${esc(r.act)}</b></div>`:''}${imgHtml}${r.comment?`<div class="mvm-cm-full">${esc(r.comment)}</div>`:'<div class="note-s" style="margin-top:10px">Комментария нет.</div>'}</div></div>`;
+  const close=e=>{ if(!m.isConnected) return; m.remove(); document.removeEventListener('keydown',onk); document.body.style.overflow=''; if(onBack && e?.type!=='close') onBack(); }; const onk=e=>{ if(e.key==='Escape') close(e); };
   const cp = m.querySelector('#mvmCopy'); if (cp) cp.onclick = ()=>copyManual(r, cp);
-  m.onclick=e=>{ if(e.target===m) close(); }; m.querySelector('.icon-btn').onclick=close; document.addEventListener('keydown',onk);
-  document.body.style.overflow='hidden'; document.body.appendChild(m);
+  m.onclick=e=>{ if(e.target===m) close(); }; m.querySelector('.icon-btn').onclick=close; m.addEventListener('close',close); document.addEventListener('keydown',onk);
+  document.body.style.overflow='hidden'; document.body.appendChild(m); m.querySelector('.icon-btn')?.focus();
 }
 
 /* ---- картинка в комментарии: вставка, сжатие, копирование текста+картинки ---- */
 function resizeImgTo(dataUrl, maxW, q){
-  return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height; if (w>maxW){ h=Math.round(h*maxW/w); w=maxW; } const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); c.toBlob(b=>{ if(!b) return rej(new Error('blob')); const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(b); }, 'image/jpeg', q); }; img.onerror=rej; img.src=dataUrl; });
+  return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ let w=img.naturalWidth||img.width, h=img.naturalHeight||img.height; const ratio=Math.min(1,maxW/Math.max(w,h)); w=Math.max(1,Math.round(w*ratio)); h=Math.max(1,Math.round(h*ratio)); const c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); c.toBlob(b=>{ if(!b) return rej(new Error('blob')); const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=rej; fr.readAsDataURL(b); }, 'image/jpeg', q); }; img.onerror=rej; img.src=dataUrl; });
 }
 function compressImage(file){
-  return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=async()=>{ try{ const url=fr.result; for (const [w,q] of [[640,0.7],[480,0.6],[360,0.55]]){ const out=await resizeImgTo(url,w,q); if (String(out).length<=44000) return res(out); } res(await resizeImgTo(url,280,0.5)); }catch(e){ rej(e); } }; fr.onerror=rej; fr.readAsDataURL(file); });
+  return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=async()=>{ try{ const url=fr.result; for (const [w,q] of [[640,0.7],[480,0.6],[360,0.55],[280,0.5],[180,0.45]]){ const out=await resizeImgTo(url,w,q); if (String(out).length<=44000) return res(out); } rej(new Error('image too large')); }catch(e){ rej(e); } }; fr.onerror=rej; fr.readAsDataURL(file); });
 }
 function manualText(r){
   const lines = [];
@@ -7263,14 +7324,17 @@ async function copyManual(r, btn){
 
 /* =================== «Задания» — отдельная подсвеченная кнопка (вне меню) =================== */
 let TASK_TAB = 'vmr', TASK_OPEN = false, TASKS_PREF = false;
+let TASK_VMR_SCOPE = '', TASK_VMR_LIMIT = 25;
 function tasksCounts(){
-  const today = manualDate();
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   let vmrN = 0;
-  if (ROLE==='manager') vmrN = tm ? (MANUAL && MANUAL.items || []).filter(r=>r.date===today).length : ((MANUAL && MANUAL.items || []).some(r=>r.date===today) ? 0 : 1);   // РТТ/УТТ: незаполненный замер дня = задание
-  const attN = (()=>{ if (!ATTR || !ATTR.checks) return 0; if (ATTR.canConfirm) return Object.keys(ATTR.comments||{}).filter(k=>ATTR.comments[k] && !ATTR.comments[k].ok).length; return ATTR.checks.filter(c=>!c.it.length && !((ATTR.comments||{})[c.c])).length; })();
+  if (ROLE==='manager' && MANUAL && !tm && !mvOwnToday()) vmrN = 1;   // РТТ/УТТ: незаполненный замер дня = задание
+  const attN = (ATTR?.taskChecks || []).filter(c=>{
+    const cm = ATTR.taskComments?.[c.id];
+    return ATTR.canConfirm ? cm && !cm.ok : !cm;
+  }).length;
   const revN = ((MYVMR && MYVMR.rows) || (ANCACHE.vmrRows) || []).filter(r=>r.s<REV_LOW).length;
-  const newsN = (NEWS || []).filter(n=>n.status==='на модерации').length;
+  const newsN = taskPendingNews(NEWS).length;
   return {vmr:vmrN, att:attN, rev:revN, news:newsN};
 }
 function tasksRefresh(){
@@ -7280,18 +7344,21 @@ function tasksRefresh(){
   d.hidden = !n; d.textContent = n>99 ? '99' : String(n);
   d.title = `Замеры: ${c.vmr} · Комментарии: ${c.att} · Разбор: ${c.rev} · Модерация: ${c.news}`;
 }
+const taskPendingNews = feed => feed && feed.canModerate && Array.isArray(feed.items) ? feed.items.filter(n=>n.status==='на модерации') : [];
+const taskActive = (host, tab, token) => host.isConnected && TASK_OPEN && TASK_TAB===tab && token===store.get('token');
 async function tasksOpen(){
-  if (TASK_OPEN){ const p=$('#tasksModal'); if (p) p.remove(); TASK_OPEN=false; document.body.style.overflow=''; return; }
+  if (TASK_OPEN){ $('#tasksModal')?.dispatchEvent(new Event('close')); return; }
   TASK_OPEN = true;
   const m = document.createElement('div'); m.id='tasksModal'; m.className='tk-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Задания');
   const close = ()=>{ m.remove(); TASK_OPEN=false; document.removeEventListener('keydown',onk); document.body.style.overflow=''; };
   const onk = e=>{ if (e.key==='Escape') close(); };
   m.innerHTML = `<div class="tk-mc"><div class="tk-h"><div><b>📋 Задания</b><small>ручные замеры ВМР, комментарии, анкеты на разбор и модерация</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="tablist"><button type="button" class="chipb" data-tk="vmr" aria-pressed="true">Замеры ВМР</button><button type="button" class="chipb" data-tk="att" aria-pressed="false">Комментарии</button><button type="button" class="chipb" data-tk="rev" aria-pressed="false">На разбор</button><button type="button" class="chipb" data-tk="news" aria-pressed="false">Модерация</button></div><div class="tk-b" id="tkBody"><div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем…</div></div></div>`;
   m.onclick = e=>{ if (e.target===m) close(); };
-  m.querySelector('#tkX').onclick = close;
+  m.querySelector('#tkX').onclick = close; m.addEventListener('close',close);
   m.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{ TASK_TAB = b.dataset.tk; m.querySelectorAll('[data-tk]').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); tasksBody(m.querySelector('#tkBody')); });
   document.addEventListener('keydown', onk);
   document.body.style.overflow='hidden'; document.body.appendChild(m);
+  m.querySelectorAll('[data-tk]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.tk===TASK_TAB)));
   tasksBody(m.querySelector('#tkBody'));
 }
 function tasksBody(host){
@@ -7301,53 +7368,127 @@ function tasksBody(host){
   if (TASK_TAB==='rev') return tasksBodyRev(host);
   tasksBodyNews(host);
 }
-async function tasksBodyVmr(host){
-  if (ROLE!=='manager'){ host.innerHTML = '<div class="tk-empty">Ручные замеры ВМР ведут руководители: РТТ/УТТ — по своим салонам каждый день, ТМ — на сотрудника. Полная статистика — на вкладке «ВМР».</div>'; return; }
-  if (!MANUAL){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем…</div>'; await manualEnsure(); }
-  if (MANUAL && MANUAL.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
-  const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
-  const today = manualDate();
-  const ti = !tm ? (MANUAL && MANUAL.items || []).find(r=>r.date===today && MANUAL.key && r.key===MANUAL.key) : null;
-  const btn = tm ? `<button type="button" class="btn" id="tkDoVmr">Провести замер на сотрудника</button>` : (ti ? `<button type="button" class="btn ghost" id="tkDoVmr">Изменить сегодняшний замер</button>` : `<button type="button" class="btn" id="tkDoVmr">Пройти чек-лист</button>`);
-  const stat = ti ? `<div class="sub">Сегодняшний замер: <b>${mvFmt(ti.score)}%</b> · полная статистика — на вкладке «ВМР».</div>` : (tm ? '<div class="sub">Замеры и статистика — на вкладке «ВМР».</div>' : '<div class="sub">Сегодня замер не заполнен. Статистика замеров — на вкладке «ВМР».</div>');
-  host.innerHTML = `${stat}${btn}`;
-  const b = host.querySelector('#tkDoVmr'); if (b) b.onclick=()=>manualOpenForm();
+const mvUserKey = n => String(n || '').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+function taskVmrScopes(feed, role, login) {
+  const has = (x,k) => Object.prototype.hasOwnProperty.call(x,k);
+  const items = Array.isArray(feed.items) ? feed.items : [];
+  const canSend = typeof feed.canSend === 'boolean' ? feed.canSend : role==='manager';
+  const mine = items.filter(r=>has(r,'mine') ? r.mine : r.key===mvUserKey(feed.key || login));
+  const received = items.filter(r=>r.received);
+  // До обновления сервера менеджер уже получает только авторские и привязанные к его ТТ замеры.
+  const assigned = items.filter(r=>has(r,'inSalon') ? r.inSalon : !!feed.shops?.length);
+  if (!canSend) return [['received','Полученные мной',received],...(mine.length?[['mine','Отправленные мной',mine]]:[])];
+  return [
+    feed.tm ? ['all','Все ручные замеры',items] : ['assigned','По моим салонам',assigned],
+    ['mine','Отправленные мной',mine],
+    ...(received.length?[['received','Полученные мной',received]]:[])
+  ];
 }
-async function tasksBodyAtt(host){
-  host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем чеки со смартфоном…</div>';
+function showTaskVmrList(host, scopes) {
+  const area = host.querySelector('[data-vmr-history]'); if (!area) return;
+  const active = scopes.find(s=>s[0]===TASK_VMR_SCOPE) || scopes[0];
+  TASK_VMR_SCOPE = active[0];
+  const rows = active[2], displayed = rows.slice(0,TASK_VMR_LIMIT);
+  area.innerHTML = '<div class="tk-tabs" role="group" aria-label="История ручных замеров">'+scopes.map(([k,label,data])=>`<button type="button" class="chipb" data-vmr-scope="${k}" aria-pressed="${k===active[0]}">${label} · ${data.length}</button>`).join('')+'</div>'+
+    (rows.length ? manualRows(displayed,true) : '<div class="tk-empty">В этой истории пока нет ручных замеров.</div>')+
+    (rows.length>displayed.length ? '<button type="button" class="btn ghost" data-vmr-more>Показать ещё</button>' : '');
+  area.querySelectorAll('[data-vmr-scope]').forEach(btn=>btn.onclick=()=>{ TASK_VMR_SCOPE=btn.dataset.vmrScope; TASK_VMR_LIMIT=25; showTaskVmrList(host,scopes); area.querySelector('[aria-pressed="true"]')?.focus(); });
+  const more=area.querySelector('[data-vmr-more]'); if (more) more.onclick=()=>{ TASK_VMR_LIMIT+=25; showTaskVmrList(host,scopes); area.querySelectorAll('[data-mvm]')[displayed.length]?.focus(); };
+  area.querySelectorAll('[data-mvm]').forEach(btn=>btn.onclick=()=>{
+    const r=MVLIST[Number(btn.dataset.mvm)]; if (!r) return;
+    const token=store.get('token'), login=store.get('login');
+    $('#tasksModal')?.dispatchEvent(new Event('close'));
+    manualOpenView(r,()=>{ if (token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
+  });
+}
+async function tasksBodyVmr(host){
+  const token=store.get('token');
+  if (!MANUAL) host.innerHTML='<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем…</div>';
+  const r=await manualEnsure();
+  if (!taskActive(host,'vmr',token)) return;
+  if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
+  if (r.error==='forbidden' && ROLE!=='manager'){ host.innerHTML='<div class="tk-empty">История полученных ручных замеров пока недоступна на сервере.</div>'; return; }
+  if (!MANUAL){ host.innerHTML='<div class="tk-empty">Не удалось загрузить замеры. <button type="button" class="chipb">Повторить</button></div>'; host.querySelector('button').onclick=()=>tasksBodyVmr(host); return; }
+  const tm = !!MANUAL.tm;
+  const canSend = typeof MANUAL.canSend==='boolean' ? MANUAL.canSend : ROLE==='manager';
+  const ti=!tm && canSend ? mvOwnToday() : null;
+  const label=tm ? 'Провести замер на сотрудника' : ti ? 'Изменить сегодняшний замер' : 'Пройти чек-лист';
+  const stat=ti ? `<div class="sub">Ваш сегодняшний замер: <b>${mvFmt(ti.score)}%</b></div>` : canSend && !tm ? '<div class="sub">Вы ещё не отправили сегодняшний замер.</div>' : '';
+  host.innerHTML=`${canSend ? `${stat}<button type="button" class="btn" id="tkDoVmr">${label}</button>` : ''}<section data-vmr-history aria-label="История ручных замеров"></section>`;
+  const b=host.querySelector('#tkDoVmr'); if (b) b.onclick=()=>manualOpenForm();
+  showTaskVmrList(host,taskVmrScopes(MANUAL,ROLE,store.get('login')));
+}
+async function manualVmrFromNotification(id) {
+  const token=store.get('token'), login=store.get('login');
+  const r=await manualEnsure(true);
+  if (token!==store.get('token') || login!==store.get('login') || $('#app').hidden) return;
+  if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
+  const item=!r.error && MVLIST.find(row=>String(row.id)===id);
+  if (!item) { xToast(r.error==='net'?'Нет связи. Попробуйте открыть уведомление ещё раз.':'Замер больше недоступен.'); return; }
+  if(TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close'));
+  manualOpenView(item,()=>{ if(token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
+}
+async function tasksBodyAtt(host, limit = 80){
+  const scroll = host.scrollTop;
+  const token = store.get('token');
   let d = ATTR;
-  if (!d){ try { d = await api({action:'attach', token:store.get('token')}); }catch(e){ d = null; } }
-  if (!d || d.error || !d.checks){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить чеки со смартфоном.</div>'; return; }
-  ATTR = ATTR || d;
-  const checks = (d.checks||[]).slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||'')));
+  if (!d || !Array.isArray(d.taskChecks)){
+    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем чеки только с телефонами…</div>';
+    try { d = await api({action:'attach', token}); }catch(e){ d = null; }
+  }
+  if (!taskActive(host,'att',token)) return;
+  if (!d || d.error || !Array.isArray(d.checks)){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить чеки. <button type="button" class="chipb">Повторить</button></div>'; host.querySelector('button').onclick=()=>tasksBodyAtt(host); return; }
+  if (!Array.isArray(d.taskChecks)){ host.innerHTML = '<div class="tk-empty">Список чеков только с телефонами появится после обновления сервера.</div>'; return; }
+  ATTR = d;
+  const checks = d.taskChecks.slice().sort((a,b)=>mvDateKey(b.d).localeCompare(mvDateKey(a.d)) || atTime(b).localeCompare(atTime(a)));
+  tasksRefresh();
   const scopeLbl = d.scope==='tt' ? ' · ваши салоны' : d.scope==='me' ? ' · ваши чеки' : '';
-  if (!checks.length){ host.innerHTML = '<div class="tk-empty">Чеков со смартфоном по вашим салонам нет.</div>'; return; }
-  const ck = c => { const cm = (d.comments||{})[c.c];
-    const st = cm ? (cm.ok ? '✓ подтверждён' : '⏳ на проверке') : (c.it.length ? 'с допами' : '✎ нужен комментарий');
-    return `<button type="button" class="tk-item" data-atc="${esc(c.c)}"><i style="background:color-mix(in srgb,var(--blue) 16%,transparent)">📱</i><span><b>${esc(c.ph.n)}</b><small>${esc(String(c.d||'').slice(0,5))} ${atTime(c)} · ${rub(c.ph.k)} · ${esc(rpShort(c.s))}${d.scope==='all'?' · '+esc(c.e):''}</small><span class="mvm-meta" style="margin-top:6px"><em>${st}</em></span></span><span class="sub">${c.it.length?c.it.reduce((a,i)=>a+i.q,0)+' шт':'без допов'}</span></button>`;
+  if (!checks.length){ host.innerHTML = '<div class="tk-empty">Чеков, в которых проданы только телефоны, нет.</div>'; return; }
+  const ck = (c,index) => { const cm = d.taskComments?.[c.id];
+    const st = cm ? (cm.ok ? '✓ подтверждён' : '⏳ на проверке') : '✎ нужен комментарий';
+    return `<button type="button" class="tk-item" data-atc="${esc(c.c)}" data-at-row="${index}"><i style="background:color-mix(in srgb,var(--blue) 16%,transparent)">📱</i><span><b>${esc(c.ph.n)}</b><small>${esc(c.d)} ${atTime(c)} · ${rub(c.ph.k)} · ${esc(rpShort(c.s))}${d.scope==='all'?' · '+esc(c.e):''}</small><span class="mvm-meta" style="margin-top:6px"><em>${st}</em></span></span><span class="sub">${c.ph.q>1?fmt(c.ph.q)+' телефона':'только телефон'}</span></button>`;
   };
-  host.innerHTML = `<div class="sub">Чеков со смартфоном: <b>${checks.length}</b>${scopeLbl} · нажмите на чек для комментария</div><div style="display:grid;gap:8px">${checks.slice(0,80).map(ck).join('')}</div>`;
-  host.querySelectorAll('[data-atc]').forEach(b=>b.onclick=()=>attQuick(b.dataset.atc));
+  host.innerHTML = `<div class="sub">Чеков только с телефонами: <b>${fmt(checks.length)}</b>${scopeLbl} · нажмите на чек для комментария</div><div style="display:grid;gap:8px">${checks.slice(0,limit).map(ck).join('')}</div>${checks.length>limit?`<button type="button" class="chipb" data-att-more>Показать ещё · ${fmt(limit)} из ${fmt(checks.length)}</button>`:''}`;
+  host.scrollTop = scroll;
+  host.querySelector('[data-att-more]')?.addEventListener('click',()=>tasksBodyAtt(host,limit+80));
+  host.querySelectorAll('[data-at-row]').forEach(b=>b.onclick=()=>attQuick(checks[Number(b.dataset.atRow)],()=>{ if (taskActive(host,'att',token)) tasksBodyAtt(host,limit); }));
 }
 async function tasksBodyRev(host){
   host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем анкеты…</div>';
-  let rows = (MYVMR && MYVMR.rows) || (ANCACHE.vmrRows) || null;
-  if (!rows){ try { if (DATA && DATA.canLinks){ const rep = await api({action:'tm_report', name:'vmr', token:store.get('token')}); rows = rep && rep.grid ? (vmrParse(rep.grid)||[]) : []; if (rows.length) ANCACHE.vmrRows = rows; } else { const r = await api({action:'vmr_mine', token:store.get('token')}); rows = r && r.grid ? (vmrParse(r.grid)||[]) : []; if (rows.length) MYVMR = {rows:rows}; } }catch(e){ rows = null; } }
+  const token = store.get('token'), tm = !!(DATA && (DATA.canLinks || gOn(DATA,'vmr'))) || DEMO_TM();
+  let rows = tm ? ANCACHE.vmrRows : MYVMR?.rows;
+  if (!rows){
+    try{
+      const r = await api(tm ? {action:'tm_report',name:'vmr',token} : {action:'vmr_mine',token});
+      if (!taskActive(host,'rev',token)) return;
+      rows = r && !r.error && Array.isArray(r.grid) ? (r.grid.length ? vmrParse(r.grid) : []) : null;
+      if (rows){ if (tm) ANCACHE.vmrRows = rows; else MYVMR = {rows}; }
+    }catch(e){ rows = null; }
+  }
+  if (!taskActive(host,'rev',token)) return;
+  tasksRefresh();
   if (!rows){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить проверки ВМР.</div>'; return; }
-  const low = rows.filter(r=>r.s<REV_LOW).sort((a,b)=>a.s-b.s).slice(0,20);
+  const low = rows.filter(r=>r.s<REV_LOW).sort((a,b)=>a.s-b.s), shown = low.slice(0,20);
   if (!low.length){ host.innerHTML = '<div class="tk-empty">Проверок ниже '+REV_LOW+'% нет — отлично! ✅</div>'; return; }
-  host.innerHTML = `<div class="sub">Проверок на разбор (ниже ${REV_LOW}%): <b>${low.length}</b></div><div class="vm-rev" style="margin-top:10px">${low.map(r=>rvItem(r, !!(DATA&&DATA.canLinks)||DEMO_TM())).join('')}</div>`;
+  host.innerHTML = `<div class="sub">Проверок на разбор (ниже ${REV_LOW}%): <b>${low.length}</b></div><div class="vm-rev" style="margin-top:10px">${shown.map(r=>rvItem(r, tm || ROLE==='manager')).join('')}</div>${low.length>shown.length?'<div class="sub">Показаны 20 проверок с самыми низкими оценками.</div>':''}`;
 }
-function tasksBodyNews(host){
-  const tm = !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
-  const items = (NEWS||[]).filter(n=>n.status==='на модерации');
+async function tasksBodyNews(host){
+  const token = store.get('token');
+  host.innerHTML = '<div class="sub">Загружаем новости…</div>';
+  let feed;
+  try { feed = await newsFetch(); } catch(e) {}
+  if (!taskActive(host,'news',token)) return;
+  if (!feed || feed.error){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить новости.</div>'; return; }
+  if (!feed.canModerate){ host.innerHTML = '<div class="tk-empty">Модерация доступна только ТМ.</div>'; return; }
+  const tm = feed.canModerate, items = taskPendingNews(feed);
   if (!items.length){ host.innerHTML = '<div class="tk-empty">Новостей на модерации нет. ✅</div>'; return; }
   host.innerHTML = items.map(n=>`<div class="tk-item"><i style="background:color-mix(in srgb,var(--purple) 20%,transparent)">📰</i><div><b>${esc(n.title||'')}</b><small>${esc(n.author||'')}${n.role?' · '+esc(n.role):''} · ${esc(n.date||'')}</small>${n.text?`<p class="mvm-cm" style="margin:6px 0 0;font-size:13px;line-height:1.45">${esc(String(n.text).slice(0,220))}</p>`:''}</div>${tm?`<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-tkn="${esc(n.id)}" data-tkd="approve">Опубликовать</button><button type="button" class="btn ghost" data-tkn="${esc(n.id)}" data-tkd="delete">Удалить</button></span>`:''}</div>`).join('');
-  host.querySelectorAll('[data-tkn]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ const r = await api({action:'news_moderate', token:store.get('token'), id:b.dataset.tkn, decision:b.dataset.tkd}); if (r && r.ok){ xToast(b.dataset.tkd==='approve'?'✅ Новость опубликована':'Новость удалена'); NEWS = null; await newsFetch(); tasksBodyNews(host); tasksRefresh(); } else { b.disabled=false; } }catch(e){ b.disabled=false; } });
+  host.querySelectorAll('[data-tkn]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ const r = await api({action:'news_moderate', token:store.get('token'), id:b.dataset.tkn, decision:b.dataset.tkd}); if (r && r.ok){ xToast(b.dataset.tkd==='approve'?'✅ Новость опубликована':'Новость удалена'); if (!taskActive(host,'news',token)) return; NEWS = null; await tasksBodyNews(host); tasksRefresh(); } else { b.disabled=false; } }catch(e){ b.disabled=false; } });
 }
 document.addEventListener('click', e=>{ try{ if (e.target.closest && e.target.closest('#btnTasks')) tasksOpen(); }catch(_){} });
 setInterval(()=>{ try{ tasksRefresh(); }catch(_){} }, 120000);
 /* =================== Attachment: допродажи в чеках со смартфоном =================== */
+const attTaskKey = c => JSON.stringify([c.c,c.s,c.d]);
 let ATTR = null, ATT_UI = {f:'all',per:'',salon:'',wk:''};
 const attMon = iso => { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); };
 const attWeeks = () => [...new Set((ATTR&&ATTR.checks||[]).map(c=>attIso(c.d)).filter(Boolean).map(attMon))].sort().reverse();
@@ -7390,7 +7531,9 @@ function demoAttach(){
   let rows = out, scope = 'all';
   if (ROLE==='manager' && !DEMO_TM()){ const keep = SAL.slice(0,3); rows = out.filter(c=>keep.includes(c.s)).map(c=>Object.assign({},c,{m:''})); scope = 'tt'; }
   else if (ROLE!=='manager'){ const me = String(store.get('demoName')||'Иванов Демо'); rows = out.filter(c=>c.s===SAL[0]).map(c=>Object.assign({},c,{e:me,m:''})); scope = 'me'; }
-  return Object.assign(attBuild(rows), {scope});
+  const taskChecks = rows.filter(c=>!c.it.length && (Number(c.c.split('-').pop())-162000)%333!==0)
+    .map(c=>Object.assign({},c,{id:attTaskKey(c)})); // в демо отдельные чеки содержат неучитываемый аналитикой товар
+  return Object.assign(attBuild(rows), {scope, taskChecks});
 }
 async function loadAttach(force){
   const host = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!host) return;
@@ -7463,26 +7606,33 @@ function attPane(r){
 
   const me_ = nmKey((DATA&&DATA.name)||''), list = (r.checks||[]).filter(c=>!mine || !me_ || nmKey(c.e).startsWith(me_.split(' ').slice(0,2).join(' '))), f = ATT_UI.f, shown = list.filter(c=>f==='all'||(f==='none'?!c.it.length:c.it.length));
   const chips = [['all','Все'],['none','Без допов'],['has','С допами']].map(x=>`<button type="button" class="chip${f===x[0]?' on':''}" data-atf="${x[0]}">${x[1]}</button>`).join('');
+  const taskKeys = new Set((ATTR.taskChecks||[]).map(c=>c.id));
   const ck = c => { const have = {}; c.it.forEach(i=>have[i.c]=1); const miss = CAT.filter(x=>!have[x.k]);
-    return `<details class="at-ck${c.it.length?'':' bad st-'+((ATTR.comments||{})[c.c]?((ATTR.comments||{})[c.c].ok?'ok':'wait'):'none')}"><summary><span class="at-ct">${esc(c.d.slice(0,5))} ${atTime(c)}</span><span class="at-cm"><button type="button" class="at-ph" data-atc="${esc(c.c)}" title="Быстрый просмотр и комментарий"><b>${esc(c.ph.n)}</b></button><small>${rub(c.ph.k)} · ${esc(rpShort(c.s))}${mine?'':' · '+esc(c.e)} · ${esc(c.p||'')}</small></span><span class="at-cc">${c.it.length?c.it.reduce((a,i)=>a+i.q,0)+' шт':'без допов'}${c.it.length ? '' : (()=>{ const q=(ATTR.comments||{})[c.c]; return q ? `<small class="at-cb2 ${q.ok?'ok':'wait'}">${q.ok?'✓ комментарий подтверждён':'⏳ комментарий на проверке'}</small>` : '<small class="at-cb2 none">✎ нужен комментарий</small>'; })()}</span></summary>
+    const key = attTaskKey(c), canComment = taskKeys.has(key), comment = ATTR.taskComments?.[key];
+    return `<details class="at-ck${canComment?' bad st-'+(comment?(comment.ok?'ok':'wait'):'none'):''}"><summary><span class="at-ct">${esc(c.d.slice(0,5))} ${atTime(c)}</span><span class="at-cm"><button type="button" class="at-ph" data-atc="${esc(c.c)}" data-at-key="${esc(key)}" title="Быстрый просмотр и комментарий"><b>${esc(c.ph.n)}</b></button><small>${rub(c.ph.k)} · ${esc(rpShort(c.s))}${mine?'':' · '+esc(c.e)} · ${esc(c.p||'')}</small></span><span class="at-cc">${c.it.length?c.it.reduce((a,i)=>a+i.q,0)+' шт':'без допов'}${canComment ? (comment ? `<small class="at-cb2 ${comment.ok?'ok':'wait'}">${comment.ok?'✓ комментарий подтверждён':'⏳ комментарий на проверке'}</small>` : '<small class="at-cb2 none">✎ нужен комментарий</small>') : ''}</span></summary>
       <div class="at-cb">${c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(cn(i.c))}: ${esc(i.n)} · ${rub(i.k)}</span>`).join('')||''}${miss.length?`<div class="at-miss">Не продано: ${miss.map(x=>esc(x.t)).join(', ')}</div>`:''}<div class="at-no">Чек ${esc(c.c)}</div></div></details>`; };
   const listCard = `<div class="card fade"><h2>Чеки со смартфоном</h2><div class="chips" role="group" aria-label="Фильтр чеков">${chips}</div>${mine?'':attSalonChips()}${attWeekChips()}<div class="at-cl">${shown.slice(0,60).map(ck).join('')||'<div class="empty">Нет чеков по фильтру.</div>'}</div>${shown.length>60?`<div class="note-s">Показаны первые 60 из ${shown.length}.</div>`:''}</div>`;
   return `<div class="stack">${hero}${mainCard}${penCard}${treeCard}${salonCard}${sellCard}${bandCard}${listCard}</div>`;
 }
 /* быстрый просмотр чека со смартфоном: данные + комментарий (один раз, подтверждает ТМ) */
-function attQuick(id, redraw){
-  const c = (ATTR.checks||[]).find(x=>x.c===id); if (!c) return;
-  const old = $('#atq'); if (old) old.remove();
-  const q = () => (ATTR.comments||{})[id], tmv = !!ATTR.canConfirm;
-  const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq'; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек со смартфоном');
+function attQuick(receipt, redraw = tasksRefresh){
+  const data = ATTR, token = store.get('token');
+  if (!data || !receipt) return;
+  const key = typeof receipt==='string' ? receipt : receipt.id || attTaskKey(receipt);
+  const c = typeof receipt==='object' ? receipt : (data.checks||[]).find(x=>attTaskKey(x)===key || x.c===key);
+  if (!c) return;
+  const task = (data.taskChecks||[]).find(x=>x.id===attTaskKey(c)), id = task?.id;
+  const old = $('#atq'); if (old) old.dispatchEvent(new Event('close'));
+  const q = () => id && data.taskComments?.[id], tmv = !!data.canConfirm;
+  const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq'; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек с телефоном');
   const close = () => { g.remove(); document.removeEventListener('keydown', onKey); }, onKey = e => { if (e.key==='Escape') close(); };
   const draw = () => {
-    const cm = q(), none = !c.it.length;
-    const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : '<span class="at-pill" style="--c:#ff375f">Допов нет</span>';
+    const cm = q(), none = !!task;
+    const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : (none ? '<span class="at-pill" style="--c:#ff375f">Только телефон</span>' : '<span class="sub">Нет допов, учитываемых в аналитике</span>');
     let com;
     if (cm) com = `<div class="atq-c ${cm.ok?'ok':'wait'}"><div class="atq-ch"><b>${cm.ok?'✓ Подтверждён ТМ':'⏳ На проверке у ТМ'}</b><small>${esc(cm.by)} · ${esc(cm.role||'')} · ${esc(cm.at)}</small></div><p>${esc(cm.text)}</p>${cm.ok?`<small class="sub">Подтвердил ${esc(cm.by2||'ТМ')}${cm.at2?' · '+esc(cm.at2):''}. Изменить нельзя.</small>`:(tmv?`<button type="button" class="btn" id="atqOk">Подтвердить комментарий</button>`:'<small class="sub">Отправлено один раз — изменить нельзя. Ждёт подтверждения ТМ.</small>')}</div>`;
     else if (none) com = `<div class="atq-c"><label for="atqT"><b>Почему не продали допы?</b></label><textarea id="atqT" maxlength="500" rows="4" placeholder="Коротко: причина, что предложили клиенту…"></textarea><div class="sub">Отправить можно один раз. ТМ подтвердит комментарий — после этого он не меняется.</div><button type="button" class="btn" id="atqSend">Отправить на подтверждение</button><span class="sub" id="atqMsg"></span></div>`;
-    else com = '<div class="atq-c"><div class="sub">Комментарии добавляются только к чекам без допов.</div></div>';
+    else com = '<div class="atq-c"><div class="sub">Комментарии добавляются только к чекам, в которых проданы только телефоны.</div></div>';
     g.innerHTML = `<div class="atq-in"><div class="atq-h"><div><div class="eyebrow">${esc(c.d.slice(0,5))} ${atTime(c)} · ${esc(rpShort(c.s))}</div><h3>${esc(c.ph.n)}</h3></div><button type="button" class="icon-btn" id="atqX" aria-label="Закрыть">✕</button></div>
       <div class="atq-k"><div><span>Цена</span><b>${rub(c.ph.k)}</b></div><div><span>Сотрудник</span><b>${esc(short_(c.e))}</b></div><div><span>Оплата</span><b>${esc(c.p||'—')}</b></div></div>
       <div class="atq-p">${items}</div>${com}<div class="at-no">Чек ${esc(c.c)}</div></div>`;
@@ -7491,19 +7641,22 @@ function attQuick(id, redraw){
       const t = ($('#atqT').value||'').trim(), m = $('#atqMsg'); if (t.length<3){ m.textContent = 'Напишите хотя бы пару слов.'; return; }
       snd.disabled = true; m.textContent = '…';
       let x; try{ x = await api({action:'att_comment', token:store.get('token'), check:id, text:t}); }catch(e){ x = null; }
-      if (x && x.ok){ (ATTR.comments = ATTR.comments||{})[id] = x.comment; draw(); redraw(); }
+      if (ATTR!==data || token!==store.get('token')) return;
+      if (x && x.ok){ (data.taskComments ||= {})[id] = x.comment; if (g.isConnected) draw(); redraw(); tasksRefresh(); }
       else { snd.disabled = false; m.textContent = x && x.error==='exists' ? 'Комментарий уже отправлен.' : x && x.error==='has_items' ? 'К чеку с допами комментарий не нужен.' : 'Не удалось отправить. Повторите.'; }
     };
     const ok = $('#atqOk'); if (ok) ok.onclick = async () => {
       ok.disabled = true; let x; try{ x = await api({action:'att_confirm', token:store.get('token'), check:id}); }catch(e){ x = null; }
-      if (x && x.ok){ ATTR.comments[id] = x.comment; draw(); redraw(); } else { ok.disabled = false; }
+      if (ATTR!==data || token!==store.get('token')) return;
+      if (x && x.ok){ (data.taskComments ||= {})[id] = x.comment; if (g.isConnected) draw(); redraw(); tasksRefresh(); } else { ok.disabled = false; }
     };
   };
   g.onclick = e => { if (e.target===g) close(); };
+  g.addEventListener('close',close);
   document.addEventListener('keydown', onKey); document.body.appendChild(g); draw();
 }
 function attBind(host){ const rr = () => { host.innerHTML = attView(); attBind(host); };
-  host.querySelectorAll('[data-atc]').forEach(b=>b.onclick = e=>{ e.preventDefault(); e.stopPropagation(); attQuick(b.dataset.atc, rr); });
+  host.querySelectorAll('[data-atc]').forEach(b=>b.onclick = e=>{ e.preventDefault(); e.stopPropagation(); attQuick(b.dataset.atKey, rr); });
   host.querySelectorAll('[data-atf]').forEach(b=>b.onclick=()=>{ ATT_UI.f = b.dataset.atf; rr(); });
   const pr = host.querySelector('#atPer'), s = host.querySelector('#atSalon');
   host.querySelectorAll('[data-atsal]').forEach(b=>b.onclick=()=>{ ATT_UI.salon = b.dataset.atsal; rr(); });
@@ -8023,20 +8176,29 @@ function bellPanel(keepOpen){
   p.querySelectorAll('[data-ntg]').forEach(b=>b.onclick = () => { NT_G = b.dataset.ntg; bellPanel(true); });
   p.querySelector('#ntRead').onclick = () => { if (NOTIFS.length) store.set(nSeenKey(), NOTIFS[0].t); bellDraw(); bellPanel(true); };
   const pm = p.querySelector('#ntPerm'); if (pm) pm.onclick = () => { try{ Promise.resolve(pushAsk()).then(()=>bellPanel(true)); }catch(e){} };
-  p.querySelectorAll('[data-nid]').forEach(b=>b.onclick = () => { const n = NOTIFS.find(x=>x.id===b.dataset.nid); if (!n) return; p.hidden = true; if (NOTIFS[0] && n.t>=(store.get(nSeenKey())||'')) {}
-    try{ if (n.tab==='news') $('#btnNews').click(); else if ($('#tabseg').querySelector('[data-tab="'+n.tab+'"]')) setTab(n.tab); }catch(e){} });
+  p.querySelectorAll('[data-nid]').forEach(b=>b.onclick = () => { const n=NOTIFS.find(x=>x.id===b.dataset.nid); if (!n) return; p.hidden=true; openNotifTarget(n); });
   if (!keepOpen) p.hidden = false;
 }
+function manualNotifId(n){
+  const id=String(n.manualId || (String(n.tab||'').match(/^vmr_manual:(.*)$/)||[])[1] || '');
+  return n.kind==='vmr' && /^[0-9a-zа-яё-]{1,120}$/i.test(id) ? id : '';
+}
+function openNotifTarget(n){
+  const id=manualNotifId(n);
+  if (id) return manualVmrFromNotification(id);
+  if (n.tab==='news') { $('#btnNews')?.click(); return; }
+  if ([...$('#tabseg').querySelectorAll('[data-tab]')].some(b=>b.dataset.tab===n.tab)) setTab(n.tab);
+}
 function bellToast(n){
-  const t = document.createElement('div'); t.className = 'nt-toast'; t.innerHTML = `<b>${esc(n.title)}</b><span>${esc(n.text)}</span>`; t.onclick = () => { t.remove(); bellPanel(); };
+  const t = document.createElement('div'); t.className = 'nt-toast'; t.innerHTML = `<b>${esc(n.title)}</b><span>${esc(n.text)}</span>`; t.onclick = () => { t.remove(); if (manualNotifId(n)) openNotifTarget(n); else bellPanel(); };
   document.body.appendChild(t); setTimeout(()=>t.classList.add('in'),20); setTimeout(()=>{ t.classList.remove('in'); setTimeout(()=>t.remove(),400); }, 7000);
-  try{ if ('Notification' in window && Notification.permission==='granted'){ const o = {body:n.text, icon:'icons/icon-192.png', tag:'pro-'+n.id};
+  try{ if ((!manualNotifId(n) || !OS_APP_ID) && 'Notification' in window && Notification.permission==='granted'){ const o = {body:n.text, icon:'icons/icon-192.png', tag:'pro-'+n.id};
     if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(r=>r.showNotification(n.title,o)).catch(()=>{ new Notification(n.title,o); }); else new Notification(n.title,o); } }catch(e){}
 }
 async function notifPoll(){
-  const token = store.get('token'); if (!token || $('#app').hidden) return;
+  const token = store.get('token'), login=store.get('login'); if (!token || $('#app').hidden) return;
   let r; try{ r = await api({action:'notif_list', token}); }catch(e){ return; }
-  if (!r || !r.items) return;
+  if (token!==store.get('token') || login!==store.get('login') || $('#app').hidden || !r || !r.items) return;
   NOTIFS = Array.isArray(r && r.items) ? r.items : []; if (r && r.me) pushInit(r.me);
   const fresh = NOTIFS.filter(n=>!NOTIF_KNOWN.has(n.id)); NOTIFS.forEach(n=>NOTIF_KNOWN.add(n.id));
   if (!NOTIF_FIRST) nUnread().filter(n=>fresh.includes(n)).slice(0,3).forEach(bellToast);
