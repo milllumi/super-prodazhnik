@@ -6,7 +6,7 @@
   'use strict';
   const dimensions = {
     salon: 'Салон', direction: 'Направление', date: 'Дата', month: 'Месяц',
-    employee: 'Сотрудник', tm: 'ТМ', scenario: 'Сценарий'
+    employee: 'Сотрудник', tm: 'ТМ', scenario: 'Сценарий', source: 'Источник проверки', week: 'Неделя'
   };
   const isoDate = value => {
     const text = String(value || ''), ru = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
@@ -47,10 +47,17 @@
       workers: { label: 'Уникальные сотрудники', unit: 'чел.', field: 'person', ops: ['distinct'] }
     } };
   }
+  function isoWeek(date) {
+    if (!date) return '';
+    const d = new Date(date+'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));
+    const y=d.getUTCFullYear(), first=new Date(Date.UTC(y,0,1));
+    return y+'-W'+String(Math.ceil(((d-first)/86400000+1)/7)).padStart(2,'0');
+  }
   function vmr(rows) {
-    return { id: 'vmr', dated: true, dims: ['salon', 'employee', 'tm', 'scenario', 'date', 'month'], records: (rows || []).map(row => {
+    return { id: 'vmr', dated: true, dims: ['salon', 'employee', 'tm', 'scenario', 'date', 'month', 'week', 'source'], records: (rows || []).map(row => {
       const date = isoDate(row.d);
-      return { salon: row.tt, employee: row.fio, tm: row.tm, scenario: row.scen, date,
+      return { salon: row.tt, employee: row.fio, tm: row.tm, scenario: row.scen, date, week:isoWeek(date), source:row.source==='manual'?'Ручной замер':'Анкета ММБ',
         month: date ? date.slice(0, 7) : row.m ? 'Месяц ' + row.m + ' (год не указан)' : '', score: row.s, checks: 1 };
     }), metrics: {
       score: { label: 'Оценка ВМР, %', unit: '%', field: 'score', ops: ['avg', 'min', 'max'] },
@@ -67,7 +74,10 @@
     if ((from && !isoDate(from)) || (to && !isoDate(to)) || (from && to && from > to)) throw new Error('Проверьте диапазон дат.');
     if (!dataset.dated && (from || to)) throw new Error('Этот источник содержит месячные итоги, фильтр по дням недоступен.');
     if (filters.field && !dataset.dims.includes(filters.field)) throw new Error('Недопустимое поле фильтра.');
+    const extra = Object.entries(filters.extra || {}).filter(([,v])=>v);
+    if (extra.some(([k,v])=>!dataset.dims.includes(k)||typeof v!=='string')) throw new Error('Недопустимое поле фильтра.');
     const records = dataset.records.filter(record => {
+      if (extra.some(([k,v])=>String(record[k] || '')!==v)) return false;
       if ((from || to) && !record.date) return false;
       if ((from && record.date < from) || (to && record.date > to)) return false;
       if (filters.field && filters.value && String(record[filters.field] || '') !== filters.value) return false;

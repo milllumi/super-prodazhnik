@@ -3815,7 +3815,7 @@ async function api(body){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
-  try{ ATTR=null; ATT_UI={f:'all',per:'',salon:'',wk:''}; DLSRC=null; DLV='rate'; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
+  try{ ATTR=null; TASK_RECEIPTS=null; ATT_UI={f:'all',per:'',salon:'',wk:''}; DLSRC=null; DLV='rate'; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
@@ -3824,10 +3824,11 @@ function showLogin(msg){
   try{
     MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
     MANUAL = null; MANUAL_REQ = null; MVLIST = []; MVF = {t:'all', m:'all', s:'all'};
-    MV_EMP_CACHE = null; MV_EMP_REQ = null; TASKS_PREF = false; TASK_TAB = 'vmr'; TASK_VMR_SCOPE = ''; TASK_VMR_LIMIT = 25;
+    MV_EMP_CACHE = null; MV_EMP_REQ = null; TASKS_PREF = false; TASK_TAB = 'vmr'; TASK_VMR_SCOPE = ''; TASK_VMR_LIMIT = 25; TASK_VMR_FILTER = emptyTaskVmrFilter(); TASK_REVIEW_FILTER = emptyTaskVmrFilter(); TASK_REVIEW_LIMIT = 20;
     for (const id of ['tasksModal','atq']) { const modal = document.getElementById(id); if (modal) modal.dispatchEvent(new Event('close')); }
     document.querySelectorAll('.vm-modal').forEach(modal=>modal.dispatchEvent(new Event('close')));
   }catch(e){}
+  try{ WP_UI.vmr = {}; }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
   document.body.classList.remove('menu-dock');
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
@@ -4709,7 +4710,7 @@ function demoTariffs(request){
 }
 function demoApi(b){
   if(b.action==='tariffs_get'||b.action==='tariffs_set') return Promise.resolve(demoTariffs(b));
-  if (b.action==='vmr_manual_get') return Promise.resolve(demoManualGet());
+  if (b.action==='vmr_manual_get') return Promise.resolve(demoManualGet(b));
   if (b.action==='vmr_manual_save') return Promise.resolve(demoManualSave(b));
   if (b.action==='auth_log') return Promise.resolve(demoAuthLog());
   if (b.action==='grants_get' || b.action==='grants_set') return Promise.resolve(demoGrants(b));
@@ -4718,10 +4719,12 @@ function demoApi(b){
     if (ROLE==='manager') items.unshift({id:'d2',t:new Date(t-6e5).toISOString(),kind:'vmr',title:'👥 Анкета на твоего сотрудника',text:'На твоего сотрудника Зайцева Полина (Мира 30а) пришла анкета с результатом ⚠️ 74%',tab:'vmr'}); else items.unshift({id:'d3',t:new Date(t-6e5).toISOString(),kind:'vmr',title:'📋 Пришла анкета ВМР',text:'На тебя пришла анкета с результатом ⚠️ 78%',tab:'vmr'});
     if (tm) items.unshift({id:'d4',t:new Date(t-9e5).toISOString(),kind:'attc',title:'💬 Комментарий к чеку без допов',text:'Зайцева П.: Смартфон 24 990 ₽. Нужно подтвердить комментарий.',tab:'attach'});
     return Promise.resolve({items:demoManualNotices().filter(n=>n.to===demoManualKey()).concat(items)}); }
-  if (b.action==='attach'){
+  if (b.action==='attach' || b.action==='attach_tasks'){
     const d = demoAttach(); d.comments = {}; d.taskComments = {};
     d.taskChecks.forEach(c=>{ if (DEMO_ATC[c.id]) { d.taskComments[c.id]=DEMO_ATC[c.id]; d.comments[c.c]=DEMO_ATC[c.id]; } });
-    d.canConfirm = DEMO_TM(); return Promise.resolve(d);
+    d.canConfirm = DEMO_TM();
+    if (b.action==='attach_tasks') return Promise.resolve({taskScope:d.taskScope,taskBound:d.taskBound,taskChecks:d.taskChecks,taskComments:d.taskComments,canConfirm:d.canConfirm});
+    return Promise.resolve(d);
   }
   if (b.action==='att_comment' || b.action==='att_confirm'){
     if (b.action==='att_confirm' && !DEMO_TM()) return Promise.resolve({error:'forbidden'});
@@ -4816,8 +4819,13 @@ function demoManualSeed(){
     demoManualMake(demoManualPrev(0), 'ашрапова виктория', 'Ашрапова Виктория', 'УТТ', 'КЗН Мира 30а БЛН', {scen:'Обслуживание', answers:{'1':1,'2':1,'3':1,'4':1,'5':1,'5.1':1,'6':1,'6.2':1,'6.3':0,'7':1,'10':1,'11':1,'12':1}, act:'скидка на аксы'}, 'Сегодня всё закрыли, кроме кредита/рассрочки — был низкий трафик.'),
     demoManualMake(demoManualPrev(1), 'тм демо', 'ТМ Демо', 'ТМ', 'КЗН Мира 30а БЛН', {scen:'Продажа', fio:'Зайцева Полина Евгеньевна', answers:{'1':1,'2':1,'3':1,'4':1,'5':1,'5.1':1,'6':1,'6.2':1,'6.3':1,'7':1,'10':1,'11':1,'12':0}, act:'комбо и рассрочка'}, 'Бонус-блок не отработан — поправим завтра.')
   ];
+  for(const [offset,shop,scenario,answers] of [
+    [0,'КЗН Зорге 75 БЛН','Продажа',{'1':1,'2':0}],
+    [1,'КЗН Мира 30а БЛН','Обслуживание',{'1':1,'2':1}]
+  ]) rows.push(demoManualMake(demoManualPrev(offset),'тм демо','ТМ Демо','ТМ',shop,{scen:scenario,fio:'Иванов Демо',answers},'Демонстрационная проверка сотрудника.'));
   {
-    const me = DEMO_TM() ? 'тюрин демо' : demoManualKey(), myName = DEMO_TM() ? 'Тюрин Сергей' : String(store.get('demoName')||'Руководитель').trim();
+    const currentManager = !DEMO_TM() && typeof ROLE!=='undefined' && ROLE==='manager';
+    const me = currentManager ? demoManualKey() : 'тюрин демо', myName = currentManager ? String(store.get('demoName')||'Руководитель').trim() : 'Тюрин Демо';
     rows.push(demoManualMake(demoManualPrev(2), me, myName, 'РТТ', 'КЗН Зорге 75 БЛН', {scen:'Обслуживание', answers:{'1':1,'2':1,'3':1,'4':1,'5':1,'5.1':1,'6':1,'6.2':1,'6.3':1,'7':0,'10':1,'11':1,'12':1}, act:'скидка на аксы'}, 'Почти всё по стандарту. Не предложили рассрочку на смартфон — завтра закрепим.'));
     rows.push(demoManualMake(demoManualPrev(1), me, myName, 'РТТ', 'КЗН Мира 30а БЛН', {scen:'Подключение', answers:{'1':1,'2':1,'3':1,'4':1,'5':1,'5.1':0,'6':1,'6.2':1,'6.3':1,'7':1,'10':1,'11':1,'12':1}, act:''}, 'Не отработали MNP-предложение. Вечером прогоню скрипт с командой.'));
   }
@@ -4828,13 +4836,14 @@ function demoManualAll(){
   const seed = demoManualSeed(); try { store.set('demoManualVmr2', JSON.stringify(seed)); } catch(e){}
   return seed;
 }
-function demoManualGet(){
+function demoManualGet(req){
   const all = demoManualAll(), key = demoManualKey(), tm = DEMO_TM();
   const canSend = tm || typeof ROLE === 'undefined' || ROLE === 'manager';
   const shops = canSend && !tm ? ['КЗН Зорге 75 БЛН','КЗН Мира 30а БЛН'] : [];
   const norm = n=>String(n||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
   const items = all.map(r=>Object.assign({}, r, {mine:r.key===key, received:!!r.fio && norm(r.fio)===norm(key), inSalon:shops.includes(r.tt)}))
     .filter(r=>tm || r.mine || r.received || r.inSalon);
+  if (req?.statsOnly===true) items.forEach(item=>{delete item.comment;delete item.img;});
   return { items, tm, canSend, name:store.get('demoName')||'', key, role:tm?'ТМ':canSend?'РТТ':'ПТТ', shops, at:new Date().toISOString() };
 }
 function demoManualNotices(){
@@ -6257,34 +6266,36 @@ function loadAnalytics(){
     anBind();
   })();
 }
-async function loadTmVmr(force){
-  if (VMR_OWN){ VMR_OWN=false; force=true; VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; }
-  const host=$('#m-vmr'); if(!host) return;
-  const owner=store.get('login'), token=store.get('token'), sequence=loadTmVmr.sequence=(loadTmVmr.sequence||0)+1;
-  if(force){delete ANCACHE.vmr;delete ANCACHE.vmrRows;}
-  host.innerHTML='<div class="stack"><div id="anManual"><div class="card empty">Загружаем ручные замеры…</div></div><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
-  $('#vmrRetry').onclick=()=>loadTmVmr(true);
-  loadManualVmr(force);
-  try{
-    const report=await api({action:'tm_report',name:'vmr',token,fresh:!!force});
-    if(owner!==store.get('login')||token!==store.get('token')||sequence!==loadTmVmr.sequence||!$('#anVmr')) return;
-    if(!report||report.error) throw new Error(report&&report.error||'network');
-    const rows=vmrParse(report.grid);
-    if(!rows) throw new Error(report.missing?'missing':'schema');
-    ANCACHE.vmr=report;ANCACHE.vmrRows=rows;
-    const tms=new Set(rows.map(r=>r.tm.toLowerCase()));
-    if(VMRS.tm&&VMRS.tm!=='all'&&!tms.has(String(VMRS.tm).toLowerCase())) VMRS.tm=null;
-    if(VMRS.m!=='all'&&!rows.some(r=>r.m===VMRS.m)) VMRS.m='all';
-    if(VMRS.sc!=='all'&&!rows.some(r=>r.scen===VMRS.sc)) VMRS.sc='all';
-    VMRS.tt=VMRS.tt.filter(t=>rows.some(r=>r.tt===t));
-    $('#vmrSource').textContent=' Источник: '+(report.name||'ВМР')+(report.fallback?' · резервный лист основной книги':'')+' · проверок: '+rows.length+(report.truncated?' · источник ограничил количество строк':'');
-    $('#anVmr').innerHTML=rows.length?anVmr(rows):'<div class="card empty">Источник доступен, проверок пока нет.</div>';vmrBind();
-  }catch(e){
-    if(owner!==store.get('login')||token!==store.get('token')||sequence!==loadTmVmr.sequence) return;
-    delete ANCACHE.vmr;delete ANCACHE.vmrRows;
-    const messages={auth:'Сессия истекла. Войдите снова.',forbidden:'Недостаточно прав для ВМР.',schema:'Не распознаны заголовки ВМР: нужны торговая точка и оценка.',missing:'Лист ВМР не найден.',vmr_source:'Не найден доступный источник с корректной структурой ВМР.'};
-    if(owner===store.get('login')&&sequence===loadTmVmr.sequence&&$('#anVmr')) $('#anVmr').innerHTML='<div class="card empty" role="alert">'+esc(messages[e.message]||'Не удалось загрузить ВМР. Повторите загрузку.')+'</div>';
+async function loadTmVmr(force){ return loadUnifiedVmr(force,'tm'); }
+async function loadUnifiedVmr(force,role){
+  const host=$(role==='seller'?'#vmrc':'#m-vmr'); if(!host) return;
+  const token=store.get('token'), owner=store.get('login');
+  const scope=role+':'+String(owner||'')+':'+String(token||'');
+  const sequence=loadUnifiedVmr.seq=(loadUnifiedVmr.seq||0)+1;
+  const live=()=>host.isConnected && owner===store.get('login') && token===store.get('token') && sequence===loadUnifiedVmr.seq;
+  if (ANCACHE.vmrScope!==scope) {
+    ANCACHE.vmrScope=scope; delete ANCACHE.vmrStats;
+    VMRS={tm:'all',y:'all',m:'all',sc:'all',tt:[],w:'all',src:'all',fio:'all',dd:false};
   }
+  VMR_OWN=role!=='tm';
+  host.innerHTML='<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
+  host.querySelector('#vmrHistory').onclick=()=>{ if(TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close')); TASK_TAB='vmr'; tasksOpen(); };
+  const retry=host.querySelector('#vmrRetry'), details=host.querySelector('#vmrSource'), box=host.querySelector('#anVmr');
+  retry.onclick=()=>loadUnifiedVmr(true,role);
+  const pair=await vmrSources(role,token,force);
+  if(!live() || !box.isConnected) return;
+  if (pair.official?.error==='auth' && pair.manual?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
+  const {rows,a,b}=vmrSourceRows(pair,role);
+  const officialCount=rows.filter(r=>r.source==='official').length, manualCount=rows.length-officialCount;
+  // Старый кэш остаётся выгрузкой: «Задания → На разбор» использует его для проверок из отчёта.
+  if (a) { if (role==='tm'){ ANCACHE.vmr=pair.official; ANCACHE.vmrRows=a; } else MYVMR={rows:a}; }
+  else if (role==='tm') { delete ANCACHE.vmr; delete ANCACHE.vmrRows; }
+  else MYVMR=null;
+  ANCACHE.vmrStats=rows; ANCACHE.vmrReviewPartial=!a||!b;
+  details.textContent=' В выгрузке ММБ: '+(a?officialCount+(pair.official.truncated?' (часть данных)':''):'не загрузилась')+
+    ' · Ручные замеры: '+(b?manualCount:'не загрузились');
+  box.innerHTML=rows.length?anVmr(rows):'<div class="card empty">'+(a||b?'В доступных источниках проверок пока нет.':'Не удалось загрузить оба источника ВМР.')+'</div>';
+  vmrBind();
 }
 function anBind(){
   const el = $('#m-analytics'); if (!el) return;
@@ -6426,11 +6437,81 @@ function vmrParse(g){
     const dt = (g2(r,c.d).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/)||[]); const dd = dt[1] ? new Date(Date.UTC(+dt[3],+dt[2]-1,+dt[1])) : null;
     const txt = ['6.1','8.1','9.1'].map(k=>crc[k]==null?'':g2(r,crc[k])).join(' '), t61 = crc['6.1']==null?'':g2(r,crc['6.1']), v6 = crc['6']==null?'':g2(r,crc['6']), v63 = crc['6.3']==null?'':g2(r,crc['6.3']);
     const cmb = /комбо/i.test(txt) ? true : (t61 || v6==='0') ? false : null, ins = (v63==='1' || /рассрочк|кредит/i.test(txt)) ? true : v63==='0' ? false : null;
-    rows.push({tm:g2(r,c.tm), tt, m:Number(g2(r,c.m))||(dd?dd.getUTCMonth()+1:0), w:Number(g2(r,c.w))||0, dt:dd, scen:g2(r,c.sc), fio:g2(r,c.fio), pos:g2(r,c.pos), d:g2(r,c.d), s, cr, link:vmrUrl(g2(r,c.link)), cm:g2(r,c.cm), raw:r, combo:cmb, inst:ins}); });
+    rows.push({tm:g2(r,c.tm), tt, m:Number(g2(r,c.m))||(dd?dd.getUTCMonth()+1:0), w:Number(g2(r,c.w))||0, dt:dd, scen:g2(r,c.sc), fio:g2(r,c.fio), pos:g2(r,c.pos), d:g2(r,c.d), s, cr, link:vmrUrl(g2(r,c.link)), cm:g2(r,c.cm), raw:r, headers:H, scoreIndex:c.s, combo:cmb, inst:ins}); });
   return rows;
 }
-function vmrFiltered(rows, withMonth, noWeek){ const me = (VMRS.tm||'all').toLowerCase();
-  return rows.filter(r=>(me==='all'||r.tm.toLowerCase()===me) && (!VMRS.tt.length||VMRS.tt.includes(r.tt)) && (VMRS.sc==='all'||r.scen===VMRS.sc) && (!withMonth||VMRS.m==='all'||r.m===VMRS.m) && (noWeek||!VMRS.w||VMRS.w==='all'||r.w===VMRS.w)); }
+function vmrPeriod(row){
+  const dt=row.dt instanceof Date && Number.isFinite(+row.dt) ? row.dt : null;
+  const m=dt ? dt.getUTCMonth()+1 : Number(row.m)||0;
+  if (!dt) return {y:'',month:m?'unknown-'+String(m).padStart(2,'0'):'',week:''};
+  const y=String(dt.getUTCFullYear());
+  const th=new Date(+dt); th.setUTCDate(th.getUTCDate()+4-(th.getUTCDay()||7));
+  const isoY=th.getUTCFullYear(), first=new Date(Date.UTC(isoY,0,1));
+  const isoW=Math.ceil(((+th-+first)/86400000+1)/7);
+  const w=row.source==='manual' ? isoW : Number(row.w)||isoW;
+  const weekYear=w===isoW ? isoY : dt.getUTCFullYear();
+  return {y,month:y+'-'+String(m).padStart(2,'0'),week:weekYear+'-W'+String(w).padStart(2,'0')};
+}
+function vmrMonthLabel(key,showYear){
+  const [year,m]=String(key).split('-'), label=MN_RU[+m]||String(key);
+  return showYear && /^\d{4}$/.test(year) ? label+' '+year : label;
+}
+function vmrWeekLabel(rows,key,showYear){
+  const [,y,w]=String(key).match(/^(\d{4})-W(\d{2})$/)||[];
+  const row=rows.find(r=>r.week===key && r.dt);
+  if (!w) return String(key);
+  if (!row) return (showYear?y+' · ':'')+'Нед. '+Number(w);
+  const mon=new Date(+row.dt-((row.dt.getUTCDay()+6)%7)*86400000);
+  const sun=new Date(+mon+6*86400000);
+  return (showYear?y+' · ':'')+'Нед. '+Number(w)+' · '+rvD(mon)+'–'+rvD(sun);
+}
+function vmrMergeRows(official,feed,role){
+  const rows=(Array.isArray(official)?official:[]).map(r=>Object.assign({},r,{source:'official'})), seen=new Set();
+  const items=feed && Array.isArray(feed.items) && (role!=='tm'||feed.tm===true) ? feed.items : [];
+  for(const item of items){
+    if (!item || (role==='manager' && item.inSalon!==true) || (role==='seller' && item.received!==true)) continue;
+    const id=String(item.id||''), tt=String(item.tt||'').trim();
+    const score=item.score==null||item.score===''?NaN:Number(item.score);
+    if (!id || seen.has(id) || !tt || !Number.isFinite(score)) continue;
+    const [,d,m,y]=String(item.date||'').match(/^(\d{2})\.(\d{2})\.(\d{4})$/)||[];
+    const candidate=d ? new Date(Date.UTC(+y,+m-1,+d)) : null;
+    const dt=candidate && candidate.getUTCFullYear()===+y && candidate.getUTCMonth()+1===+m && candidate.getUTCDate()===+d ? candidate : null;
+    const cr={}, answers=item.answers && typeof item.answers==='object' ? item.answers : {};
+    VMR_CR.forEach(([key])=>{ cr[key]=answers[key]===1 || answers[key]===0 ? answers[key] : null; });
+    const act=String(item.act||'').trim();
+    const combo=/комбо/i.test(act) ? true : act || cr['6']===0 ? false : null;
+    seen.add(id);
+    rows.push({source:'manual',manualId:id,tt,s:score,dt,m:dt?dt.getUTCMonth()+1:0,w:0,tm:'',
+      fio:String(item.fio||'').trim(),scen:String(item.scen||'').trim(),d:String(item.date||''),cr,combo,inst:cr['6.3']==null?null:cr['6.3']===1,link:''});
+  }
+  return rows.map(r=>Object.assign(r,vmrPeriod(r)));
+}
+function vmrRole(){
+  return (DATA && DATA.roleTitle==='ТМ') || (DEMO && DEMO_TM()) ? 'tm' : ROLE==='manager' ? 'manager' : 'seller';
+}
+async function vmrSources(role, token, force){
+  const request = body => Promise.resolve().then(()=>api(body)).catch(()=>({error:'network'}));
+  const [official,manual]=await Promise.all([
+    request(role==='tm'?{action:'tm_report',name:'vmr',token,fresh:!!force}:{action:'vmr_mine',token,fresh:!!force}),
+    request({action:'vmr_manual_get',token,statsOnly:true,fresh:!!force})
+  ]);
+  return {official,manual};
+}
+function vmrSourceRows(result,role){
+  const {official,manual}=result;
+  const a=official && !official.error && Array.isArray(official.grid) ? (official.grid.length?vmrParse(official.grid):[]) : null;
+  const b=manual && !manual.error && Array.isArray(manual.items) ? manual : null;
+  return {rows:vmrMergeRows(a,b,role),a,b};
+}
+function vmrFiltered(rows, withMonth=true, noWeek=false, state=VMRS){
+  const me=String(state.tm||'all').toLowerCase();
+  return rows.filter(r=>(me==='all'||String(r.tm||'').toLowerCase()===me)
+    && (!(state.tt||[]).length||state.tt.includes(r.tt)) && (!state.sc||state.sc==='all'||r.scen===state.sc)
+    && (!state.y||state.y==='all'||r.y===state.y) && (!state.src||state.src==='all'||r.source===state.src)
+    && (!state.fio||state.fio==='all'||r.fio===state.fio)
+    && (!withMonth||!state.m||state.m==='all'||r.month===state.m)
+    && (noWeek||!state.w||state.w==='all'||r.week===state.w));
+}
 const vmrBg = p => { if (p==null) return 'transparent'; const a = p>=ST_OK ? Math.min(55, 24+(p-ST_OK)/3) : p>=ST_WARN ? 26 : Math.min(62, 30+(ST_WARN-p)*0.6); return `color-mix(in srgb, ${stCol(p)} ${a}%, transparent)`; };
 const vmrCell = (p,extra='') => `<td class="hm" style="background:${vmrBg(p)}">${p==null?'—':fmt(p)+'%'}${extra}</td>`;
 const vmrTT = n => String(n).replace(/^КЗН\s+/,'').replace(/\s+(БЛН|МТС|МФ)\b.*$/,'').trim() || n;
@@ -6453,54 +6534,73 @@ function vmrDonut(parts){   // parts: [{n, v, c}]
   return `<svg viewBox="0 0 140 140" class="vm-donut" role="img" aria-label="Структура проверок по сценариям"><circle cx="70" cy="70" r="${R}" fill="none" stroke="rgba(120,120,135,.15)" stroke-width="20"/>${arcs}<text x="70" y="68" text-anchor="middle" class="vm-dn">${tot}</text><text x="70" y="86" text-anchor="middle" class="vm-ax">проверок</text></svg>`;
 }
 function anVmr(all){
-  if (!all || !all.length) return '<div class="card empty">Нет данных ВМР: лист «отчет по вмр ММБ» пуст или не найден.</div>';
-  const tmc = {}; all.forEach(r=>{ if (r.tm) tmc[r.tm] = (tmc[r.tm]||0)+1; });
-  const tms = Object.keys(tmc).sort((a,b)=>tmc[b]-tmc[a]);
-  if (VMR_OWN) VMRS.tm = 'all';
-  if (VMRS.tm===null){ const me = vmrMe().toLowerCase(), hit = tms.find(t=>t.toLowerCase()===me); VMRS.tm = hit || 'all'; }
-  const tmRows = all.filter(r=>VMRS.tm==='all'||r.tm.toLowerCase()===String(VMRS.tm).toLowerCase()), ttc = {}; tmRows.forEach(r=>{ ttc[r.tt] = (ttc[r.tt]||0)+1; });
-  const ttOpts = Object.keys(ttc).sort((a,b)=>ttc[b]-ttc[a]); VMRS.tt = VMRS.tt.filter(t=>ttc[t]);
-  const ttLbl = !VMRS.tt.length ? 'Все ТТ' : VMRS.tt.length===1 ? vmrTT(VMRS.tt[0]) : VMRS.tt.length+' ТТ';
-  const ttDD = `<div class="vm-dd${VMRS.dd?' open':''}"><button type="button" class="chipb" data-vmdd="btn" aria-haspopup="listbox" aria-expanded="${VMRS.dd}" aria-pressed="${VMRS.tt.length>0}">${esc(ttLbl)}</button><div class="vm-pop" role="listbox" aria-label="Торговые точки" aria-multiselectable="true"><label class="vm-opt all"><input type="checkbox" data-vmtt="all"${VMRS.tt.length?'':' checked'}><span>Все торговые точки</span><small>${tmRows.length}</small></label><div class="vm-list">${ttOpts.map(t=>`<label class="vm-opt"><input type="checkbox" data-vmtt="${esc(t)}"${VMRS.tt.includes(t)?' checked':''}><span title="${esc(t)}">${esc(vmrTT(t))}</span><small>${ttc[t]}</small></label>`).join('')}</div></div></div>`;
-  const baseNW = vmrFiltered(all,false,true);            // без фильтра недели — для списков месяцев/недель
-  const months = [...new Set(baseNW.map(r=>r.m).filter(Boolean))].sort((a,b)=>a-b);
-  if (VMRS.m!=='all' && !months.includes(VMRS.m)) VMRS.m = 'all';
-  const weeks = [...new Set(baseNW.filter(r=>VMRS.m==='all'||r.m===VMRS.m).map(r=>r.w).filter(Boolean))].sort((a,b)=>a-b);
-  if (VMRS.w!=='all' && !weeks.includes(VMRS.w)) VMRS.w = 'all';
-  const cur = vmrFiltered(all,true), base = cur;
-  const visibleMonths = months.filter(m=>VMRS.m==='all'||VMRS.m===m).filter(m=>cur.some(r=>r.m===m));
-  const monthChips = `<div class="chips" role="group" aria-label="Месяц"><button class="chipb" data-vm="m" data-v="all" aria-pressed="${VMRS.m==='all'}">Все месяцы</button>${months.map(m=>`<button class="chipb" data-vm="m" data-v="${m}" aria-pressed="${VMRS.m===m}">${MN_RU[m]||m}</button>`).join('')}</div>`;
-  const weekChips = `<div class="chips" role="group" aria-label="Неделя"><button class="chipb" data-vm="w" data-v="all" aria-pressed="${VMRS.w==='all'}">Все недели</button>${weeks.map(w=>`<button class="chipb" data-vm="w" data-v="${w}" aria-pressed="${VMRS.w===w}">${esc(rvWeek(baseNW,w))}</button>`).join('')}</div>`;
-  const scChips = `<div class="chips" role="group" aria-label="Сценарий"><button class="chipb" data-vm="sc" data-v="all" aria-pressed="${VMRS.sc==='all'}">Все сценарии</button>${VMR_SC.map(s=>`<button class="chipb" data-vm="sc" data-v="${s}" aria-pressed="${VMRS.sc===s}">${s}</button>`).join('')}</div>`;
-  const ctrl = `<div class="vm-ctl">${VMR_OWN?'':`<label class="vm-l">ТМ<select class="vm-sel" data-vm="tm"><option value="all"${VMRS.tm==='all'?' selected':''}>Все</option>${tms.map(t=>`<option value="${esc(t)}"${t.toLowerCase()===String(VMRS.tm).toLowerCase()?' selected':''}>${esc(t)} · ${tmc[t]}</option>`).join('')}</select></label>`}${ttDD}${monthChips}${weekChips}${scChips}</div>`;
-  const critCtl = `<div class="vm-ctl">${ttDD}${monthChips}${weekChips}${scChips}</div>`;
+  if (!all || !all.length) return '<div class="card empty">Нет доступных проверок ВМР.</div>';
+  const tms=[...new Set(all.map(r=>r.tm).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const ttOpts=[...new Set(all.map(r=>r.tt).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const scenarios=[...new Set(all.map(r=>r.scen).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const employees=[...new Set(all.map(r=>r.fio).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const years=[...new Set(all.map(r=>r.y).filter(Boolean))].sort();
+  const categories=[['official','Из отчёта ММБ'],['manual','Ручные']];
+  const showYear=years.length>1;
+  if (!VMRS.tm || VMR_OWN || (VMRS.tm!=='all' && !tms.includes(VMRS.tm))) VMRS.tm='all';
+  VMRS.tt=(VMRS.tt||[]).filter(t=>ttOpts.includes(t));
+  if (VMRS.sc!=='all' && !scenarios.includes(VMRS.sc)) VMRS.sc='all';
+  if (!employees.includes(VMRS.fio)) VMRS.fio='all';
+  if (!years.includes(VMRS.y)) VMRS.y='all';
+  if (!categories.some(([k])=>k===VMRS.src)) VMRS.src='all';
+  const dateRows=all.filter(r=>VMRS.y==='all'||r.y===VMRS.y);
+  const months=[...new Set(dateRows.map(r=>r.month).filter(Boolean))].sort();
+  if (!months.includes(VMRS.m)) VMRS.m='all';
+  const weekRows=dateRows.filter(r=>VMRS.m==='all'||r.month===VMRS.m);
+  const weeks=[...new Set(weekRows.map(r=>r.week).filter(Boolean))].sort();
+  if (!weeks.includes(VMRS.w)) VMRS.w='all';
+  const cur=vmrFiltered(all), base=cur;
+  const visibleMonths=[...new Set(cur.map(r=>r.month||'undated'))].sort();
+  const rowMonth=r=>r.month||'undated';
+  const monthLabel=m=>m==='undated'?'Без даты':vmrMonthLabel(m,showYear);
+  const control=(key,label,allLabel,values)=>`<div class="chips" role="group" aria-label="${label}">`+
+    [['all',allLabel],...values].map(([value,name])=>`<button type="button" class="chipb" data-vm="${key}" data-v="${esc(value)}" aria-pressed="${VMRS[key]===value}">${esc(name)}</button>`).join('')+'</div>';
+  const sel=(key,label,allLabel,values)=>`<label class="vm-l">${label}<select class="vm-sel" data-vm="${key}">`+
+    [['all',allLabel],...values.map(v=>[v,v])].map(([v,n])=>`<option value="${esc(v)}"${VMRS[key]===v?' selected':''}>${esc(n)}</option>`).join('')+'</select></label>';
+  const ttLbl=VMRS.tt.length===0?'Все ТТ':VMRS.tt.length===1?vmrTT(VMRS.tt[0]):VMRS.tt.length+' ТТ';
+  const ttDD=`<div class="vm-dd${VMRS.dd?' open':''}"><button type="button" class="chipb" data-vmdd="btn" aria-haspopup="listbox" aria-expanded="${VMRS.dd}" aria-pressed="${VMRS.tt.length>0}">${esc(ttLbl)}</button><div class="vm-pop" role="listbox" aria-label="Торговые точки" aria-multiselectable="true"><label class="vm-opt all"><input type="checkbox" data-vmtt="all"${VMRS.tt.length?'':' checked'}><span>Все торговые точки</span></label><div class="vm-list">${ttOpts.map(t=>`<label class="vm-opt"><input type="checkbox" data-vmtt="${esc(t)}"${VMRS.tt.includes(t)?' checked':''}><span title="${esc(t)}">${esc(vmrTT(t))}</span></label>`).join('')}</div></div></div>`;
+  const filters=(!VMR_OWN && tms.length?sel('tm','ТМ','Все ТМ',tms):'')+ttDD+
+    control('y','Год','Все годы',years.map(y=>[y,y]))+
+    control('m','Месяц','Все месяцы',months.map(m=>[m,monthLabel(m)]))+
+    control('w','Неделя','Все недели',weeks.map(w=>[w,vmrWeekLabel(weekRows,w,showYear)]))+
+    control('sc','Сценарий','Все сценарии',scenarios.map(x=>[x,x]))+
+    control('src','Источник','Все источники',categories)+
+    (employees.length>1?sel('fio','Сотрудник','Все сотрудники',employees):'');
+  const ctrl=`<div class="vm-ctl">${filters}</div>`;
+  const critCtl=ctrl;
   if (!cur.length) return `<div class="card fade"><div class="eyebrow">ВМР · проверки</div><h2>Оценка проверок ВМР</h2>${ctrl}<div class="empty" style="margin-top:12px">По выбранным фильтрам проверок нет.</div></div>`;
   // --- KPI
-  const avgAll = vmrAv(cur.map(r=>r.s)), byTT = {}; cur.forEach(r=>(byTT[r.tt]=byTT[r.tt]||[]).push(r.s));
+  const avgAll = vmrAv(cur.map(r=>r.s)), byTT = Object.create(null); cur.forEach(r=>(byTT[r.tt]=byTT[r.tt]||[]).push(r.s));
   const ttl = Object.keys(byTT).map(n=>({n, v:vmrAv(byTT[n]), c:byTT[n].length})).sort((a,b)=>b.v-a.v), best = ttl[0], worst = ttl[ttl.length-1], low = cur.filter(r=>r.s<ST_WARN).length;
-  const ms = visibleMonths.map(m=>{ const a = base.filter(r=>r.m===m); return {m, avg:vmrAv(a.map(r=>r.s)), n:a.length}; });
+  const ms = visibleMonths.map(m=>{ const a = base.filter(r=>rowMonth(r)===m); return {l:monthLabel(m), avg:vmrAv(a.map(r=>r.s)), n:a.length}; });
   const dl = ms.length>1 ? ms[ms.length-1].avg-ms[ms.length-2].avg : null;
   const kp = (t,v,s,c) => `<div class="vm-k"><span>${t}</span><b style="${c?'color:'+c:''}">${v}</b><small>${s}</small></div>`;
   const kpis = `<div class="vm-ks">${kp('Средняя оценка', fmt(avgAll,1)+'%', dl==null?'':`<em class="${dl>=0?'up':'dn'}">${dl>=0?'+':''}${fmt(dl,1)} п.п. к пред. месяцу</em>`, stCol(avgAll))}${kp('Проверок', fmt(cur.length), `ниже ${ST_WARN}%: ${low} (${fmt(low/cur.length*100)}%)`)}${kp('Лучшая ТТ', fmt(best.v)+'%', esc(vmrTT(best.n)), stCol(best.v))}${kp('Слабая ТТ', fmt(worst.v)+'%', esc(vmrTT(worst.n)), stCol(worst.v))}</div>`;
   const head = `<div class="card fade"><div class="eyebrow">ВМР · проверки</div><h2>Оценка проверок ВМР</h2>${ctrl}${kpis}</div>`;
   // --- динамика + структура сценариев
-  const scn = VMR_SC.map(s=>({n:s, v:cur.filter(r=>r.scen===s).length, c:VMR_SCC[s], a:vmrAv(cur.filter(r=>r.scen===s).map(r=>r.s))}));
+  const unknown=cur.some(r=>!r.scen), sections=[...scenarios,...(unknown?['']:[])], scLabel=v=>v||'Без сценария';
+  const scn = sections.map(s=>({n:s, v:cur.filter(r=>r.scen===s).length, c:VMR_SCC[s]||'var(--muted)', a:vmrAv(cur.filter(r=>r.scen===s).map(r=>r.s))}));
   const dyn = `<div class="card fade"><div class="eyebrow">Динамика</div><h2>Средняя оценка по месяцам</h2>${critCtl}<div class="vm-split"><div class="vm-chart">${vmrLine(ms)}</div>
-    <div class="vm-side"><h3 class="an-h3" style="margin-top:0">Сценарии</h3>${vmrDonut(scn)}<div class="an-legend" style="flex-direction:column;gap:6px;margin:8px 0 0">${scn.map(p=>`<span><i style="background:${p.c}"></i>${p.n}: <b>${p.v}</b>${p.a!=null?` · ${fmt(p.a)}%`:''}</span>`).join('')}</div></div></div>
+    <div class="vm-side"><h3 class="an-h3" style="margin-top:0">Сценарии</h3>${vmrDonut(scn)}<div class="an-legend" style="flex-direction:column;gap:6px;margin:8px 0 0">${scn.map(p=>`<span><i style="background:${p.c}"></i>${esc(scLabel(p.n))}: <b>${p.v}</b>${p.a!=null?` · ${fmt(p.a)}%`:''}</span>`).join('')}</div></div></div>
     <div class="note-s" style="margin-top:6px">Линия — средняя оценка по всем проверкам месяца, столбики — число проверок. Пунктир: ${ST_WARN}% и ${ST_OK}%.</div></div>`;
   // --- сводная 1: ТТ × месяц
-  const ttAll = {}; base.forEach(r=>{ (ttAll[r.tt]=ttAll[r.tt]||[]).push(r); });
-  const ttRows = Object.keys(ttAll).map(n=>{ const a = ttAll[n], pm = visibleMonths.map(m=>vmrAv(a.filter(r=>r.m===m).map(r=>r.s))), got = pm.filter(v=>v!=null), tr = got.length>1 ? got[got.length-1]-got[got.length-2] : null; return {n, pm, tot:vmrAv(a.map(r=>r.s)), cnt:a.length, tr}; }).sort((a,b)=>a.tot-b.tot);
-  const mT = visibleMonths.map(m=>vmrAv(base.filter(r=>r.m===m).map(r=>r.s)));
+  const ttAll = Object.create(null); base.forEach(r=>{ (ttAll[r.tt]=ttAll[r.tt]||[]).push(r); });
+  const ttRows = Object.keys(ttAll).map(n=>{ const a = ttAll[n], pm = visibleMonths.map(m=>vmrAv(a.filter(r=>rowMonth(r)===m).map(r=>r.s))), got = pm.filter(v=>v!=null), tr = got.length>1 ? got[got.length-1]-got[got.length-2] : null; return {n, pm, tot:vmrAv(a.map(r=>r.s)), cnt:a.length, tr}; }).sort((a,b)=>a.tot-b.tot);
+  const mT = visibleMonths.map(m=>vmrAv(base.filter(r=>rowMonth(r)===m).map(r=>r.s)));
   const arrow = d => d==null ? '' : `<small class="${d>=0?'up':'dn'}" style="margin-left:4px">${d>=0?'▲':'▼'}${fmt(Math.abs(d))}</small>`;
-  const t1 = `<div class="card fade"><div class="eyebrow">Сводная · оценка</div><h2>ТТ × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${visibleMonths.map(m=>`<th class="g"><span class="gd">${MN_RU[m]||m}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
+  const t1 = `<div class="card fade"><div class="eyebrow">Сводная · оценка</div><h2>ТТ × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${visibleMonths.map(m=>`<th class="g"><span class="gd">${esc(monthLabel(m))}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
     <tbody>${ttRows.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(vmrTT(r.n))}</th>${r.pm.map(v=>vmrCell(v)).join('')}${vmrCell(r.tot, arrow(r.tr))}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${mT.map(v=>vmrCell(v)).join('')}${vmrCell(vmrAv(base.map(r=>r.s)))}<td>${base.length}</td></tr></tbody></table></div>
     <div class="an-leg"><span style="--c:#ff375f">ниже ${ST_WARN}%</span><span style="--c:#ff9f0a">${ST_WARN}–${ST_OK}%</span><span style="--c:#30d158">от ${ST_OK}%</span></div><div class="note-s">Строки — от слабых к сильным. Стрелка у «Итого» — изменение последнего месяца к предыдущему (п.п.).</div></div>`;
   // --- сводная 2: ТТ × сценарий
-  const sc2 = Object.keys(byTT).map(n=>{ const a = cur.filter(r=>r.tt===n); return {n, per:VMR_SC.map(s=>{ const b=a.filter(r=>r.scen===s); return {v:vmrAv(b.map(r=>r.s)), c:b.length}; }), tot:vmrAv(a.map(r=>r.s)), cnt:a.length}; }).sort((a,b)=>a.tot-b.tot);
-  const t2 = `<div class="card fade"><div class="eyebrow">Сводная · сценарии</div><h2>ТТ × сценарии</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l" rowspan="2">ТТ</th>${VMR_SC.map(s=>`<th class="g" colspan="2" style="--gc:${VMR_SCC[s]}"><span class="gd"><i style="background:${VMR_SCC[s]}"></i>${s}</span></th>`).join('')}<th class="g" colspan="2"><span class="gd">Итого</span></th></tr>
-    <tr>${[...VMR_SC,'Итого'].map(()=>'<th>Оценка</th><th>Шт</th>').join('')}</tr></thead>
-    <tbody>${sc2.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(vmrTT(r.n))}</th>${r.per.map(p=>vmrCell(p.v)+`<td>${p.c||'—'}</td>`).join('')}${vmrCell(r.tot)}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${VMR_SC.map(s=>{ const b=cur.filter(r=>r.scen===s); return vmrCell(vmrAv(b.map(r=>r.s)))+`<td>${b.length||'—'}</td>`; }).join('')}${vmrCell(avgAll)}<td>${cur.length}</td></tr></tbody></table></div></div>`;
+  const sc2 = Object.keys(byTT).map(n=>{ const a = cur.filter(r=>r.tt===n); return {n, per:sections.map(s=>{ const b=a.filter(r=>r.scen===s); return {v:vmrAv(b.map(r=>r.s)), c:b.length}; }), tot:vmrAv(a.map(r=>r.s)), cnt:a.length}; }).sort((a,b)=>a.tot-b.tot);
+  const t2 = `<div class="card fade"><div class="eyebrow">Сводная · сценарии</div><h2>ТТ × сценарии</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l" rowspan="2">ТТ</th>${sections.map(s=>`<th class="g" colspan="2" style="--gc:${VMR_SCC[s]||'var(--muted)'}"><span class="gd"><i style="background:${VMR_SCC[s]||'var(--muted)'}"></i>${esc(scLabel(s))}</span></th>`).join('')}<th class="g" colspan="2"><span class="gd">Итого</span></th></tr>
+    <tr>${[...sections,'Итого'].map(()=>'<th>Оценка</th><th>Шт</th>').join('')}</tr></thead>
+    <tbody>${sc2.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(vmrTT(r.n))}</th>${r.per.map(p=>vmrCell(p.v)+`<td>${p.c||'—'}</td>`).join('')}${vmrCell(r.tot)}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${sections.map(s=>{ const b=cur.filter(r=>r.scen===s); return vmrCell(vmrAv(b.map(r=>r.s)))+`<td>${b.length||'—'}</td>`; }).join('')}${vmrCell(avgAll)}<td>${cur.length}</td></tr></tbody></table></div></div>`;
   // --- критерии: сеть + ТТ × критерии
   const crAvg = k => { const a = cur.filter(r=>r.cr[k]!=null).map(r=>r.cr[k]*100); return {v:vmrAv(a), n:a.length}; };
   const crs = VMR_CR.map(([k,l])=>({k,l,...crAvg(k)})).filter(x=>x.n>0).sort((a,b)=>a.v-b.v);
@@ -6509,22 +6609,22 @@ function anVmr(all){
   const t3 = `<div class="card fade"><div class="eyebrow">Критерии чек-листа</div><h2>Где теряются баллы</h2>${critCtl}<div class="vm-crs">${bars}</div>
     <h3 class="an-h3">ТТ × критерии</h3><div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${crs.map(x=>`<th class="g"><span class="gd">${esc(x.l)}</span></th>`).join('')}</tr></thead>
     <tbody>${ttCr.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(vmrTT(r.n))}</th>${r.v.map(v=>vmrCell(v)).join('')}</tr>`).join('')}<tr class="tot"><th class="l">Сеть</th>${crs.map(x=>vmrCell(x.v)).join('')}</tr></tbody></table></div>
-    <div class="note-s" style="margin-top:8px">Критерий — доля проверок, где пункт выполнен (1 из 1). Пункты, которых не было в сценарии, не учитываются. Сверху — самые проблемные пункты.</div></div>`;
+    <div class="note-s" style="margin-top:8px">Критерий — доля выполненных пунктов среди проверок с ответом. Не применявшиеся и пропущенные пункты не учитываются. Сверху — самые проблемные пункты.</div></div>`;
   // --- сотрудники × месяц
-  const fioBy = {}; base.forEach(r=>{ if (r.fio) (fioBy[r.fio]=fioBy[r.fio]||[]).push(r); });
-  const emp = Object.keys(fioBy).map(n=>{ const a = fioBy[n].filter(r=>VMRS.m==='all'||r.m===VMRS.m); return {n, pm:visibleMonths.map(m=>vmrAv(fioBy[n].filter(r=>r.m===m).map(r=>r.s))), tot:vmrAv(fioBy[n].map(r=>r.s)), cnt:fioBy[n].length}; }).sort((a,b)=>b.tot-a.tot);
-  const t4 = `<div class="card fade"><div class="eyebrow">Сводная · сотрудники</div><h2>Сотрудники × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">Сотрудник</th>${visibleMonths.map(m=>`<th class="g"><span class="gd">${MN_RU[m]||m}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
-    <tbody>${emp.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(short2(r.n))}</th>${r.pm.map(v=>vmrCell(v)).join('')}${vmrCell(r.tot)}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${mT.map(v=>vmrCell(v)).join('')}${vmrCell(vmrAv(base.map(r=>r.s)))}<td>${base.length}</td></tr></tbody></table></div></div>`;
+  const fioBy = Object.create(null); base.forEach(r=>{ if (r.fio) (fioBy[r.fio]=fioBy[r.fio]||[]).push(r); });
+  const emp = Object.keys(fioBy).map(n=>{ return {n, pm:visibleMonths.map(m=>vmrAv(fioBy[n].filter(r=>rowMonth(r)===m).map(r=>r.s))), tot:vmrAv(fioBy[n].map(r=>r.s)), cnt:fioBy[n].length}; }).sort((a,b)=>b.tot-a.tot);
+  const named=cur.filter(r=>r.fio), nTotals=visibleMonths.map(m=>vmrAv(named.filter(r=>rowMonth(r)===m).map(r=>r.s)));
+  const t4 = `<div class="card fade"><div class="eyebrow">Сводная · сотрудники</div><h2>Сотрудники × месяцы</h2>${critCtl}<div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">Сотрудник</th>${visibleMonths.map(m=>`<th class="g"><span class="gd">${esc(monthLabel(m))}</span></th>`).join('')}<th class="g"><span class="gd">Итого</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead>
+    <tbody>${emp.map(r=>`<tr><th class="l" title="${esc(r.n)}">${esc(short2(r.n))}</th>${r.pm.map(v=>vmrCell(v)).join('')}${vmrCell(r.tot)}<td>${r.cnt}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th>${nTotals.map(v=>vmrCell(v)).join('')}${vmrCell(vmrAv(named.map(r=>r.s)))}<td>${named.length}</td></tr></tbody></table></div>${named.length<cur.length?'<div class="note-s">Проверки салона без оцениваемого сотрудника учитываются в общем итоге, но не в этой таблице.</div>':''}</div>`;
   // --- разбор: самые слабые проверки
-  const worstC = cur.filter(r=>r.s<ST_WARN).sort((a,b)=>a.s-b.s).slice(0,12);
-  const rev = vmrRevCard(base,'tm');
+  const rev = vmrRevCard(base,vmrRole(),ctrl,showYear);
   return `<div class="stack">${head}${dyn}${t1}${t2}${t3}${t4}${rev}</div>`;
 }
 function vmrBind(){
   const el = $('#anVmr'); if (!el) return;
-  const rr = () => { const h = $('#anVmr'); h.classList.add('vm-still'); h.innerHTML = anVmr(ANCACHE.vmrRows); vmrBind(); };
-  el.querySelectorAll('button[data-vm]').forEach(b=>b.onclick=()=>{ const k=b.dataset.vm, v=b.dataset.v; VMRS[k] = (k==='m'||k==='w') ? (v==='all'?'all':Number(v)) : v; rr(); });
-  el.querySelectorAll('select[data-vm]').forEach(s=>s.onchange=()=>{ VMRS.tm = s.value; VMRS.tt = []; VMRS.w = 'all'; rr(); });
+  const rr = () => { const h = $('#anVmr'); h.classList.add('vm-still'); h.innerHTML = anVmr(ANCACHE.vmrStats); vmrBind(); };
+  el.querySelectorAll('button[data-vm]').forEach(b=>b.onclick=()=>{ const k=b.dataset.vm, v=b.dataset.v; VMRS[k]=v; if(k==='y'){VMRS.m='all';VMRS.w='all';} else if(k==='m') VMRS.w='all'; rr(); });
+  el.querySelectorAll('select[data-vm]').forEach(s=>s.onchange=()=>{ VMRS[s.dataset.vm]=s.value; rr(); });
   el.querySelectorAll('.vm-dd').forEach(dd=>{
     dd.querySelector('[data-vmdd=btn]').onclick = () => { VMRS.dd = !VMRS.dd; dd.classList.toggle('open', VMRS.dd); dd.querySelector('[data-vmdd=btn]').setAttribute('aria-expanded', VMRS.dd); };
     dd.querySelectorAll('input[data-vmtt]').forEach(i=>i.onchange=()=>{
@@ -6533,7 +6633,7 @@ function vmrBind(){
       VMRS.dd = true; rr(); const l = $('#anVmr .vm-list'); if (l) l.scrollTop = sc;
     });
   });
-  { const rc = el.querySelector('.rv-card'); if (rc) rvBind(rc, 'tm', ()=>vmrFiltered(ANCACHE.vmrRows,true)); }
+  el.querySelectorAll('[data-vmr-review]').forEach(b=>b.onclick=()=>{ VMRS.reviewAll=b.dataset.vmrReview==='all'; rr(); });
   if (!vmrBind.g){ vmrBind.g = 1;
     document.addEventListener('pointerdown', e=>{ if (VMRS.dd && !(e.target.closest && e.target.closest('.vm-dd'))){ VMRS.dd = false; document.querySelectorAll('#anVmr .vm-dd').forEach(d=>d.classList.remove('open')); } });
     document.addEventListener('keydown', e=>{ if (e.key==='Escape' && VMRS.dd){ VMRS.dd = false; document.querySelectorAll('#anVmr .vm-dd').forEach(d=>d.classList.remove('open')); } });
@@ -6978,85 +7078,54 @@ const rvD = d => d ? String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCM
 function rvWeek(rows,w){ const r = rows.find(x=>x.w===w && x.dt); if (!r) return w+' нед'; const mon = new Date(r.dt.getTime() - ((r.dt.getUTCDay()+6)%7)*864e5), sun = new Date(mon.getTime()+6*864e5); return w+' нед · '+rvD(mon)+'–'+rvD(sun); }
 const rvOffers = r => `<div class="vm-off"><span class="${r.combo==null?'na':r.combo?'y':'n'}">🎁 Комбо: ${r.combo==null?'нет данных':r.combo?'предложено':'не предложено'}</span><span class="${r.inst==null?'na':r.inst?'y':'n'}">💳 Рассрочка: ${r.inst==null?'нет данных':r.inst?'предложена':'не предложена'}</span></div>`;
 function rvItem(r, who){ const miss = VMR_CR.filter(([k])=>r.cr[k]===0).map(([k,l])=>l);
-  const ri = RV_ROWS.push(r)-1; return `<div class="vm-ri" data-ri="${ri}" tabindex="0" role="button" title="Открыть анкету полностью"><i style="background:${stCol(r.s)}">${fmt(r.s)}%</i><div><b>${esc(who ? (short2(r.fio)||'—') : vmrTT(r.tt))}</b>${who?leadTags(r.fio):''}${who?' · '+esc(vmrTT(r.tt)):''}<small>${esc(r.scen||'')}${r.d?' · '+esc(r.d):''}${r.w?' · '+r.w+' нед':''}</small>${miss.length?`<div class="vm-miss">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</div>`:''}${who?rvOffers(r):''}</div>${/^https?:/i.test(r.link)?`<a class="chipb" href="${esc(r.link)}" target="_blank" rel="noopener">Видео</a>`:''}</div>`; }
+  const ri = RV_ROWS.push(r)-1; return `<div class="vm-ri" data-ri="${ri}" tabindex="0" role="button" title="Открыть анкету полностью"><i style="background:${stCol(r.s)}">${fmt(r.s)}%</i><div><b>${esc(who ? (short2(r.fio)||'—') : vmrTT(r.tt))}</b>${who?leadTags(r.fio):''}${who?' · '+esc(vmrTT(r.tt)):''}<small>${esc(r.scen||'')}${r.d?' · '+esc(r.d):''}${r.w?' · '+r.w+' нед':''} · ${r.source==='manual'?'Ручной замер':'Отчёт ММБ'}</small>${miss.length?`<div class="vm-miss">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</div>`:''}${who?rvOffers(r):''}</div>${/^https?:/i.test(r.link)?`<a class="chipb" href="${esc(r.link)}" target="_blank" rel="noopener">Видео</a>`:''}</div>`; }
 let REVX = {dyn:'',cmb:''};
-function vmrRevInner(base, k){
-  REVX = {dyn:'',cmb:''};
-  const S = REV[k], isMe = k==='me', mgr = isMe && ROLE==='manager';
-  const ttc = {}; base.forEach(r=>{ ttc[r.tt] = (ttc[r.tt]||0)+1; }); const tts = Object.keys(ttc).sort((a,b)=>ttc[b]-ttc[a]);
-  if (S.t!=='all' && !ttc[S.t]) S.t = 'all';
-  const b1 = base.filter(r=>S.t==='all'||r.tt===S.t).filter(r=>S.sc==='all'||r.scen===S.sc);
-  const months = [...new Set(b1.map(r=>r.m).filter(Boolean))].sort((a,b)=>a-b);
-  if (S.m!=='all' && !months.includes(S.m)) S.m = 'all';
-  const inM = b1.filter(r=>S.m==='all'||r.m===S.m), wk = {}; inM.forEach(r=>{ if (r.w) (wk[r.w]=wk[r.w]||[]).push(r); });
-  const weeks = Object.keys(wk).map(Number).sort((a,b)=>a-b);
-  if (S.w!=='all' && !weeks.includes(S.w)) S.w = 'all';
-  const cur = inM.filter(r=>S.w==='all'||r.w===S.w);
-  const ser = (S.m==='all' ? months.map(m=>({l:MN_RU[m]||m, a:cur.filter(r=>r.m===m)})) : weeks.filter(w=>S.w==='all'||S.w===w).map(w=>({l:'Н'+w, a:wk[w]}))).filter(z=>z.a.length).map(z=>({l:z.l, a:z.a, avg:vmrAv(z.a.map(r=>r.s)), n:z.a.length}));
-  const ctl = `<div class="vm-ctl">${tts.length>1?`<div class="chips" role="group" aria-label="Торговая точка"><button class="chipb" data-rv="t" data-v="all" aria-pressed="${S.t==='all'}">Все ТТ</button>${tts.map(t=>`<button class="chipb" data-rv="t" data-v="${esc(t)}" aria-pressed="${S.t===t}">${esc(vmrTT(t))}</button>`).join('')}</div>`:''}
-    <div class="chips" role="group" aria-label="Месяц"><button class="chipb" data-rv="m" data-v="all" aria-pressed="${S.m==='all'}">Все месяцы</button>${months.map(m=>`<button class="chipb" data-rv="m" data-v="${m}" aria-pressed="${S.m===m}">${MN_RU[m]||m}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Неделя"><button class="chipb" data-rv="w" data-v="all" aria-pressed="${S.w==='all'}">Все недели</button>${weeks.map(w=>`<button class="chipb" data-rv="w" data-v="${w}" aria-pressed="${S.w===w}">${esc(rvWeek(inM,w))}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Сценарий"><button class="chipb" data-rv="sc" data-v="all" aria-pressed="${S.sc==='all'}">Все сценарии</button>${VMR_SC.map(x=>`<button class="chipb" data-rv="sc" data-v="${x}" aria-pressed="${S.sc===x}">${x}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Показать"><button class="chipb" data-rv="all" data-v="0" aria-pressed="${!S.all}">Только на разбор</button><button class="chipb" data-rv="all" data-v="1" aria-pressed="${S.all}">Все проверки</button></div></div>`;
-  if (!cur.length) return `${ctl}<div class="empty" style="margin-top:12px">По выбранным фильтрам проверок нет.</div>`;
+function vmrRevInner(cur, role, ctrl, showYear){
+  REVX={dyn:'',cmb:''};
+  const all=VMRS.reviewAll ?? role==='seller';
+  const tts=[...new Set(cur.map(r=>r.tt))];
+  const byWeek=VMRS.m!=='all' || VMRS.w!=='all';
+  const period=r=>byWeek?(r.week||'undated'):(r.month||'undated');
+  const periods=[...new Set(cur.map(period))].sort();
+  const ser=periods.map(k=>{
+    const a=cur.filter(r=>period(r)===k);
+    const label=k==='undated'?'Без даты':byWeek?(showYear?k:k.replace(/^\d{4}-W/,'Нед. ')):vmrMonthLabel(k,showYear);
+    return {l:label, a, avg:vmrAv(a.map(r=>r.s)), n:a.length};
+  });
+  const switcher=`<div class="chips" role="group" aria-label="Показать"><button type="button" class="chipb" data-vmr-review="low" aria-pressed="${!all}">Только на разбор</button><button type="button" class="chipb" data-vmr-review="all" aria-pressed="${all}">Все проверки</button></div>`;
   const avg = vmrAv(cur.map(r=>r.s)), low = cur.filter(r=>r.s<REV_LOW), dl = ser.length>1 ? ser[ser.length-1].avg-ser[ser.length-2].avg : null;
   const kp = (t,v,sub,c) => `<div class="vm-k"><span>${t}</span><b style="${c?'color:'+c:''}">${v}</b><small>${sub}</small></div>`;
-  const kpis = `<div class="vm-ks">${kp('Средняя оценка', fmt(avg,1)+'%', dl==null?'':`<em class="${dl>=0?'up':'dn'}">${dl>=0?'+':''}${fmt(dl,1)} п.п. к пред. периоду</em>`, stCol(avg))}${kp('Проверок', fmt(cur.length), S.w!=='all'?'за выбранную неделю':S.m!=='all'?'за выбранный месяц':'за всё время')}${kp('На разбор', fmt(low.length), `ниже ${REV_LOW}%: ${fmt(low.length/cur.length*100)}%`, low.length?stCol(0):'var(--green)')}${kp('Лучшая', fmt(Math.max(...cur.map(r=>r.s)))+'%', 'максимум за период')}</div>`;
-  const chart = ser.length ? `<h3 class="an-h3">Динамика · ${S.m==='all'?'по месяцам':'по неделям, '+(MN_RU[S.m]||S.m)}</h3><div class="vm-chart">${vmrLine(ser.map(z=>({m:0,l:z.l,avg:z.avg,n:z.n})))}</div>` : '';
+  const kpis = `<div class="vm-ks">${kp('Средняя оценка', fmt(avg,1)+'%', dl==null?'':`<em class="${dl>=0?'up':'dn'}">${dl>=0?'+':''}${fmt(dl,1)} п.п. к пред. периоду</em>`, stCol(avg))}${kp('Проверок', fmt(cur.length), VMRS.w!=='all'?'за выбранную неделю':VMRS.m!=='all'?'за выбранный месяц':'за всё время')}${kp('На разбор', fmt(low.length), `ниже ${REV_LOW}%: ${fmt(low.length/cur.length*100)}%`, low.length?stCol(0):'var(--green)')}${kp('Лучшая', fmt(Math.max(...cur.map(r=>r.s)))+'%', 'максимум за период')}</div>`;
+  const chart = ser.length ? `<h3 class="an-h3">Динамика · ${byWeek?'по неделям':'по месяцам'}</h3><div class="vm-chart">${vmrLine(ser.map(z=>({m:0,l:z.l,avg:z.avg,n:z.n})))}</div>` : '';
   let piv = '';
-  if (tts.length>1 && ser.length){ const rowsT = tts.filter(t=>S.t==='all'||t===S.t).map(t=>({t, v:ser.map(z=>vmrAv(z.a.filter(r=>r.tt===t).map(r=>r.s))), c:ser.reduce((a,z)=>a+z.a.filter(r=>r.tt===t).length,0)})).sort((a,b)=>(vmrAv(a.v.filter(x=>x!=null))||0)-(vmrAv(b.v.filter(x=>x!=null))||0));
-    piv = `<h3 class="an-h3">ТТ × ${S.m==='all'?'месяцы':'недели'}</h3><div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${ser.map(z=>`<th class="g"><span class="gd">${esc(z.l)}</span></th>`).join('')}<th class="g"><span class="gd">Проверок</span></th></tr></thead><tbody>${rowsT.map(r=>`<tr><th class="l" title="${esc(r.t)}">${esc(vmrTT(r.t))}</th>${r.v.map(v=>vmrCell(v)).join('')}<td>${r.c}</td></tr>`).join('')}</tbody></table></div>`; }
+  if (tts.length>1 && ser.length){ const rowsT = tts.map(t=>({t, v:ser.map(z=>vmrAv(z.a.filter(r=>r.tt===t).map(r=>r.s))), c:ser.reduce((a,z)=>a+z.a.filter(r=>r.tt===t).length,0)})).sort((a,b)=>(vmrAv(a.v.filter(x=>x!=null))||0)-(vmrAv(b.v.filter(x=>x!=null))||0));
+    piv = `<h3 class="an-h3">ТТ × ${byWeek?'недели':'месяцы'}</h3><div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th>${ser.map(z=>`<th class="g"><span class="gd">${esc(z.l)}</span></th>`).join('')}<th class="g"><span class="gd">Проверок</span></th></tr></thead><tbody>${rowsT.map(r=>`<tr><th class="l" title="${esc(r.t)}">${esc(vmrTT(r.t))}</th>${r.v.map(v=>vmrCell(v)).join('')}<td>${r.c}</td></tr>`).join('')}</tbody></table></div>`; }
 
   let cdyn = '';
-  if (k==='tm' || mgr){
+  if (role!=='seller'){
     const fl = (rows,key) => { const kn = rows.filter(r=>r[key]!=null), y = kn.filter(r=>r[key]).length; return {n:kn.length, y, p:kn.length ? y/kn.length*100 : null}; };
     const shp = p => p==null ? '—' : fmt(p)+'%', hm = p => p==null ? '<td class="hm">—</td>' : `<td class="hm" style="background:color-mix(in srgb,var(--blue) ${Math.round(8+p*.45)}%,transparent)">${fmt(p)}%</td>`;
     const rowsK = [['combo','🎁 Комбо'],['inst','💳 Рассрочка']].map(([key,l])=>{ const x = fl(cur,key), sp = ser.map(z=>fl(z.a,key).p).filter(v=>v!=null), d = sp.length>1 ? sp[sp.length-1]-sp[sp.length-2] : null; return {key,l,x,d}; });
     const kk = rowsK.map(o=>kp(o.l+' предлагали', shp(o.x.p), o.x.n ? `${o.x.y} из ${o.x.n} проверок` + (o.d==null?'':` · <em class="${o.d>=0?'up':'dn'}">${o.d>=0?'+':''}${fmt(o.d,1)} п.п.</em>`) : 'нет данных')).join('');
     const tbl = ser.length ? `<table class="dr-t2 hm-t"><thead><tr><th class="l">Доля проверок, где предложили</th>${ser.map(z=>`<th class="g"><span class="gd">${esc(z.l)}</span></th>`).join('')}</tr></thead><tbody>${rowsK.map(o=>`<tr><th class="l">${o.l}</th>${ser.map(z=>hm(fl(z.a,o.key).p)).join('')}</tr>`).join('')}</tbody></table>` : '';
     let ptt = '';
-    if (tts.length>1){ const pr = tts.filter(t=>S.t==='all'||t===S.t).map(t=>{ const a = cur.filter(r=>r.tt===t); return {t, c:fl(a,'combo'), i:fl(a,'inst'), n:a.length}; }).filter(x=>x.n).sort((a,b)=>(a.c.p==null)-(b.c.p==null) || (a.c.p||0)-(b.c.p||0)).slice(0,15);
+    if (tts.length>1){ const pr = tts.map(t=>{ const a = cur.filter(r=>r.tt===t); return {t, c:fl(a,'combo'), i:fl(a,'inst'), n:a.length}; }).filter(x=>x.n).sort((a,b)=>(a.c.p==null)-(b.c.p==null) || (a.c.p||0)-(b.c.p||0)).slice(0,15);
       ptt = `<h3 class="an-h3">По торговым точкам</h3><div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead><tr><th class="l">ТТ</th><th class="g"><span class="gd">🎁 Комбо</span></th><th class="g"><span class="gd">💳 Рассрочка</span></th><th class="g"><span class="gd">Проверок</span></th></tr></thead><tbody>${pr.map(x=>`<tr><th class="l" title="${esc(x.t)}">${esc(vmrTT(x.t))}</th>${hm(x.c.p)}${hm(x.i.p)}<td>${x.n}</td></tr>`).join('')}</tbody></table></div>`; }
-    cdyn = `<h3 class="an-h3">🎁 Комбо и 💳 рассрочка · динамика</h3><div class="vm-ks">${kk}</div><div class="tbl mtable dr-wide">${tbl}</div>${ptt}<div class="note-s">«Комбо» — в комментарии к пункту 6.1 упомянута акция «комбо»; «рассрочка» — отмечен пункт 6.3 (кредит/рассрочка) или это слово есть в комментариях анкеты. Проверки без данных по пункту не считаются.</div>`;
+    cdyn = `<h3 class="an-h3">🎁 Комбо и 💳 рассрочка · динамика</h3><div class="vm-ks">${kk}</div><div class="tbl mtable dr-wide">${tbl}</div>${ptt}<div class="note-s">«Комбо» — предложение отмечено или указано в описании акции. «Рассрочка» — в ручном замере по пункту 6.3, в отчёте ММБ также по комментариям анкеты. Проверки без данных по пункту не считаются.</div>`;
   }
-  const list = (S.all ? cur.slice().sort((a,b)=>(b.dt||0)-(a.dt||0)) : low.slice().sort((a,b)=>a.s-b.s)), shown = list.slice(0,30);
-  const lst = `<h3 class="an-h3">${S.all?'Все проверки':'Проверки на разбор'} · ${list.length}</h3>${shown.length?`<div class="vm-rev">${shown.map(r=>rvItem(r, k==='tm'||mgr)).join('')}</div>`:'<div class="empty">Проверок ниже '+REV_LOW+'% нет — отлично!</div>'}${list.length>shown.length?`<div class="note-s">Показаны ${shown.length} из ${list.length}. Сузьте период фильтрами выше.</div>`:''}<div class="note-s" style="margin-top:8px">«На разбор» — проверки с оценкой ниже ${REV_LOW}%, от худших. Красные теги — невыполненные пункты чек-листа. Недели — по календарной неделе года из выгрузки.</div>`;
-  const nF = (S.t!=='all'?1:0)+(S.m!=='all'?1:0)+(S.w!=='all'?1:0)+(S.sc!=='all'?1:0)+(S.all?1:0);
-  const filters = `<details class="rv-flt"${nF?' data-on="1" open':''}><summary class="chipb rv-fb"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 5h14M6 10h8M8.5 15h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Фильтры</span>${nF?`<em class="rv-n" aria-label="Выбрано: ${nF}">${nF}</em>`:''}<svg class="rv-ch" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="rv-pan">${ctl}</div></details>`;
-  REVX = {dyn: (chart+piv) ? `<div class="eyebrow">Разбор</div><h2>Динамика</h2>${filters}${chart.replace(/<h3 class="an-h3">[^<]*<\/h3>/,`<div class="at-s">${S.m==='all'?'По месяцам':'По неделям, '+(MN_RU[S.m]||S.m)} — средняя оценка проверок.</div>`)}${piv}` : '', cmb: cdyn ? `<div class="eyebrow">Разбор</div><h2>Комбо и рассрочка</h2>${filters}${cdyn.replace(/<h3 class="an-h3">🎁 Комбо и 💳 рассрочка · динамика<\/h3>/,'<div class="at-s">Динамика: как часто предлагали комбо и рассрочку.</div>')}` : ''};
-  return filters+kpis+`<div class="rv-body">${lst}</div>`;
+  const list = (all ? cur.slice().sort((a,b)=>(b.dt||0)-(a.dt||0)) : low.slice().sort((a,b)=>a.s-b.s)), shown = list.slice(0,30);
+  const lst = `<h3 class="an-h3">${all?'Все проверки':'Проверки на разбор'} · ${list.length}</h3>${shown.length?`<div class="vm-rev">${shown.map(r=>rvItem(r, role!=='seller')).join('')}</div>`:'<div class="empty">Проверок ниже '+REV_LOW+'% нет — отлично!</div>'}${list.length>shown.length?`<div class="note-s">Показаны ${shown.length} из ${list.length}. Сузьте период фильтрами выше.</div>`:''}<div class="note-s" style="margin-top:8px">«На разбор» — проверки с оценкой ниже ${REV_LOW}%, от худших. Красные теги — невыполненные пункты чек-листа. Недели ручных замеров определяются по дате, для ММБ используется неделя из отчёта, если она указана.</div>`;
+  REVX={
+    dyn:chart ? `<div class="eyebrow">Разбор</div><h2>Динамика</h2>${ctrl}${chart}${piv}`:'',
+    cmb:cdyn ? `<div class="eyebrow">Разбор</div><h2>Комбо и рассрочка</h2>${ctrl}${cdyn}`:''
+  };
+  return ctrl+switcher+kpis+`<div class="rv-body">${lst}</div>`;
 }
-function vmrRevCard(base, k){
-  const t = k==='tm' ? ['Разбор','Проверки на разбор'] : ROLE==='manager' ? ['ВМР · мои торговые точки','Проверки ВМР по моим ТТ'] : ['ВМР · мои проверки','Мои проверки ВМР'];
-  const main = vmrRevInner(base,k);
-  return `<div class="stack rv-card" data-rvk="${k}"><div class="card fade"><div class="eyebrow">${t[0]}</div><h2>${t[1]}</h2><div class="rv-box">${main}</div></div><div class="card fade rv-dyn"${REVX.dyn?'':' hidden'}>${REVX.dyn}</div><div class="card fade rv-cmb"${REVX.cmb?'':' hidden'}>${REVX.cmb}</div></div>`;
+function vmrRevCard(base,role,ctrl,showYear){
+  const main=vmrRevInner(base,role,ctrl,showYear);
+  return `<div class="stack rv-card"><div class="card fade"><div class="eyebrow">Разбор</div><h2>Проверки</h2><div class="rv-box">${main}</div></div><div class="card fade rv-dyn"${REVX.dyn?'':' hidden'}>${REVX.dyn}</div><div class="card fade rv-cmb"${REVX.cmb?'':' hidden'}>${REVX.cmb}</div></div>`;
 }
-function rvBind(root, k, getBase){
-  const box = root.querySelector('.rv-box'); if (!box) return;
-  const rr = () => { box.innerHTML = vmrRevInner(getBase(), k); [['dyn','.rv-dyn'],['cmb','.rv-cmb']].forEach(([f,q])=>{ const e = root.querySelector(q); if (e){ e.innerHTML = REVX[f]; e.hidden = !REVX[f]; } }); rvBind(root, k, getBase); };
-  root.querySelectorAll('[data-rv]').forEach(b=>b.onclick = () => { const f = b.dataset.rv, v = b.dataset.v; REV[k][f] = (f==='m'||f==='w') ? (v==='all'?'all':Number(v)) : f==='all' ? v==='1' : v; if (f==='m') REV[k].w = 'all'; rr(); });
-}
-async function loadMyVmr(force){
-  if (DATA && (DATA.canLinks || gOn(DATA,'vmr'))) return loadTmVmr(force);
-  const host = $(ROLE==='manager' ? '#m-vmr' : '#vmrc'); if (!host) return;
-  const token = store.get('token'), seq = loadMyVmr.seq = (loadMyVmr.seq || 0) + 1;
-  const active = ()=>host.isConnected && seq===loadMyVmr.seq && token===store.get('token');
-  if (ROLE==='manager'){
-    // РТТ/УТТ: статистика ручных замеров по их ТТ + проверки по их ТТ
-    host.innerHTML = '<div class="stack"><div id="anManual"></div><div id="anVmr"></div></div>';
-    loadManualVmr(force);
-    const box = $('#anVmr');
-    if (!MYVMR || force){ box.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token}); if (!active()) return; MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ if (!active()) return; MYVMR = {err:'net'}; } }
-    if (!MYVMR.rows) { box.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
-    if (!MYVMR.rows.length){ box.innerHTML = '<div class="card fade"><div class="eyebrow">ВМР</div><h2>Проверки по вашим ТТ</h2><div class="empty">Проверок пока нет.</div></div>'; return; }
-    VMR_OWN = true; ANCACHE.vmrRows = MYVMR.rows; box.innerHTML = anVmr(MYVMR.rows); vmrBind();
-    return;
-  }
-  if (!MYVMR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем проверки ВМР…</div>'; try{ const r = await api({action:'vmr_mine', token}); if (!active()) return; MYVMR = r && r.grid ? {rows:vmrParse(r.grid)||[]} : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ if (!active()) return; MYVMR = {err:'net'}; } }
-  if (!MYVMR.rows) { host.innerHTML = `<div class="card empty">${MYVMR.missing?'Выгрузка ВМР не найдена.':'Не удалось загрузить проверки ВМР.'}</div>`; return; }
-  if (!MYVMR.rows.length){ host.innerHTML = `<div class="card fade"><div class="eyebrow">ВМР</div><h2>${ROLE==='manager'?'Проверки по вашим ТТ':'Ваши проверки'}</h2><div class="empty">Проверок пока нет.</div></div>`; return; }
-  VMR_OWN = true; ANCACHE.vmrRows = MYVMR.rows; host.innerHTML = '<div class="stack"><div id="anVmr"></div></div>'; $('#anVmr').innerHTML = anVmr(MYVMR.rows); vmrBind();
-}
+async function loadMyVmr(force){ return loadUnifiedVmr(force,vmrRole()); }
 
 /* =================== Ручные замеры ВМР v2: чек-лист Билайн из таблицы, ТМ ведёт замер на сотрудника, «Задания» =================== */
 const MV_CR = [
@@ -7145,6 +7214,7 @@ async function loadManualVmr(force, host){
 function manualRefreshView(){
   const h = $('#anManual');
   if (h) loadManualVmr(true,h);
+  if (WRAP.dataset.tab==='vmr') loadMyVmr(true);
   const host = $('#tkBody');
   if (host && TASK_OPEN && TASK_TAB==='vmr') tasksBodyVmr(host);
   tasksRefresh();
@@ -7155,7 +7225,7 @@ function manualRows(items, showName){
   const rows = items.map(r=>{ const miss = MV_SCORED.filter(k=>r.answers && r.answers[k]===0).map(k=>(MV_CR.find(x=>x[0]===k)||[k,k])[1]);
     const who = r.fio ? r.fio : (showName ? r.name : '');
     const wk = mvWeekAvg(r);
-    return `<button type="button" class="mvm-item" data-mvm="${MVLIST.indexOf(r)}" title="Открыть замер полностью"><i style="background:${stCol(r.score)}">${mvFmt(r.score)}%</i><span><b>${esc(vmrTT(r.tt)||'—')}${who?' · '+esc(short2(who)):''}</b><small>${esc(r.date||'')} · ${esc(r.scen||'—')}${r.role?' · '+esc(r.role):''}${r.at?' · отправлен '+esc(r.at.slice(0,10)):''}${wk!=null?' · ⭐ средний балл за неделю: '+mvFmt(wk)+'%':''}</small>${r.comment?`<span class="mvm-cm">${esc(r.comment)}</span>`:''}${miss.length?`<span class="mvm-meta">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</span>`:''}<span class="mvm-meta">${r.answers&&r.answers[MV_BONUS_K]===1?'<em>🎁 бонус +7%</em>':''}${mvCombo(r)?'<em>🎁 комбо</em>':''}${mvCredit(r)?'<em>💳 кредит/рассрочка</em>':''}${mvIsHello(r.tt)?'<em>⭐ hello</em>':''}</span></span></button>`;
+    return `<button type="button" class="mvm-item" data-mvm="${MVLIST.indexOf(r)}" title="Открыть замер полностью"><i style="background:${stCol(r.score)}">${r.score==null?'—':mvFmt(r.score)+'%'}</i><span><b>${esc(vmrTT(r.tt)||'—')}${who?' · '+esc(short2(who)):''}</b><small>${esc(r.date||'')} · ${esc(r.scen||'—')}${r.role?' · '+esc(r.role):''}${r.at?' · отправлен '+esc(r.at.slice(0,10)):''}${wk!=null?' · ⭐ средний балл за неделю: '+mvFmt(wk)+'%':''}</small>${r.comment?`<span class="mvm-cm">${esc(r.comment)}</span>`:''}${miss.length?`<span class="mvm-meta">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</span>`:''}<span class="mvm-meta">${r.answers&&r.answers[MV_BONUS_K]===1?'<em>🎁 бонус +7%</em>':''}${mvCombo(r)?'<em>🎁 комбо</em>':''}${mvCredit(r)?'<em>💳 кредит/рассрочка</em>':''}${mvIsHello(r.tt)?'<em>⭐ hello</em>':''}</span></span></button>`;
   }).join('');
   return `<div class="mvm-list">${rows}</div>`;
 }
@@ -7287,7 +7357,7 @@ function manualOpenView(r, onBack){
   const wk = mvWeekAvg(r);
   const bonusNote = r.answers && r.answers[MV_BONUS_K]===1 ? '<div class="sub" style="margin-top:8px;color:var(--green)">🎁 Бонус +7% за «Бонус блок» включён в оценку.</div>' : '';
   const imgHtml = r.img ? `<img src="${esc(r.img)}" alt="Картинка к замеру" style="max-width:100%;max-height:320px;border-radius:12px;margin-top:10px;display:block">` : '';
-  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:${stCol(r.score)}">${mvFmt(r.score)}%</i><div><b>${esc(vmrTT(r.tt)||'—')}</b><small>${who}${r.role?' · '+esc(r.role):''}</small>${r.fio&&r.name?'<small>Отправил(а): '+esc(r.name)+'</small>':''}<small>${esc(r.date||'')} · ${esc(r.scen||'—')}${r.at?' · отправлен '+esc(r.at):''}${mvIsHello(r.tt)?' · ⭐ hello':''}${wk!=null?' · средний балл за неделю: '+mvFmt(wk)+'%':''}</small></div><span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn" id="mvmCopy">📋 Копировать</button><button type="button" class="icon-btn" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div><div class="vm-mb"><table class="tbl vm-mt"><thead><tr><th>Критерий чек-листа</th><th>Результат</th></tr></thead><tbody>${scored}${bonus}${extra}<tr class="tot"><td>Итоговая оценка</td><td class="r"><b style="color:${stCol(r.score)}">${mvFmt(r.score)}%</b></td></tr></tbody></table>${bonusNote}${r.act?`<div class="sub" style="margin-top:10px">🎁 Акция (6.1): <b>${esc(r.act)}</b></div>`:''}${imgHtml}${r.comment?`<div class="mvm-cm-full">${esc(r.comment)}</div>`:'<div class="note-s" style="margin-top:10px">Комментария нет.</div>'}</div></div>`;
+  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:${stCol(r.score)}">${r.score==null?'—':mvFmt(r.score)+'%'}</i><div><b>${esc(vmrTT(r.tt)||'—')}</b><small>${who}${r.role?' · '+esc(r.role):''}</small>${r.fio&&r.name?'<small>Отправил(а): '+esc(r.name)+'</small>':''}<small>${esc(r.date||'')} · ${esc(r.scen||'—')}${r.at?' · отправлен '+esc(r.at):''}${mvIsHello(r.tt)?' · ⭐ hello':''}${wk!=null?' · средний балл за неделю: '+mvFmt(wk)+'%':''}</small></div><span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn" id="mvmCopy">📋 Копировать</button><button type="button" class="icon-btn" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div><div class="vm-mb"><table class="tbl vm-mt"><thead><tr><th>Критерий чек-листа</th><th>Результат</th></tr></thead><tbody>${scored}${bonus}${extra}<tr class="tot"><td>Итоговая оценка</td><td class="r"><b style="color:${stCol(r.score)}">${r.score==null?'—':mvFmt(r.score)+'%'}</b></td></tr></tbody></table>${bonusNote}${r.act?`<div class="sub" style="margin-top:10px">🎁 Акция (6.1): <b>${esc(r.act)}</b></div>`:''}${imgHtml}${r.comment?`<div class="mvm-cm-full">${esc(r.comment)}</div>`:'<div class="note-s" style="margin-top:10px">Комментария нет.</div>'}</div></div>`;
   const close=e=>{ if(!m.isConnected) return; m.remove(); document.removeEventListener('keydown',onk); document.body.style.overflow=''; if(onBack && e?.type!=='close') onBack(); }; const onk=e=>{ if(e.key==='Escape') close(e); };
   const cp = m.querySelector('#mvmCopy'); if (cp) cp.onclick = ()=>copyManual(r, cp);
   m.onclick=e=>{ if(e.target===m) close(); }; m.querySelector('.icon-btn').onclick=close; m.addEventListener('close',close); document.addEventListener('keydown',onk);
@@ -7325,15 +7395,44 @@ async function copyManual(r, btn){
 /* =================== «Задания» — отдельная подсвеченная кнопка (вне меню) =================== */
 let TASK_TAB = 'vmr', TASK_OPEN = false, TASKS_PREF = false;
 let TASK_VMR_SCOPE = '', TASK_VMR_LIMIT = 25;
+const emptyTaskVmrFilter = () => ({from:'',to:'',salon:'',scenario:'',employee:'',score:''});
+let TASK_VMR_FILTER = emptyTaskVmrFilter();
+let TASK_REVIEW_FILTER = emptyTaskVmrFilter(), TASK_REVIEW_LIMIT = 20;
+function filterTaskVmrHistory(rows, f) {
+  return rows.filter(r=>{
+    const d = mvDateKey(r.date).slice(0,10), score = r.score != null && Number.isFinite(Number(r.score)) ? Number(r.score) : null;
+    return (!(f.from||f.to) || (d && (!f.from||d>=f.from) && (!f.to||d<=f.to))) &&
+      (!f.salon || r.tt===f.salon) && (!f.scenario || r.scen===f.scenario) &&
+      (!f.employee || r.fio===f.employee) &&
+      (!f.score || (score!=null && (f.score==='low' ? score<REV_LOW : score>=REV_LOW)));
+  });
+}
+function taskVmrHistoryFilters(rows, f, canSend, review = false) {
+  const values = key => [...new Set(rows.map(r=>r[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+  const opts = {salon:values('tt'), scenario:values('scen'), employee:canSend?values('fio'):[]};
+  const sel = (key,label,choices,title=x=>x)=> '<label class="vm-l">'+label+
+    '<select class="vm-sel" data-vmr-filter="'+key+'"><option value="">Все</option>'+
+    choices.map(v=>'<option value="'+esc(v)+'"'+(f[key]===v?' selected':'')+'>'+esc(title(v))+'</option>').join('')+'</select></label>';
+  return `<div class="vm-ctl" role="group" aria-label="Фильтры ручных замеров" style="align-items:end">
+    <label class="vm-l" style="flex-wrap:wrap">С даты<input class="vm-sel" type="date" data-vmr-filter="from" value="${esc(f.from)}"></label>
+    <label class="vm-l" style="flex-wrap:wrap">По дату<input class="vm-sel" type="date" data-vmr-filter="to" value="${esc(f.to)}"></label>
+    ${sel('salon','Торговая точка',opts.salon)}
+    ${sel('scenario','Сценарий',opts.scenario)}
+    ${opts.employee.length?sel('employee','Сотрудник',opts.employee):''}
+    ${review ? sel('source','Источник',['official','manual'],v=>v==='manual'?'Ручной замер':'Анкета ММБ') : sel('score','Оценка',['low','ok'],v=>v==='low'?'Ниже '+REV_LOW+'%':'От '+REV_LOW+'%')}
+    <button type="button" class="chipb" data-vmr-reset>Сбросить фильтры</button></div>`;
+}
+
 function tasksCounts(){
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   let vmrN = 0;
   if (ROLE==='manager' && MANUAL && !tm && !mvOwnToday()) vmrN = 1;   // РТТ/УТТ: незаполненный замер дня = задание
-  const attN = (ATTR?.taskChecks || []).filter(c=>{
-    const cm = ATTR.taskComments?.[c.id];
-    return ATTR.canConfirm ? cm && !cm.ok : !cm;
+  const receiptData = TASK_RECEIPTS || (typeof ATTR?.taskBound==='boolean' ? ATTR : null);
+  const attN = (receiptData?.taskChecks || []).filter(c=>{
+    const cm = receiptData.taskComments?.[c.id];
+    return receiptData.canConfirm ? cm && !cm.ok : !cm;
   }).length;
-  const revN = ((MYVMR && MYVMR.rows) || (ANCACHE.vmrRows) || []).filter(r=>r.s<REV_LOW).length;
+  const revN = (taskReviewCache() || []).filter(r=>r.s<REV_LOW).length;
   const newsN = taskPendingNews(NEWS).length;
   return {vmr:vmrN, att:attN, rev:revN, news:newsN};
 }
@@ -7384,16 +7483,28 @@ function taskVmrScopes(feed, role, login) {
     ...(received.length?[['received','Полученные мной',received]]:[])
   ];
 }
-function showTaskVmrList(host, scopes) {
+function showTaskVmrList(host, scopes, canSend) {
   const area = host.querySelector('[data-vmr-history]'); if (!area) return;
   const active = scopes.find(s=>s[0]===TASK_VMR_SCOPE) || scopes[0];
   TASK_VMR_SCOPE = active[0];
-  const rows = active[2], displayed = rows.slice(0,TASK_VMR_LIMIT);
+  const eligible = active[2], rangeInvalid = TASK_VMR_FILTER.from && TASK_VMR_FILTER.to && TASK_VMR_FILTER.from>TASK_VMR_FILTER.to;
+  const rows = rangeInvalid ? [] : filterTaskVmrHistory(eligible,TASK_VMR_FILTER), displayed = rows.slice(0,TASK_VMR_LIMIT);
+  const controls = taskVmrHistoryFilters(eligible,TASK_VMR_FILTER,canSend);
   area.innerHTML = '<div class="tk-tabs" role="group" aria-label="История ручных замеров">'+scopes.map(([k,label,data])=>`<button type="button" class="chipb" data-vmr-scope="${k}" aria-pressed="${k===active[0]}">${label} · ${data.length}</button>`).join('')+'</div>'+
-    (rows.length ? manualRows(displayed,true) : '<div class="tk-empty">В этой истории пока нет ручных замеров.</div>')+
+    controls+'<div class="sub" role="status">Найдено: '+rows.length+' из '+eligible.length+'</div>'+
+    (rangeInvalid ? '<div class="tk-empty">Дата начала должна быть не позже даты окончания.</div>' :
+      rows.length ? manualRows(displayed,true) : '<div class="tk-empty">'+(eligible.length?'По этим фильтрам замеров нет.':'В этой истории пока нет ручных замеров.')+'</div>')+
     (rows.length>displayed.length ? '<button type="button" class="btn ghost" data-vmr-more>Показать ещё</button>' : '');
-  area.querySelectorAll('[data-vmr-scope]').forEach(btn=>btn.onclick=()=>{ TASK_VMR_SCOPE=btn.dataset.vmrScope; TASK_VMR_LIMIT=25; showTaskVmrList(host,scopes); area.querySelector('[aria-pressed="true"]')?.focus(); });
-  const more=area.querySelector('[data-vmr-more]'); if (more) more.onclick=()=>{ TASK_VMR_LIMIT+=25; showTaskVmrList(host,scopes); area.querySelectorAll('[data-mvm]')[displayed.length]?.focus(); };
+  area.querySelectorAll('[data-vmr-scope]').forEach(btn=>btn.onclick=()=>{ TASK_VMR_SCOPE=btn.dataset.vmrScope; TASK_VMR_LIMIT=25; TASK_VMR_FILTER=emptyTaskVmrFilter(); showTaskVmrList(host,scopes,canSend); area.querySelector('[aria-pressed="true"]')?.focus(); });
+  area.querySelectorAll('[data-vmr-filter]').forEach(input=>input.onchange=()=>{
+    const k=input.dataset.vmrFilter; TASK_VMR_FILTER[k]=input.value; TASK_VMR_LIMIT=25;
+    showTaskVmrList(host,scopes,canSend); area.querySelector('[data-vmr-filter="'+k+'"]')?.focus();
+  });
+  area.querySelector('[data-vmr-reset]').onclick=()=>{
+    TASK_VMR_FILTER=emptyTaskVmrFilter(); TASK_VMR_LIMIT=25;
+    showTaskVmrList(host,scopes,canSend); area.querySelector('[data-vmr-reset]')?.focus();
+  };
+  const more=area.querySelector('[data-vmr-more]'); if (more) more.onclick=()=>{ TASK_VMR_LIMIT+=25; showTaskVmrList(host,scopes,canSend); area.querySelectorAll('[data-mvm]')[displayed.length]?.focus(); };
   area.querySelectorAll('[data-mvm]').forEach(btn=>btn.onclick=()=>{
     const r=MVLIST[Number(btn.dataset.mvm)]; if (!r) return;
     const token=store.get('token'), login=store.get('login');
@@ -7416,7 +7527,7 @@ async function tasksBodyVmr(host){
   const stat=ti ? `<div class="sub">Ваш сегодняшний замер: <b>${mvFmt(ti.score)}%</b></div>` : canSend && !tm ? '<div class="sub">Вы ещё не отправили сегодняшний замер.</div>' : '';
   host.innerHTML=`${canSend ? `${stat}<button type="button" class="btn" id="tkDoVmr">${label}</button>` : ''}<section data-vmr-history aria-label="История ручных замеров"></section>`;
   const b=host.querySelector('#tkDoVmr'); if (b) b.onclick=()=>manualOpenForm();
-  showTaskVmrList(host,taskVmrScopes(MANUAL,ROLE,store.get('login')));
+  showTaskVmrList(host,taskVmrScopes(MANUAL,ROLE,store.get('login')),canSend);
 }
 async function manualVmrFromNotification(id) {
   const token=store.get('token'), login=store.get('login');
@@ -7428,49 +7539,81 @@ async function manualVmrFromNotification(id) {
   if(TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close'));
   manualOpenView(item,()=>{ if(token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
 }
-async function tasksBodyAtt(host, limit = 80){
+async function tasksBodyAtt(host, limit = 80, reuse = false){
   const scroll = host.scrollTop;
   const token = store.get('token');
-  let d = ATTR;
+  let d = reuse ? TASK_RECEIPTS : null;
   if (!d || !Array.isArray(d.taskChecks)){
     host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем чеки только с телефонами…</div>';
-    try { d = await api({action:'attach', token}); }catch(e){ d = null; }
+    try { d = await api({action:'attach_tasks', token}); }catch(e){ d = null; }
   }
   if (!taskActive(host,'att',token)) return;
-  if (!d || d.error || !Array.isArray(d.checks)){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить чеки. <button type="button" class="chipb">Повторить</button></div>'; host.querySelector('button').onclick=()=>tasksBodyAtt(host); return; }
-  if (!Array.isArray(d.taskChecks)){ host.innerHTML = '<div class="tk-empty">Список чеков только с телефонами появится после обновления сервера.</div>'; return; }
-  ATTR = d;
+  if (d?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
+  if (!d || (d.error && d.error!=='bad_request')){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить чеки. <button type="button" class="chipb">Повторить</button></div>'; host.querySelector('button').onclick=()=>tasksBodyAtt(host); return; }
+  if (!Array.isArray(d.taskChecks) || typeof d.taskBound!=='boolean'){ host.innerHTML = '<div class="tk-empty">Список чеков по роли и привязке появится после обновления сервера.</div>'; return; }
+  TASK_RECEIPTS = d;
   const checks = d.taskChecks.slice().sort((a,b)=>mvDateKey(b.d).localeCompare(mvDateKey(a.d)) || atTime(b).localeCompare(atTime(a)));
   tasksRefresh();
-  const scopeLbl = d.scope==='tt' ? ' · ваши салоны' : d.scope==='me' ? ' · ваши чеки' : '';
+  const scopeLbl = d.taskScope==='tt' ? ' · закреплённые салоны' : d.taskScope==='me' ? ' · ваши чеки' : '';
+  if (!d.taskBound){
+    host.innerHTML = d.taskScope==='tt'
+      ? '<div class="tk-empty">Нет подтверждённой привязки к салонам. Проверьте закрепление в KPI ОСС.</div>'
+      : '<div class="tk-empty">Не удалось подтвердить роль и привязку учётной записи.</div>';
+    return;
+  }
   if (!checks.length){ host.innerHTML = '<div class="tk-empty">Чеков, в которых проданы только телефоны, нет.</div>'; return; }
   const ck = (c,index) => { const cm = d.taskComments?.[c.id];
     const st = cm ? (cm.ok ? '✓ подтверждён' : '⏳ на проверке') : '✎ нужен комментарий';
-    return `<button type="button" class="tk-item" data-atc="${esc(c.c)}" data-at-row="${index}"><i style="background:color-mix(in srgb,var(--blue) 16%,transparent)">📱</i><span><b>${esc(c.ph.n)}</b><small>${esc(c.d)} ${atTime(c)} · ${rub(c.ph.k)} · ${esc(rpShort(c.s))}${d.scope==='all'?' · '+esc(c.e):''}</small><span class="mvm-meta" style="margin-top:6px"><em>${st}</em></span></span><span class="sub">${c.ph.q>1?fmt(c.ph.q)+' телефона':'только телефон'}</span></button>`;
+    return `<button type="button" class="tk-item" data-atc="${esc(c.c)}" data-at-row="${index}"><i style="background:color-mix(in srgb,var(--blue) 16%,transparent)">📱</i><span><b>${esc(c.ph.n)}</b><small>${esc(c.d)} ${atTime(c)} · ${rub(c.ph.k)} · ${esc(rpShort(c.s))}${d.taskScope==='tt'?' · '+esc(c.e):''}</small><span class="mvm-meta" style="margin-top:6px"><em>${st}</em></span></span><span class="sub">${c.ph.q>1?fmt(c.ph.q)+' телефона':'только телефон'}</span></button>`;
   };
   host.innerHTML = `<div class="sub">Чеков только с телефонами: <b>${fmt(checks.length)}</b>${scopeLbl} · нажмите на чек для комментария</div><div style="display:grid;gap:8px">${checks.slice(0,limit).map(ck).join('')}</div>${checks.length>limit?`<button type="button" class="chipb" data-att-more>Показать ещё · ${fmt(limit)} из ${fmt(checks.length)}</button>`:''}`;
   host.scrollTop = scroll;
-  host.querySelector('[data-att-more]')?.addEventListener('click',()=>tasksBodyAtt(host,limit+80));
-  host.querySelectorAll('[data-at-row]').forEach(b=>b.onclick=()=>attQuick(checks[Number(b.dataset.atRow)],()=>{ if (taskActive(host,'att',token)) tasksBodyAtt(host,limit); }));
+  host.querySelector('[data-att-more]')?.addEventListener('click',()=>tasksBodyAtt(host,limit+80,true));
+  host.querySelectorAll('[data-at-row]').forEach(b=>b.onclick=()=>attQuick(checks[Number(b.dataset.atRow)],()=>{ if (taskActive(host,'att',token)) tasksBodyAtt(host,limit,true); },d));
 }
-async function tasksBodyRev(host){
+function taskReviewCache(){
+  const role=vmrRole(), scope=role+':'+String(store.get('login')||'')+':'+String(store.get('token')||'');
+  return ANCACHE.vmrScope===scope && Array.isArray(ANCACHE.vmrStats) ? ANCACHE.vmrStats : null;
+}
+async function tasksBodyRev(host,force=false){
   host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем анкеты…</div>';
-  const token = store.get('token'), tm = !!(DATA && (DATA.canLinks || gOn(DATA,'vmr'))) || DEMO_TM();
-  let rows = tm ? ANCACHE.vmrRows : MYVMR?.rows;
+  const token=store.get('token'), login=store.get('login'), role=vmrRole();
+  const scope=role+':'+String(login||'')+':'+String(token||'');
+  let rows=!force?taskReviewCache():null;
   if (!rows){
-    try{
-      const r = await api(tm ? {action:'tm_report',name:'vmr',token} : {action:'vmr_mine',token});
-      if (!taskActive(host,'rev',token)) return;
-      rows = r && !r.error && Array.isArray(r.grid) ? (r.grid.length ? vmrParse(r.grid) : []) : null;
-      if (rows){ if (tm) ANCACHE.vmrRows = rows; else MYVMR = {rows}; }
-    }catch(e){ rows = null; }
+    const pair=await vmrSources(role,token,force);
+    if (!taskActive(host,'rev',token) || login!==store.get('login')) return;
+    if (pair.official?.error==='auth' && pair.manual?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
+    const joined=vmrSourceRows(pair,role);
+    if(!joined.a && !joined.b){
+      host.innerHTML='<div class="tk-empty">Не удалось загрузить проверки ВМР. <button type="button" class="chipb">Повторить</button></div>';
+      host.querySelector('button').onclick=()=>tasksBodyRev(host,true); return;
+    }
+    rows=joined.rows; ANCACHE.vmrScope=scope; ANCACHE.vmrStats=rows;
+    ANCACHE.vmrReviewPartial=!joined.a||!joined.b;
   }
-  if (!taskActive(host,'rev',token)) return;
-  tasksRefresh();
-  if (!rows){ host.innerHTML = '<div class="tk-empty">Не удалось загрузить проверки ВМР.</div>'; return; }
-  const low = rows.filter(r=>r.s<REV_LOW).sort((a,b)=>a.s-b.s), shown = low.slice(0,20);
-  if (!low.length){ host.innerHTML = '<div class="tk-empty">Проверок ниже '+REV_LOW+'% нет — отлично! ✅</div>'; return; }
-  host.innerHTML = `<div class="sub">Проверок на разбор (ниже ${REV_LOW}%): <b>${low.length}</b></div><div class="vm-rev" style="margin-top:10px">${shown.map(r=>rvItem(r, tm || ROLE==='manager')).join('')}</div>${low.length>shown.length?'<div class="sub">Показаны 20 проверок с самыми низкими оценками.</div>':''}`;
+  if (!taskActive(host,'rev',token) || login!==store.get('login')) return;
+  const low=rows.filter(r=>r.s<REV_LOW).sort((a,b)=>a.s-b.s);
+  const items=low.map(r=>Object.assign({},r,{date:r.d,tt:r.tt,score:r.s}));
+  const render=()=>{
+    if(!taskActive(host,'rev',token)||login!==store.get('login')) return;
+    const f=TASK_REVIEW_FILTER;
+    const wrong=f.from&&f.to&&f.from>f.to, filtered=wrong?[]:filterTaskVmrHistory(items,f).filter(r=>!f.source||f.source===r.source);
+    const shown=filtered.slice(0,TASK_REVIEW_LIMIT);
+    host.innerHTML=`${taskVmrHistoryFilters(items,f,role!=='seller',true)}${ANCACHE.vmrReviewPartial?'<div class="sub">Доступна только часть источников ВМР.</div>':''}
+      <div class="sub" role="status">Ниже ${REV_LOW}%: ${filtered.length} из ${low.length} проверок</div>
+      ${wrong?'<div class="tk-empty">Дата начала должна быть не позже даты окончания.</div>':
+        shown.length?`<div class="vm-rev" style="margin-top:10px">${shown.map(r=>rvItem(r,role!=='seller')).join('')}</div>`:
+        '<div class="tk-empty">Проверок ниже порога по этим фильтрам нет.</div>'}
+      ${filtered.length>shown.length?'<button type="button" class="chipb" data-review-more>Показать ещё</button>':''}`;
+    host.querySelectorAll('[data-vmr-filter]').forEach(input=>input.onchange=()=>{
+      const k=input.dataset.vmrFilter; TASK_REVIEW_FILTER[k]=input.value; TASK_REVIEW_LIMIT=20;
+      render(); host.querySelector('[data-vmr-filter="'+k+'"]')?.focus();
+    });
+    host.querySelector('[data-vmr-reset]').onclick=()=>{TASK_REVIEW_FILTER=emptyTaskVmrFilter();TASK_REVIEW_LIMIT=20;render();};
+    host.querySelector('[data-review-more]')?.addEventListener('click',()=>{TASK_REVIEW_LIMIT+=20;render();});
+  };
+  render(); tasksRefresh();
 }
 async function tasksBodyNews(host){
   const token = store.get('token');
@@ -7489,7 +7632,7 @@ document.addEventListener('click', e=>{ try{ if (e.target.closest && e.target.cl
 setInterval(()=>{ try{ tasksRefresh(); }catch(_){} }, 120000);
 /* =================== Attachment: допродажи в чеках со смартфоном =================== */
 const attTaskKey = c => JSON.stringify([c.c,c.s,c.d]);
-let ATTR = null, ATT_UI = {f:'all',per:'',salon:'',wk:''};
+let ATTR = null, TASK_RECEIPTS = null, ATT_UI = {f:'all',per:'',salon:'',wk:''};
 const attMon = iso => { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); };
 const attWeeks = () => [...new Set((ATTR&&ATTR.checks||[]).map(c=>attIso(c.d)).filter(Boolean).map(attMon))].sort().reverse();
 const attWkLbl = m => { const e = attShift(m,-6), f = x=>x.slice(8)+'.'+x.slice(5,7); return f(m)+'–'+f(e); };
@@ -7531,9 +7674,15 @@ function demoAttach(){
   let rows = out, scope = 'all';
   if (ROLE==='manager' && !DEMO_TM()){ const keep = SAL.slice(0,3); rows = out.filter(c=>keep.includes(c.s)).map(c=>Object.assign({},c,{m:''})); scope = 'tt'; }
   else if (ROLE!=='manager'){ const me = String(store.get('demoName')||'Иванов Демо'); rows = out.filter(c=>c.s===SAL[0]).map(c=>Object.assign({},c,{e:me,m:''})); scope = 'me'; }
-  const taskChecks = rows.filter(c=>!c.it.length && (Number(c.c.split('-').pop())-162000)%333!==0)
+  const taskScope = ROLE==='manager' ? 'tt' : 'me';
+  const shopList = taskScope==='tt' ? (DATA ? DATA.salons || [] : demoManager().salons) : [];
+  const shops = new Set(shopList.map(x=>nmKey(x.name)).filter(Boolean));
+  const person = nmKey(store.get('demoName')||'');
+  const taskBound = taskScope==='tt' ? shops.size>0 : !!person;
+  const taskChecks = out.filter(c=>taskBound && (taskScope==='tt' ? shops.has(nmKey(c.s)) : nmKey(c.e)===person) &&
+       !c.it.length && (Number(c.c.split('-').pop())-162000)%333!==0)
     .map(c=>Object.assign({},c,{id:attTaskKey(c)})); // в демо отдельные чеки содержат неучитываемый аналитикой товар
-  return Object.assign(attBuild(rows), {scope, taskChecks});
+  return Object.assign(attBuild(rows), {scope, taskScope, taskBound, taskChecks});
 }
 async function loadAttach(force){
   const host = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!host) return;
@@ -7615,8 +7764,14 @@ function attPane(r){
   return `<div class="stack">${hero}${mainCard}${penCard}${treeCard}${salonCard}${sellCard}${bandCard}${listCard}</div>`;
 }
 /* быстрый просмотр чека со смартфоном: данные + комментарий (один раз, подтверждает ТМ) */
-function attQuick(receipt, redraw = tasksRefresh){
-  const data = ATTR, token = store.get('token');
+function attQuick(receipt, redraw = tasksRefresh, data = ATTR){
+  const scoped = data===TASK_RECEIPTS, token = store.get('token');
+  const current = ()=>token===store.get('token') && (scoped ? data===TASK_RECEIPTS : data===ATTR);
+  const syncStatus = comment=>{
+    (data.taskComments ||= {})[id] = comment;
+    const other = scoped ? ATTR : TASK_RECEIPTS;
+    if (other?.taskChecks?.some(x=>x.id===id)) (other.taskComments ||= {})[id]=comment;
+  };
   if (!data || !receipt) return;
   const key = typeof receipt==='string' ? receipt : receipt.id || attTaskKey(receipt);
   const c = typeof receipt==='object' ? receipt : (data.checks||[]).find(x=>attTaskKey(x)===key || x.c===key);
@@ -7641,14 +7796,14 @@ function attQuick(receipt, redraw = tasksRefresh){
       const t = ($('#atqT').value||'').trim(), m = $('#atqMsg'); if (t.length<3){ m.textContent = 'Напишите хотя бы пару слов.'; return; }
       snd.disabled = true; m.textContent = '…';
       let x; try{ x = await api({action:'att_comment', token:store.get('token'), check:id, text:t}); }catch(e){ x = null; }
-      if (ATTR!==data || token!==store.get('token')) return;
-      if (x && x.ok){ (data.taskComments ||= {})[id] = x.comment; if (g.isConnected) draw(); redraw(); tasksRefresh(); }
+      if (!current()) return;
+      if (x && x.ok){ syncStatus(x.comment); if (g.isConnected) draw(); redraw(); tasksRefresh(); }
       else { snd.disabled = false; m.textContent = x && x.error==='exists' ? 'Комментарий уже отправлен.' : x && x.error==='has_items' ? 'К чеку с допами комментарий не нужен.' : 'Не удалось отправить. Повторите.'; }
     };
     const ok = $('#atqOk'); if (ok) ok.onclick = async () => {
       ok.disabled = true; let x; try{ x = await api({action:'att_confirm', token:store.get('token'), check:id}); }catch(e){ x = null; }
-      if (ATTR!==data || token!==store.get('token')) return;
-      if (x && x.ok){ (data.taskComments ||= {})[id] = x.comment; if (g.isConnected) draw(); redraw(); tasksRefresh(); } else { ok.disabled = false; }
+      if (!current()) return;
+      if (x && x.ok){ syncStatus(x.comment); if (g.isConnected) draw(); redraw(); tasksRefresh(); } else { ok.disabled = false; }
     };
   };
   g.onclick = e => { if (e.target===g) close(); };
@@ -7666,17 +7821,43 @@ function attBind(host){ const rr = () => { host.innerHTML = attView(); attBind(h
 
 /* =================== Weekly Pulse (ТМ): презентация .pptx =================== */
 const WP_SLIDES = [['month','Итоги месяца по направлениям'],['week','Неделя к неделе'],['salons','Светофор салонов'],['leaders','Лидеры и аутсайдеры'],['loss','Где теряем и что делать'],['attach','Attachment: допы на телефон'],['vmr','ВМР и качество'],['focus','Фокус на следующую неделю']];
-let WP_UI = {on:WP_SLIDES.map(x=>x[0]), pre:''};
+let WP_UI = {on:WP_SLIDES.map(x=>x[0]), pre:'', vmr:{}};
 const wpPre = () => preById(WP_UI.pre || (THEME&&THEME.pre) || 'classic') || THEME_PRE[0];
 const wpHex = c => String(c).replace('#','').toUpperCase();
 const WP_LIB = ['https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'];
 function wpLib(){ if (window.PptxGenJS) return Promise.resolve(); return _lp.pptx || (_lp.pptx = new Promise((res,rej)=>{ let i = 0; const next = () => { if (i>=WP_LIB.length){ delete _lp.pptx; rej(new Error('lib')); return; } const s = document.createElement('script'); s.src = WP_LIB[i++]; s.async = true; s.onload = () => window.PptxGenJS ? res() : next(); s.onerror = next; document.head.appendChild(s); }; next(); })); }
+function wpVmrSelection(rows,f) {
+  const clean=rows.filter(r=>!f.source||f.source===r.source);
+  const items=filterTaskVmrHistory(clean.map(r=>Object.assign({},r,{date:r.d})),f);
+  const month=!f.from&&!f.to ? items.map(r=>r.month).filter(m=>/^\d{4}-\d{2}$/.test(m||'')).sort().pop()||'' : '';
+  return {rows:month?items.filter(r=>r.month===month):items,period:month?vmrMonthLabel(month,true):f.from||f.to?'выбранный период':'все доступные даты'};
+}
+async function wpVmrControls(el) {
+  const token=store.get('token'), login=store.get('login'), box=el.querySelector('#wpVmrControls');
+  if(!box || box.dataset.ready==='1') return;
+  box.dataset.ready='1'; box.textContent='Загружаем варианты фильтров ВМР…';
+  let rows=taskReviewCache();
+  if(!rows)rows=vmrSourceRows(await vmrSources(vmrRole(),token,false),vmrRole()).rows;
+  if(!box.isConnected||token!==store.get('token')||login!==store.get('login'))return;
+  const items=rows.map(r=>Object.assign({},r,{date:r.d}));
+  const render=()=>{
+    box.innerHTML=taskVmrHistoryFilters(items,WP_UI.vmr,false,true)+'<p class="note-s">Без дат используется последний доступный месяц. Эти фильтры влияют только на слайды ВМР.</p>';
+    box.querySelectorAll('[data-vmr-filter]').forEach(input=>input.onchange=()=>{WP_UI.vmr[input.dataset.vmrFilter]=input.value;});
+    box.querySelector('[data-vmr-reset]').onclick=()=>{WP_UI.vmr={};render();};
+  };
+  render();
+}
 function loadPulse(){
   const el = $('#m-pulse'); if (!el) return;
   if (!DATA || !DATA.canLinks){ el.innerHTML = '<div class="card empty">Weekly Pulse доступен только ТМ.</div>'; return; }
-  el.innerHTML = `<div class="stack"><div class="card fade wp-c"><div class="eyebrow">Собрание с управленцами</div><h2>Презентация в новом дизайне</h2><div class="at-s">Бизнес-процессы, СИМ, экономический блок. Число слайдов зависит от выбранных отчётов. Графики и таблицы строятся из данных сайта на момент нажатия, с анимациями и переходами Morph. Вручную заполняются: остатки сим, ген. уборка, заявки, комбо, не зарегистрированные.</div><div class="wp-th"><b>Тема презентации</b><div class="wp-pre" role="group" aria-label="Тема презентации">${THEME_PRE.map(x=>`<button type="button" class="th-pre-b${wpPre().id===x.id?' on':''}" data-wpt="${x.id}" aria-pressed="${wpPre().id===x.id}"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i>${esc(x.n)}</button>`).join('')}</div></div><div class="wp-act"><button type="button" class="btn" id="wpGo2">Скачать презентацию</button><span class="note-s" id="wpSt2"></span></div><div class="wp-sel"><details><summary>Отчёты в презентации (<span id="wpSelN"></span>)</summary><div id="wpSelL"></div><div class="wp-b"><button type="button" class="btn ghost" id="wpAll">Выбрать все</button><button type="button" class="btn ghost" id="wpNone">Снять все</button></div><div class="note-s">Основные слайды сохраняются. Если выбраны другие отчёты сайта, они добавляются в конец отдельным блоком. Новые отчёты сайта появляются здесь автоматически.</div></details></div></div></div>`;
+  el.innerHTML = `<div class="stack"><div class="card fade wp-c"><div class="eyebrow">Собрание с управленцами</div><h2>Презентация в новом дизайне</h2><div class="at-s">Бизнес-процессы, СИМ, экономический блок. Число слайдов зависит от выбранных отчётов. Графики и таблицы строятся из данных сайта на момент нажатия, с анимациями и переходами Morph. Вручную заполняются: остатки сим, ген. уборка, заявки, комбо, не зарегистрированные.</div><div class="wp-th"><b>Тема презентации</b><div class="wp-pre" role="group" aria-label="Тема презентации">${THEME_PRE.map(x=>`<button type="button" class="th-pre-b${wpPre().id===x.id?' on':''}" data-wpt="${x.id}" aria-pressed="${wpPre().id===x.id}"><i style="background:linear-gradient(135deg,${x.a},${x.b})"></i>${esc(x.n)}</button>`).join('')}</div></div><details id="wpVmrFilter"><summary>Фильтры ВМР в презентации</summary><div id="wpVmrControls"></div></details><div class="wp-act"><button type="button" class="btn" id="wpGo2">Скачать презентацию</button><span class="note-s" id="wpSt2"></span></div><div class="wp-sel"><details><summary>Отчёты в презентации (<span id="wpSelN"></span>)</summary><div id="wpSelL"></div><div class="wp-b"><button type="button" class="btn ghost" id="wpAll">Выбрать все</button><button type="button" class="btn ghost" id="wpNone">Снять все</button></div><div class="note-s">Основные слайды сохраняются. Если выбраны другие отчёты сайта, они добавляются в конец отдельным блоком. Новые отчёты сайта появляются здесь автоматически.</div></details></div></div></div>`;
   el.querySelectorAll('[data-wpt]').forEach(b=>b.onclick = () => { WP_UI.pre = b.dataset.wpt; el.querySelectorAll('[data-wpt]').forEach(x=>{ x.classList.toggle('on', x===b); x.setAttribute('aria-pressed', x===b); }); });
-  $('#wpGo2').onclick = wp2Build;
+  const vmrFilters = el.querySelector('#wpVmrFilter');
+  vmrFilters.ontoggle=()=>{if(vmrFilters.open)wpVmrControls(el);};
+  $('#wpGo2').onclick = () => {
+    if(WP_UI.vmr.from && WP_UI.vmr.to && WP_UI.vmr.from>WP_UI.vmr.to){ $('#wpSt2').textContent='Начало периода ВМР позже окончания.';return; }
+    wp2Build();
+  };
   const selDraw = () => { const L = siteReports().filter(x=>x.pres), off = wp2Off(), gs = []; L.forEach(x=>{ if (gs.indexOf(x.g)<0) gs.push(x.g); });
     $('#wpSelL').innerHTML = gs.map(g=>`<div class="wp-g">${esc(g)}</div>`+L.filter(x=>x.g===g).map(x=>`<label class="wp-i"><input type="checkbox" data-wsel="${esc(x.id)}"${off.indexOf(x.id)<0?' checked':''}><span>${esc(x.t)}${SR_COVERED.indexOf(x.id)>=0?'<em>уже в презентации</em>':'<em>добавится в конец</em>'}</span></label>`).join('')).join('');
     $('#wpSelN').textContent = L.filter(x=>off.indexOf(x.id)<0).length+' из '+L.length;
@@ -7692,7 +7873,11 @@ async function wpData(){
   const sal = dgSalons(A);
   let att = null, vmr = null;
   try{ const r = await api({action:'attach', token:store.get('token')}); if (r && r.tot){ const all = r.checks||[], isos = all.map(c=>attIso(c.d)).filter(Boolean).sort(), mx = isos[isos.length-1]||'', from = mx ? attShift(mx,6) : ''; const wk = all.filter(c=>attIso(c.d)>=from); att = {week:attBuild(wk), month:attBuild(all), mx, from}; } }catch(e){}
-  try{ const vm = ANCACHE.vmr || await anFetch('vmr'); ANCACHE.vmr = vm; ANCACHE.vmrRows = ANCACHE.vmrRows || (vm && vm.grid ? vmrParse(vm.grid) : null); const rows = ANCACHE.vmrRows; if (rows && rows.length){ const ts = rows.filter(r=>r.dt).map(r=>+r.dt), mx = ts.length ? Math.max(...ts) : 0, wk = mx ? rows.filter(r=>r.dt && +r.dt>mx-7*864e5) : rows.slice(-20); vmr = {rows, wk, mx}; } }catch(e){}
+  try{
+    const role=vmrRole(), token=store.get('token'), scope=role+':'+String(store.get('login')||'')+':'+String(token||'');
+    const rows=ANCACHE.vmrScope===scope && Array.isArray(ANCACHE.vmrStats) ? ANCACHE.vmrStats : vmrSourceRows(await vmrSources(role,token,false),role).rows;
+    if (rows.length){ const ts=rows.filter(r=>r.dt).map(r=>+r.dt), mx=ts.length?Math.max(...ts):0, wk=mx?rows.filter(r=>r.dt&&+r.dt>mx-7*864e5):rows.slice(-20); vmr={rows,wk,mx}; }
+  }catch(e){}
   return {d, A, dirs, sal, att, vmr, end};
 }
 /* =================== Реестр отчётов сайта и поиск =================== */
@@ -7770,7 +7955,7 @@ async function wp2Data(){
   const tmFull = String(d.name||'').replace(/^ТМ\s*/i,'').trim(), sur = (tmFull.split(/\s+/)[0]||'').toLowerCase();
   const [dl, sim, pulse, cards] = await Promise.all([ANCACHE.dl||anFetch('dl'), ANCACHE.sim||anFetch('sim'), api({action:'pulse_data', token:store.get('token')}).catch(()=>null), api({action:'cards_get', token:store.get('token')}).catch(()=>null)]);
   ANCACHE.dl = dl; ANCACHE.sim = sim;
-  return Object.assign(W, {sal0:sal, dim, ps, tmFull, sur, dlRows: dl&&dl.grid ? anParseDL(dl.grid) : null, simM: sim&&sim.grid ? anParseSim(sim.grid) : null, pulse: pulse&&!pulse.error ? pulse : null, cards: cards&&cards.cards ? cards.cards : [], vrows: ANCACHE.vmrRows||null});
+  return Object.assign(W, {sal0:sal, dim, ps, tmFull, sur, dlRows: dl&&dl.grid ? anParseDL(dl.grid) : null, simM: sim&&sim.grid ? anParseSim(sim.grid) : null, pulse: pulse&&!pulse.error ? pulse : null, cards: cards&&cards.cards ? cards.cards : [], vrows: W.vmr?.rows || []});
 }
 function wp2Inject(buf, heroIdx, JSZ, thId){
   /* движение по теме (см. MOTION.md): карточки — float/wipe/zoom, переходы — fade/morph/push */
@@ -7911,17 +8096,17 @@ async function wp2Build(){
         note(s,'Проведено: '+use.map(c=>String(H[c]).replace(/\s+/g,' ')+' — '+rows.filter(x=>x.r&&yn(x.r[c])==='y').length+' из '+rows.filter(x=>x.r&&yn(x.r[c])).length).join(' · ')+'. «—» — данных пока нет.',6.85); } }
     
 /* 6–7. ВМР */
-    { const vr = (W.vrows||[]).filter(r=>!W.sur || !r.tm || r.tm.toLowerCase().indexOf(W.sur)>=0), mx = vr.filter(r=>r.dt).map(r=>r.m).sort((a,b)=>a-b).pop()||0, cur = vr.filter(r=>r.m===mx||!mx);
+    { const selected=wpVmrSelection(W.vrows||[],WP_UI.vmr),cur=selected.rows, vmax=Math.max(100,...cur.map(r=>Math.ceil(r.s/10)*10));
       const gb = (arr,f) => { const m = {}; arr.forEach(r=>{ const k = f(r)||'—'; (m[k]=m[k]||[]).push(r.s); }); return Object.keys(m).map(k=>({k, n:m[k].length, a:avg(m[k])})); };
       const noData = s => { card(s,0.6,1.5,12.2,5.3); s.addText('Нет проверок ВМР за период',{x:0.8,y:3.6,w:11.8,h:0.5,fontFace:FN,fontSize:16,color:C.mu,align:'center'}); };
-      const barT = (s,x,y,w,h,arr,col,horiz) => { const lab = short(arr.map(z=>z.k),horiz?24:14); s.addChart(horiz ? pres.charts.BAR : [{type:pres.charts.BAR,data:[{name:'Оценка, %',labels:lab,values:arr.map(z=>Math.round(z.a))}],options:{chartColors:[col],barGapWidthPct:50,showValue:true,dataLabelFontSize:9}},{type:pres.charts.LINE,data:[{name:'Цель 85%',labels:lab,values:arr.map(()=>85)}],options:{chartColors:[LOc],lineSize:2,lineDataSymbolSize:1}}], horiz ? [{name:'Оценка, %',labels:lab,values:arr.map(z=>Math.round(z.a))}] : chartOpt({x,y,w,h}), horiz ? chartOpt({x,y,w,h,barDir:'bar',chartColors:[col],showLegend:false,showValue:true,dataLabelFontSize:9,catAxisOrientation:'maxMin',valAxisMinVal:0,valAxisMaxVal:100}) : undefined); };
-      { const s = base('ВМР · целевое 85%','Средняя оценка за '+(mx?MN_RU[mx]:'месяц')+' · по торговым точкам, сценариям и сотрудникам');
+      const barT = (s,x,y,w,h,arr,col,horiz) => { const lab = short(arr.map(z=>z.k),horiz?24:14); s.addChart(horiz ? pres.charts.BAR : [{type:pres.charts.BAR,data:[{name:'Оценка, %',labels:lab,values:arr.map(z=>Math.round(z.a))}],options:{chartColors:[col],barGapWidthPct:50,showValue:true,dataLabelFontSize:9}},{type:pres.charts.LINE,data:[{name:'Цель 85%',labels:lab,values:arr.map(()=>85)}],options:{chartColors:[LOc],lineSize:2,lineDataSymbolSize:1}}], horiz ? [{name:'Оценка, %',labels:lab,values:arr.map(z=>Math.round(z.a))}] : chartOpt({x,y,w,h}), horiz ? chartOpt({x,y,w,h,barDir:'bar',chartColors:[col],showLegend:false,showValue:true,dataLabelFontSize:9,catAxisOrientation:'maxMin',valAxisMinVal:0,valAxisMaxVal:vmax}) : undefined); };
+      { const s = base('ВМР · целевое 85%','Средняя оценка: '+selected.period+' · по торговым точкам, сценариям и сотрудникам');
         if (!cur.length) noData(s);
-        else { const byT = gb(cur,r=>vmrTT(r.tt)).sort((a,b)=>a.a-b.a), byS = gb(cur,r=>r.scen), byE = gb(cur,r=>r.fio).sort((a,b)=>a.a-b.a).slice(0,6);
+        else { const byT = gb(cur,r=>vmrTT(r.tt)).sort((a,b)=>a.a-b.a), byS = gb(cur,r=>r.scen), byE = gb(cur.filter(r=>r.fio),r=>r.fio).sort((a,b)=>a.a-b.a).slice(0,6);
           card(s,0.6,1.5,6.2,5.3); card(s,7.0,1.5,5.8,2.55); card(s,7.0,4.25,5.8,2.55);
           s.addChart([{type:pres.charts.BAR,data:[{name:'Оценка, %',labels:short(byT.map(z=>z.k),14),values:byT.map(z=>Math.round(z.a))}],options:{chartColors:[AC],barGapWidthPct:45,showValue:true,dataLabelFontSize:9}},{type:pres.charts.LINE,data:[{name:'Цель 85%',labels:short(byT.map(z=>z.k),14),values:byT.map(()=>85)}],options:{chartColors:[LOc],lineSize:2,lineDataSymbolSize:1}}],chartOpt({x:0.7,y:1.6,w:6.0,h:5.1}));
-          s.addChart(pres.charts.BAR,[{name:'Сценарии, %',labels:byS.map(z=>z.k),values:byS.map(z=>Math.round(z.a))}],chartOpt({x:7.1,y:1.55,w:5.6,h:2.45,barDir:'bar',chartColors:[VI],showLegend:false,showValue:true,dataLabelFontSize:9,catAxisOrientation:'maxMin',valAxisMinVal:0,valAxisMaxVal:100}));
-          s.addChart(pres.charts.BAR,[{name:'Слабее всего, %',labels:short(byE.map(z=>z.k),24),values:byE.map(z=>Math.round(z.a))}],chartOpt({x:7.1,y:4.3,w:5.6,h:2.45,barDir:'bar',chartColors:[MDc],showLegend:false,showValue:true,dataLabelFontSize:9,catAxisOrientation:'maxMin',valAxisMinVal:0,valAxisMaxVal:100})); } }
+          s.addChart(pres.charts.BAR,[{name:'Сценарии, %',labels:byS.map(z=>z.k),values:byS.map(z=>Math.round(z.a))}],chartOpt({x:7.1,y:1.55,w:5.6,h:2.45,barDir:'bar',chartColors:[VI],showLegend:false,showValue:true,dataLabelFontSize:9,catAxisOrientation:'maxMin',valAxisMinVal:0,valAxisMaxVal:vmax}));
+          s.addChart(pres.charts.BAR,[{name:'Слабее всего, %',labels:short(byE.map(z=>z.k),24),values:byE.map(z=>Math.round(z.a))}],chartOpt({x:7.1,y:4.3,w:5.6,h:2.45,barDir:'bar',chartColors:[MDc],showLegend:false,showValue:true,dataLabelFontSize:9,catAxisOrientation:'maxMin',valAxisMinVal:0,valAxisMaxVal:vmax})); } }
       { const s = base('ВМР · по критериям','Доля проверок, где критерий выполнен'); const crit = VMR_CR.map(c=>{ const v = cur.map(r=>r.cr[c[0]]).filter(x=>x!=null); return {k:c[1], key:c[0], a:v.length?avg(v)*100:null}; }).filter(z=>z.a!=null);
         card(s,0.6,1.5,7.6,5.3); card(s,8.4,1.5,4.4,5.3);
         if (!crit.length) s.addText('Нет данных',{x:0.8,y:3.6,w:11.8,h:0.5,fontFace:FN,fontSize:16,color:C.mu,align:'center'});
@@ -8224,7 +8409,8 @@ function pushAsk(){ if (OS_READY) return OS_READY.then(OS=>OS.Notifications.requ
 /* ---- полная анкета ВМР (по клику на проверку) ---- */
 const RV_ROWS = [];
 function vmrOpen(r){
-  const H = VMR_H || [], i0 = H.findIndex(h=>/^\d+(\.\d+)?\.?\s/.test(h)), is = H.findIndex(h=>/^оценка$/i.test(h)); if (i0<0||is<0) return;
+  if (r.source==='manual' && r.manualId) return manualVmrFromNotification(String(r.manualId));
+  const H = r.headers || VMR_H || [], i0 = H.findIndex(h=>/^\d+(\.\d+)?\.?\s/.test(h)), is = Number.isInteger(r.scoreIndex) ? r.scoreIndex : H.findIndex(h=>/^оценка$/i.test(h)); if (i0<0||is<0) return;
   const val = i => String(r.raw[i]==null?'':r.raw[i]).trim();
   const crit = []; for (let i=i0;i<is;i++){ const v = val(i); crit.push({n:H[i], v, sub:/^\d+\.\d/.test(H[i]), txt:v!==''&&v!=='0'&&v!=='1'}); }
   const used = crit.filter(x=>x.v!=='').length;

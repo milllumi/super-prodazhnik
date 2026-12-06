@@ -8,7 +8,7 @@ const range = (start,end)=>{
   assert.ok(a>=0&&b>a,start); return source.slice(a,b);
 };
 let token = 'userA', call;
-const context = vm.createContext({console,store:{get:()=>token},api:()=>call, ROLE:'manager', DATA:{}, DEMO_TM:()=>false, ATTR:null, NEWS:null, MYVMR:null,ANCACHE:{},REV_LOW:80});
+const context = vm.createContext({console,store:{get:()=>token},api:()=>call, ROLE:"manager", DATA:{}, DEMO_TM:()=>false, ATTR:null, TASK_RECEIPTS:null, NEWS:null, MYVMR:null,ANCACHE:{},REV_LOW:80,taskReviewCache:()=>[]});
 vm.runInContext(
   range('let MANUAL = null','const mvFmt')+
   range('const mvCredit =', 'const MV_MON =')+

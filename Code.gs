@@ -140,6 +140,7 @@ function doPost(e) {
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
     else if (req.action === 'attach') out = attachReport_(req);
+    else if (req.action === 'attach_tasks') out = attTaskReport_(req);
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
     else if (req.action === 'notif_list') out = notifList_(req);
@@ -151,7 +152,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:'phone-only-vmr-2026-12-06-1'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:'role-scoped-vmr-stats-2026-12-06-2'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -2572,18 +2573,121 @@ function attTaskPhone_(r) {
   if (group && group !== 'нет') return false;
   return /^(?:(?:кнопочный|мобильный|сотовый)\s+телефон|смартфон|телефон)(?=\s|$|[,:()/-])|^(?:apple\s+)?iphone\b/.test(name);
 }
-function attTaskChecks_(rows, user, shops) {
-  const checks = new Map(), idShops = new Map(), idCount = new Map(), tm = user.roleTitle === 'ТМ';
-  const allowedShop = new Map();
+// Для «Заданий» — строгая идентификация; совпадение одной фамилии
+// допустимо только для ТМ в колонке KPI, где по формату указана фамилия.
+function attTaskPerson_(access, value, surnameOnly) {
+  const name = norm_(value), words = name.split(' ');
+  if (!name || (!surnameOnly && words.length<2) || words.some(function (w) { return w.length<2 || /[.]/.test(w); })) return null;
+  const matching = (access || []).filter(function (u) {
+    const n = norm_(u.name || u.key);
+    if (words.length === 1) return n.split(' ')[0] === name;
+    if (words.length === 2) return n === name || n.indexOf(name+' ') === 0;
+    return n === name;
+  });
+  return matching.length === 1 ? matching[0] : null;
+}
+function attTaskGrid_(sheet) {
+  if (!sheet) return [];
+  const range = sheet.getDataRange(), grid = range.getDisplayValues();
+  // Продолжение привязки только в реально объединённой ячейке, не по
+  // предположению, что любая следующая строка относится к предыдущей.
+  if (typeof range.getMergedRanges === 'function') range.getMergedRanges().forEach(function (m) {
+    if (m.getNumColumns() !== 1 || m.getNumRows() < 2) return;
+    const r = m.getRow()-1, c = m.getColumn()-1, value = (grid[r] || [])[c];
+    if (!value) return;
+    for (let i=r+1; i<r+m.getNumRows() && i<grid.length; i++) if (!grid[i][c]) grid[i][c] = value;
+  });
+  return grid;
+}
+function attTaskShopBindings_(access, main, bind, staff, catalog) {
+  const supervisors = access.filter(function (u) { return /^(РТТ|УТТ)$/.test(u.roleTitle); });
+  const tms = access.filter(function (u) { return u.roleTitle === 'ТМ'; });
+  const entries = new Map(), validShops = new Set((catalog || []).map(norm_).filter(Boolean));
+  const add = function (shop, bucket, level, user) {
+    if (!shop) return;
+    if (!entries.has(shop)) entries.set(shop, new Map());
+    const buckets = entries.get(shop), previous = buckets.get(bucket);
+    if (previous && previous.level>level) return;
+    if (!previous || previous.level<level) buckets.set(bucket,{level:level, users:new Set(), unclear:false});
+    const slot = buckets.get(bucket);
+    if (!user) slot.unclear = true;
+    else slot.users.add(user.key);
+  };
+  const head = (main[0] || []).map(norm_), salon = head.indexOf('салон'), manager = head.indexOf('руководитель');
+  const territory = head.findIndex(function (h) { return h.indexOf('рдо')===0 || /(^|\s)тм(\s|$)/.test(h); });
+  if (salon >= 0) main.slice(1).forEach(function (r) {
+    const shop = norm_(r[salon]); if (!shop) return;
+    validShops.add(shop);
+    const mgr = manager >= 0 && norm_(r[manager]), tm = territory >= 0 && norm_(r[territory]);
+    if (mgr) {
+      const named = attTaskPerson_(supervisors,mgr,false);
+      if (named) add(shop,norm_(named.roleTitle),3,named);
+      else {
+        add(shop,'ртт',3,null);
+        add(shop,'утт',3,null);
+      }
+    }
+    if (tm) add(shop,'тм',3,attTaskPerson_(tms,tm,true));
+  });
+  (bind || []).forEach(function (r) {
+    const shops = new Set(), people = new Map();
+    r.forEach(function (v) {
+      const t = norm_(v); if (!t) return;
+      if (validShops.has(t)) { shops.add(t); return; }
+      const person = attTaskPerson_(access,v,false);
+      if (person && /^(ТМ|РТТ|УТТ)$/.test(person.roleTitle)) people.set(person.key,person);
+    });
+    shops.forEach(function (shop) { people.forEach(function (u) { add(shop,norm_(u.roleTitle),2,u); }); });
+  });
+  (staff || []).slice(1).forEach(function (r) {
+    const shop = norm_(r[1]), person = attTaskPerson_(access,r[0],false);
+    if (shop && person && /^(ТМ|РТТ|УТТ)$/.test(person.roleTitle)) add(shop,norm_(person.roleTitle),1,person);
+  });
+  const allowed = new Map(), tmOf = new Map();
+  entries.forEach(function (buckets, shop) {
+    buckets.forEach(function (x, role) {
+      if (x.unclear || x.users.size !== 1) return;     // конфликт/неоднозначная запись не расширяет доступ
+      const key = Array.from(x.users)[0];
+      if (!allowed.has(key)) allowed.set(key,new Set());
+      allowed.get(key).add(shop);
+      if (role==='тм') tmOf.set(shop,key);
+    });
+  });
+  return { allowed:allowed, tmOf:tmOf };
+}
+function attTaskBindings_(ss, access) {
+  const none = function () { return { allowed:new Map(), tmOf:new Map() }; };
+  try {
+    const id = kpiSpreadsheetIdRaw_(ss);
+    if (!id) return none();
+    const book = SpreadsheetApp.openById(id);
+    return attTaskShopBindings_(access,
+      attTaskGrid_(sheetByName_(book,'Сопоставления')),
+      attTaskGrid_(sheetByName_(book,CONFIG.KPI_BIND_SHEET)),
+      attTaskGrid_(sheetByName_(book,CONFIG.KPI_SHEET)),
+      Object.keys(readSalonSheet_(ss).salons || {}));
+  } catch (e) { return none(); }
+}
+function attTaskAccess_(ss, session) {
+  const access = readAccessRaw_(ss);
+  const own = attTaskPerson_(access,session.name || session.key,false);
+  const role = own && own.key===session.key && own.roleTitle === session.roleTitle ? norm_(own.roleTitle) : '';
+  const manages = CONFIG.MANAGER_ROLES.indexOf(role)>=0, sells = CONFIG.SELLER_ROLES.indexOf(role)>=0;
+  let bindings = {allowed:new Map(),tmOf:new Map()};
+  if (manages || sells) bindings = attTaskBindings_(ss,access);
+  return { scope:manages?'tt':sells?'me':'none', access:access,
+    shops:bindings.allowed.get(session.key) || new Set(), tmOf:bindings.tmOf };
+}
+function attTaskChecks_(rows, user, taskAccess) {
+  if (!taskAccess || taskAccess.scope === 'none') return [];
+  const checks = new Map(), idShops = new Map(), idCount = new Map(), sellers = new Map();
+  const manages = taskAccess.scope === 'tt';
   rows.forEach(function (r) {
     if (!r.c || !r.s || !r.d) return;
-    if (!tm && user.manager) {
-      if (!allowedShop.has(r.s)) allowedShop.set(r.s, shops.some(function (sh) { return sameSalon_(r.s, sh); }));
-      if (!allowedShop.get(r.s)) return;
-    }
-    const key = attTaskKey_(r.c, r.s, r.d), shortKey = JSON.stringify([r.c, norm_(r.s)]);
+    if (manages && !taskAccess.shops.has(norm_(r.s))) return;
+    const key = attTaskKey_(r.c, norm_(r.s), r.d), shortKey = JSON.stringify([r.c, norm_(r.s)]);
     if (!checks.has(key)) {
-      checks.set(key,{ id:key, c:r.c, s:r.s, d:r.d, soldOther:false, parts:[], shortKey:shortKey });
+      checks.set(key,{ id:attTaskKey_(r.c,r.s,r.d), c:r.c, s:r.s, d:r.d, soldOther:false, parts:[], shortKey:shortKey });
       idShops.set(shortKey,(idShops.get(shortKey)||0)+1);
       idCount.set(r.c,(idCount.get(r.c)||0)+1);
     }
@@ -2597,7 +2701,14 @@ function attTaskChecks_(rows, user, shops) {
   const result = [];
   checks.forEach(function (c) {
     if (c.soldOther || !c.parts.length) return;
-    const visible = tm || user.manager ? c.parts : c.parts.filter(function (r) { return norm_(r.e) === user.key; });
+    const visible = manages ? c.parts : c.parts.filter(function (r) {
+      const key = norm_(r.e);
+      if (!sellers.has(key)) {
+        const owner = attTaskPerson_(taskAccess.access,key,false);
+        sellers.set(key,owner ? owner.key : '');
+      }
+      return sellers.get(key) === user.key;
+    });
     if (!visible.length) return;
     const first = visible[0], largest = visible.reduce(function (a,r) { return r.k > a.k ? r : a; }, first);
     result.push({ id:c.id, c:c.c, s:c.s, d:c.d, e:first.e, h:first.h, mi:first.mi, p:first.p, it:[],
@@ -2609,12 +2720,13 @@ function attTaskChecks_(rows, user, shops) {
 function attTaskMatch_(ss, u, id) {
   const data = salesRows_(ss);
   if (data.missing) return null;
-  const shops = u.manager && u.roleTitle !== 'ТМ' ? kpiShops_(ss, readAccess_(ss))[u.key] || [] : [];
-  const checks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, shops);
+  const taskAccess = attTaskAccess_(ss,u);
+  const checks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, taskAccess);
   const exact = checks.find(function (c) { return c.id === id; });
-  if (exact) return exact;
-  const legacy = checks.filter(function (c) { return c.c === id && c.rawUnique; });
-  return legacy.length === 1 ? legacy[0] : null;
+  const raw = exact ? [] : checks.filter(function (c) { return c.c === id && c.rawUnique; });
+  const item = exact || (raw.length === 1 ? raw[0] : null);
+  if (item) item.territoryOwner = taskAccess.tmOf.get(norm_(item.s)) || '';
+  return item;
 }
 function attTaskCommentMatch_(c, id, salon) {
   return id === c.id || (c.legacy && id === c.c && norm_(salon) === norm_(c.s));
@@ -2640,19 +2752,33 @@ function attachReport_(req) {
     };
   }
   const out = attachModel_(rows, mgrOf); out.scope = scope;
-  const all = attComAll_(ss), taskChecks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, shops);
-  const oldIds = new Map();
-  (out.checks || []).forEach(function (c) { oldIds.set(c.c,oldIds.has(c.c) ? null : attTaskKey_(c.c,c.s,c.d)); });
-  out.comments = Object.create(null); out.taskComments = Object.create(null);
+  return Object.assign(out,attTaskEnvelope_(ss,u,data,out.checks));
+}
+function attTaskReport_(req) {
+  const ss = ss_(), u = sessionUser_(ss, req.token);
+  if (!u) return { error:'auth' };
+  const data = salesRows_(ss);
+  if (!data || data.missing) return { error:'missing' };
+  return attTaskEnvelope_(ss,u,data); // без старого аналитического набора и его более широкой области доступа
+}
+function attTaskEnvelope_(ss, u, data, legacyChecks) {
+  const taskAccess = attTaskAccess_(ss,u);
+  const taskChecks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, taskAccess);
+  const all = taskChecks.length ? attComAll_(ss) : {};
+  const oldIds = new Map(), out = { taskScope:taskAccess.scope, taskComments:Object.create(null),
+    taskBound:taskAccess.scope==='tt' ? taskAccess.shops.size>0 : taskAccess.scope==='me', canConfirm:u.roleTitle==='ТМ' };
+  if (legacyChecks) {
+    legacyChecks.forEach(function (c) { oldIds.set(c.c,oldIds.has(c.c) ? null : attTaskKey_(c.c,c.s,c.d)); });
+    out.comments = Object.create(null);
+  }
   out.taskChecks = taskChecks.map(function (c) {
-    const comment = all[c.id] || (all[c.c] && attTaskCommentMatch_(c, c.c, all[c.c].s) ? all[c.c] : null);
+    const comment = all[c.id] || (all[c.c] && attTaskCommentMatch_(c,c.c,all[c.c].s) ? all[c.c] : null);
     if (comment) {
       out.taskComments[c.id] = comment;
-      if (oldIds.get(c.c) === c.id && c.legacy) out.comments[c.c] = comment;   // для старой версии сайта
+      if (out.comments && oldIds.get(c.c) === c.id && c.legacy) out.comments[c.c] = comment;
     }
     const item = Object.assign({},c); delete item.legacy; delete item.rawUnique; return item;
   });
-  out.canConfirm = u.roleTitle === 'ТМ';
   return out;
 }
 /* ---------- комментарии к чекам со смартфоном без допов: один раз, подтверждает ТМ, после подтверждения не меняются ---------- */
@@ -2681,7 +2807,7 @@ function attComment_(req) {
     for (let i = 1; i < v.length; i++) if (attTaskCommentMatch_(ch, String(v[i][0]), v[i][4])) return { error: 'exists' };
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'), rg = sh.getRange(sh.getLastRow() + 1, 1, 1, 10);
     rg.setNumberFormat('@'); rg.setValues([[ch.id, u.key, u.name, u.roleTitle, ch.s, safeCell_(text), when, 'на проверке', '', '']]); cacheDrop_('att:com2');
-    try { const tms = readAccess_(ss).filter(function (a) { return a.roleTitle === 'ТМ'; }).map(function (a) { return { to: a.key, kind: 'attc', title: '💬 Комментарий к чеку без допов', text: short_(u.name) + ': ' + (ch.ph ? ch.ph.n : '') + '. Нужно подтвердить.', tab: 'attach' }; }); if (tms.length) notifyMany_(ss, tms); } catch (e) {}
+    try { if (ch.territoryOwner) notifyMany_(ss,[{ to:ch.territoryOwner, kind:'attc', title:'💬 Комментарий к чеку без допов', text:short_(u.name)+': '+(ch.ph ? ch.ph.n : '')+'. Нужно подтвердить.', tab:'attach' }]); } catch (e) {}
     return { ok: true, comment: { by: short_(u.name), role: u.roleTitle, text: text, at: when, ok: false, by2: '', at2: '' } };
   } finally { lock.releaseLock(); }
 }
@@ -2721,8 +2847,13 @@ function vmrMine_(req) {
   const H = g[hi].map(norm_), iTT = H.indexOf('тт'), iFio = H.indexOf('фио сотрудника');
   let pred;
   if (u.manager) {
-    const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
-    pred = function (r) { return shops.some(function (sh) { return sameSalon_(r[iTT], sh); }); };
+    const assignments = kpiShops_(ss, readAccessRaw_(ss));
+    const own = (assignments[u.key] || []).map(norm_), salonKeys = Object.create(null);
+    pred = function (r) {
+      const shop = String(r[iTT] || '');
+      if (!Object.prototype.hasOwnProperty.call(salonKeys, shop)) salonKeys[shop] = manualVmrSalonKey_(shop, assignments);
+      return own.indexOf(salonKeys[shop]) >= 0;
+    };
   } else {
     pred = function (r) { return iFio >= 0 && norm_(r[iFio]) === u.key; };
   }
@@ -2738,14 +2869,20 @@ function manualVmrSheet_(ss) {
   return sh;
 }
 function manualVmrAllRaw_(ss) {
-  const v = manualVmrSheet_(ss).getDataRange().getDisplayValues(), out = [];
+  const sh = ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR);
+  if (!sh) return [];
+  const v = sh.getDataRange().getDisplayValues(), out = [];
   for (let i = 1; i < v.length; i++) {
     const id = String(v[i][0] || '').trim(); if (!id) continue;
     let c = {}; try { c = JSON.parse(String(v[i][7] || '{}') || '{}'); } catch (e) { c = {}; }
     const answers = (c && c.answers && typeof c.answers === 'object') ? c.answers : c;   // старый формат — плоский {пункт: 1/0}
-    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: Number(String(v[i][6] || '').replace(',', '.')) || 0, scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), targetKey: String((c && c.targetKey) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || ''), img: String(v[i][10] || '') });
+    out.push({ id: id, key: String(v[i][1] || ''), name: String(v[i][2] || ''), role: String(v[i][3] || ''), tt: String(v[i][4] || ''), date: String(v[i][5] || ''), score: manualVmrStoredScore_(v[i][6]), scen: String((c && c.scen) || ''), fio: String((c && c.fio) || ''), act: String((c && c.act) || ''), targetKey: String((c && c.targetKey) || ''), answers: answers, comment: String(v[i][8] || ''), at: String(v[i][9] || ''), img: String(v[i][10] || '') });
   }
   return out;
+}
+function manualVmrStoredScore_(cell) {
+  const raw = String(cell == null ? '' : cell).trim().replace(/\s*%$/, '').replace(',', '.');
+  return raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null;
 }
 function manualVmrAll_(ss) { return cached_('manual:vmr', 60, function () { return manualVmrAllRaw_(ss); }); }
 // Для доступа неоднозначное сокращение адреса не заменяет закрепление за конкретным салоном.
@@ -2765,11 +2902,17 @@ function vmrManualGet_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   const tm = u.roleTitle === 'ТМ';
-  const assignments = u.manager && !tm ? kpiShops_(ss, readAccessRaw_(ss)) : {};
+  const access = readAccessRaw_(ss);
+  const assignments = u.manager && !tm ? kpiShops_(ss, access) : {};
   const shops = assignments[u.key] || [], ownShops = shops.map(norm_);
+  // У старых анкет до записи targetKey только однозначное полное совпадение даёт доступ.
+  const fullName = norm_(u.name);
+  const historicalMatch = fullName && fullName.split(' ').length >= 2 &&
+    access.filter(function (a) { return norm_(a.name) === fullName; }).length === 1;
   const items = [], keyed = Object.create(null);
   manualVmrAll_(ss).forEach(function (r) {
-    const mine = r.key === u.key, received = r.targetKey === u.key;
+    const mine = r.key === u.key;
+    const received = r.targetKey ? r.targetKey === u.key : !!(historicalMatch && r.role === 'ТМ' && norm_(r.fio) === fullName);
     if (u.manager && !tm && !Object.prototype.hasOwnProperty.call(keyed, r.tt)) {
       keyed[r.tt] = manualVmrSalonKey_(r.tt, assignments);
     }
@@ -2777,6 +2920,7 @@ function vmrManualGet_(req) {
     if (!tm && !mine && !received && !inSalon) return;
     const item = Object.assign({}, r, {mine: mine, received: received, inSalon: inSalon});
     delete item.targetKey;
+    if (req.statsOnly === true) { delete item.img; delete item.comment; }
     items.push(item);
   });
   return { items: items, tm: tm, canSend: u.manager, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: new Date().toISOString() };

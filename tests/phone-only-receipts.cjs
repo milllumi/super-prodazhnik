@@ -5,10 +5,11 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname,'..');
 const backend = fs.readFileSync(path.join(root,'Code.gs'),'utf8');
 const frontend = fs.readFileSync(path.join(root,'index.html'),'utf8');
-const alice = {roleTitle:'ПТТ', key:'продавец а',name:'Продавец А'};
-const bob = {roleTitle:'ПТТ', key:'продавец б',name:'Продавец Б'};
-const tm = {roleTitle:'ТМ', manager:true,key:'тм',name:'ТМ'};
-const rtt = {roleTitle:'РТТ', manager:true,key:'ртт',name:'РТТ'};
+const alice = {roleTitle:'ПТТ', key:'тестова алина игоревна',name:'Тестова Алина Игоревна'};
+const bob = {roleTitle:'ПТТ', key:'тестов александр сергеевич',name:'Тестов Александр Сергеевич'};
+const tm = {roleTitle:'ТМ', manager:true,key:'примеров степан',name:'Примеров Степан'};
+const rtt = {roleTitle:'РТТ', manager:true,key:'полев иван',name:'Полев Иван'};
+const access = [alice,bob,tm,rtt];
 const A = 'Салон А', B='Салон Б';
 const mk = (c,over={}) => Object.assign({c,g:'Телефоны и планшеты',n:'Смартфон тестовый',s:A,e:alice.name,d:'02.12.2026',q:1,k:8000,h:11,mi:5,p:'Карта'},over);
 const extra = (name,group,k=500,q=1)=>({n:name,g:group,k,q});
@@ -31,8 +32,11 @@ const rows = [
 const adjustment = mk('unknown-no-name',{n:'',g:'',q:1,k:0});
 const c = vm.createContext({console, Utilities:{formatDate:()=> '06.12.2026 10:00'}, LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}});
 vm.runInContext(backend,c);
-Object.assign(c,{cached_:(_k,_t,fn)=>fn(),cacheDrop_:()=>{},notifyMany_:()=>{},readAccess_:()=>[alice,bob,tm,rtt],
-  sessionUser_:(_s,t)=>({tm,rtt,alice,bob}[t]),kpiShops_:()=>({'ртт':[A]}),salesRows_:()=>({rows,unnamed:[adjustment]})});
+const notices=[];
+const scope = new Map([[tm.key,new Set([A.toLowerCase(),B.toLowerCase()])],[rtt.key,new Set([A.toLowerCase()])]]);
+Object.assign(c,{cached_:(_k,_t,fn)=>fn(),cacheDrop_:()=>{},notifyMany_:(_s,list)=>notices.push(...list),readAccess_:()=>access,readAccessRaw_:()=>access,
+  sessionUser_:(_s,t)=>({tm,rtt,alice,bob}[t]),kpiShops_:()=>({[rtt.key]:[A]}),salesRows_:()=>({rows,unnamed:[adjustment]}),
+  attTaskBindings_:()=>({allowed:scope,tmOf:new Map([[A.toLowerCase(),tm.key],[B.toLowerCase(),tm.key]])})});
 const comments=[[],['legacy',alice.key,alice.name,alice.roleTitle,A,'Старый комментарий','03.12.2026 13:15','на проверке','',''],['dupe',alice.key,alice.name,alice.roleTitle,A,'Нельзя приписывать обоим датам','03.12.2026 13:15','на проверке','','']];
 const sh={getDataRange:()=>({getDisplayValues:()=>comments.map(r=>r.slice())}), getLastRow:()=>comments.length,
   getRange(r,i){return {setNumberFormat(){return this;},setValues(arr){arr.forEach((v,j)=>v.forEach((val,k)=>{(comments[r+j-1] ||= [])[i+k-1]=val;}));}};}};
@@ -56,10 +60,11 @@ assert.equal(c.attComment_({token:'alice',check:'sim',text:'Чек с допол
 assert.equal(c.attConfirm_({token:'rtt',check:historic.id}).error,'forbidden');
 assert.equal(c.attConfirm_({token:'tm',check:historic.id}).comment.ok,true);
 assert.equal(c.attComment_({token:'alice',check:fresh.id,text:'Отправлен комментарий'}).ok,true);
+assert.deepEqual(notices.filter(x=>x.kind==='attc').map(x=>x.to),[alice.key,tm.key]);
 assert.equal(c.attConfirm_({token:'tm',check:fresh.id}).comment.ok,true);
 assert.equal(report('alice').taskComments[fresh.id].ok,true);
 assert.equal(c.attConfirm_({token:'tm',check:fresh.id}).error,'locked');
-assert.equal(c.attTaskChecks_(Array.from({length:5001},(_,i)=>mk('bulk'+i)),tm,[]).length,5001);
+assert.equal(c.attTaskChecks_(Array.from({length:5001},(_,i)=>mk('bulk'+i)),tm,{scope:'tt',shops:new Set([A.toLowerCase()])}).length,5001);
 assert.ok(tmRep.checks.some(x=>x.c==='sim')); // срез аналитики прежний
 console.log('PASS phone-only server: full receipts, quantity, role scope, reused numbers, legacy status, comments, 5001 checks');
 
@@ -67,9 +72,10 @@ const source=frontend.slice(frontend.indexOf('async function tasksBodyAtt('),fro
 let clicks={}, rendered;
 const host={scrollTop:0,querySelector(q){return q==='[data-att-more]'&&rendered.includes('data-att-more')?{addEventListener:(_evt,fn)=>{clicks.more=fn;}}:null;},querySelectorAll:()=>[]};
 Object.defineProperty(host,'innerHTML',{set:x=>{rendered=x;},get:()=>rendered});
-const data={checks:[],scope:'all',taskChecks:Array.from({length:165},(_,i)=>({id:'r'+i,c:'r'+i,d:'02.12.2026',s:A,e:'Тест',ph:{n:'Телефон',k:1234,q:1}})),taskComments:{r0:{ok:true},r1:{ok:false}}};
-const ui=vm.createContext({ATTR:data,host,store:{get:()=>''},taskActive:()=>true,tasksRefresh:()=>{},
-  api:async()=>({checks:[]}),atTime:()=>'', mvDateKey:()=>'',fmt:String,rub:String,esc:String,rpShort:String,attQuick:()=>{}});
+const data={checks:[],scope:'all',taskScope:'tt',taskBound:true,taskChecks:Array.from({length:165},(_,i)=>({id:'r'+i,c:'r'+i,d:'02.12.2026',s:A,e:'Тест',ph:{n:'Телефон',k:1234,q:1}})),taskComments:{r0:{ok:true},r1:{ok:false}}};
+let response=data;
+const ui=vm.createContext({TASK_RECEIPTS:null,host,store:{get:()=>''},taskActive:()=>true,tasksRefresh:()=>{},
+  api:async()=>response,atTime:()=>'', mvDateKey:()=>'',fmt:String,rub:String,esc:String,rpShort:String,attQuick:()=>{}});
 vm.runInContext(source,ui);
 (async()=>{
   await vm.runInContext('tasksBodyAtt(host)',ui);
@@ -81,7 +87,7 @@ vm.runInContext(source,ui);
   await clicks.more();
   assert.match(rendered,/data-atc="r164"/);
   assert.doesNotMatch(rendered,/data-att-more/);
-  ui.ATTR=null;
+  ui.TASK_RECEIPTS=null; response={error:'bad_request'};
   await vm.runInContext('tasksBodyAtt(host)',ui);
   assert.match(rendered,/после обновления сервера/);
   console.log('PASS phone-only UI: every page accessible, statuses shown, legacy backend is distinguishable');

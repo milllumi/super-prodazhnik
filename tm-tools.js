@@ -23,19 +23,28 @@
     if(!current||current.error) throw new Error(current&&current.error||'network');
     if(current.roleTitle!=='ТМ'||!current.canLinks) throw new Error('forbidden');
     if (id === 'sales') return Object.assign(P.sales(current), { sourceName: 'Дневной факт салонов', note: 'Рубли и SIM считаются раздельно. Месячный план не дублируется по дням.' });
-    const report = await api({ action: 'tm_report', name: id === 'vmr' ? 'vmr' : 'dl', token: store.get('token'), fresh: !!force });
-    if (!report || report.error) throw new Error(report && report.error || 'network');
-    let data;
+    const token=store.get('token');
     if (id === 'vmr') {
-      const rows = vmrParse(report.grid);
-      if (!rows) throw new Error('schema');
-      data = P.vmr(rows);
-    } else {
-      const rows = anParseDL(report.grid);
-      if (!rows) throw new Error('schema');
-      data = P.employees(rows, current.month);
+      const [report,manual] = await Promise.all([
+        api({action:'tm_report',name:'vmr',token,fresh:!!force}).catch(()=>null),
+        api({action:'vmr_manual_get',token,statsOnly:true}).catch(()=>null)
+      ]);
+      if(token!==store.get('token') || [report,manual].some(x=>x?.error==='auth')) throw new Error('auth');
+      const official = report && !report.error && Array.isArray(report.grid) ? (report.grid.length?vmrParse(report.grid):[]) : null;
+      const eligible = manual && !manual.error && manual.tm && Array.isArray(manual.items) ? manual : null;
+      if (!official && !eligible) throw new Error(report?.error || 'vmr_source');
+      const rows = vmrMergeRows(official||[],eligible,'tm');
+      const status = [
+        !official ? 'Анкеты ММБ недоступны.' : report?.truncated?'Источник ММБ ограничил число строк.':'',
+        !eligible ? 'Ручные замеры недоступны.' : ''
+      ].filter(Boolean).join(' ');
+      return Object.assign(P.vmr(rows),{sourceName:'ВМР: анкеты ММБ и ручные замеры',note:'Среднее считается по отдельным проверкам, не как среднее средних. '+status,at:report?.at || manual?.at});
     }
-    return Object.assign(data, { sourceName: report.name || (id === 'vmr' ? 'ВМР' : 'Сотрудники ДЛ'), note: report.truncated ? 'Источник ограничил строки: итог относится только к полученной выборке.' : id === 'vmr' ? 'Средняя оценка и итоги считаются по исходным проверкам, не как среднее средних.' : 'Месячный факт из ДЛ. Привязка сотрудников и суммы наследуются из исходного отчёта.', at: report.at });
+    const report = await api({ action: 'tm_report', name:'dl', token, fresh: !!force });
+    if (!report || report.error) throw new Error(report && report.error || 'network');
+    const rows = anParseDL(report.grid);
+    if (!rows) throw new Error('schema');
+    return Object.assign(P.employees(rows, current.month), {sourceName:report.name || 'Сотрудники ДЛ',note:report.truncated?'Источник ограничил строки: итог относится только к полученной выборке.':'Месячный факт из ДЛ. Привязка сотрудников и суммы наследуются из исходного отчёта.',at:report.at});
   }
   function savedViews() {
     try { const list = JSON.parse(store.get('pivotViews:' + owner()) || '[]'); return Array.isArray(list) ? list.slice(0, 20) : []; }
@@ -64,7 +73,12 @@
     if (!d.metrics[c.metric]) c.metric = metrics[0][0];
     if (!d.metrics[c.metric].ops.includes(c.op)) c.op = d.metrics[c.metric].ops[0];
     const dims = [['', 'Не выбрано']].concat(d.dims.map(k => [k, P.dimensions[k]]));
-    const field = c.filters.field, filterValues = field ? [...new Set(d.records.map(r => String(r[field] || '')).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru', { numeric: true })) : [];
+    const vals = field=>field ? [...new Set(d.records.map(r=>String(r[field]||'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})) : [];
+    const field=c.filters.field, filterValues=vals(field);
+    const vmrFilters = state.source==='vmr' ? ['salon','employee','scenario','source','week'].map(key=>{
+      const id='pvVmr-'+key, selected=c.filters.extra?.[key]||'';
+      return `<label for="${id}">${E(P.dimensions[key])}</label><select id="${id}" data-pv-vmr="${key}">${options([['','Все значения']].concat(vals(key).map(v=>[v,v])),selected)}</select>`;
+    }).join('') : '';
     host.innerHTML = `<div class="pv-app">
       <header class="pv-title"><div><span class="pv-eyebrow">Рабочее пространство ТМ</span><h1>Сводная таблица</h1><p>Выберите поля, задайте отбор и соберите свой отчёт.</p></div><button type="button" id="pvReload">Обновить источник</button></header>
       <div class="pv-selection"><span class="pv-status">Источник загружен</span><span>${E(d.sourceName)} · ${d.records.length} строк</span></div>
@@ -81,6 +95,7 @@
         <label for="pvTo">По дату включительно</label><input id="pvTo" type="date" value="${E(c.filters.to)}"${d.dated ? '' : ' disabled'}>
         <label for="pvFilter">Поле фильтра</label><select id="pvFilter">${options([['', 'Без фильтра']].concat(d.dims.map(k => [k, P.dimensions[k]])), field)}</select>
         <label for="pvValue">Значение</label><select id="pvValue"${field ? '' : ' disabled'}>${options([['', 'Все значения']].concat(filterValues.map(v => [v, v])), c.filters.value)}</select>
+        ${vmrFilters}
         <button type="submit" class="pv-primary">Собрать сводную</button><button type="button" id="pvReset">Сбросить поля</button>
       </form><section class="pv-result" aria-label="Результат сводной">
         <div class="pv-actions"><button type="button" id="pvCsv">Скачать CSV</button><button type="button" id="pvCopy">Копировать таблицу</button></div>
@@ -88,7 +103,7 @@
         <div class="pv-save"><label for="pvName">Имя вида</label><input id="pvName" maxlength="60" placeholder="Например, продажи по салонам"><button type="button" id="pvSave">Сохранить вид</button><label for="pvViews">Мои виды</label><select id="pvViews">${options([['', 'Выберите сохранённый вид']].concat(savedViews().map((v, i) => [String(i), v.name])), '')}</select><button type="button" id="pvOpenView">Открыть вид</button></div>
         <p class="pv-note">Виды сохраняются только в этом браузере для вашего логина. В рабочую Google Таблицу ничего не записывается. Среднее и уникальные итоги считаются по исходным строкам, не как сумма или среднее видимых итогов.</p><div id="pvMessage" role="status"></div>
       </section></div></div>`;
-    const read = () => ({ source: state.source, row: $tool('pvRow').value, row2: $tool('pvRow2').value, col: $tool('pvCol').value, metric: $tool('pvMetric').value, op: $tool('pvOp').value, filters: { from: $tool('pvFrom').value, to: $tool('pvTo').value, field: $tool('pvFilter').value, value: $tool('pvValue').value } });
+    const read = () => ({ source: state.source, row: $tool('pvRow').value, row2: $tool('pvRow2').value, col: $tool('pvCol').value, metric: $tool('pvMetric').value, op: $tool('pvOp').value, filters: { from: $tool('pvFrom').value, to: $tool('pvTo').value, field: $tool('pvFilter').value, value: $tool('pvValue').value, extra:Object.fromEntries([...host.querySelectorAll('[data-pv-vmr]')].map(s=>[s.dataset.pvVmr,s.value])) } });
     $tool('pvForm').onsubmit = e => { e.preventDefault(); state.config = read(); buildPivot(); };
     $tool('pvSource').onchange = e => { state.source = e.target.value; state.config = null; loadPivot(false); };
     $tool('pvMetric').onchange = () => { const next = read(); next.op = d.metrics[next.metric].ops[0]; state.config = next; renderPivot(); };
