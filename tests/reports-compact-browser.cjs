@@ -176,10 +176,7 @@ const empResponse={by:'emp',salons:shops,cards:[
   assert.ok((await exports.first().getAttribute('title'))||(await exports.first().getAttribute('aria-label')));
   const sim=reports.locator('[data-rp=sim]');
   if(await sim.isVisible())await sim.click();
-  else{
-   await reports.locator('.rp-top .dd-b').click();
-   await reports.locator('.rp-top .dd-o').filter({hasText:'Детализация СИМ'}).click();
-  }
+  else await reports.locator('#rpKind').selectOption('sim');
   await reports.locator('.rp-mc').first().waitFor();
   await tolerable(reports.locator('.rp-mc').first(),'Отчёты: ряды',true);
   await checkNoMainOverflow();

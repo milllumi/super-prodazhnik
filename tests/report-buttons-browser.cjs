@@ -102,7 +102,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
           assert.equal(await drug.last().getAttribute('aria-pressed'),'true');
           assert.deepEqual((await controls('#m-dl')).overflow,[]);
           await visit('reports');
-          await p.locator('#m-reports .rp-chips button').first().waitFor();
+          await p.locator('#m-reports .rp-chips button:visible,#m-reports #rpKind:visible').first().waitFor();
           assert.deepEqual((await controls('#m-reports')).overflow,[]);
           await visit('forecast');
           await p.locator('#m-forecast .fc2').waitFor();

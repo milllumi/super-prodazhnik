@@ -1,0 +1,44 @@
+/* Details subroute only: reuse Cards' plot interaction, not its data or business rules. */
+#m-reports .rp-top{container-type:inline-size}
+#m-reports .rp-top .sd-report-select{display:none;align-items:center;gap:8px;min-width:0;max-width:100%;font:700 13px/1.2 var(--rb-family);color:var(--muted)}
+#m-reports .sd-report-select select{
+ min-width:0;max-width:100%;min-height:44px;padding:4px 8px;color:var(--rb-ink);color-scheme:light dark;
+ border:var(--rb-stroke) solid var(--rb-line);border-radius:var(--rb-field-r);background:var(--rb-surface);font:inherit
+}
+#m-reports .sd-report-select select:focus-visible{outline:2px solid var(--rb-focus);outline-offset:2px}
+html[data-theme=light] #m-reports .sd-report-select select{color-scheme:light}
+html[data-theme=dark] #m-reports .sd-report-select select{color-scheme:dark}
+@container(max-width:680px){
+ #m-reports .rp-top .rp-chips[data-dd-native]{display:none!important}
+ #m-reports .rp-top .sd-report-select{display:inline-flex}
+}
+#m-reports .sd-card .cc-layout{grid-template-columns:minmax(0,1fr) clamp(220px,32%,374px);align-items:start}
+#m-reports .sd-card .cc-shops .rp-s{
+ grid-template-columns:minmax(0,1fr) max-content;grid-template-rows:auto auto 4px;
+ align-items:start;padding-block:6px;min-width:0
+}
+#m-reports .sd-card .cc-shops .rp-sn{grid-row:1;grid-column:1;font-weight:650}
+#m-reports .sd-card .cc-shops .rp-sx{grid-row:2;grid-column:1;justify-self:start;flex-wrap:wrap;min-width:0}
+#m-reports .sd-card .cc-shops .rp-sb{grid-row:3}
+#m-reports .sd-card .cc-shops .rp-sv{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:end}
+#m-reports .sd-card .cc-shops .rp-gap,#m-reports .sd-card .cc-shops .fcp{font-size:11px;line-height:1.2;padding:2px 6px}
+#m-reports .sd-card .cc-shops .rp-gap{white-space:normal}
+#m-reports .sd-card .cc-shops .rp-sn:hover{color:inherit}
+#m-reports .sd-card .sd-readout{
+ display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin:3px 0 0;padding:5px 3px 2px;
+ border-top:1px solid var(--cc-line);font:500 11.5px/1.35 var(--rb-family);color:var(--cc-muted)
+}
+#m-reports .sd-card .sd-readout dl{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0}
+#m-reports .sd-card .sd-readout dd{margin:0}
+#m-reports .sd-card .sd-readout b{color:var(--cc-ink);font-weight:730;font-variant-numeric:tabular-nums}
+#m-reports .sd-card .cc-layout:not(:has(.cc-chart)){grid-template-columns:minmax(0,1fr)}
+#m-reports .sd-card .cc-layout:not(:has(.cc-chart)) .cc-shops{max-width:none}
+@container(max-width:700px){#m-reports .sd-card .cc-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:690px),(pointer:coarse){
+ #m-reports .sd-card.rd-with-toolbar>[data-rd-title]{grid-column:1/-1;grid-row:1}
+ #m-reports .sd-card.rd-with-toolbar>.xt{grid-column:1/-1;grid-row:2;justify-self:start;flex-wrap:wrap}
+}
+
+#m-reports .sd-shops-head{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;min-width:0;margin-block-end:3px}
+#m-reports .sd-shops-head h3{margin:0;min-width:0}
+#m-reports .sd-shops-head .sd-copy-slot{margin:0;flex:none}

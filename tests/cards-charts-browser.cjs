@@ -99,7 +99,7 @@ try {
   assert.deepEqual([...bytes.slice(0,8)],[137,80,78,71,13,10,26,10]);assert.ok(bytes.length>800);
   if(role==='tm'){
     await go('reports');
-    assert.equal(await p.locator('#m-reports .cc-card').count(),0);
+    assert.equal(await p.locator('#m-reports .cc-card:not(.sd-card)').count(),0);
     await p.locator('#m-reports svg.rp-svg').first().waitFor();
   }else assert.equal(await p.evaluate(()=>tabsFor(ROLE,DATA).some(([t])=>t==='reports')),false);
   assert.deepEqual(error,[]);

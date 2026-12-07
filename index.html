@@ -4134,8 +4134,9 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-analytics.css?v=analytics-kpi1">
 <script src="analytics-kpi-forecast.js?v=analytics-kpi1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
-<link rel="stylesheet" href="cards-charts.css?v=cards-trend1">
-<script src="cards-charts.js?v=cards-trend1"></script>
+<link rel="stylesheet" href="cards-charts.css?v=sales-details1">
+<link rel="stylesheet" href="sales-details.css?v=1">
+<script src="cards-charts.js?v=sales-details1"></script>
 <link rel="stylesheet" href="tm-period.css?v=tm-period1">
 <script src="tm-period.js?v=tm-period1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
@@ -6036,8 +6037,12 @@ function demoDlBonus(){
 function loadReports(force){
   const el = $('#m-reports'); if (!el) return;
   if (!$('#rpBody')){
-    el.innerHTML = `<div class="rp-top"><div class="chips rp-chips" role="group" aria-label="Отчёт">${RPTS.map(t=>`<button class="chipb" data-rp="${t[0]}">${t[2]} ${esc(t[1])}</button>`).join('')}</div></div><div id="rpBody" class="stack"></div>`;
-    el.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{ RPT=b.dataset.rp; loadReports(); scrollTo({top:0,behavior:'smooth'}); });
+    el.innerHTML = `<div class="rp-top"><div class="chips rp-chips" role="group" aria-label="Отчёт" data-dd-native>${RPTS.map(t=>`<button class="chipb" data-rp="${t[0]}">${t[2]} ${esc(t[1])}</button>`).join('')}</div>
+      <label class="sd-report-select" for="rpKind"><span>Отчёт</span><select id="rpKind">${RPTS.map(([key,label])=>`<option value="${key}">${esc(label)}</option>`).join('')}</select></label>
+      </div><div id="rpBody" class="stack"></div>`;
+    const choose = key => { if(key===RPT||!RPTS.some(([value])=>value===key))return; RPT=key; loadReports(); scrollTo({top:0,behavior:'smooth'}); };
+    el.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>choose(b.dataset.rp));
+    el.querySelector('#rpKind').onchange=e=>choose(e.currentTarget.value);
     if (rpCanUp()){ const top = el.querySelector('.rp-top'); top.insertAdjacentHTML('beforeend','<div class="rp-up"><button type="button" class="chipb" id="rpUp">📎 Загрузить Excel</button><button type="button" class="chipb" id="rpUpX" hidden>Вернуть данные сайта</button><input type="file" id="rpFile" hidden accept=".xlsx,.xls,.csv"><span class="note-s" id="rpUpSt"></span></div>');
       $('#rpUp').onclick = () => $('#rpFile').click();
       $('#rpUpX').onclick = () => { delete RP_MAN[RPT]; loadReports(true); };
@@ -6049,6 +6054,7 @@ function loadReports(force){
   }
   { const man = !!RP_MAN[RPT], sp = RPT==='cards'||RPT==='recon'; const u = $('#rpUp'), x = $('#rpUpX'); if (u) u.hidden = sp; if (x) x.hidden = !man; }
   el.querySelectorAll('[data-rp]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.rp===RPT)));
+  el.querySelector('#rpKind').value=RPT;
   rpLoad(RPT, force);
 }
 function rpBindDensity(root){
@@ -6093,6 +6099,7 @@ function rpDraw(key, r, host){
   const t = r.at ? new Date(r.at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '';
   el.innerHTML = `<div class="rp-meta"><b>${esc(r.name)}</b>${t?' · обновлено '+t:''}</div>`+html;
   rpBindDensity(el);
+  if (key==='details'){decorate(el);globalThis.CardsCharts?.bind(el);}
   if (key==='dl'){ try{ dlBind(el); }catch(e){ console.error(e); } }
   animate();
 }
@@ -6488,19 +6495,32 @@ function rpFcDyn(days, li, fc){
   if (!(now>0) || !(prev>0)) return null;
   return fc - fc*((prev/li)/(now/(li+1)));
 }
+// Only true daily source cells follow the chart. The badges and first amount keep their existing monthly scope.
+function sdOutlets(sal,f,col,colors=true){
+  const max=Math.max(1,...sal.map(row=>Math.abs(row.total||0))), haveDaily=sal.some(row=>row.days.some(Number.isFinite));
+  return `<section class="cc-shops"><div class="sd-shops-head"><h3>По салонам</h3></div><div class="cc-shop-caption">Итог месяца${haveDaily?' · за <span data-cc-shop-date>—</span>':''}</div>
+    <div class="rp-sal" data-copy-chart-graphic="Разбивка по салонам">${sal.map(row=>{
+      const nm=rpShort(row.name), gp=row.gap, title=nm+'\nВсего: '+f(row.total)+(gp!=null?'\nОтставание: '+fmt(gp):'')+(row.fcTxt?'\nПрогноз: '+row.fcTxt:'');
+      const width=Number.isFinite(row.total)&&row.total!==0?Math.max(2,Math.abs(row.total)/max*100):0;
+      return `<div class="rp-s"><div class="rp-sn" title="${esc(row.name)}">${esc(nm)}</div>
+        <div class="rp-sv num">${f(row.total)}</div>${haveDaily?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за день">—</div>':''}
+        ${colors? `<div class="rp-sx">${gp==null?'':`<span class="rp-gap ${gp>0?'bad':'good'}" title="Отклонение от плана на текущую дату">${gp>0?'−':'+'}${fmt(Math.abs(gp))}</span>`}${row.fc==null?'':fcChip(row.fc,row.fcTxt)}</div>`:''}
+        <div class="rp-sb" data-tip="${tipA(title)}"><i style="width:0;background:${col}" data-w="${width.toFixed(1)}"></i></div></div>`;
+    }).join('')}</div></section>`;
+}
 function rpDetails(g){
   const B = rpParseDetails(g);
   if (!B.length) return '<div class="card empty">В листе не найдено блоков «направление → салоны → дни».</div>';
   const cap = 'Детали продаж';
   return B.map((b,bi)=>{
     const unit = /^сим/i.test(b.dir) ? 'шт' : '₽', f = v => v==null?'—':fmt(v)+(unit==='шт'?' шт':' ₽');
-    const sal = b.cols.map(c=>{ const days=b.days.map(d=>rpNum(d[c])); const total = b.tot ? rpNum(b.tot[c]) : days.reduce((a,v)=>a+(v||0),0);
-      return {name:b.g[b.hr][c], gap:rpNum(b.gap[c]), fc:rpNum(b.fc[c]), fcTxt:b.fc[c], total:total||0, days}; })
+    const sal = b.cols.map(c=>{ const days=b.days.map(d=>rpNum(d[c])); const total=b.tot?rpNum(b.tot[c]):days.some(Number.isFinite)?days.reduce((a,v)=>a+(v||0),0):null;
+      return {name:b.g[b.hr][c], gap:rpNum(b.gap[c]), fc:rpNum(b.fc[c]), fcTxt:b.fc[c], total, days}; })
       .filter(s=>s.name);
     const labels = b.days.map(d=>d[2].slice(0,5)), planDay = b.days.map(d=>rpNum(d[1]));
     const perDay = b.days.map((d,i)=>{ let s=0, any=false; sal.forEach(x=>{ if(x.days[i]!=null){ s+=x.days[i]; any=true; } }); return any?s:null; });
-    const sumT = sal.reduce((a,s)=>a+s.total,0), mxT = Math.max(1,...sal.map(s=>Math.abs(s.total)));
-    const done = perDay.filter(v=>v!=null).length, planSum = planDay.reduce((a,v)=>a+(v||0),0), havePlan=planDay.some(Number.isFinite);
+    const sumT=sal.some(row=>Number.isFinite(row.total))?sal.reduce((a,row)=>a+(row.total||0),0):null;
+    const done = perDay.filter(v=>v!=null).length, havePlan=planDay.some(Number.isFinite);
     const col = COLORS[Object.keys(DIR_LABELS_RP).find(k=>DIR_LABELS_RP[k]===b.dir.toLowerCase())] || rpPal[bi%rpPal.length];
     const mx = Math.max(1,...sal.flatMap(s=>s.days.map(v=>v||0)));
     const grid = `<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th><th title="План на день">пл</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}${b.ci>=0?'<th title="Закрытие плана дня">%</th>':''}</tr></thead><tbody>${b.days.map((d,i)=>`<tr><th>${esc(labels[i].slice(0,2))}</th><td class="pl">${rpK(planDay[i])}</td>${sal.map(s=>{const v=s.days[i]; return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`;}).join('')}${b.ci>=0?(()=>{const p=rpNum(d[b.ci]);return p==null?'<td class="z"></td>':`<td class="cl" style="color:${rpCol(p)}">${fmt(p)}</td>`})():''}</tr>`).join('')}</tbody></table>
@@ -6508,15 +6528,18 @@ function rpDetails(g){
     const li = (()=>{ for (let i=b.days.length-1;i>=0;i--) if (sal.some(x=>x.days[i]!=null)) return i; return -1; })();
     const ctxId = 'rt'+(++RPTX_N);
     RPTX[ctxId] = () => rpCopyText(b.dir, li>=0 ? labels[li] : '', sal.map(x=>({n:rpShort(x.name), fc:x.fc, last:li>=0?x.days[li]:null, dyn:li>=0?rpFcDyn(x.days, li, x.fc):null})), v=>f(v), (()=>{ if (li<0) return null; const pl = planDay[li], fa = perDay[li], pr = b.ci>=0 ? rpNum(b.days[li][b.ci]) : null; return {pct: pr!=null ? pr : (pl>0 && fa!=null ? fa/pl*100 : null), fact: fa, plan: pl}; })());
-    return `<section class="card rp-dir fade" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cap||'Детали продаж')}</div><h2>${esc(b.dir)}</h2></div>
+    const options={color:col,line:havePlan?planDay:null,f,extra:i=>sal.filter(x=>x.days[i]!=null).map(x=>rpShort(x.name)+': '+f(x.days[i]))};
+    const closure=b.days.map((row,i)=>{
+      const source=b.ci>=0?rpNum(row[b.ci]):null;
+      return source!=null?source:planDay[i]>0&&perDay[i]!=null?perDay[i]/planDay[i]*100:null;
+    });
+    const chart=globalThis.CardsCharts?.render({title:b.dir,labels,actual:perDay,plan:options.line,unit,id:ctxId,
+      tip:i=>rpTip(i,labels,perDay,options),outletActual:b.days.map((_,i)=>sal.map(x=>x.days[i])),
+      showTrend:false,dayReadout:true,closure});
+    const plot=chart??(labels.length?'<div class="rp-chart">'+rpBars(perDay,labels,options)+'</div>':'');
+    return `<section class="card rp-dir cc-card sd-card fade" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cap)}</div><h2>${esc(b.dir)}</h2></div>
       <div class="rp-big num">${f(sumT)}<small>всего за месяц</small></div></div>
-      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:${col}"></i>Факт по дням (все салоны)</span>${havePlan?'<span><i class="k pl"></i>План на день</span>':''}</div>
-        ${rpBars(perDay, labels, {color:col, line: havePlan?planDay:null, f, extra:i=>sal.filter(x=>x.days[i]!=null).map(x=>rpShort(x.name)+': '+f(x.days[i]))})}</div>
-      <div class="rp-sal">${sal.map(s=>{ const gp = s.gap; const w = Math.max(2, Math.abs(s.total)/mxT*100);
-        return `<div class="rp-s"><div class="rp-sn">${esc(rpShort(s.name))}</div>
-          <div class="rp-sb" data-tip="${tipA(rpShort(s.name)+'\nВсего: '+f(s.total)+(s.gap!=null?'\nОтставание: '+fmt(s.gap):'')+(s.fcTxt?'\nПрогноз: '+s.fcTxt:''))}"><i style="width:0;background:${col}" data-w="${w.toFixed(1)}"></i></div>
-          <div class="rp-sv num">${f(s.total)}</div>
-          <div class="rp-sx">${gp==null?'':`<span class="rp-gap ${gp>0?'bad':'good'}" title="Отставание от плана на текущую дату">${gp>0?'−':'+'}${fmt(Math.abs(gp))}</span>`}${s.fc==null?'':fcChip(s.fc, s.fcTxt)}</div></div>`; }).join('')}</div>
+      <div class="cc-layout">${plot}${sdOutlets(sal,f,col)}</div>
       <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
       <div hidden>${grid}<div class="rp-note">Значения в тысячах (к) и миллионах (М). Номера столбцов — салоны из списка ниже; «пл» — план на день${b.ci>=0?', «%» — закрытие плана дня':''}. День ${done} из ${b.days.length}.</div></div></section>`+rpSide(b, bi);
   }).join('');
@@ -6526,13 +6549,17 @@ function rpSide(b, bi){
   const g = b.g, sal = S.scs.map(c=>({c, name:g[b.hr][c]}));
   const col = rpPal[(bi+2)%rpPal.length];
   const rows = b.days.map(d=>({d:d[S.dc], v:sal.map(s=>rpNum(d[s.c]))}));
-  const tot = b.tot ? sal.map(s=>rpNum(b.tot[s.c])) : sal.map((s,i)=>rows.reduce((a,r)=>a+(r.v[i]||0),0));
-  const mx = Math.max(1,...rows.flatMap(r=>r.v.map(v=>v||0))), mt = Math.max(1,...tot.map(v=>Math.abs(v||0)));
+  const tot = b.tot ? sal.map(s=>rpNum(b.tot[s.c])) : sal.map((s,i)=>rows.some(r=>Number.isFinite(r.v[i]))?rows.reduce((a,r)=>a+(r.v[i]||0),0):null);
+  const mx = Math.max(1,...rows.flatMap(r=>r.v.map(v=>v||0)));
   const perDay = rows.map(r=>r.v.some(v=>v!=null)?r.v.reduce((a,v)=>a+(v||0),0):null);
-  const lab = rows.map(r=>String(r.d).slice(0,2));
-  return `<section class="card rp-dir fade"><div class="rp-dh"><div><div class="eyebrow">${esc(b.dir)}</div><h2>${esc(S.title)}</h2></div></div>
-    <div class="rp-chart">${rpBars(perDay, lab, {color:col, extra:i=>sal.map((x,j)=>rows[i].v[j]!=null?rpShort(x.name)+': '+fmt(rows[i].v[j]):null).filter(Boolean)})}</div>
-    <div class="rp-sal">${sal.map((s,i)=>`<div class="rp-s"><div class="rp-sn">${esc(rpShort(s.name))}</div><div class="rp-sb"><i style="width:0;background:${col}" data-w="${Math.max(2,Math.abs(tot[i]||0)/mt*100).toFixed(1)}"></i></div><div class="rp-sv num">${tot[i]==null?'—':fmt(tot[i])}</div></div>`).join('')}</div>
+  const lab=rows.map(r=>String(r.d).slice(0,2)), f=v=>v==null?'—':fmt(v);
+  const labels=rows.map(r=>String(r.d).slice(0,5)), outlets=sal.map((x,j)=>({name:x.name,total:tot[j],days:rows.map(r=>r.v[j])}));
+  const options={color:col,f,extra:i=>sal.map((x,j)=>rows[i].v[j]!=null?rpShort(x.name)+': '+fmt(rows[i].v[j]):null).filter(Boolean)};
+  const chart=globalThis.CardsCharts?.render({title:S.title,labels,actual:perDay,plan:null,unit:'',id:'sd'+(++RPTX_N),tip:i=>rpTip(i,labels,perDay,options),
+    outletActual:rows.map(r=>r.v),showTrend:false,dayReadout:true});
+  const plot=chart??(labels.length?'<div class="rp-chart">'+rpBars(perDay,labels,options)+'</div>':'');
+  return `<section class="card rp-dir cc-card sd-card fade"><div class="rp-dh"><div class="eyebrow">${esc(b.dir)}</div><h2>${esc(S.title)}</h2></div>
+    <div class="cc-layout">${plot}${sdOutlets(outlets,f,col,false)}</div>
     <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
     <div hidden><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${sal.map((s,i)=>`<li><b>${i+1}</b>${esc(rpShort(s.name))}</li>`).join('')}</ol></div></div></section>`;
@@ -8301,7 +8328,7 @@ function demoVmrGrid(){
     g.classList.add('dd-src'); g.after(dd); g.__sync();
   }
   let q = 0;
-  const scan = () => { q = 0; document.querySelectorAll('.chips[role=group]').forEach(g=>{ if (!g.__dd && !g.closest('#calc,#tmb,#login')) build(g); }); };
+  const scan = () => { q = 0; document.querySelectorAll('.chips[role=group]:not([data-dd-native])').forEach(g=>{ if (!g.__dd && !g.closest('#calc,#tmb,#login')) build(g); }); };
   const sched = () => { if (!q) q = requestAnimationFrame(scan); };
   new MutationObserver(m=>{
     let n = false;
@@ -10807,7 +10834,7 @@ document.addEventListener('app-chart-theme-ready',()=>{try{themeApply(true);}cat
 document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}catch(e){}});
 </script>
 <script src="chart-theme.js"></script>
-<script src="chart-copy.js?v=cards-trend1" defer></script>
+<script src="chart-copy.js?v=sales-details1" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=loader-motion2"></script>
 </body>

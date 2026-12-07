@@ -36,7 +36,8 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   else await p.locator('#tabseg [data-tab="analytics"]').click();
   const pace=p.locator('#anPace [data-copy-chart-graphic]');
   await pace.waitFor();
-  const copyFor=target=>target.locator('xpath=preceding-sibling::*[1][@data-chart-copy-control]').locator('.chart-copy-btn');
+  const copyFor=target=>target.locator('xpath=preceding-sibling::*[1][@data-chart-copy-control]').locator('.chart-copy-btn')
+    .or(target.locator('xpath=ancestor::section[contains(concat(" ",normalize-space(@class)," ")," sd-card ")][1]').locator(':scope > .xt .chart-copy-btn'));
   const checkBlob=async(target)=>{
     const button=copyFor(target);
     await button.waitFor();
@@ -112,7 +113,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   await p.evaluate(()=>{window.__pngWords.length=0;});
   const reportShot=await checkBlob(graph);
   assert.ok(reportShot.size>500);
-  assert.ok(await p.evaluate(()=>__pngWords.includes('Последний день: '+document.querySelector('#m-reports [data-chart-last] b').textContent.trim())));
+  assert.ok(await p.evaluate(()=>__pngWords.includes('Дата: '+document.querySelector('#m-reports [data-chart-last] b').textContent.trim())));
   assert.ok(await p.evaluate(()=>__pngWords.some(t=>t.includes('План:'))&&__pngWords.some(t=>t.includes('Факт:'))));
   if(mode==='clipboard'){
    await textCopy.click();

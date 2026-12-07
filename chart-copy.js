@@ -72,8 +72,15 @@
       button.title='Скопировать график, не всю карточку';
       button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
       button.addEventListener('click',()=>share(el,button));bar.append(button);
-      const paired=el.matches('#m-cards svg[data-card-chart-copy]')?el.closest('.hx')?.querySelector(':scope > .xt'):null;
+      const paired=el.matches(':is(#m-cards,#m-reports .sd-card) svg[data-card-chart-copy]')?el.closest('.hx')?.querySelector(':scope > .xt'):null;
+      const salesOutlets=el.matches('#m-reports .sd-card .rp-sal')?el.closest('.cc-shops')?.querySelector('.sd-shops-head'):null;
       if(paired){bar.classList.add('cc-copy-slot');bar._chartTarget=el;paired.prepend(bar);}
+      else if(salesOutlets){
+        button.querySelector('span').textContent='Салоны';
+        button.title='Скопировать только разбивку по салонам';
+        button.setAttribute('aria-label','Скопировать только разбивку по салонам как PNG');
+        bar.classList.add('sd-copy-slot');bar._chartTarget=el;salesOutlets.append(bar);
+      }
       else anchor(el).before(bar);
       buttons.set(el,{bar,button});
       controlVisibility(el,bar);
@@ -274,6 +281,9 @@
       rows.push('Дата: '+normalText(el.dataset.ccDate));
       rows.push((el.dataset.ccPlan?'План: '+normalText(el.dataset.ccPlan)+' · ':'')+'Факт: '+normalText(el.dataset.ccFact));
       if(el.querySelector('.cc-trend-line'))rows.push('Тренд: скользящее среднее до 3 известных дней');
+    }else if(el.matches('#m-reports .sd-card .rp-sal')){
+      const caption=normalText(el.closest('.cc-shops')?.querySelector('.cc-shop-caption')?.textContent);
+      if(caption)rows.push(caption);
     }else if(recent&&seen(recent)){
       const date=normalText(recent.querySelector('.chart-last-date b')?.textContent);
       if(date)rows.push((normalText(recent.querySelector('[data-cc-caption]')?.textContent)||'Последний день')+': '+date);
