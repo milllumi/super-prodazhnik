@@ -270,7 +270,11 @@
       if(prev?.matches('[data-chart-last]:not(.chart-last-empty)'))recent=prev;
     }
     const rows=[];
-    if(recent&&seen(recent)){
+    if(el.matches('svg[data-card-chart-copy]')&&el.dataset.ccDate){
+      rows.push('Дата: '+normalText(el.dataset.ccDate));
+      rows.push((el.dataset.ccPlan?'План: '+normalText(el.dataset.ccPlan)+' · ':'')+'Факт: '+normalText(el.dataset.ccFact));
+      if(el.querySelector('.cc-trend-line'))rows.push('Тренд: скользящее среднее до 3 известных дней');
+    }else if(recent&&seen(recent)){
       const date=normalText(recent.querySelector('.chart-last-date b')?.textContent);
       if(date)rows.push((normalText(recent.querySelector('[data-cc-caption]')?.textContent)||'Последний день')+': '+date);
       for(const row of recent.querySelectorAll('.chart-last-pair')){

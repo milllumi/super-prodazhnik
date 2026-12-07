@@ -79,7 +79,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.equal(await zero.locator('[data-cc-shop-day]').innerText(),'—');
   const astra=day.locator('.rp-s').filter({hasText:'Астра'});
   assert.equal(await astra.locator('[data-cc-shop-day]').innerText(),'2\u00a0шт');
-  await day.locator('[data-cc-select]').selectOption('0');
+  await day.locator('svg.cc-plot').focus();await p.keyboard.press('Home');
   assert.equal(await astra.locator('[data-cc-shop-day]').innerText(),'7\u00a0шт');
   assert.equal(await astra.locator('.rp-sv').innerText(),'11\u00a0шт');
   assert.equal(await day.locator('[data-cc-shop-date]').innerText(),'01.12');
@@ -89,8 +89,8 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     return {chart:a.top,side:b.top,h:v.height,left:+svg.querySelector('.cc-grid').getAttribute('x1')};
   });
   assert.ok(top.left<=39,'Y axis begins near left edge');
-  if(width>900){assert.ok(Math.abs(top.chart-top.side)<2);assert.ok(top.h>203,'long desktop list should get taller plot');}
-  else {assert.ok(top.side>top.chart);assert.equal(top.h,168);}
+  if(width>900){assert.ok(Math.abs(top.chart-top.side)<2);assert.ok(top.h>240,'long desktop list should get taller plot');}
+  else {assert.ok(top.side>top.chart);assert.equal(top.h,218);}
   if(process.env.CARD_SAMPLE)await day.screenshot({path:process.env.CARD_SAMPLE+'/Защита-экрана-'+width+'.png'});
   await panel.locator('[data-cpg="emp"]').click();
   const emps=panel.locator('.rp-emp tbody tr');

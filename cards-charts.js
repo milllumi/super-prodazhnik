@@ -26,23 +26,32 @@
     const ticks=Array.from({length:Math.round((top-bottom)/step)+1},(_,i)=>+((bottom+i*step).toPrecision(8)));
     return {bottom,top,ticks};
   }
+  // At least two consecutive known days; average only up to the last 3 actuals.
+  // A missing/future day ends the segment. An explicit zero remains a sample.
+  function trend(actual){
+    const runs=[];let run=[];
+    actual.forEach((v,i)=>{
+      if(!finite(v)){if(run.length>1)runs.push(run);run=[];return;}
+      const contiguous=run.slice(-2).map(p=>actual[p.i]).concat(v);
+      run.push({i,v:contiguous.reduce((a,b)=>a+b,0)/contiguous.length});
+    });
+    if(run.length>1)runs.push(run);
+    return runs;
+  }
   function render({title,labels,actual,plan,unit,tip,id,outletActual}){
     if(!labels.length)return '';
     const recent=labels.findLastIndex((d,i)=>!!d&&finite(actual[i]));
-    const i=recent<0?0:recent, havePlan=Array.isArray(plan)&&plan.some(finite);
+    const havePlan=Array.isArray(plan)&&plan.some(finite);
     const design={title,labels:labels.map(date),actual,plan:havePlan?plan:null,unit,recent,outletActual};
-    const options=design.labels.map((d,k)=>`<option value="${k}"${k===i?' selected':''}>${esc(d)}</option>`).join('');
-    const payload=esc(JSON.stringify(design));
+    const payload=esc(JSON.stringify(design)), haveTrend=trend(actual).length>0;
+    const trendLabel='Тренд · до 3 дней';
     return `<section class="cc-chart" data-cards-chart="${payload}" aria-label="График: ${esc(title)}">
-      <div class="cc-readout${havePlan?'':' cc-readout-solo'}" data-chart-last>
-        <div class="cc-date chart-last-date"><label for="${esc(id)}-day" data-cc-caption>Дата</label><b class="cc-sr" data-cc-date>${esc(design.labels[i])}</b>
-          <select id="${esc(id)}-day" data-cc-select aria-label="Дата графика: ${esc(title)}">${options}</select></div>
-        <dl><div class="chart-last-pair"><dt class="chart-last-sr">Значения дня</dt>
-          <dd class="cc-fact chart-last-fact"><span>Факт</span><b data-cc-fact>${esc(value(actual[i],unit))}</b></dd>
-          ${havePlan?`<dd class="cc-plan chart-last-plan"><span>План</span><b data-cc-plan>${esc(value(plan[i],unit))}</b></dd>`:''}</div></dl>
+      <div class="cc-frame">
+        <svg class="cc-plot rp-svg" data-card-chart-copy role="img" aria-label="${esc(title)}" aria-describedby="${esc(id)}-chart-help" aria-keyshortcuts="ArrowLeft ArrowRight Home End" viewBox="0 0 640 230"></svg>
+        <div class="cc-tip" data-cc-tooltip hidden aria-hidden="true"></div>
       </div>
-      <svg class="cc-plot rp-svg" data-card-chart-copy role="img" aria-label="${esc(title)}" viewBox="0 0 640 204"></svg>
-      <div class="cc-legend"><span class="cc-key">Факт</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}<span class="cc-legend-help">Выберите день</span></div>
+      <div class="cc-legend"><span class="cc-key">Факт</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}<span class="cc-legend-help">Нажмите на столбец, чтобы выбрать день</span></div>
+      <span class="cc-sr" id="${esc(id)}-chart-help">Выберите день стрелками влево и вправо, либо нажмите Home или End для начала или конца периода. Тренд — скользящее среднее не более чем по трём последовательным известным дням.</span>
       <span class="cc-sr" data-cc-status role="status"></span>
       <template data-cc-export>${design.labels.map((_,k)=>`<desc data-tip="${attr(tip(k))}"></desc>`).join('')}</template>
     </section>`;
@@ -66,35 +75,39 @@
     if(width<60)return;
     const layout=host.closest('.cc-layout'), shops=layout?.querySelector('.cc-shops');
     const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
-    const overhead=(host.querySelector('.cc-readout')?.offsetHeight||0)+(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
-    const base=width<420?168:203;
+    const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
+    const base=width<420?218:240;
     // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=paired?Math.max(base,Math.min(430,Math.round(shops.getBoundingClientRect().height-overhead))):base;
+    const height=paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
+    host.querySelector('[data-cc-tooltip]').hidden=true;
     const {w,h,l,r,t,b,x,y,dx,ticks}=geometry(width,height,d);state.geo={x,dx,l};
     svg.style.height=height+'px';
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
     const labels=ticksFor(d.labels.length,dx,41);
     const curves=d.plan?root.DailyChart.curve(d.plan,x,y):null;
+    const trendValues=Array(d.actual.length).fill(null);
+    for(const run of trend(d.actual))for(const point of run)trendValues[point.i]=point.v;
+    // The shared monotone spline stays between consecutive samples, even at reversals.
+    const trendPath=root.DailyChart.curve(trendValues,x,y).d;
+    const trendLine=trendPath?`<path class="cc-trend-line" d="${trendPath}" aria-hidden="true"/>`:'';
     const grid=ticks.map(v=>`<line class="cc-grid${v===0?' cc-zero':''}" x1="${l}" y1="${n(y(v))}" x2="${w-r}" y2="${n(y(v))}"/><text class="cc-axis" x="${l-5}" y="${n(y(v)+3)}" text-anchor="end">${esc(Math.abs(v)>=1000?short.format(v):fmt.format(v))}</text>`).join('');
     const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
     const plan=curves?(curves.d?`<path class="cc-plan-line chart-plan-curve" d="${curves.d}"/>`:'')+curves.dots.map(([px,py])=>`<circle class="cc-plan-dot" cx="${n(px)}" cy="${n(py)}" r="2.1"/>`).join(''):'';
     const dates=d.labels.map((v,i)=>labels.has(i)?`<text class="cc-axis cc-x" data-cc-axis="${i}" x="${n(x(i))}" y="${h-7}" text-anchor="${i===0&&dx<36?'start':i===d.labels.length-1&&dx<36?'end':'middle'}" dx="${i===0&&dx<36?-dx/2+2:i===d.labels.length-1&&dx<36?dx/2-2:0}">${esc(v)}</text>`:'').join('');
-    svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
+    svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${trendLine}${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     update(state,state.i,false);
   }
   function update(s,i,announce){
-    const {d,host,svg,select}=s;
+    const {d,host,svg}=s;
     i=Math.max(0,Math.min(d.labels.length-1,i));s.i=i;
     const fact=value(d.actual[i],d.unit),plan=d.plan?value(d.plan[i],d.unit):null;
-    host.querySelector('[data-cc-caption]').textContent=i===d.recent?'Дата':d.recent<0?'Дата · нет факта':'Выбранный день';
-    host.querySelector('[data-cc-date]').textContent=d.labels[i];
-    host.querySelector('[data-cc-fact]').textContent=fact;
-    const planNode=host.querySelector('[data-cc-plan]');if(planNode)planNode.textContent=plan;
-    select.value=String(i);
+    svg.dataset.ccDate=d.labels[i];
+    svg.dataset.ccFact=fact;
+    if(plan!==null)svg.dataset.ccPlan=plan;
     if(Array.isArray(d.outletActual)){
       const shops=host.parentElement?.querySelector('.cc-shops');
       const date=shops?.querySelector('[data-cc-shop-date]');
@@ -110,7 +123,24 @@
     svg.querySelector('[data-cc-bar="'+i+'"]')?.classList.add('cc-current');
     svg.querySelector('[data-cc-axis="'+i+'"]')?.classList.add('cc-axis-current');
     const band=svg.querySelector('.cc-selected-band');if(band&&s.geo)band.setAttribute('x',n(s.geo.l+s.geo.dx*i));
-    if(announce)host.querySelector('[data-cc-status]').textContent=d.labels[i]+'. Факт: '+fact+(d.plan?'. План: '+plan:'');
+    if(announce){
+      host.querySelector('[data-cc-status]').textContent=d.labels[i]+'. Факт: '+fact+(d.plan?'. План: '+plan:'');
+      showTip(s,i);
+    }
+  }
+  function showTip({d,host,svg,geo},i){
+    const tip=host.querySelector('[data-cc-tooltip]');if(!geo||(!tip.hidden&&tip.dataset.ccIndex===String(i)))return;
+    tip.dataset.ccIndex=String(i);
+    const fact=value(d.actual[i],d.unit),pl=d.plan?value(d.plan[i],d.unit):null;
+    tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${pl===null?'':`<span>План: ${esc(pl)}</span>`}`;
+    tip.hidden=false;
+    const pad=4, max=svg.clientWidth-tip.offsetWidth-pad;
+    tip.style.insetInlineStart=Math.max(pad,Math.min(max,geo.x(i)-tip.offsetWidth/2))+'px';
+  }
+  function cellOf(s,e){
+    const matrix=s.svg.getScreenCTM();if(!s.geo||!matrix)return -1;
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse()),i=Math.floor((p.x-s.geo.l)/s.geo.dx);
+    return i>=0&&i<s.d.labels.length?i:-1;
   }
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
     for(const entry of entries){
@@ -124,23 +154,20 @@
     if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
     for(const host of hosts){
-      const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot'),select=host.querySelector('[data-cc-select]');
-      const s={d,host,svg,select,i:Math.max(0,d.recent)};
+      const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot'),tip=host.querySelector('[data-cc-tooltip]');
+      const s={d,host,svg,i:Math.max(0,d.recent)};
       charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
-      select.addEventListener('change',()=>update(s,+select.value,true));
-      svg.addEventListener('click',e=>{
-        if(!s.geo)return;
-        const matrix=svg.getScreenCTM();if(!matrix)return;
-        const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse()),i=Math.floor((p.x-s.geo.l)/s.geo.dx);
-        if(i>=0&&i<d.labels.length)update(s,i,true);
-      });
-      // Graph focus is optional. The native date selector covers all dates at any viewport width.
+      svg.addEventListener('click',e=>{const i=cellOf(s,e);if(i>=0)update(s,i,true);});
+      svg.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'){const i=cellOf(s,e);if(i>=0)showTip(s,i);else tip.hidden=true;}});
+      svg.addEventListener('pointerleave',()=>{tip.hidden=true;});
       svg.setAttribute('tabindex','0');
+      svg.addEventListener('blur',()=>{tip.hidden=true;});
       svg.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){tip.hidden=true;return;}
         if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
         e.preventDefault();update(s,e.key==='Home'?0:e.key==='End'?d.labels.length-1:s.i+(e.key==='ArrowRight'?1:-1),true);
       });
     }
   }
-  root.CardsCharts={render,bind,unit,value};
+  root.CardsCharts={render,bind,unit,value,trend};
 })(globalThis);

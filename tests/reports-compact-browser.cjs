@@ -111,12 +111,13 @@ const empResponse={by:'emp',salons:shops,cards:[
    const chartBox=await chart.boundingBox(), cardBox=await card.boundingBox();
    assert.ok(chartBox.width>Math.min(190,width*.60)&&chartBox.height>=72,'plot was too small: '+JSON.stringify(chartBox));
    assert.ok(chartBox.x>=cardBox.x-1&&chartBox.x+chartBox.width<=cardBox.x+cardBox.width+1,'plot clipped outside the card');
-   if(await card.locator('[data-cc-select]').count()){
-    assert.equal(await card.locator('[data-cc-select]').inputValue(),'1');
-    assert.match(clean(await card.locator('[data-chart-last]').innerText()),/Факт 0.*План 0/);
-    await card.locator('[data-cc-select]').selectOption('0');
+   if(await card.locator('svg.cc-plot').count()){
+    assert.equal(await chart.getAttribute('data-cc-date'),'02.12');
+    assert.match(await chart.getAttribute('data-cc-fact'),/^0/);
+    assert.match(await chart.getAttribute('data-cc-plan'),/^0/);
+    await chart.focus();await p.keyboard.press('Home');
     assert.match(clean(await card.locator('[data-cc-status]').textContent()),/01\.12.*Факт/);
-    await card.locator('[data-cc-select]').selectOption('1');
+    await p.keyboard.press('ArrowRight');
     return;
    }
    assert.match(clean(await card.locator('[data-chart-last]').innerText()),/02\.12.*План 0.*Факт 0/);
