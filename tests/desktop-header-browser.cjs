@@ -58,7 +58,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   }
   await p.locator('#deskSkip').focus();await p.keyboard.press('Enter');
   assert.equal(await p.evaluate(()=>document.activeElement?.id),'workMain');
-  for(const key of ['days','forecast','vmr','dayres','results']){
+  for(const key of ['days','analytics','vmr','dayres','results']){
    const tab=nav.locator('.rail-row[data-tab="'+key+'"]');
    await tab.click();await p.waitForFunction(k=>WRAP.dataset.tab===k,key);
    assert.equal(await tab.getAttribute('aria-current'),'page');

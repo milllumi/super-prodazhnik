@@ -35,9 +35,7 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
    const plan=[31,0,null,300], vals=[15,0,null,null];
    const box=document.createElement('div');box.id='chart-fixtures';box.className='stack';
    const wrap=(key,markup)=>'<article class="card" data-ch="'+key+'">'+markup+'</article>';
-   const A=aggregate(DATA), skin=globalThis.ThemeForecast;
-   const alternate=forecastPane(A,{normalized:skin.model(A,{ok:100,warn:85,average:avg}),fmt,fmtU,month:DATA.month,salons:A.list,selected:'all',recent:forecastRecentByDirection(A)});
-   box.innerHTML=wrap('forecast',forecastPane(A))+wrap('forecast-renewed',alternate)+wrap('bar',rpBars(vals,labels,{line:plan,f:v=>fmt(v)+' ₽'}))+
+   box.innerHTML=wrap('bar',rpBars(vals,labels,{line:plan,f:v=>fmt(v)+' ₽'}))+
     wrap('line',rpLine(vals,labels,{line:[31,null,100,300],f:v=>fmt(v,1)+'%'}))+
     wrap('recon',reconBody({days:labels},{key:'all',label:'Тест',series:{traffic:[100,200,null,null],sim1c:[2,0,null,null],plan:[3,0,null,30],planConv:5}}))+
     wrap('pace',anPace(DATA))+
@@ -47,7 +45,6 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
    document.querySelector('#workMain').append(box);
   });
   const fix=key=>p.locator('[data-ch='+key+']');
-  for(const key of ['forecast','forecast-renewed'])await textual(fix(key).locator('[data-chart-last]'),/02\.12.*План 11 ₽.*Факт 0 ₽/);
   await textual(fix('bar').locator('[data-chart-last]'),/02\.12.*План 0 ₽.*Факт 0 ₽/);
   await textual(fix('line').locator('[data-chart-last]'),/02\.12.*План —.*Факт 0%/);
   await textual(fix('recon').locator('[data-chart-last]'),/02\.12.*Сим 1С.*План 0 шт.*Факт 0 шт.*Трафик.*План 0 чел\..*Факт 200 чел\..*Конверсия.*План 5%.*Факт 0%/);

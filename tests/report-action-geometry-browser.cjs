@@ -32,7 +32,7 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
    await p.evaluate(({preset,scheme})=>{store.set(themeKey(),JSON.stringify({pre:preset,scheme,layout:true}));themeLoad();},{preset,scheme});
    for(const stage of ['dl','cards','analytics','reports','forecast','results','days','dayres']){
     await p.evaluate(s=>{scrollTo(0,0);setTab(s);},stage);
-    const panel=p.locator('#m-'+stage);
+    const panel=p.locator(stage==='forecast'?'#anRisk':'#m-'+stage);
     if(!(await panel.isVisible()))continue;
     if(stage==='dl'){
      await panel.locator('[data-dlv=bonus]').click();await panel.locator('.dl-prot').waitFor();
@@ -69,7 +69,7 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
           if(headingRects.some(h=>overlaps(q,h)))fail.push(['heading overlap',item]);
         }
       }
-      const fields=[...el.querySelectorAll('#rdl-column,#rdl-bonus-jump,select[data-cc-select],.an4 select,.fc2 select,.tp select,.dy select,.bpg-filterbar select')].filter(visible);
+      const fields=[...el.querySelectorAll('#rdl-column,#rdl-bonus-jump,select[data-cc-select],.an4 select,.fc2 select,.tp select,.dy select,.bpg-filterbar select,.ar-tools select')].filter(visible);
       for(const f of fields){
         const r=rank(f);
         if(mobile&&r.h<43.8||r.x< -1||r.end>innerWidth+1)fail.push(['native field geometry',f.id,r]);

@@ -15,12 +15,12 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applicat
   const b=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {}),args:['--no-sandbox']});
   try {
     await Promise.all([
-      {width:1440,role:'tm',routeId:'forecast',scheme:'light',mode:'normal',freeze:!!output},
+      {width:1440,role:'tm',routeId:'analytics',scheme:'light',mode:'normal',freeze:!!output},
       {width:390,role:'seller',routeId:'attach',scheme:'dark',mode:'normal'},
       {width:390,role:'manager',routeId:'vmr',scheme:'light',mode:'normal'},
       {width:320,role:'seller',routeId:'main',scheme:'dark',mode:'reduce'},
       {width:1440,role:'manager',routeId:'dayres',scheme:'dark',mode:'unsupported'},
-      {width:390,role:'tm',routeId:'forecast',scheme:'light',mode:'rejected'},
+      {width:390,role:'tm',routeId:'analytics',scheme:'light',mode:'rejected'},
     ].map(async spec=>{
       const {width,role,routeId,scheme,mode,freeze}=spec;
       const ctx=await b.newContext({viewport:{width,height:width<600?840:900},colorScheme:scheme,

@@ -86,11 +86,11 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
         await visit('analytics');
         const at=p.locator('#m-analytics .an4-tab');
         await at.first().waitFor();
-        assert.equal(await at.count(),3);
+        assert.equal(await at.count(),4);
         assert.equal(await at.nth(1).locator('svg').count(),1);
         await at.first().focus();
         await p.keyboard.press('End');
-        assert.equal(await at.nth(2).getAttribute('aria-selected'),'true');
+        assert.equal(await at.last().getAttribute('aria-selected'),'true');
         await p.keyboard.press('Home');
         assert.equal(await at.first().getAttribute('aria-selected'),'true');
         assert.deepEqual((await controls('#m-analytics')).overflow,[]);
@@ -105,8 +105,8 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
           await p.locator('#m-reports .rp-chips button:visible,#m-reports #rpKind:visible').first().waitFor();
           assert.deepEqual((await controls('#m-reports')).overflow,[]);
           await visit('forecast');
-          await p.locator('#m-forecast .fc2').waitFor();
-          assert.deepEqual((await controls('#m-forecast')).overflow,[]);
+          await p.locator('#anRisk .an-risk').waitFor();
+          assert.deepEqual((await controls('#anRisk')).overflow,[]);
         }
         console.log('PASS',width,preset,mode,'themed geometry, visible captions and export labels, mode/focus, native selects, no viewport overflow');
       }

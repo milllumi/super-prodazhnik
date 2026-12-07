@@ -52,6 +52,9 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await p.keyboard.press('Escape');
       await visit('analytics');
       const weekly=p.locator('#m-analytics .an-svg:visible .rp-hit').first();
+      await weekly.evaluate(el=>el.closest('svg').scrollIntoView({block:'center',behavior:'instant'}));
+      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      await p.mouse.move(1,1);
       await weekly.hover();await openTip();assert.match(await tip.innerText(),/Факт за неделю:/);
       if(role==='tm'&&pre==='classic'&&process.env.CHART_UMD){
         await p.addScriptTag({path:process.env.CHART_UMD});
@@ -67,8 +70,13 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
         await cv.click({position:points[0]});await tip.getByText('Данные закреплены').waitFor();
         await cv.hover({position:points[1]});assert.match(await tip.innerText(),/Факт: 8/);
         await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.querySelector('#tip.on'));
-        await cv.focus(); await p.keyboard.press('End');await p.keyboard.press('Enter');
-        await tip.getByText('Данные закреплены').waitFor();assert.match(await tip.innerText(),/Факт: 16/);
+        await cv.focus();
+        await p.waitForFunction(()=>document.activeElement?.id==='canvas-pointer-fixture');
+        await p.keyboard.press('End');
+        await p.waitForFunction(()=>document.querySelector('#tip.on')?.textContent.includes('Факт: 16'));
+        await p.keyboard.press('Enter');
+        assert.equal(await cv.evaluate(el=>ChartPointer.linesFor(el)?.[1]),'Факт: 16');
+        await tip.getByText('Данные закреплены').waitFor();
         await cv.evaluate(e=>{Chart.getChart(e).destroy();e.remove()});
       }
     }else{

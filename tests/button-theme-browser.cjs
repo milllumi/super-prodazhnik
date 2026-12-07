@@ -84,9 +84,9 @@ const expected={
    await route('attach');await p.locator('[data-att-filter-open]').waitFor();await click('[data-att-filter-open]');
    const att=p.locator('[data-att-filter-dialog]');await att.waitFor();skin(await style(att.locator('button[type=submit]')),'action');skin(await style(att.locator('select').first()),'field');await click('[data-att-filter-close]');
   }else{
-   await route('forecast');const filters=p.locator('.fc2-filters button');await filters.first().waitFor();
-   skin(await style(filters.first()),'chip');await filters.last().click();assert.equal(await filters.last().getAttribute('aria-pressed'),'true');
-   await p.keyboard.press('Tab');await p.keyboard.press('Shift+Tab');assert.equal((await style(filters.last())).outline,'2px');
+   await route('forecast');const filter=p.locator('#anRisk select[data-ar-state]');await filter.waitFor();
+   skin(await style(filter),'field');await filter.selectOption('none');assert.equal(await filter.inputValue(),'none');
+   await filter.focus();await p.keyboard.press('Tab');await p.keyboard.press('Shift+Tab');assert.equal((await style(filter)).outline,'2px');
    await route('dayres');const day=p.locator('[data-dy-export]');await day.waitFor();skin(await style(day),'action');await day.click();
    await p.locator('#dyExport').waitFor();skin(await style(p.locator('#dyExport [data-dy-as]').first()),'action');await p.keyboard.press('Escape');
    await route('dl');const dl=p.locator('#m-dl [data-dlv=bonus]');await dl.waitFor();skin(await style(dl),'chip');await dl.click();assert.equal(await dl.getAttribute('aria-selected'),'true');

@@ -2513,7 +2513,6 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       <section class="pane" data-pane="results" id="m-results" data-report-motion></section>
       <section class="pane" data-pane="dayres" id="m-dayres" data-report-motion hidden></section>
       <section class="pane" data-pane="days" id="m-days" data-report-motion hidden></section>
-      <section class="pane" data-pane="forecast" id="m-forecast" data-report-motion hidden></section>
       <section class="pane" data-pane="summary" id="m-summary" data-report-motion hidden></section>
       <section class="pane" data-pane="reports" id="m-reports" data-report-motion hidden></section>
       <section class="pane" data-pane="diag" id="m-diag" data-report-motion hidden></section>
@@ -4102,8 +4101,8 @@ window.TMBonus={
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
-<link rel="stylesheet" href="theme-forecast.css?v=forecast-salon1" media="not all" data-renewed-style>
-<script src="theme-forecast.js?v=chart-pointer1"></script>
+<link rel="stylesheet" href="analytics-month-risk.css?v=1">
+<script src="analytics-month-risk.js?v=1"></script>
 <link rel="stylesheet" href="theme-attach.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="seller-salon.css" media="not all" data-renewed-style>
 <script src="seller-salon.js"></script>
@@ -4417,7 +4416,7 @@ $('#btnRefresh').onclick = ()=>{
 /* ---------- вкладки ---------- */
 const TABS = {
   seller:  [['main','Результаты'],['point','Точка'],['attach','Attachment'],['vmr','ВМР'],['bonus','Бонус'],['rating','Рейтинг']],
-  manager: [['results','Месяц'],['dayres','Итоги дня'],['days','По дням'],['vmr','ВМР'],['forecast','Прогноз'],['bonus','Бонус']],
+  manager: [['results','Месяц'],['dayres','Итоги дня'],['days','По дням'],['vmr','ВМР'],['bonus','Бонус']],
 };
 let TABSET = '', PREV_TAB = null;
 const gHas = (d,k) => !!(d && d.guest && (d.guest.sections||[]).indexOf(k)>=0);               // у гостя открыт раздел
@@ -4562,6 +4561,9 @@ function reportWait(key,text,explicit=false){
   return globalThis.SiteBootLoader?.wait?.(key,text,explicit) ?? '<div class="card empty" role="status">'+esc(text)+'</div>';
 }
 function setTab(t){
+  const legacyRisk=t==='forecast'||t==='analytics-risk';
+  const openRisk=legacyRisk&&ROLE==='manager';
+  if(legacyRisk)t=openRisk?'analytics':'main';
   const previousReportRoute=WRAP.dataset.tab, previousGuest=GV;
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
@@ -4595,7 +4597,7 @@ function setTab(t){
     if (t==='reports') loadReports();
     if (t==='dl') loadDL();
     if (t==='teambonus') loadTeamBonus();
-    if (t==='analytics') loadAnalytics();
+    if (t==='analytics') loadAnalytics(openRisk);
     if (t==='dayres') loadDayPlan();
     if (t==='auth') loadAuth();
     if (t==='access') loadAccess();
@@ -4864,8 +4866,8 @@ function homeBind(){
   });
   document.querySelectorAll('[data-home-salon]').forEach(b=>b.onclick=()=>{
     if (b.dataset.homeSalon!=='all' && !DATA.salons?.[Number(b.dataset.homeSalon)]) return;
-    SEL=b.dataset.homeSalon; renderManager(DATA); setTab('forecast');
-    requestAnimationFrame(()=>{ const dest=$('#m-forecast'); dest?.setAttribute('tabindex','-1'); dest?.focus({preventScroll:true}); dest?.scrollIntoView({block:'start'}); });
+    SEL=b.dataset.homeSalon; renderManager(DATA); setTab('analytics-risk');
+    requestAnimationFrame(()=>{const dest=$('#anRiskTitle');dest?.focus({preventScroll:true});dest?.scrollIntoView({block:'start'});});
   });
 }
 const GRP_COL = ['#0a84ff','#ff9f0a','#30d158','#bf5af2','#ff375f','#64d2ff','#8e8e93'];
@@ -4958,8 +4960,8 @@ function renderSeller(d){
 }
 
 /* =================== РУКОВОДИТЕЛЬ (РТТ / УТТ / ТМ) =================== */
-function aggregate(d){
-  const list = SEL==='all' ? d.salons : [d.salons[+SEL]].filter(Boolean);
+function aggregate(d,selected=SEL){
+  const list = selected==='all' ? d.salons : [d.salons[+selected]].filter(Boolean);
   const dim = d.daysInMonth || 30;
   let passed = d.daysPassed || 0;
   const today = (d.today>0 && d.today<99) ? d.today : 0;      // сегодняшний день ещё идёт — в темп не берём
@@ -5033,8 +5035,6 @@ function renderManager(d){
   dayComboDraw(d); if (WRAP.dataset.tab==='analytics') loadAnalytics();
 
   if (!A.dirs.length){
-    if(renewedDesign()&&globalThis.ThemeForecast)renderForecastReport(d,A);
-    else if($('#m-forecast .fc2'))$('#m-forecast').replaceChildren();
     const ks = (d.kpiShops||[]);
     $('#m-results').innerHTML = (renewedDesign()?homeManagerPlan(d,A):'')+dataWarnHTML(d)+'<div class="card empty">'+(ks.length
       ? 'В KPI ОСС за вами закреплено: <b>'+esc(ks.join('; '))+'</b>, но в таблице продаж салонов такого названия нет. Проверьте название салона в «Деталях продаж салоны».'
@@ -5071,7 +5071,6 @@ function renderManager(d){
     });
     $('#m-days').innerHTML = daysPane(d, A);
     bindDays();
-    renderForecastReport(d,A);
   }
   $('#loading').hidden = true;
   if (WRAP.dataset.tab==='bonus') ensureCalc(true);
@@ -5210,72 +5209,6 @@ function bindDays(){
   const root=$('#m-days');
   globalThis.TMPeriod?.bindDay(root);
   root.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{DIRSEL=b.dataset.dir; root.innerHTML=daysPane(DATA,aggregate(DATA)); bindDays(); animate();});
-}
-
-/* --- прогноз --- */
-function forecastRecentByDirection(A){
-  return new Map(A.dirs.map(a=>{
-    const observed=observedChartDates(A.list,new Set([a.key]));
-    const row=a.dayList.findLast(z=>observed.has(z.d));
-    return [a.key,rpRecent(row?[row.d.slice(0,5)]:[],row?[row.v]:[],a.planDay,v=>fmtU(v,a.unit))];
-  }));
-}
-function renderForecastReport(d,A){
-  const host=$('#m-forecast'), skin=renewedDesign()?globalThis.ThemeForecast:null;
-  if(!host)return;
-  if(skin){
-    const normalized=skin.model(A,{ok:ST_OK,warn:ST_WARN,average:avg});
-    let diagnostic=[], error='';
-    if(normalized.known.length){
-      try{diagnostic=diagPane(d,A,true);}catch(e){console.error(e);error='Диагностика временно недоступна.';}
-    }
-    const account=store.get('login'), token=store.get('token');
-    host.innerHTML=forecastPane(A,{normalized,fmt,fmtU,diagnostic,error,recent:forecastRecentByDirection(A),month:d.month,role:d.roleTitle,left:A.left,salons:d.salons,selected:SEL});
-    skin.bind(host,scope=>{
-      const current=DATA;
-      if(store.get('login')!==account||store.get('token')!==token||!current||ROLE!=='manager')return;
-      if(scope!=='all'&&(!/^\d+$/.test(scope)||!current.salons[Number(scope)]))return;
-      SEL=scope;renderManager(current);host.querySelector('[data-fc2-salon]')?.focus({preventScroll:true});
-    });
-    return;
-  }
-  let dg='';
-  try{dg=diagPane(d,A);}catch(e){console.error(e);dg='<div class="card empty">Диагностика временно недоступна.</div>';}
-  host.innerHTML=forecastPane(A)+dg;
-}
-function forecastPane(A,view){
-  if(view&&globalThis.ThemeForecast)return globalThis.ThemeForecast.render(view.normalized,view);
-  const withPlan = A.dirs.filter(x=>x.plan>0);
-  const tf = avg(withPlan.filter(x=>x.fcPct!=null).map(x=>x.fcPct)), recent=forecastRecentByDirection(A);
-  const rows = A.dirs.map(a=>{
-    const max = Math.max(a.plan, a.forecast, a.fact, 1)*1.08;
-    const w = v => Math.min(100, v/max*100);
-    const col = COLORS[a.key];
-    const gap = a.forecast - a.plan;
-    return `<div class="fc">
-      <div class="fc-h"><b>${esc(a.label)}</b><span class="big num">${fcChip(a.fcPct,null,'fcl')}</span></div>
-      <div class="fbar" data-chart-pointer data-tip="${tipA([a.label,'Факт: '+fmtU(a.fact,a.unit),'Прогноз: '+fmtU(a.forecast,a.unit),'План: '+fmtU(a.plan,a.unit)].join('\n'))}">
-        <div class="fb-fc" style="background:${col};width:0" data-w="${w(a.forecast)}"></div>
-        <div class="fb-fact" style="background:${col};width:0" data-w="${w(a.fact)}"></div>
-        ${a.plan>0?`<div class="fb-plan" style="left:${w(a.plan)}%"></div><span class="fb-lbl" style="left:${w(a.plan)}%">план</span>`:''}
-      </div>
-      ${a.plan>0?recent.get(a.key):''}
-      <div class="kv num">
-        <span>Факт</span><b>${fmtU(a.fact,a.unit)}</b>
-        <span>Прогноз на конец месяца</span><b>${fmtU(a.forecast,a.unit)}</b>
-        <span>План на месяц</span><b>${fmtU(a.plan,a.unit)}</b>
-        <span>${gap>=0?'Запас к плану':'Не хватает до плана'}</span><b class="${gap>=0?'tag-ok':'tag-bad'}">${fmtU(Math.abs(gap),a.unit)}</b>
-        <span>Текущий темп в день</span><b>${fmtU(a.pace,a.unit)}</b>
-        <span>Нужно в день до конца месяца</span><b class="${a.need>a.pace*1.05?'tag-bad':'tag-ok'}">${fmtU(a.need,a.unit)}</b>
-      </div>
-      <div class="note-s">Источник прогноза: ${a.fcSrc==='таблица'?'таблица':'расчёт по текущему темпу (в таблице прогноз не заполнен)'}.</div>
-    </div>`}).join('');
-  return `<div class="card hero fade"><div><div class="eyebrow">Прогноз выполнения плана · темп завершённых дней</div>
-      <div class="hero-big num" style="margin-top:8px">${fmt(tf)}<small>%</small></div>
-      <span class="badge-place">Осталось ${A.left} дн. из ${A.dim}</span></div></div>
-    <div class="card fade"><h2>Прогноз по направлениям</h2>
-      <div class="legend" style="margin-bottom:14px"><span><i style="background:var(--blue)"></i>Факт</span><span><i style="background:var(--blue);opacity:.35"></i>Прогноз</span><span><i style="background:var(--text);width:3px"></i>План</span></div>
-      <div class="fc-list">${rows}</div></div>`;
 }
 
 /* --- бонус (калькулятор) --- */
@@ -7277,6 +7210,7 @@ function tableGrid(t){
   return rows.map((r,i)=>r.map((v,j)=>i===0&&hh>0||j===0&&t.matches('.rc-t')?String(v).replace(/\s+/g,' ').trim():xlVal(v)));
 }
 function cardSheets(card){
+  if(card.monthRiskSheets)return card.monthRiskSheets;
   if(card.bonusProtectionSheets)return card.bonusProtectionSheets;
   const base = xName(card), out = [];
   card.querySelectorAll('table:not([data-xl="skip"])').forEach(t=>{ const rows=t.matches('#m-analytics .an4-people')?analyticsContributionGrid(t):tableGrid(t); const section=card.hasAttribute('data-vmr-report')?t.closest('.card')?.querySelector('h2,h3')?.textContent.trim():''; if (rows.length>1) out.push({name:section||base,rows}); });
@@ -7530,6 +7464,7 @@ function anSim(m,selected){
 let ANCACHE = {};
 async function anFetch(key){ try{ const r = await api({action:'tm_report', token:store.get('token'), name:key}); return r && !r.error ? r : null; }catch(e){ return null; } }
 const AN_CHAPTERS=[['pace','Темп продаж','anPace'],['staff','Вклад сотрудников','anContrib'],['sim','Тарифы SIM','anSim']];
+const AN_RISK=['risk','Риски месяца','anRisk'];
 let analyticsView=null;
 function analyticsHeadline(view){
   const host=view.el.querySelector('[data-an-headline]');
@@ -7552,7 +7487,30 @@ function analyticsSelect(view,k,focus=false){
     const open=key===k, panel=view.el.querySelector('#'+id);
     if(panel)panel.hidden=!open;
     if(tab){tab.setAttribute('aria-selected',String(open));tab.tabIndex=open?0:-1;if(open&&focus)tab.focus();}
+    if(open&&key==='risk'&&panel&&!panel.firstChild&&view.riskData){
+      const d=view.riskData;
+      view.riskFilters=globalThis.AnalyticsMonthRisk?.mount(panel,d,aggregate(d,'all'),{
+        fcBase,lastCheck:lcFor(d),selected:SEL,state:view.riskFilters
+      });
+    }
   }
+  const paceHeadline=view.el.querySelector('[data-an-headline]');
+  if(paceHeadline)paceHeadline.hidden=k==='risk';
+  const paceDate=view.el.querySelector('[data-an-date]');
+  if(paceDate)paceDate.hidden=k==='risk';
+}
+function analyticsTabs(view){
+  const {chapters}=view;
+  return `<div class="an4-tabs" role="tablist" aria-label="Разделы аналитики">${chapters.map(([key,label,id])=>`<button type="button" class="an4-tab" id="an4-tab-${key}" data-an-tab="${key}" role="tab" aria-controls="${id}" aria-selected="false" tabindex="-1">${globalThis.ReportButtons?.icon(key==='staff'?'people':key==='sim'?'sim':'chart')||''}${label}</button>`).join('')}</div>
+  ${chapters.map(([key,,id])=>`<section class="an4-panel" id="${id}" role="tabpanel" aria-labelledby="an4-tab-${key}" tabindex="0"${key==='pace'?'':' hidden'}></section>`).join('')}`;
+}
+function analyticsTabKey(view,e){
+  const tab=e.target.closest('[data-an-tab]');
+  if(!tab||analyticsView!==view)return;
+  const i=view.chapters.findIndex(x=>x[0]===tab.dataset.anTab),n=view.chapters.length;
+  const dest={Home:0,End:n-1,ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n}[e.key];
+  if(dest===undefined)return;
+  e.preventDefault();analyticsSelect(view,view.chapters[dest][0],true);
 }
 function analyticsTableFocus(view, key){
   view.el.querySelector(key)?.focus({preventScroll:true});
@@ -7568,24 +7526,31 @@ function analyticsPaceRender(view,preserve=false){
   if(kpi)target.insertAdjacentHTML('beforeend',kpi);
   analyticsHeadline(view);
 }
-function loadAnalytics(){
+function loadAnalytics(openRisk=false){
   const el=$('#m-analytics');if(!el||!DATA)return;
   const d=viewD(DATA,'analytics'),tm=!!(d.canLinks||gOn(DATA,'analytics'));
   const scope=JSON.stringify([store.get('login'),store.get('token'),DATA.roleTitle,tm,!!gOn(DATA,'analytics'),DATA.accessRevision||'']);
   const old=analyticsView, same=old?.scope===scope;
   if(!same){ANPACE='turn';ANCONT='phones';}
-  const cache=ANCACHE, chapters=tm?AN_CHAPTERS:AN_CHAPTERS.slice(0,1);
+  const cache=ANCACHE, baseChapters=tm?AN_CHAPTERS:AN_CHAPTERS.slice(0,1);
+  // A grant can expose the existing guest Analytics; it does not grant monthly risks for a wider sales scope.
+  const riskData=DATA.role==='manager'&&!gOn(DATA,'analytics')?DATA:null;
+  const chapters=riskData?[baseChapters[0],AN_RISK,...baseChapters.slice(1)]:baseChapters;
   const focused=el.contains(document.activeElement)?document.activeElement:null;
   const wasFocused=focused?.getAttribute('data-an-tab')||'';
-  const view={el,d,scope,chapters,cache,active:same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,weekChoice:same&&old.d.month===d.month?old.weekChoice:null,kpiShop:same&&old.d.analyticsForecast?.period===d.analyticsForecast?.period?old.kpiShop:(SEL==='all'?'':DATA.salons?.[Number(SEL)]?.name||'')};
+  const view={el,d,scope,chapters,cache,riskData,riskFilters:!openRisk&&same?old.riskFilters:null,active:openRisk&&riskData?'risk':same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,weekChoice:same&&old.d.month===d.month?old.weekChoice:null,kpiShop:same&&old.d.analyticsForecast?.period===d.analyticsForecast?.period?old.kpiShop:(SEL==='all'?'':DATA.salons?.[Number(SEL)]?.name||'')};
   analyticsView=view;
   if(!tm){
-    const showPace=()=>{el.innerHTML=`<div class="stack"><div id="anPace">${anPace(d)}</div></div>`;};
-    showPace();
-    el.onchange=null;el.onkeydown=null;
+    el.innerHTML=`<div class="an4"><header class="an4-intro"><p class="an4-kicker">Диагностика продаж</p><h1>Аналитика</h1><p class="an4-muted">${esc(d.month||'')} · доступные салоны</p></header>${analyticsTabs(view)}</div>`;
+    const showPace=()=>{el.querySelector('#anPace').innerHTML=anPace(d);};
+    showPace();analyticsSelect(view,view.active,!!wasFocused||openRisk);
+    el.onchange=null;el.onkeydown=e=>analyticsTabKey(view,e);
     el.onclick=e=>{
+      if(analyticsView!==view)return;
+      const tab=e.target.closest('[data-an-tab]');
+      if(tab){analyticsSelect(view,tab.dataset.anTab);return;}
       const c=e.target.closest('button[data-anp]');
-      if(c&&analyticsView===view){
+      if(c){
         ANPACE=c.dataset.anp;showPace();
         el.querySelector('button[data-anp][aria-pressed=true]')?.focus({preventScroll:true});
       }
@@ -7595,22 +7560,14 @@ function loadAnalytics(){
   el.innerHTML=`<div class="an4"><header class="an4-intro"><p class="an4-kicker">Диагностика продаж</p><h1>${tm?'Аналитика ТМ':'Аналитика'}</h1>
     <p class="an4-muted">${esc(d.month||'')}<span data-an-date></span> · все доступные салоны</p></header>
     <dl class="an4-headline" data-an-headline aria-label="Сводка по темпу" aria-live="polite"></dl>
-    ${tm?`<div class="an4-tabs" role="tablist" aria-label="Разделы аналитики">${chapters.map(([key,label,id])=>`<button type="button" class="an4-tab" id="an4-tab-${key}" data-an-tab="${key}" role="tab" aria-controls="${id}" aria-selected="false" tabindex="-1">${globalThis.ReportButtons?.icon(key==='pace'?'chart':key==='staff'?'people':'sim')||''}${label}</button>`).join('')}</div>`:''}
-    ${chapters.map(([key,,id])=>`<section class="an4-panel" id="${id}"${tm?` role="tabpanel" aria-labelledby="an4-tab-${key}" tabindex="0"`:''}${key==='pace'?'':' hidden'}></section>`).join('')}</div>`;
+    ${analyticsTabs(view)}</div>`;
   analyticsPaceRender(view);
-  analyticsSelect(view,view.active,!!wasFocused);
+  analyticsSelect(view,view.active,!!wasFocused||openRisk);
   el.onclick=e=>{
     const tab=e.target.closest('[data-an-tab]');
     if(tab&&analyticsView===view)analyticsSelect(view,tab.dataset.anTab);
   };
-  el.onkeydown=e=>{
-    const tab=e.target.closest('[data-an-tab]');
-    if(!tab||analyticsView!==view)return;
-    const i=chapters.findIndex(x=>x[0]===tab.dataset.anTab),n=chapters.length;
-    const dest={Home:0,End:n-1,ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n}[e.key];
-    if(dest===undefined)return;
-    e.preventDefault();analyticsSelect(view,chapters[dest][0],true);
-  };
+  el.onkeydown=e=>analyticsTabKey(view,e);
   el.onchange=e=>{
     if(analyticsView!==view)return;
     const c=e.target;
@@ -7778,8 +7735,19 @@ function mountVmrSlices(host,box){
     }
   });
 }
-function applySliceLink(){
-  if(!DATA||$('#app').hidden||$('#newsGate')||location.hash===SLICE_SEEN)return;
+function applySliceLink(e){
+  if(!DATA||$('#app').hidden||$('#newsGate'))return;
+  if(ROLE==='manager'){
+    const url=new URL(location.href), old=/^#(?:section=)?(?:forecast|analytics-risk)$/.test(url.hash);
+    const params=['tab','section'].filter(k=>['forecast','analytics-risk'].includes(url.searchParams.get(k)));
+    if((old||params.length)&&(!old||SLICE_SEEN!==url.hash||e?.type==='hashchange')){
+      params.forEach(k=>url.searchParams.delete(k));
+      url.hash='analytics-risk';SLICE_SEEN=url.hash;
+      if(url.href!==location.href)try{history.replaceState(null,'',url);}catch(_){}
+      setTab('analytics-risk');scrollTo({top:0});return;
+    }
+  }
+  if(location.hash===SLICE_SEEN)return;
   SLICE_SEEN=location.hash;
   const slice=SavedSlices.parse(SLICE_SEEN);
   if(!slice)return;
@@ -9928,11 +9896,11 @@ function loadPulse(){
     if(WP_UI.vmr.from && WP_UI.vmr.to && WP_UI.vmr.from>WP_UI.vmr.to){ $('#wpSt2').textContent='Начало периода ВМР позже окончания.';return; }
     wp2Build();
   };
-  const selDraw = () => { const L = siteReports().filter(x=>x.pres), off = wp2Off(), gs = []; L.forEach(x=>{ if (gs.indexOf(x.g)<0) gs.push(x.g); });
+  const selDraw = () => { const L = siteReports(true).filter(x=>x.pres), off = wp2Off(), gs = []; L.forEach(x=>{ if (gs.indexOf(x.g)<0) gs.push(x.g); });
     $('#wpSelL').innerHTML = gs.map(g=>`<div class="wp-g">${esc(g)}</div>`+L.filter(x=>x.g===g).map(x=>`<label class="wp-i"><input type="checkbox" data-wsel="${esc(x.id)}"${off.indexOf(x.id)<0?' checked':''}><span>${esc(x.t)}${SR_COVERED.indexOf(x.id)>=0?'<em>уже в презентации</em>':'<em>добавится в конец</em>'}</span></label>`).join('')).join('');
     $('#wpSelN').textContent = L.filter(x=>off.indexOf(x.id)<0).length+' из '+L.length;
     el.querySelectorAll('[data-wsel]').forEach(c=>c.onchange = () => { let o = wp2Off(); o = o.filter(i=>i!==c.dataset.wsel); if (!c.checked) o.push(c.dataset.wsel); store.set('wp2off', JSON.stringify(o)); selDraw(); }); };
-  selDraw(); $('#wpAll').onclick = () => { store.set('wp2off','[]'); selDraw(); }; $('#wpNone').onclick = () => { store.set('wp2off', JSON.stringify(siteReports().map(x=>x.id))); selDraw(); };
+  selDraw(); $('#wpAll').onclick = () => { store.set('wp2off','[]'); selDraw(); }; $('#wpNone').onclick = () => { store.set('wp2off', JSON.stringify(siteReports(true).map(x=>x.id))); selDraw(); };
 
 }
 async function wpData(){
@@ -9957,10 +9925,14 @@ Object.assign(SR_KW,{pivot:'сводная таблица конструктор
 const SR_NOPRES = ['bonus','tmbonus','auth','access','links','pulse','rating','main','point','reports'];   // разделы без данных для презентации
 const SR_COVERED = ['tab:analytics','tab:attach','tab:vmr','tab:summary','tab:dl','tab:cards','rpt:sim'];   // уже есть в основной презентации (33 слайда)
 const srNorm = s => String(s||'').toLowerCase().replace(/ё/g,'е');
-function siteReports(){
+function siteReports(presentation=false){
   const out = [], seen = {}; let T = []; try{ T = tabsFor(ROLE, DATA) || []; }catch(e){}
   T.forEach(x=>{ const id = 'tab:'+x[0]; if (seen[id]) return; seen[id] = 1; out.push({id, t:x[1], tab:x[0], kind:'tab', g:(typeof tabGroup==='function' ? tabGroup(x[0]) : '')||'Разделы', kw:SR_KW[x[0]]||'', pres:SR_NOPRES.indexOf(x[0])<0}); });
   if (DATA && (DATA.canLinks || DATA.guest)) RPTS.forEach(r=>{ const id = 'rpt:'+r[0]; if (seen[id]) return; seen[id] = 1; out.push({id, t:r[1], tab:'reports', rpt:r[0], kind:'rpt', g:'Отчёты', kw:SR_RPT_KW[r[0]]||'', pres:true}); });
+  if(ROLE==='manager'&&DATA){
+    if(!presentation)out.push({id:'analytics:risk',t:'Аналитика · Риски месяца',tab:'analytics-risk',kind:'tab',g:'Аналитика',kw:'прогноз месяц риски дефицит темп нужно в день',pres:false});
+    else if(DATA.canLinks)out.push({id:'tab:forecast',t:'Прогноз',tab:'forecast',kind:'tab',g:'Итоги и темп',kw:'',pres:true});
+  }
   return out;
 }
 function srGo(it){ try{ if (it.rpt) RPT = it.rpt; if(ROLE==='seller'&&sellerSection(it.tab))sellerNavigate(it.tab);else{setTab(it.tab);scrollTo({top:0, behavior:'smooth'});} }catch(e){} }
@@ -10007,7 +9979,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape'){ const p = $('
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#btnSearch')) srOpen(); });
 /* выбор отчётов для презентации: храним отключённые, поэтому новые отчёты сайта попадают в выбор включёнными */
 const wp2Off = () => { try{ return JSON.parse(store.get('wp2off')||'[]'); }catch(e){ return []; } };
-const wp2Sel = () => { const off = wp2Off(); return siteReports().filter(x=>x.pres && off.indexOf(x.id)<0); };
+const wp2Sel = () => { const off = wp2Off(); return siteReports(true).filter(x=>x.pres && off.indexOf(x.id)<0); };
 
 /* =================== Weekly Pulse: презентация «Собрание с управленцами» (33 слайда, дизайн сайта, Morph + анимации) =================== */
 /* Знак для презентации загружается из wp-logo.json только при сборке. */
@@ -10459,6 +10431,7 @@ function openNotifTarget(n){
     return tasksOpen();
   }
   if (n.tab==='news') { $('#btnNews')?.click(); return; }
+  if(ROLE==='manager'&&['forecast','analytics-risk'].includes(n.tab)){setTab('analytics-risk');return;}
   if ([...$('#tabseg').querySelectorAll('[data-tab]')].some(b=>b.dataset.tab===n.tab)) setTab(n.tab);
 }
 function bellToast(n){
@@ -10726,7 +10699,7 @@ document.addEventListener('pointerdown', e => {
 })();
 
 /* Группы разделов для меню на ПК и меню «Ещё» на телефоне. */
-const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','forecast','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon','pivot']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','receiptquality','links','tariffs']]];
+const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon','pivot']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','receiptquality','links','tariffs']]];
 const tabGroup = id => { if (DATA && DATA.guest && !DATA.canLinks && (id.indexOf('g_')===0 || id==='reports')) return 'Предоставили доступ'; for (const g of TAB_GROUPS) if (g[1].indexOf(id)>=0) return g[0]; return ''; };
 
 /* =================== ДИАГНОСТИКА РУКОВОДИТЕЛЯ: вердикт, светофор салонов, потери, достижимость плана, действия, дни недели, трафик =================== */

@@ -68,15 +68,15 @@ try {
  await pick('pixel');
  assert.equal(await p.locator('html').getAttribute('data-pre'),'pixel');
  assert.equal(await p.locator('html').getAttribute('data-design'),'renewed');
- if(role!=='seller'){await p.evaluate(()=>setTab('forecast'));await p.locator('#m-forecast .fc2').waitFor();}
+ if(role!=='seller'){await p.evaluate(()=>setTab('forecast'));await p.locator('#anRisk .an-risk').waitFor();}
  for(const preset of ['style','comic','classic','pixel']){
    await pick(preset);
    assert.equal(await p.locator('html').getAttribute('data-pre'),preset);
    assert.equal(await p.locator('html').getAttribute('data-design'),'renewed');
-   if(role!=='seller')assert.ok(await p.locator('#m-forecast .fc2 [data-fc2-mean]').isVisible());
+   if(role!=='seller')assert.ok(await p.locator('#anRisk .ar-totals').isVisible());
  }
  await layout(false);
- if(role!=='seller')assert.equal(await p.locator('#m-forecast .fc2').count(),0);
+ if(role!=='seller')assert.ok(await p.locator('#anRisk .an-risk').isVisible());
  assert.equal(await p.locator('html').getAttribute('data-pre'),'pixel');
  assert.equal(await p.locator('html').getAttribute('data-theme'),null);
  await legacy();

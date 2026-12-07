@@ -29,7 +29,7 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   const view=p.locator('#m-analytics'), tab=id=>view.locator('[data-an-tab='+id+']');
   const summary=view.locator('[data-an-headline]'), pace=view.locator('#anPace');
   if(role!=='tm'){
-   assert.equal(await view.getByRole('tab').count(),0);
+   assert.equal(await view.getByRole('tab').count(),2);
    assert.equal(await view.locator('#anContrib,#anSim').count(),0);
    await pace.locator('button[data-anp=sim]').click();
    assert.match(clean(await pace.locator('[data-chart-last]').innerText()),/2-е число.*План 2 шт.*Факт 0 шт/);
@@ -70,8 +70,8 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   assert.match(clean(await pace.locator('.an4-week').innerText()),/Факт за 15–16-е число.*0 шт/s);
   assert.match(clean(await summary.innerText()),/1 шт.*32 шт.*3%/);
   if(role==='tm'){
-   assert.equal(await view.getByRole('tab').count(),3);
-   await tab('pace').focus();await p.keyboard.press('ArrowRight');assert.equal(await tab('staff').getAttribute('aria-selected'),'true');
+   assert.equal(await view.getByRole('tab').count(),4);
+   await tab('pace').focus();await p.keyboard.press('ArrowRight');assert.equal(await tab('risk').getAttribute('aria-selected'),'true');await p.keyboard.press('ArrowRight');assert.equal(await tab('staff').getAttribute('aria-selected'),'true');
    await view.locator('#anContrib table').waitFor();
    const contribution=view.locator('#anContrib');
    assert.equal(await contribution.getByText('Как читать долю',{exact:true}).count(),0);

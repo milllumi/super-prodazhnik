@@ -35,6 +35,7 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       }
       const focus = p.locator('[data-home="'+spec.role+'"]');
       // Acknowledge local demo release notes, if shown.
+      await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
       if(await p.locator('#newsGate').isVisible()){
         const unread=p.locator('#newsGate [data-read]:enabled');
         while(await unread.count()) await unread.first().click();
@@ -66,7 +67,7 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         assert.equal(await p.locator('[data-tk="rev"]').getAttribute('aria-pressed'),'true');
         await p.keyboard.press('Escape');
         await focus.locator('[data-home-salon]:not([data-home-salon="all"])').first().click();
-        await p.waitForFunction(()=>document.querySelector('#wrap').dataset.tab==='forecast');
+        await p.waitForFunction(()=>document.querySelector('#wrap').dataset.tab==='analytics'&&document.querySelector('[data-an-tab=risk][aria-selected=true]'));
         assert.equal(await p.evaluate(()=>SEL==='all'),false);
       }
       if(spec.role==='seller'){
