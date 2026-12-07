@@ -158,7 +158,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'journal-dynamic-2026-12-07-v1'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'journal-warm-2026-12-07-v1'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -321,7 +321,7 @@ function installTrigger() {
   scheduleMore_(1);
   installEditTrigger();
 }
-function warmHourly_() { warm_(false); }
+function warmHourly_() { warm_(false,true); }
 // Правка таблицы вручную → через минуту полный пересчёт кэша (серия правок = один пересчёт). Триггер ставится один раз: installTrigger() или installEditTrigger().
 function onBookEdit_(e) {
   // Отметка до общего дебаунса: две ручные вставки подряд должны
@@ -344,7 +344,7 @@ function scheduleMore_(min) {                                   // продол�
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'warmMore_') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('warmMore_').timeBased().after((min || 1) * 60000).create();
 }
-function warmAfterImport_() { try { CacheService.getScriptCache().remove('edit:pending'); } catch (e) {} warmCache(); }
+function warmAfterImport_() { try { CacheService.getScriptCache().remove('edit:pending'); } catch (e) {} warm_(true,true); }
 function scheduleWarm_() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'warmAfterImport_') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('warmAfterImport_').timeBased().after(60000).create();
@@ -369,7 +369,7 @@ function fixAmounts_(ss) {
 function fixAmounts() { return fixAmounts_(ss_()); }                // можно запустить вручную
 function warmCache() { warm_(true); }
 // fresh=true — пересчёт с нуля (после загрузки чеков); false — только то, чего нет в кэше. Лимит Apps Script — 6 минут: после 4,5 мин останавливаемся и планируем продолжение.
-function warm_(fresh) {
+function warm_(fresh,prepareJournal) {
   FRESH_ = !!fresh; MEM_ = {};
   const T0 = Date.now(), ss = ss_();
   try { const fx = fixAmounts_(ss); if (fx) Logger.log('Суммы текстом → числа: ' + fx); } catch (e) { Logger.log('fixAmounts_: ' + e); }
@@ -389,6 +389,9 @@ function warm_(fresh) {
   });
   FRESH_ = false; MEM_ = {};
   if (cut) scheduleMore_(1);
+  // All existing reports had their usual time budget. Do not compete for it.
+  if (prepareJournal && !cut && Date.now()-T0<180000) prepareReceiptQualityJournal();
+
 }
 function kpiShopsDrop_() { CacheService.getScriptCache().remove('kpiShops2'); CacheService.getScriptCache().remove('kpiGrades'); }
 
@@ -4038,8 +4041,8 @@ function receiptQualityNoteSheetEdit_(e) {
     PropertiesService.getScriptProperties().setProperty(RECEIPT_SHEET_EDIT_KEY_,Utilities.getUuid());
   } catch (e) { /* Drive revision and a fresh read remain available. */ }
 }
-function receiptQualitySheetRevision_(source,sh,kpiId) {
-  if (!source || !kpiId) return '';
+function receiptQualitySheetRevisions_(source,sh,kpiId) {
+  if (!source || !kpiId) return null;
   try {
     // The edit trigger covers interactive changes quickly; Drive catches
     // structural changes, API writes and changes in the separate KPI book.
@@ -4047,9 +4050,9 @@ function receiptQualitySheetRevision_(source,sh,kpiId) {
     const bookTime=+DriveApp.getFileById(source).getLastUpdated();
     const kpiTime=kpiId===source ? bookTime : +DriveApp.getFileById(kpiId).getLastUpdated();
     const sheetId=sh.getSheetId();
-    if (!(bookTime>0 && kpiTime>0 && Number.isInteger(sheetId))) return '';
-    return tariffRevision_([sheetId,bookTime,kpiId,kpiTime]);
-  } catch (e) { return ''; }
+    if (!(bookTime>0 && kpiTime>0 && Number.isInteger(sheetId))) return null;
+    return {main:tariffRevision_([sheetId,bookTime,kpiId,kpiTime]), input:tariffRevision_([sheetId,kpiId,kpiTime])};
+  } catch (e) { return null; }
 }
 function receiptQualitySnapshotKey_(id) { return 'rq-page-v2:'+id; }
 function receiptQualityLatestKey_(actor,source) { return 'rq-latest-v2:'+tariffRevision_([actor,source]); }
@@ -4057,38 +4060,87 @@ function receiptQualityLatest_(actor,source) {
   try { return CacheService.getScriptCache().get(receiptQualityLatestKey_(actor,source)) || ''; }
   catch (e) { return ''; }
 }
+function receiptQualityPackRead_(cache,key,head) {
+  if (!head || !Number.isFinite(head.until) || head.until<=Date.now() || !Number.isInteger(head.parts) || head.parts<1 || head.parts>RECEIPT_SNAPSHOT_MAX_PARTS_) return null;
+  const keys=Array.from({length:head.parts},function(_,i){return key+':'+i;});
+  const pieces=cache.getAll(keys);
+  if (keys.some(function(k){return typeof pieces[k]!=='string';})) return null;
+  const packed=keys.map(function(k){return pieces[k];}).join('');
+  const body=Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(packed),'application/x-gzip')).getDataAsString();
+  return {head:head,payload:JSON.parse(body)};
+}
+function receiptQualityPackWrite_(model,meta,key,head,pointer,id) {
+  const seconds=Math.floor((head.until-Date.now())/1000);
+  if (seconds<1) return false;
+  const body=JSON.stringify({model:model,meta:meta});
+  if (body.length>2000000) return false;
+  const packed=Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(body,'text/plain','journal.json')).getBytes());
+  const pieces=Math.ceil(packed.length/90000);
+  if (!pieces || pieces>RECEIPT_SNAPSHOT_MAX_PARTS_) return false;
+  const entries={};
+  for (let i=0;i<pieces;i++) entries[key+':'+i]=packed.slice(i*90000,(i+1)*90000);
+  entries[key]=JSON.stringify(Object.assign({},head,{parts:pieces}));
+  entries[pointer]=id;
+  CacheService.getScriptCache().putAll(entries,seconds);
+  return true;
+}
 function receiptQualitySnapshotOpen_(id, actor, source, roster, refresh) {
   try {
     const cache=CacheService.getScriptCache(), key=receiptQualitySnapshotKey_(id);
     const head=JSON.parse(cache.get(key) || 'null');
     if (!head) return null;
     if (head.actor!==actor || head.source!==source) return {error:'forbidden'};
-    if (refresh || head.roster!==roster || head.until<=Date.now() || !Number.isInteger(head.parts) || head.parts<1 || head.parts>RECEIPT_SNAPSHOT_MAX_PARTS_) return null;
-    const keys=Array.from({length:head.parts},function(_,i){return key+':'+i;});
-    const pieces=cache.getAll(keys);
-    if (keys.some(function(k){return typeof pieces[k]!=='string';})) return null;
-    const packed=keys.map(function(k){return pieces[k];}).join('');
-    const body=Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(packed),'application/x-gzip')).getDataAsString();
-    return {head:head,payload:JSON.parse(body)};
+    if (refresh || head.roster!==roster) return null;
+    return receiptQualityPackRead_(cache,key,head);
   } catch (e) { return null; }
 }
 function receiptQualitySnapshotSave_(actor,source,roster,revision,model,meta,captured) {
   try {
-    const now=Date.now(), until=captured+RECEIPT_SNAPSHOT_TTL_*1000;
-    const seconds=Math.floor((until-now)/1000);
-    if (seconds<1) return '';
-    const body=JSON.stringify({model:model,meta:meta});
-    if (body.length>2000000) return '';
-    const packed=Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(body,'text/plain','journal.json')).getBytes());
-    const pieces=Math.ceil(packed.length/90000);
-    if (!pieces || pieces>RECEIPT_SNAPSHOT_MAX_PARTS_) return '';
-    const id=Utilities.getUuid(), key=receiptQualitySnapshotKey_(id), cache=CacheService.getScriptCache(), entries={};
-    for (let i=0;i<pieces;i++) entries[key+':'+i]=packed.slice(i*90000,(i+1)*90000);
-    entries[key]=JSON.stringify({actor:actor,source:source,roster:roster,revision:revision,parts:pieces,until:until});
-    entries[receiptQualityLatestKey_(actor,source)]=id;
-    cache.putAll(entries,seconds);
-    return id;
+    const until=captured+RECEIPT_SNAPSHOT_TTL_*1000;
+    const id=Utilities.getUuid(), key=receiptQualitySnapshotKey_(id);
+    return receiptQualityPackWrite_(model,meta,key,{actor:actor,source:source,roster:roster,revision:revision,until:until},
+      receiptQualityLatestKey_(actor,source),id) ? id : '';
   } catch (e) { return ''; }
+}
+const RECEIPT_WARM_TTL_MS_ = 75*60*1000;
+const RECEIPT_WARM_REBUILD_MS_ = 45*60*1000;
+function receiptQualityWarmPointer_(source,roster,relevantRevision) {
+  return 'rq-warm-v1:'+tariffRevision_(['tm-global',source,roster,relevantRevision]);
+}
+function receiptQualityWarmOpen_(source,roster,relevantRevision) {
+  try {
+    const cache=CacheService.getScriptCache(), pointer=receiptQualityWarmPointer_(source,roster,relevantRevision);
+    const id=cache.get(pointer);
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const key='rq-warm-body-v1:'+id, head=JSON.parse(cache.get(key) || 'null');
+    if (!head || head.pointer!==pointer || !head.revision) return null;
+    const warm=receiptQualityPackRead_(cache,key,head);
+    const meta=warm && warm.payload.meta, model=warm && warm.payload.model;
+    const age=meta ? Date.now()-Date.parse(meta.at) : NaN;
+    return meta && meta.bindings===true && meta.truncated===false && age>=0 && age<RECEIPT_WARM_TTL_MS_ &&
+      model && Array.isArray(model.detail) ? warm : null;
+  } catch (e) { return null; }
+}
+function receiptQualityWarmSave_(source,roster,relevantRevision,revision,model,meta) {
+  try {
+    const id=Utilities.getUuid(), pointer=receiptQualityWarmPointer_(source,roster,relevantRevision);
+    return receiptQualityPackWrite_(model,meta,'rq-warm-body-v1:'+id,
+      {pointer:pointer,revision:revision,until:Date.parse(meta.at)+RECEIPT_WARM_TTL_MS_},pointer,id);
+  } catch (e) { return false; }
+}
+// Editor/scheduled execution only. No doPost route, writes only the short-lived cache.
+function prepareReceiptQualityJournal() {
+  let result;
+  try {
+    const ss=ss_(), access=readAccessRaw_(ss);
+    const hasTM=access.some(function(a) {
+      return a.manager && a.roleTitle==='ТМ' && !a.reset &&
+        access.filter(function(b){return b.key===a.key;}).length===1;
+    });
+    result=hasTM?receiptQualityRun_({},ss,access,null,null,true):{status:'no_recipient'};
+  } catch (e) { result={status:'unavailable'}; }
+  try { Logger.log(JSON.stringify(result)); } catch (e) {}
+  return result;
 }
 function receiptQualityReadRows_(sh) {
   const size=function () { return Math.max(0,sh.getLastRow()-1); };
@@ -4137,16 +4189,20 @@ function receiptQualityReadRows_(sh) {
   }
 }
 function receiptQualityReport_(req) {
-  // Explicit, TM-only diagnostic: timings contain no sheet values and are never cached.
-  const timings=req.measure===true ? {} : null, started=timings?Date.now():0;
-  let previous=started, scan=null;
-  const step=function (name) { if(timings){const now=Date.now();timings[name]=Math.max(0,now-previous);previous=now;} };
-  const finish=function (out) { if(timings){step('responseMs');timings.totalMs=Math.max(0,previous-started);out.timings=timings;if(scan)out.scan=scan;}return out; };
+  const started=req.measure===true ? Date.now() : null;
   const ss=ss_(), session={}, u=sessionUser_(ss,req.token,session);
   if (!u) return {error:'auth'};
   if (!u.manager || u.roleTitle!=='ТМ') return {error:'forbidden'};
   const access=session.access || readAccessRaw_(ss);
   if (access.filter(function(a){return a.key===u.key;}).length!==1) return {error:'forbidden'};
+  return receiptQualityRun_(req,ss,access,u.key,started,false);
+}
+function receiptQualityRun_(req,ss,access,actor,started,warmOnly) {
+  // Explicit, TM-only diagnostic: timings contain no sheet values and are never cached.
+  const timings=started!==null ? {} : null;
+  let previous=started, scan=null;
+  const step=function (name) { if(timings){const now=Date.now();timings[name]=Math.max(0,now-previous);previous=now;} };
+  const finish=function (out) { if(timings){step('responseMs');timings.totalMs=Math.max(0,previous-started);out.timings=timings;if(scan)out.scan=scan;}return out; };
   step('accessMs');
   const filter=RECEIPT_QUALITY_ISSUES_.indexOf(req.filter)>=0?req.filter:'all';
   const page=Number.isInteger(req.page)&&req.page>0?req.page:1;
@@ -4158,10 +4214,10 @@ function receiptQualityReport_(req) {
   const requested=typeof req.snapshotId==='string' && req.snapshotId;
   if (requested && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested)) return {error:'bad_request'};
   const refresh=req.refreshSnapshot===true;
-  const snapshot=requested || (!refresh && source && roster && receiptQualityLatest_(u.key,source));
-  const cached=snapshot && source && roster ? receiptQualitySnapshotOpen_(snapshot,u.key,source,roster,refresh) : null;
+  const snapshot=!warmOnly && (requested || (!refresh && source && roster && receiptQualityLatest_(actor,source)));
+  const cached=snapshot && source && roster ? receiptQualitySnapshotOpen_(snapshot,actor,source,roster,refresh) : null;
   if (cached && cached.error) return cached;
-  let raw, tz, truncated, info, history, legacy=null, captured, revision='', sheetRevision='', editRevision='', sh, kpiId, props;
+  let raw, tz, truncated, info, history, legacy=null, captured, revision='', relevantRevision='', sheetRevs=null, editRevision='', sh, kpiId, props, warm=null;
   try {
     props=PropertiesService.getScriptProperties();
     sh=sheetByName_(ss,RAW_.SHEET);
@@ -4171,7 +4227,7 @@ function receiptQualityReport_(req) {
   if (source && roster) {
     try {
       kpiId=kpiSpreadsheetIdRaw_(ss);
-      sheetRevision=receiptQualitySheetRevision_(source,sh,kpiId);
+      sheetRevs=receiptQualitySheetRevisions_(source,sh,kpiId);
     } catch (e) {}
   }
   step('sourceMetadataMs');
@@ -4189,10 +4245,11 @@ function receiptQualityReport_(req) {
     }
     // Without an active import, the sheet (not the historical marker) is the
     // authority for this dated snapshot. A known partial import stays uncached.
-    if (sheetRevision && !audit.invalid && (!info || info.status==='complete')) {
+    if (sheetRevs && !audit.invalid && (!info || info.status==='complete')) {
       try {
         editRevision=props.getProperty(RECEIPT_SHEET_EDIT_KEY_) || '';
-        revision=tariffRevision_([sheetRevision,editRevision,audit,legacy]);
+        revision=tariffRevision_([sheetRevs.main,editRevision,audit,legacy]);
+        relevantRevision=tariffRevision_([sheetRevs.input,editRevision,audit,legacy]);
       } catch (e) {}
     }
     step('auditMs');
@@ -4200,26 +4257,53 @@ function receiptQualityReport_(req) {
       return finish(Object.assign(receiptQualityPage_(cached.payload.model,filter,page),cached.payload.meta,
         {filter:filter,snapshotId:snapshot,reusedSnapshot:true}));
     }
-    const read=receiptQualityReadRows_(sh);
-    raw=read.rows; truncated=read.truncated;
-    captured=Date.now();
-    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
-    if(timings) scan={sheetRows:read.sheetRows,rowsRead:raw.length};
+    if (revision && relevantRevision && !refresh) warm=receiptQualityWarmOpen_(source,roster,relevantRevision);
+    if (warmOnly && (!revision || !relevantRevision)) return {status:'not_current'};
+    // Whole-book revisions change on unrelated writes such as login logging.
+    // They never certify an old prepared view as current. A manual receipt
+    // edit, import, KPI revision or roster change also invalidates the fallback.
+    if (warm) {
+      const exact=warm.head.revision===revision;
+      if (warmOnly ? (!exact || Date.now()-Date.parse(warm.payload.meta.at)>=RECEIPT_WARM_REBUILD_MS_)
+        : (!exact && (requested || req.preparedView!==true))) warm=null;
+    }
+    if (!warm) {
+      const read=receiptQualityReadRows_(sh);
+      raw=read.rows; truncated=read.truncated;
+      captured=Date.now();
+      tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
+      if(timings) scan={sheetRows:read.sheetRows,rowsRead:raw.length};
+    }
   } catch (e) { return {error:'source_unavailable'}; }
   finally {lock.releaseLock();}
+  if (warm) {
+    if (warmOnly) return {status:'current'};
+    const data=warm.payload, now=Date.now(), exact=warm.head.revision===revision;
+    const meta=Object.assign({},data.meta,exact
+      ? {verifiedAt:new Date(now).toISOString(),fromPrepared:true}
+      : {fromPrepared:true,preparedStale:true});
+    const snapshotId=exact?receiptQualitySnapshotSave_(actor,source,roster,revision,data.model,meta,now):'';
+    step('preparedMs');
+    return finish(Object.assign(receiptQualityPage_(data.model,filter,page),meta,{filter:filter},snapshotId?{snapshotId:snapshotId}:{}));
+  }
   step('readSheetMs');
   const binding=receiptQualityBindings_(ss,access,kpiId);
   step('bindingsMs');
   const model=receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated);
   step('indexMs');
   const meta={at:new Date(captured).toISOString(),tz:tz,truncated:truncated,bindings:!!binding,importStatus:info || legacy,history:history,sourceView:'sheet'};
-  const cacheable=revision && binding && !truncated && (!info || model.rawCount===info.total);
+  const cacheable=revision && relevantRevision && binding && !truncated && (!info || model.rawCount===info.total);
   let snapshotId='';
   if (cacheable) try {
-    const currentSheet=receiptQualitySheetRevision_(source,sh,kpiId);
-    if (currentSheet===sheetRevision && editRevision===(props.getProperty(RECEIPT_SHEET_EDIT_KEY_) || ''))
-      snapshotId=receiptQualitySnapshotSave_(u.key,source,roster,revision,model,meta,captured);
+    const current=receiptQualitySheetRevisions_(source,sh,kpiId);
+    if (current && current.input===sheetRevs.input && editRevision===(props.getProperty(RECEIPT_SHEET_EDIT_KEY_) || '')) {
+      const exact=current.main===sheetRevs.main;
+      const prepared=receiptQualityWarmSave_(source,roster,relevantRevision,revision,model,meta);
+      if (warmOnly) return {status:prepared?(exact?'prepared':'prepared_preview'):'unavailable'};
+      if (exact) snapshotId=receiptQualitySnapshotSave_(actor,source,roster,revision,model,meta,captured);
+    }
   } catch (e) {}
+  if (warmOnly) return {status:'not_current'};
   step('saveSnapshotMs');
   return finish(Object.assign(receiptQualityPage_(model,filter,page),meta,{filter:filter},snapshotId?{snapshotId:snapshotId}:{}));
 }

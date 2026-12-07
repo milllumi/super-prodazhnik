@@ -22,7 +22,7 @@ const shop='Мира 30а', noBinding='Другой салон', date='06.12.202
 const row=(check,tt=shop,e='Аан Продавец',d=date,qty=1,sum=0,name='Модель')=>['Телефоны и планшеты',name,'','Демо',tt,e,check,d,'Карта',qty,sum];
 const noSheet={getId:()=>sourceId,getSheetByName:()=>null,getSpreadsheetTimeZone:()=>testZone};
 const cache=new Map();
-let hits=0,cacheAvailable=true, shopBound=true, testZone='Europe/Moscow', sourceId='book1', bindReads=0;
+let hits=0,warmEnabled=false,cacheAvailable=true, shopBound=true, testZone='Europe/Moscow', sourceId='book1', bindReads=0;
 let now=Date.now();
 ctx.testNow=()=>now;
 vm.runInContext('Date.now=testNow',ctx);
@@ -38,7 +38,7 @@ const core={getSheetId:()=>42,getLastRow:()=>data.length,getMaxRows:()=>60001,
 };
 const ss={...noSheet,getSheetByName:()=>sourceMissing?null:core};
 Object.assign(ctx,{
-  CacheService:{getScriptCache:()=>({get(k){if(!cacheAvailable)throw Error('cache offline');if(cache.has(k))hits++;return cache.get(k);},put:(k,v)=>cache.set(k,v),getAll:keys=>Object.fromEntries(keys.filter(k=>cache.has(k)).map(k=>[k,cache.get(k)])),putAll:entries=>Object.entries(entries).forEach(([k,v])=>cache.set(k,v))})},
+  CacheService:{getScriptCache:()=>({get(k){if(!cacheAvailable)throw Error('cache offline');if(!warmEnabled&&k.startsWith('rq-warm-'))return;if(cache.has(k))hits++;return cache.get(k);},put:(k,v)=>cache.set(k,v),getAll:keys=>Object.fromEntries(keys.filter(k=>cache.has(k)).map(k=>[k,cache.get(k)])),putAll:entries=>Object.entries(entries).forEach(([k,v])=>{if(warmEnabled||!k.startsWith('rq-warm-'))cache.set(k,v);})})},
   Utilities:{DigestAlgorithm:{SHA_256:'sha'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],formatDate:()=> '06.12.2026',getUuid:crypto.randomUUID,newBlob:v=>({bytes:Buffer.from(v)}),gzip:b=>({getBytes:()=>zlib.gzipSync(b.bytes)}),ungzip:b=>({getDataAsString:()=>zlib.gunzipSync(b.bytes).toString('utf8')}),base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64')},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>{assert.ok(held||k==='receipt_quality_sheet_edit_v1','audit scope locked');props.set(k,v);}})},
   LockService:{getScriptLock:()=>({tryLock(){if(blocked||held)return false;held=true;return true;},waitLock(){assert.ok(!held);held=true;},releaseLock(){held=false;}})},
@@ -291,4 +291,89 @@ assert.equal(cachedProfile.timings.readSheetMs,undefined);
 assert.equal(cachedProfile.timings.bindingsMs,undefined);
 assert.equal(cachedProfile.scan,undefined);
 assert.equal(report('tm',{snapshotId:prof.snapshotId}).timings,undefined,'timing output never persists in the shared snapshot');
+// The scheduled builder can run without any browser session, but the
+// prepared model cannot bypass authorization or the current source revision.
+warmEnabled=true;
+const clearPage=()=>[...cache.keys()].filter(k=>k.startsWith('rq-page-')||k.startsWith('rq-latest-')).forEach(k=>cache.delete(k));
+clearPage();
+const preReads=reads, preWrites=writes;
+assert.equal(ctx.prepareReceiptQualityJournal().status,'prepared');
+assert.equal(reads,preReads+1);
+assert.equal(ctx.prepareReceiptQualityJournal().status,'current');
+assert.equal(reads,preReads+1,'second background tick skips an unchanged current snapshot');
+assert.equal(writes,preWrites);
+assert.deepEqual(report('a',{preparedView:true}),{error:'forbidden'});
+assert.deepEqual(report('rtt',{preparedView:true,warmOnly:true}),{error:'forbidden'});
+const originalPrepared=report('tm',{preparedView:true,measure:true});
+assert.equal(originalPrepared.fromPrepared,true);
+assert.ok(originalPrepared.snapshotId&&originalPrepared.verifiedAt);
+assert.equal(originalPrepared.preparedStale,undefined);
+assert.equal(originalPrepared.timings.readSheetMs,undefined);
+assert.equal(reads,preReads+1,'first view uses prepared model without touching receipt cells');
+const exactSecond=report('secondTm',{preparedView:true});
+assert.ok(exactSecond.snapshotId&&exactSecond.snapshotId!==originalPrepared.snapshotId);
+assert.deepEqual(report('secondTm',{snapshotId:originalPrepared.snapshotId}),{error:'forbidden'});
+
+// An unrelated same-book edit (e.g. login logging) cannot certify a stale
+// snapshot as current. Only the new frontend may show it visibly dated.
+bookRevision++;
+now+=2000;
+const stalePreview=report('tm',{preparedView:true});
+assert.equal(stalePreview.preparedStale,true);
+assert.equal(stalePreview.at,originalPrepared.at);
+assert.equal(stalePreview.verifiedAt,undefined);
+assert.equal(stalePreview.snapshotId,undefined);
+assert.equal(reads,preReads+1);
+const oldSite=report('tm');
+assert.equal(oldSite.preparedStale,undefined,'old client never receives an unverified preview');
+assert.equal(reads,preReads+2);
+const explicit=report('tm',{refreshSnapshot:true,preparedView:true,measure:true});
+assert.equal(explicit.fromPrepared,undefined);
+assert.ok(Object.hasOwn(explicit.timings,'readSheetMs'));
+assert.equal(reads,preReads+3);
+
+clearPage();data[1][5]='';sheetEdit();
+let before=reads;
+let changedView=report('tm',{preparedView:true});
+assert.equal(changedView.preparedStale,undefined,'receipt edit invalidates even the preview');
+assert.equal(changedView.fromPrepared,undefined);
+assert.equal(changedView.counts.employee_missing.receipts,1);
+assert.equal(reads,before+1);
+clearPage();kpiRevision++;shopBound=false;before=reads;
+changedView=report('tm',{preparedView:true});
+assert.equal(changedView.fromPrepared,undefined,'KPI changes invalidate even the preview');
+assert.equal(changedView.counts.shop_unbound.receipts,1);
+assert.equal(reads,before+1);
+shopBound=true;kpiRevision++;
+clearPage();assert.equal(ctx.prepareReceiptQualityJournal().status,'prepared');
+now+=46*60000;before=reads;
+assert.equal(ctx.prepareReceiptQualityJournal().status,'prepared','hourly check really rebuilds an aging snapshot, rather than relabelling it');
+assert.equal(reads,before+1);
+now+=76*60000;before=reads;
+assert.equal(report('tm',{preparedView:true}).fromPrepared,undefined);
+assert.equal(reads,before+1,'expired shared content falls back to actual sheet');
+
+clearPage();kpiRevision++;
+updateDuringRead=true;
+assert.equal(ctx.prepareReceiptQualityJournal().status,'prepared_preview','a whole-book change while building cannot certify the result');
+updateDuringRead=false;
+const duringOtherWrite=report('tm',{preparedView:true});
+assert.equal(duringOtherWrite.preparedStale,true);
+assert.equal(duringOtherWrite.verifiedAt,undefined);
+assert.equal(duringOtherWrite.snapshotId,undefined);
+assert.equal(imp([row('incomplete')],0,5,{force:true}).ok,true);
+before=reads;
+assert.equal(ctx.prepareReceiptQualityJournal().status,'not_current','never warm incomplete imports');
+assert.equal(reads,before);
+r=report('tm',{preparedView:true});
+assert.equal(r.importStatus.status,'partial');
+assert.equal(r.fromPrepared,undefined);
+assert.equal(r.rawCount,1);
+const schedules=[];
+ctx.warm_=(...args)=>schedules.push(args);
+ctx.warmHourly_();
+ctx.warmAfterImport_();
+ctx.warmCache();
+ctx.warmMore_();
+assert.deepEqual(schedules,[[false,true],[true,true],[true],[false]],'only the existing hourly and after-edit schedules prepare the journal');
 console.log('PASS receipt journal: access denial, honest diagnostics and pagination, import coverage gaps/duplicates, rejected attempt and read-only review');

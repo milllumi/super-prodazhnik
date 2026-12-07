@@ -69,15 +69,18 @@
     const alive=()=>body.isConnected&&valid();
     const matchesSnapshot=(a,b)=>a?.snapshotId&&a.snapshotId===b?.snapshotId&&a.at===b.at;
     const ok=data=>data&&!data.error&&Array.isArray(data.rows);
-    const safe=data=>data?.sourceView==='sheet' && typeof data.snapshotId==='string' && data.snapshotId &&
+    const stale=data=>data?.fromPrepared===true && data.preparedStale===true;
+    const safe=data=>data?.sourceView==='sheet' &&
+      (stale(data)||typeof data.snapshotId==='string'&&data.snapshotId) &&
       data.bindings===true && data.truncated===false &&
       (!data.importStatus||['legacy','complete'].includes(data.importStatus.status));
     const reset=()=>{lastData=null;verified=null;completeRows=null;validUntil=0;};
     function remember(data){
       if(!safe(data)||!matchesSnapshot(verified,data))completeRows=null;
       verified=data;
-      const at=Date.parse(data.at);
-      validUntil=safe(data)&&Number.isFinite(at)?Math.min(at+60000,Date.now()+45000):0;
+      const at=Date.parse(data.verifiedAt||data.at);
+      validUntil=safe(data)&&Number.isFinite(at)
+        ? stale(data)?Date.now()+45000:Math.min(at+60000,Date.now()+45000):0;
       if(safe(data)&&data.filter==='all'&&data.page===1&&data.pages===1&&
         Number.isSafeInteger(data.matched)&&data.matched===data.rows.length)
         completeRows=data.rows;
@@ -100,8 +103,12 @@
     }
     function show(data,focus){
       body.replaceChildren();filter=data.filter;page=data.page;lastData=data;
-      message.textContent=(data.sample?'Демонстрационные данные · ':'')+'Снимок от '+stamp(data.at,data.tz)+'.'+
-        (data.snapshotId?' Для проверки изменений нажмите «Обновить».':'');
+      const time=stamp(data.at,data.tz);
+      message.textContent=stale(data)
+        ? 'Показан снимок от '+time+'. Проверяем актуальность…'
+        : (data.sample?'Демонстрационные данные · ':'')+'Снимок от '+time+'.'+
+          (data.verifiedAt?' Изменения проверены в '+stamp(data.verifiedAt,data.tz)+'.':'')+
+          (data.snapshotId?' Для проверки изменений нажмите «Обновить».':'');
       draw(data);
       if(focus)(body.querySelector(focus)||heading).focus({preventScroll:true});
     }
@@ -117,7 +124,8 @@
       rechecking=true;nextVerify=Date.now()+20000;
       const run=seq, before=verified;
       let data;
-      try{data=await request({action:'receipt_quality',filter:'all',page:1,snapshotId:before.snapshotId});}catch(_){}
+      try{data=await request({action:'receipt_quality',filter:'all',page:1,
+        ...(stale(before)?{refreshSnapshot:true}:{snapshotId:before.snapshotId})});}catch(_){}
       finally{rechecking=false;}
       if(!alive()||denied||reject(data)||seq!==run)return;
       if(!ok(data)){
@@ -153,6 +161,7 @@
       else if(!done)message.textContent=note;
       body.setAttribute('aria-busy','true');
       let data;try{data=await request({action:'receipt_quality',filter:newFilter,page:newPage,
+        ...(run===1?{preparedView:true}:{}),
         ...(usingSnapshot?{snapshotId}:{ }),...(refreshSnapshot?{refreshSnapshot:true}:{})});}catch(_){}finally{done?.();}
       if(!alive()||denied||reject(data)||seq!==run)return;
       foregoing=false;refresh.disabled=false;body.removeAttribute('aria-busy');
@@ -165,6 +174,7 @@
         return;
       }
       remember(data);show(data,focus);
+      if(stale(data))void recheck();
     }
     function draw(data){
       const period=data.first?(day(data.first)+(data.last===data.first?'':' — '+day(data.last))):'Даты не найдены';

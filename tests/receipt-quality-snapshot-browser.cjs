@@ -32,7 +32,7 @@ const {chromium}=require('playwright');
   await p.getByLabel('Причина').selectOption('shop_unbound');
   await p.getByRole('button',{name:'Обновить'}).click();
   const q=await p.evaluate(()=>queries);
-  assert.deepEqual(q[0],{action:'receipt_quality',filter:'all',page:1});
+  assert.deepEqual(q[0],{action:'receipt_quality',filter:'all',page:1,preparedView:true});
   assert.equal(q[1].snapshotId,'first-id');assert.equal(q[1].page,2);assert.equal(q[2].snapshotId,'first-id');
   assert.equal(q[3].refreshSnapshot,true);assert.equal(q[3].snapshotId,undefined);assert.equal(q[3].filter,'shop_unbound');
   await p.evaluate(()=>{transient=true;});await p.getByRole('button',{name:'Дальше'}).click();
