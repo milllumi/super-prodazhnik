@@ -4135,7 +4135,7 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-access.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-auth.css?v=tm-control1">
 <link rel="stylesheet" href="site-spacing.css">
-<link rel="stylesheet" href="salon-near.css?v=near-aligned1">
+<link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=loader-motion2">
 <script src="site-loader.js?v=loader-motion2"></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
@@ -5010,11 +5010,11 @@ function nearBlock(g,index){
     const fcCls = (t.fc!=null&&t.plan>0) ? 'pcell '+clsPct(t.fc/t.plan*100) : '';
     const cvCls = (c.fact!=null&&c.plan>0) ? 'pcell '+clsPct(c.fact/c.plan*100) : '';
     const bk = ({'МФ':'mf','МТС':'mts','БЛН':'bln','Т2':'t2'})[String(x.brand||'').toUpperCase().replace(/T/g,'Т')]||'';
-    return `<div class="nr-row${own?' nr-own':''}${bk?' nr-br-'+bk:''}"><div class="nr-who"><span class="nr-b">${esc(x.brand.toUpperCase())}</span>${own?'<small class="nr-me">ваш салон</small>':''}<div class="nr-n">${esc(x.name)}</div></div>
+    return `<div class="nr-row${own?' nr-own':''}${bk?' nr-br-'+bk:''}"><div class="nr-who"><span class="nr-b">${esc(x.brand.toUpperCase())}</span>${own?'<small class="nr-me">ваш салон</small>':x.relation==='nearby-address'?'<small class="nr-near-note">другой адрес</small>':''}<div class="nr-n">${esc(x.name)}</div></div>
       <div class="nr-metrics-panel"><div class="nr-m"><div><small>План трафика</small><b>${t.plan!=null?fmt(t.plan):'—'}</b></div><div><small>Факт трафика</small><b>${t.fact!=null?fmt(t.fact):'—'}</b></div><div><small>Прогноз на месяц</small><b><span class="${fcCls}">${t.fc!=null?fmt(t.fc):'—'}</span></b></div><div><small>Конверсия</small><b><span class="${cvCls}">${cv(c.fact)}</span></b><em>${c.plan!=null?'план '+cv(c.plan):'&nbsp;'}</em></div></div></div>
       <div class="nr-progress">${pf==null?'':`<div class="nr-bar" title="Факт трафика к плану"><i style="width:${pf.toFixed(0)}%"></i></div>`}</div></div>`};
   const id='near-address-'+index;
-  return `<section class="nr-blk" aria-labelledby="${id}"><header class="nr-gh"><h3 id="${id}">${esc(g.salon)}</h3><p>и салоны на этом же адресе</p></header>${g.own?row(g.own,true):''}${g.near.map(x=>row(x,false)).join('')}</section>`;
+  return `<section class="nr-blk" aria-labelledby="${id}"><header class="nr-gh"><h3 id="${id}">${esc(g.salon)}</h3><p>${g.near.some(x=>x.relation==='nearby-address')?'и салоны рядом':'и салоны на этом же адресе'}</p></header>${g.own?row(g.own,true):''}${g.near.map(x=>row(x,false)).join('')}</section>`;
 }
 function salonCompare(d){
   const keys = DIR_ORDER.filter(k=>d.salons.some(s=>s.dirs.some(x=>x.key===k)));

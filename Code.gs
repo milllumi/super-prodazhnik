@@ -61,7 +61,8 @@ function userScopeSignature_(user, shops, access) {
 function userDataKey_(ss, user, access) {
   const shops = (kpiShops_(ss, access) || {})[user.key] || [];
   const revision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
-  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '|analytics-forecast-v1' : '|avatar-keys-v2'));
+  const nearRev = user.manager && shops.some(function (name) { return nearKukmorOwner_(name); }) ? '|near-kukmor2' : '';
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '|analytics-forecast-v1' : '|avatar-keys-v2') + nearRev);
   return 'u:scope2:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)); }
@@ -1153,7 +1154,15 @@ function pulseData_(req) {
 const NEAR_BRANDS_ = ['блн', 'мтс', 'мф', 'т2'];
 function brandOf_(t) { const m = norm_(t).replace(/(^|\s)тд(?=\s|$)/g, ' т2').match(/(^|\s)(блн|мтс|мф|т2)(?=\s|$)/); return m ? m[2] : ''; }
 function baseOf_(t) { return norm_(t).replace(/(^|\s)(блн|мтс|мф|т2|тд)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim(); }
-function nearSalons_(ss, names) {
+// Explicit comparison for the assigned Ratmir BLN point, not a city-wide rule.
+const NEAR_KUKMOR_ = {
+  ownerName: 'Кукмор Ленина 30Б БЛН ТЦ Ратмир',
+  peerName: 'Кукмор Ленина 19 Т2'
+};
+function nearKukmorOwner_(name) {
+  return norm_(name) === norm_(NEAR_KUKMOR_.ownerName);
+}
+function nearSalons_(ss, names, additionalNearby) {
   const kb = kpiBook_(ss); if (!kb || !names || !names.length) return null;
   const eco = readResSheet_(kb, 'Экономические KPI', 'res:eco'), ec = ecoCols_(eco); if (!ec) return null;
   let hdr = -1; for (let r = 0; r < eco.length; r++) if (String(eco[r][0] || '').trim() === 'ТМ' && String(eco[r][3] || '').trim() === 'Бренд') { hdr = r; break; }
@@ -1178,9 +1187,20 @@ function nearSalons_(ss, names) {
     const own = rows.filter(function (x) { return norm_(x.name) === norm_(n); })[0];
     const base = own ? own.base : baseOf_(n), ob = own ? own.brand : brandOf_(n);
     if (seen[base + '|' + ob]) return; seen[base + '|' + ob] = 1;
-    const near = rows.filter(function (x) { return x.base === base && x.brand !== ob; });
+    const sameAddress = rows.filter(function (x) { return x.base === base && x.brand !== ob; });
+    const near = sameAddress.map(item);
+    // Keep this exception in the «Салоны рядом» report; reconBuild_ still uses only the same address.
+    if (additionalNearby === true && own && nearKukmorOwner_(n)) {
+      const owners = rows.filter(function (x) { return nearKukmorOwner_(x.name); });
+      const peers = rows.filter(function (x) { return norm_(x.name) === norm_(NEAR_KUKMOR_.peerName); });
+      // Ambiguous labels or an unverified brand must not expose another salon's data.
+      if (owners.length === 1 && brandOf_(own.row[3]) === 'блн' &&
+        peers.length === 1 && brandOf_(peers[0].row[3]) === 'т2') {
+        near.push(Object.assign(item(peers[0]), { relation: 'nearby-address' }));
+      }
+    }
     if (!near.length) return;
-    out.push({ salon: n, own: own ? item(own) : null, near: near.map(item) });
+    out.push({ salon: n, own: own ? item(own) : null, near: near });
   });
   return { groups: out, asOf: String((eco[1] && eco[1][7]) || '').trim(), dim: dim, passed: passed };
 }
@@ -1227,7 +1247,7 @@ function managerData_(ss, sess, access) {
     summary: summaryPage_(ss, salons.map(function (x) { return x.name; }).concat(names), String(sess.name).split(' ')[0]),
     today: readSchedule_(ss).cal.today,
     kpi: (function () { try { return kpiPrefill_(ss, names); } catch (e) { return { stores: {}, eco: null, error: String(e && e.message || e) }; } })(),   // экономика и операторка из KPI ОСС для калькулятора бонуса
-    near: (function () { try { return nearSalons_(ss, names); } catch (e) { return null; } })(),   // смежные салоны другого бренда + трафик и прогнозы из KPI ОСС
+    near: (function () { try { return nearSalons_(ss, names, true); } catch (e) { return null; } })(),   // смежные салоны другого бренда + трафик и прогнозы из KPI ОСС
     analyticsForecast: (function () { try { return analyticsForecast_(ss, names, salons); } catch (e) { return { period: null, asOf: null, fraction: null, weights: [], shops: [], issue: 'source_unavailable' }; } })(),
     canLinks: sess.roleTitle === 'ТМ',
     prefill: me ? { grade: grade, hours: me.hours.fact, att: me.quality.attach, vmr: me.quality.vmr, credits: me.quality.credits } : { grade: grade },
