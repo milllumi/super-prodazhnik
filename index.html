@@ -2421,6 +2421,60 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 .slices-panel small{display:block;color:var(--muted);margin-top:.35rem}
 .slices-panel input,.slices-row select{max-width:100%;min-height:36px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
 .slices-panel input[readonly]{width:100%;margin-top:.4rem}
+
+/* Login only: composite motion, rather than animated filtering or a repainted gradient. */
+html #login .login-card{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  background-color:#16122e!important;
+  animation:none!important;
+}
+html[data-ny] #login .login-card{background-color:#10213e!important}
+html #login .login-card::before{animation:none!important}
+html #login .login-card>*,
+html #login .login-card #stepDemo .demo-roles .btn,
+html #login .login-card #stepName,
+html #login .login-card #stepPin{animation:none!important}
+html #login .login-card .logo{filter:none;animation:none!important}
+html #login .login-card .field{transition:none!important}
+html #login .login-card .btn{transition:transform .18s ease-out!important}
+html #login .login-card #btnLogin::before{content:none;animation:none}
+html #login .lg-grain,html #login .zf,html #login .zs{display:none}
+html #login .lg-blobs{contain:paint}
+html #login .lg-blobs i{
+  width:clamp(240px,66vw,760px);height:auto;aspect-ratio:1;
+  background:radial-gradient(circle,var(--lg-glow),transparent 71%)!important;
+  filter:none;opacity:.66;will-change:auto;animation:none;
+}
+html #login .lg-blobs i:nth-child(1){--lg-glow:#6d28ff;left:-18%;top:-23%}
+html #login .lg-blobs i:nth-child(2){--lg-glow:#b51c84;right:-16%;top:38%}
+html #login .lg-blobs i:nth-child(n+3){display:none}
+html[data-ny] #login .lg-blobs i:nth-child(1){--lg-glow:#176584}
+html[data-ny] #login .lg-blobs i:nth-child(2){--lg-glow:#914661}
+#login .lg-snow{display:none;pointer-events:none;position:absolute;inset:0;z-index:1;contain:paint}
+html[data-ny] #login .lg-snow{display:block}
+#login .lg-snow::before,#login .lg-snow::after{
+  content:"";position:absolute;inset-block:-144px 0;width:clamp(52px,17vw,160px);
+  background-image:radial-gradient(circle at 14px 27px,rgba(233,247,255,.60) 0 1.2px,transparent 1.8px),
+    radial-gradient(circle at 45px 81px,rgba(233,247,255,.70) 0 1.7px,transparent 2.3px),
+    radial-gradient(circle at 63px 118px,rgba(233,247,255,.46) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 80px 47px,rgba(233,247,255,.55) 0 1.3px,transparent 1.9px);
+  background-size:92px 144px;
+}
+#login .lg-snow::before{inset-inline-start:0}
+#login .lg-snow::after{inset-inline-end:0;background-position:21px 0}
+html #login #nyDeco :is(.nyd-st,.nyd-ball,.b,.o,.o2,.o3){animation:none!important}
+html #login #nyDeco .b{filter:none}
+@media (prefers-reduced-motion:no-preference){
+  html #login:not([hidden]) .login-card{animation:lgMotionEnter .28s cubic-bezier(.2,.72,.24,1) both!important}
+  html #login:not([hidden]) .lg-blobs i:nth-child(1){animation:lgMotionDrift 12s ease-in-out infinite alternate}
+  html #login:not([hidden]) .lg-blobs i:nth-child(2){animation:lgMotionDrift 15s ease-in-out -5s infinite alternate}
+  html[data-ny] #login:not([hidden]) .lg-blobs i{animation:none!important}
+  html[data-ny] #login:not([hidden]) .lg-snow::before{animation:lgMotionSnow 6s linear infinite}
+  html[data-ny] #login:not([hidden]) .lg-snow::after{animation:lgMotionSnow 8s linear -3s infinite}
+}
+@keyframes lgMotionEnter{from{transform:translate3d(0,10px,0);opacity:.83}to{transform:none;opacity:1}}
+@keyframes lgMotionDrift{from{transform:translate3d(-12px,-12px,0)}to{transform:translate3d(20px,28px,0)}}
+@keyframes lgMotionSnow{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,144px,0)}}
 </style>
 </head>
 <body>
@@ -2431,7 +2485,7 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 
 <!-- ВХОД -->
 <section id="login" class="login" hidden>
-<div class="lg-blobs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="lg-grain" aria-hidden="true"></div>
+<div class="lg-blobs" aria-hidden="true"><i></i><i></i></div><div class="lg-snow" aria-hidden="true"></div>
 <div class="zf" aria-hidden="true"><span style="--x:0%;--s:26px;--d:11s;--dl:-0.0s">💸</span><span style="--x:53%;--s:33px;--d:14s;--dl:-2.3s">🔥</span><span style="--x:10%;--s:40px;--d:17s;--dl:-4.6s">😎</span><span style="--x:63%;--s:47px;--d:11s;--dl:-6.9s">🚀</span><span style="--x:20%;--s:28px;--d:14s;--dl:-9.2s">📱</span><span style="--x:73%;--s:35px;--d:17s;--dl:-11.5s">✨</span><span style="--x:30%;--s:42px;--d:11s;--dl:-1.8s">🤑</span><span style="--x:83%;--s:49px;--d:14s;--dl:-4.1s">💅</span><span style="--x:40%;--s:30px;--d:17s;--dl:-6.4s">🫶</span><span style="--x:93%;--s:37px;--d:11s;--dl:-8.7s">🧃</span><span style="--x:50%;--s:44px;--d:14s;--dl:-11.0s">😜</span><span style="--x:7%;--s:51px;--d:17s;--dl:-1.3s">💥</span><span style="--x:60%;--s:32px;--d:11s;--dl:-3.6s">🎧</span><span style="--x:17%;--s:39px;--d:14s;--dl:-5.9s">💎</span><span style="--x:70%;--s:46px;--d:17s;--dl:-8.2s">🦄</span><span style="--x:27%;--s:27px;--d:11s;--dl:-10.5s">🤯</span><span style="--x:80%;--s:34px;--d:14s;--dl:-0.8s">🍓</span><span style="--x:37%;--s:41px;--d:17s;--dl:-3.1s">⚡</span><span style="--x:90%;--s:48px;--d:11s;--dl:-5.4s">🥳</span><span style="--x:47%;--s:29px;--d:14s;--dl:-7.7s">🛍️</span></div><div class="zs" style="top:9%;left:7%" aria-hidden="true">😎</div><div class="zs" style="top:14%;right:8%;animation-delay:-1s" aria-hidden="true">🤑</div><div class="zs" style="bottom:12%;left:10%;animation-delay:-2s" aria-hidden="true">🔥</div><div class="zs" style="bottom:10%;right:9%;animation-delay:-3s" aria-hidden="true">🚀</div>
   <form class="login-card" id="loginForm" autocomplete="off" aria-busy="false">
     <div class="logo"><svg viewBox="0 0 64 64"><use href="#lg"/></svg></div>
@@ -9040,15 +9094,19 @@ function nyGarlandSvg(W){
     bulbs += `<rect class="k" x="${mx-1.6}" y="${by-1}" width="3.2" height="4" rx="1"/><ellipse class="b c${i%4}" style="animation-delay:${((i*37)%23)/10}s" cx="${mx}" cy="${by+6.5}" rx="3.4" ry="4.8"/>`; }
   return `<svg viewBox="0 0 ${W} 30" preserveAspectRatio="none" focusable="false"><path class="w" d="${wire}"/>${bulbs}</svg>`; }
 function nySnow(){
-  const login=document.getElementById('login'), layer=login&&!login.hidden?login:document.body;
+  const app=document.getElementById('app');
   let c=document.getElementById('nyCv');
+  if(!app||app.hidden){
+    c?.remove();NY.cx=null;NY.last=0;cancelAnimationFrame(NY.raf);return false;
+  }
+  const layer=document.body;
   if(!c){c=document.createElement('canvas');c.id='nyCv';c.className='ny-cv';c.setAttribute('aria-hidden','true');}
   if(c.parentNode!==layer)layer.appendChild(c);
   const dpr = Math.min(2, devicePixelRatio||1), w = innerWidth, h = innerHeight; NY.w = w; NY.h = h; c.width = Math.round(w*dpr); c.height = Math.round(h*dpr);
   const cx = c.getContext('2d'); cx.setTransform(dpr,0,0,dpr,0,0);
   const cnt = Math.max(22, Math.min(70, Math.round(w*h/15000)));
   NY.fl = Array.from({length:cnt}, () => ({x:Math.random()*w, y:Math.random()*h, r:1.4+Math.random()*2.6, v:.35+Math.random()*.8, ph:Math.random()*6.28, sw:.4+Math.random()*.9}));
-  NY.cx = cx; nyDraw(0); }
+  NY.cx = cx; nyDraw(0); return true; }
 function nyDraw(dt){
   const cx = NY.cx; if (!cx) return; cx.clearRect(0,0,NY.w,NY.h);
   for (const f of NY.fl){ if (dt){ f.y += f.v*dt*38*(.6+f.r/4); f.ph += dt*f.sw; f.x += Math.sin(f.ph)*dt*14; if (f.y>NY.h+6){ f.y = -6; f.x = Math.random()*NY.w; } if (f.x<-6) f.x = NY.w+6; else if (f.x>NY.w+6) f.x = -6; }
@@ -9070,11 +9128,14 @@ const NYD = {
 };
 function nyDeco(on){
   const L = document.getElementById('login'); if (!L) return; let d = document.getElementById('nyDeco');
-  if (!on){ if (d) d.remove(); L.querySelectorAll('.ny-holly').forEach(e=>e.remove()); return; }
+  if (!on||L.hidden){ if (d) d.remove(); L.querySelectorAll('.ny-holly').forEach(e=>e.remove()); return; }
+  const width=Math.max(320,L.clientWidth||innerWidth);
   if (!d){ d = document.createElement('div'); d.id = 'nyDeco'; d.setAttribute('aria-hidden','true'); L.prepend(d); }
+  if(d.dataset.width===String(width))return;
+  d.dataset.width=String(width);
   d.innerHTML = `<i class="nyd-st"></i><i class="nyd-moon"></i>${NYD.hills}${NYD.man}${NYD.tree('2')}${NYD.tree('')}${NYD.gift}${NYD.cane('c1')}${NYD.cane('c2')}`
     + [[6,60,'#e5243b',0],[16,110,'#3aa0ff',-1.2],[27,48,'#ffd60a',-2.2],[73,56,'#30d158',-.6],[84,118,'#e5243b',-1.8],[94,66,'#bf5af2',-2.6]].map(b=>NYD.ball(...b)).join('')
-    + `<div class="ny-gl" style="top:0">${nyGarlandSvg(Math.max(320,L.clientWidth||innerWidth))}</div>`;
+    + `<div class="ny-gl" style="top:0">${nyGarlandSvg(width)}</div>`;
   const card = L.querySelector('.login-card'); if (card && !card.querySelector('.ny-holly')) card.insertAdjacentHTML('afterbegin', NYD.holly('l')+NYD.holly('r')); }
 
 /* ---- вступительная анимация: таймер уходит в центр, заливает экран, падает мешок, из него вылетают элементы входа (один раз на устройстве) ---- */
@@ -9093,7 +9154,7 @@ function nyIntroCan(){
   if (matchMedia('(prefers-reduced-motion:reduce)').matches){ store.set('nyIntro',String(nyClock().year)); return ''; }
   if (document.getElementById('nyPre')) return 'full';                         // страница была открыта, пока шёл отсчёт
   const L = document.getElementById('login'), A = document.getElementById('app');
-  if (L && !L.hidden) return 'short';                                           // впервые открыли уже после старта (экран входа)
+  if (L && !L.hidden){store.set('nyIntro',String(nyClock().year));return '';}    // не заслоняем форму при обычном входе
   if (A && !A.hidden) store.set('nyIntro',String(nyClock().year));                                  // вошли в приложение после старта — без анимации
   return ''; }
 function nyIntroEnd(){ NYI.tm.forEach(clearTimeout); NYI.tm = []; NYI.an.forEach(a=>{ try{ a.cancel(); }catch(e){} }); NYI.an = [];
@@ -9190,17 +9251,19 @@ function nyApply(){
   if (NY.hold) return;
   { const mode = nyIntroCan(); if (mode){ nyIntroPlay(mode); return; } }
   const on = nyWanted(), de = document.documentElement; NY.on = on; NY.season = nySeason();
-  if (on){ de.setAttribute('data-ny','1'); nyGarland();
-    cancelAnimationFrame(NY.raf); NY.last = 0; nySnow();
-    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) NY.raf = requestAnimationFrame(nyLoop); }
-  else { de.removeAttribute('data-ny'); de.classList.remove('ny-hand'); cancelAnimationFrame(NY.raf); document.querySelectorAll('#nyCv,.ny-gl,#nyCd').forEach(e=>e.remove()); }
+  if (on){ de.setAttribute('data-ny','1');
+    const appVisible=!document.getElementById('app')?.hidden;
+    if(appVisible)nyGarland();
+    cancelAnimationFrame(NY.raf); NY.last = 0;
+    if(nySnow()&&!matchMedia('(prefers-reduced-motion:reduce)').matches)NY.raf=requestAnimationFrame(nyLoop); }
+  else { de.removeAttribute('data-ny'); de.classList.remove('ny-hand'); cancelAnimationFrame(NY.raf); NY.cx=null;document.querySelectorAll('#nyCv,.ny-gl,#nyCd').forEach(e=>e.remove()); }
   nyTimerSync(); nyPreSync(); nyEmoji(on); nyDeco(on);
   const p = document.getElementById('themePanel'); if (p && p._sync) p._sync(); }
 function nyToggle(){ if (nyReleased()) store.set('ny', NY.on ? '0' : '1'); else store.set('nyPrev', nySeason() ? '0' : '1'); nyApply(); }
 (function(){ const CL = 'a,button,summary,label,select,[role=button],[role=tab],[onclick],[tabindex]:not([tabindex="-1"]),[data-rc],[data-tg],[data-cpg],[data-read],[data-pre],[data-demo],[data-tab],.chipb,.btn,.icon-btn,.mn-i,.rp-tg,.th-pre button';   // леденец с искоркой над кликабельным
   document.addEventListener('mouseover', e => { if (!NY.on) return; const t = e.target, h = t && t.closest ? !!t.closest(CL) : false, de = document.documentElement; if (h !== de.classList.contains('ny-hand')) de.classList.toggle('ny-hand', h); }, {passive:true});
 })();
-(function(){ let tm = 0; addEventListener('resize', () => { if (!NY.on) return; clearTimeout(tm); tm = setTimeout(() => { nyGarland(); nySnow(); nyDeco(true); }, 160); });
+(function(){ let tm = 0; addEventListener('resize', () => { if (!NY.on) return; clearTimeout(tm); tm = setTimeout(() => { if(!document.getElementById('app')?.hidden)nyGarland();nySnow();nyDeco(true); }, 160); });
   const boot = () => { nyApply();
     const app = document.getElementById('app'); if (app) new MutationObserver(() => nyApply()).observe(app, {attributes:true, attributeFilter:['hidden']}); const lg = document.getElementById('login'); if (lg) new MutationObserver(() => nyApply()).observe(lg, {attributes:true, attributeFilter:['hidden']});          // после входа / демо
     const w = document.getElementById('wrap'); if (w) new MutationObserver(() => nyTimerSync()).observe(w, {attributes:true, attributeFilter:['data-tab']});   // смена вкладки

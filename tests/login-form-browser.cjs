@@ -28,7 +28,11 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    const g=id=>p.locator('#'+id), err=g('loginErr'), wait=regex=>err.getByText(regex).waitFor();
    const login=g('inLogin'),pin=g('inPin'),submit=g('btnLogin');
    assert.equal(await g('demoHint').count(),0);
-   if(season)await p.waitForFunction(()=>document.querySelector('#login > #nyCv')); 
+   if(season){
+     await p.waitForFunction(()=>document.documentElement.hasAttribute('data-ny'));
+     assert.equal(await p.locator('#nyCv').count(),0,'login snowfall does not use a canvas');
+     assert.ok(await p.locator('#login .lg-snow').isVisible());
+   }
    assert.equal(await p.evaluate(()=>DEMO),false);
    assert.equal(await p.evaluate(()=>!!store.get('demoMode')),false);
    assert.ok(await p.getByRole('textbox',{name:'Фамилия и имя'}).isVisible());
