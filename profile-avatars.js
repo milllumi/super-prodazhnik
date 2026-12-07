@@ -154,7 +154,10 @@
  // The signal never contains a name, token, opaque key or photo, only a request to refresh.
  if(channel)channel.onmessage=e=>{
    if(e.data!=='changed')return;
-   startupPhoto=null;ownPhoto=null;selfRequest=null;selfSnapshot=null;photos.clear();inflight++;activeRefresh=null;recheck(true);
+   const pending=welcome&&welcome.state!=='done';
+  if(pending){welcome.cleanup();welcome=null;}
+  startupPhoto=null;ownPhoto=null;selfRequest=null;selfSnapshot=null;photos.clear();inflight++;activeRefresh=null;recheck(true);
+  if(pending)offerAfterNews();
  };
  document.addEventListener('visibilitychange',()=>recheck(true));
  window.addEventListener('focus',()=>recheck(true));
@@ -180,30 +183,65 @@
    throw Error('Не удалось уменьшить фото. Выберите другой файл.');
   }finally{URL.revokeObjectURL(url);}
  }
- const offerBlocked=()=>document.hidden||[...document.querySelectorAll('dialog[open],[role="dialog"]:not(dialog)')].some(el=>el.getClientRects().length);
- async function offerAfterNews(){
+ // The news flow arms this once per authenticated account. Don't lose that request
+ // while the app, a deep link or a menu is still opening.
+ const offerBlocked=()=>document.hidden||[...document.querySelectorAll('dialog[open],[role="dialog"]:not(dialog)')].some(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')||document.activeElement?.matches('input:not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]');
+ function runWelcome(a){
+  if(welcome!==a)return;
+  clearTimeout(a.timer);
+  a.timer=0;
+  if(!live(a.c,a.g)||a.manual!==manualOpens){a.cleanup();welcome=null;return;}
+  if(a.state==='read'||a.state==='done'||document.hidden)return;
+  if(a.state==='missing'){
+   const delay=Math.max(0,650-(performance.now()-a.lastAction));
+   if(offerBlocked()||delay){a.timer=setTimeout(()=>runWelcome(a),Math.max(300,delay));return;}
+   // A check cached while another dialog was open isn't evidence that photo is still absent.
+   if(now()-a.checked<12000){
+    a.state='done';
+    open(null,true);
+    a.cleanup();
+    return;
+   }
+   a.state='idle';
+  }
+  a.state='read';
+  void (async()=>{
+   let r;
+   try{r=await request(a.c,{action:'avatar_self'});}catch(_){}
+   if(welcome!==a)return;
+   if(!live(a.c,a.g)||a.manual!==manualOpens){runWelcome(a);return;}
+   if(r?.ok===true&&r.missing===true&&r.hasAvatar===false&&r.avatar===''&&!r.unavailable){
+    a.state='missing';a.checked=now();runWelcome(a);return;
+   }
+   // Retry one temporary failure without waiting for a manual reload, but never
+   // treat an older/ambiguous/unavailable photo response as a missing avatar.
+   if(!r?.ok&&r?.error!=='auth'&&r?.error!=='forbidden'){
+    if(a.retries++===0){a.state='idle';a.timer=setTimeout(()=>runWelcome(a),1100);return;}
+    a.cleanup();welcome=null;return;
+   }
+   a.state='done';a.cleanup();
+  })();
+ }
+ function offerAfterNews(){
   const c=credentials();
-  // The live server classifies only НОВИЧОК, ПТТ and СП as seller.
   if(!c||c.demo||c.role!=='seller'||DATA.guest||!check(c))return;
   const id=who(c);
   if(welcome?.id===id)return;
   try{if(sessionStorage.getItem('profile-avatar-prompt-seen')===c.login)return;}catch(_){}
   welcome?.cleanup?.();
-  const attempt={id,cleanup:null};
-  welcome=attempt;
-  if(offerBlocked())return;
-  const g=generation, manual=manualOpens, tab=document.querySelector('#wrap')?.dataset.tab;
-  let interrupted=false;
-  const stop=()=>{interrupted=true;};
-  for(const name of ['pointerdown','keydown','wheel'])document.addEventListener(name,stop,{capture:true,passive:true});
-  attempt.cleanup=()=>{for(const name of ['pointerdown','keydown','wheel'])document.removeEventListener(name,stop,true);attempt.cleanup=null;};
-  let r;
-  try{r=await request(c,{action:'avatar_self'});}catch(_){}
-  finally{attempt.cleanup?.();}
-  if(welcome!==attempt||!live(c,g)||interrupted||manual!==manualOpens||tab!==document.querySelector('#wrap')?.dataset.tab||offerBlocked())return;
-  // Empty bytes alone are ambiguous on old servers and if private Storage is unavailable.
-  if(r?.ok===true&&r.missing===true&&r.hasAvatar===false&&r.avatar===''&&!r.unavailable){open(null,true);return;}
-  if(r?.ok!==true)welcome=null; // a later successful app refresh may retry the temporary failure
+  const a={id,c,g:generation,manual:manualOpens,state:'idle',retries:0,timer:0,lastAction:-Infinity,checked:0};
+  const activity=()=>{a.lastAction=performance.now();};
+  const resume=()=>runWelcome(a);
+  for(const name of ['pointerdown','keydown','wheel'])document.addEventListener(name,activity,{capture:true,passive:true});
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('online',resume);
+  a.cleanup=()=>{
+   clearTimeout(a.timer);
+   for(const name of ['pointerdown','keydown','wheel'])document.removeEventListener(name,activity,true);
+   document.removeEventListener('visibilitychange',resume);
+   window.removeEventListener('online',resume);
+  };
+  welcome=a;runWelcome(a);
  }
  let toastTimer=0;
  function avatarToast(message){
@@ -216,7 +254,7 @@
  }
  function open(trigger,onboarding=false){
   const c=credentials();if(!check(c)||dialog?.open)return;
-  if(!onboarding)manualOpens++;
+  if(!onboarding){manualOpens++;welcome?.cleanup?.();welcome=null;}
   const g=generation;
   dialog=document.createElement('dialog');dialog.id='profileAvatarDialog';dialog.setAttribute('aria-labelledby','profileAvatarTitle');
   dialog.innerHTML='<header><div><h2 id="profileAvatarTitle"></h2><p data-av-help></p></div><button type="button" class="btn ghost" data-av-close aria-label="Закрыть">×</button></header>'

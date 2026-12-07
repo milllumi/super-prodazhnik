@@ -4111,7 +4111,7 @@ window.TMBonus={
 <script src="seller-bonus.js"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
 <link rel="stylesheet" href="seller-rating.css">
-<script src="profile-avatars.js?v=menu-photo2"></script>
+<script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
@@ -5406,17 +5406,25 @@ function newsCardHtml(x, tm, o){
     ${tm&&!o.gate?`<div class="nact">${x.status==='на модерации'?'<button class="ok" data-d="approve">Опубликовать</button><button class="no" data-d="reject">Отклонить</button>':''}<button data-d="delete">Удалить</button></div>`:''}</article>`;
 }
 /* Шлюз после входа: пока все свежие новости не прочитаны — дальше не пускаем */
-let GATE_DONE = false, newsGateEpoch = 0;
+let GATE_DONE = false, newsGateEpoch = 0, newsGateRetry = 0, newsGateAttempts = 0;
 function resetNewsGate(){
-  newsGateEpoch++; GATE_DONE=false;
+  newsGateEpoch++; GATE_DONE=false;clearTimeout(newsGateRetry);newsGateRetry=0;newsGateAttempts=0;
   $('#newsGate')?.remove(); document.documentElement.classList.remove('ngate-on');
 }
 async function newsGate(){
   if (GATE_DONE) return;
   const epoch=newsGateEpoch, token=store.get('token'), login=store.get('login');
   const current=()=>epoch===newsGateEpoch && token && token===store.get('token') && login===store.get('login') && !$('#app').hidden;
-  let r; try{ r = await newsFetch(); }catch(e){ return; }
-  if (!current() || GATE_DONE || !r || r.error || !Array.isArray(r.items)) return;
+  let r; try{ r = await newsFetch(); }catch(e){}
+  if (!current() || GATE_DONE) return;
+  if (!r || r.error || !Array.isArray(r.items)){
+    if(r?.error!=='auth'&&!newsGateRetry&&newsGateAttempts<2){
+      const delay=1500*(++newsGateAttempts);
+      newsGateRetry=setTimeout(()=>{newsGateRetry=0;if(current())newsGate();},delay);
+    }
+    return;
+  }
+  clearTimeout(newsGateRetry);newsGateRetry=0;newsGateAttempts=0;
   GATE_DONE = true; NEWS = r;
   const need = r.items.filter(x=>x.status==='опубликовано' && x.must && !x.read);
   if (!need.length){ applySliceLink(); globalThis.ThemeAvatars?.offerAfterNews(); return; }

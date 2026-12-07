@@ -22,7 +22,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
  const knownMissing=()=>({ok:true,avatar:'',hasAvatar:false,missing:true});
  const knownPresent=()=>({ok:true,avatar:data.photo,hasAvatar:true,missing:false});
  const settle=p=>p.waitForTimeout(140);
- const cases=['unread','no-news-upload','existing','old-shape','unavailable','error-retry','news-retry','stale-relogin','do-not-interrupt','manager','demo'];
+ const all=['unread','no-news-upload','existing','old-shape','unavailable','error-retry','news-retry','stale-relogin','do-not-interrupt','hidden-at-login','manager','demo'];
+ const cases=process.env.AVATAR_CASES?all.filter(x=>process.env.AVATAR_CASES.split(',').includes(x)):all;
  await Promise.all(cases.map(async (mode,i)=>{
   const width=i%2?1440:390;
   const c=await b.newContext({viewport:{width,height:900},colorScheme:i%2?'light':'dark',reducedMotion:'reduce',serviceWorkers:'block'});
@@ -41,7 +42,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
      case 'news_read': ans=failRead?{error:'network'}:{ok:true};if(ans.ok)read=true;break;
      case 'avatar_self':
       avatarCount++;
-      if(mode==='stale-relogin'||mode==='do-not-interrupt'){
+      if(mode==='stale-relogin'||mode==='do-not-interrupt'||mode==='hidden-at-login'){
        if(avatarCount===1){
         waiting=new Promise(resolve=>{released=resolve;});
         ans=await waiting;
@@ -102,28 +103,33 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    await prompt.getByRole('button',{name:'Сохранить фото'}).click();await p.locator('#profileAvatarToast').getByText('Аватарка сохранена.',{exact:false}).waitFor();
    assert.equal(saved,true);
    await prompt.waitFor({state:'detached'});
-  }else if(mode==='stale-relogin'||mode==='do-not-interrupt'){
+  }else if(mode==='stale-relogin'||mode==='do-not-interrupt'||mode==='hidden-at-login'){
    await p.waitForFunction(()=>GATE_DONE);
    const end=Date.now()+5000;while(!released&&Date.now()<end)await p.waitForTimeout(25);
    assert.ok(released);
    if(mode==='stale-relogin'){
     await p.locator('#btnLogout').click();await login('Аватар Второй');
     await p.waitForFunction(()=>GATE_DONE);
+   }else if(mode==='hidden-at-login'){
+    await p.evaluate(()=>{window.avatarFixtureHidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.avatarFixtureHidden});document.dispatchEvent(new Event('visibilitychange'));});
    }else{
     await p.locator('#btnTheme').click();await p.locator('#themePanel').waitFor({state:'visible'});
    }
    released(knownMissing());await settle(p);
    assert.equal(await prompt.count(),0);
    if(mode==='do-not-interrupt'){
-    assert.equal(await p.locator('#themePanel').isVisible(),true);await p.locator('#thX').click();
-    await p.locator('#btnRefresh').click();await settle(p);assert.equal(avatarCount,1);
+    assert.equal(await p.locator('#themePanel').isVisible(),true);
+    await p.locator('#thX').click();await prompt.waitFor();assert.equal(avatarCount,1);
+   }else if(mode==='hidden-at-login'){
+    await p.evaluate(()=>{window.avatarFixtureHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
+    await prompt.waitFor();assert.equal(avatarCount,1);
    }else assert.equal(avatarCount,2);
   }else if(mode==='error-retry'){
    await p.waitForFunction(()=>GATE_DONE);await settle(p);assert.equal(avatarCount,1);assert.equal(await prompt.count(),0);
-   failAvatar=false;await p.locator('#btnRefresh').click();await prompt.waitFor();assert.equal(avatarCount,2);
+   failAvatar=false;await prompt.waitFor();assert.equal(avatarCount,2);
   }else if(mode==='news-retry'){
    await p.waitForFunction(()=>!!DATA&&!document.querySelector('#siteBoot .sl-screen:not([hidden])'));await settle(p);assert.equal(avatarCount,1);assert.equal(await prompt.count(),0);
-   failNews=false;await p.locator('#btnRefresh').click();await prompt.waitFor();assert.equal(avatarCount,1);
+   failNews=false;await prompt.waitFor();assert.equal(avatarCount,1);
   }else{
    await p.waitForFunction(()=>GATE_DONE);await settle(p);
    assert.equal(await prompt.count(),0);
