@@ -40,8 +40,27 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   assert.equal(await card.locator('#rrType').isVisible(),true);
   assert.equal(await card.locator('[data-rt=all]').isVisible(),false);
   const choose=k=>card.locator('#rrType').selectOption(k);
+  const desktop=width>=1024,basis=card.locator('#rrBasis'), guide=card.locator('.rr-guide');
+  const explanations={all:'По общему обороту в рублях.',smart:'По обороту телефонов в рублях.',acc:'По обороту аксессуаров в рублях.',screen:'По количеству проданных плёнок и стёкол.',serv:'По обороту услуг в рублях.',ins:'По обороту страховок в рублях.',sim:'По количеству подключений SIM-карт.'};
+  if(desktop){
+   assert.equal(await basis.innerText(),explanations.all);
+   assert.equal(await card.locator('#rrType').getAttribute('aria-describedby'),'rrBasis');
+   const summary=guide.locator('summary');
+   assert.equal(await summary.innerText(),'Как считается рейтинг');
+   assert.ok((await summary.boundingBox()).y<(await portrait.boundingBox()).y);
+   await summary.focus();await p.keyboard.press('Enter');
+   assert.equal(await guide.evaluate(el=>el.open),true);
+   assert.ok(await guide.getByText('Общий рейтинг — по сумме оборота в рублях:',{exact:false}).isVisible());
+   assert.equal(await guide.locator('dl dd').count(),7);
+   await p.keyboard.press('Enter');
+   assert.equal(await guide.evaluate(el=>el.open),false);
+  }else{
+   assert.equal(await basis.count(),0);
+   assert.equal(await guide.locator('summary').innerText(),'Как устроен рейтинг');
+  }
   for(const key of ['smart','acc','screen','serv','ins','sim']){
    await choose(key);
+   if(desktop)assert.equal(await basis.innerText(),explanations[key]);
    const names=await p.evaluate(k=>DATA.ratings[k].map(r=>r.name),key);
    assert.equal(await actualWinner.textContent(),names[0]);
    assert.deepEqual(await card.locator('.rlist .rating-display').allTextContents(),names);
@@ -75,6 +94,7 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   assert.equal(await p.locator('html').getAttribute('data-design'),null);
   if(width>=1024){
    assert.ok(await card.locator('.rr-winner').isVisible());
+   assert.equal(await basis.innerText(),explanations.sim);
    assert.equal(await card.locator('.rr-leaders li').count(),5);
   }else{
    assert.equal(await card.locator('.rr-winner').count(),0);

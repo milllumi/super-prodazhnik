@@ -4084,7 +4084,7 @@ window.TMBonus={
 <script src="vmr-workflow.js"></script>
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
-<link rel="stylesheet" href="seller-desktop.css?v=seller-rail1">
+<link rel="stylesheet" href="seller-desktop.css?v=seller-guide1">
 <script>
 /* ================== НАСТРОЙКА ==================
    Вставьте сюда URL веб-приложения Apps Script (см. README).
@@ -4391,7 +4391,8 @@ sellerDesktop.addEventListener('change',()=>{
   if(isRatingRoute)setTab(sellerDesktop.matches?'main':'rating');
   else syncDesignShell(t);
   const card=$('#ratingCard');
-  if(Boolean(card.querySelector('.rr-title'))!==ratingShowcase()){
+  if(Boolean(card.querySelector('.rr-title'))!==ratingShowcase()||
+      Boolean(card.querySelector('#rrBasis'))!==sellerDesktop.matches){
     card.innerHTML=ratingHTML(DATA);
     globalThis.ThemeAvatars?.refresh(card,true);
   }
@@ -9899,6 +9900,15 @@ const LEAD_T = {
   sim:  ['📡','Человек-антенна',     'Первое место по SIM: больше всех подключений (шт)']
 };
 const RT_TABS = [['all','Общий'],['smart','Телефоны'],['acc','Аксессуары'],['screen','Защита экрана'],['serv','Услуги'],['ins','Страховки'],['sim','Сим']];
+const RATING_BASIS = {
+  all:'По общему обороту в рублях.',
+  smart:'По обороту телефонов в рублях.',
+  acc:'По обороту аксессуаров в рублях.',
+  screen:'По количеству проданных плёнок и стёкол.',
+  serv:'По обороту услуг в рублях.',
+  ins:'По обороту страховок в рублях.',
+  sim:'По количеству подключений SIM-карт.'
+};
 let LEADERS = {}, RT = 'all';
 const ldKey = n => String(n||'').toLowerCase().replace(/ё/g,'е').split(/\s+/).slice(0,2).join(' ');
 function leadTags(name){ const k = ldKey(name); if (!k) return ''; return Object.keys(LEAD_T).filter(d=>LEADERS[d] && ldKey(LEADERS[d])===k).map(d=>`<span class="lead ld-${d}" title="${esc(LEAD_T[d][2])}"><i aria-hidden="true">${LEAD_T[d][0]}</i>${LEAD_T[d][1]}</span>`).join(''); }
@@ -9954,13 +9964,17 @@ function renewedRatingList(list){
     ${list.length?board(list.filter(r=>r.place<=5),true)+board(list.filter(r=>r.place>5),false):'<div class="empty">По этому направлению рейтинга пока нет.</div>'}</div>`;
 }
 function renewedRatingHTML(d){
+  const desktop=ROLE==='seller'&&sellerDesktop.matches;
+  const guideOpen=desktop&&$('#ratingCard .rr-guide--desktop')?.open;
+  const guide=`<details class="rr-guide${desktop?' rr-guide--desktop':''}"${guideOpen?' open':''}><summary>${desktop?'Как считается рейтинг':'Как устроен рейтинг'}</summary>
+    ${desktop?'<p>Общий рейтинг — по сумме оборота в рублях: телефоны, аксессуары, услуги и страховки. Рейтинги по этим направлениям тоже считаются по обороту; «Сим» — по количеству подключений, «Защита экрана» — по количеству проданных плёнок и стёкол.</p>':''}
+    <p>Первые пять мест выделены. Первое место получает звание по выбранному направлению. ${desktop?'У сотрудника может быть несколько званий. ':''}Руководители салонов в рейтинг не входят.</p>
+    <dl>${Object.values(LEAD_T).map(([icon,title,desc])=>`<div><dt><i aria-hidden="true">${icon}</i> ${esc(title)}</dt><dd>${esc(desc)}</dd></div>`).join('')}</dl></details>`;
   return `<h2 class="rr-title">Рейтинг команды</h2><div class="rr-filters">
     <div class="rr-tabs" role="group" aria-label="Вид рейтинга">${RT_TABS.map(([k,label])=>`<button type="button" class="chipb" data-rt="${k}" aria-pressed="${RT===k}">${label}</button>`).join('')}</div>
-    <label class="rr-select">Вид рейтинга <select id="rrType">${RT_TABS.map(([k,label])=>`<option value="${k}"${RT===k?' selected':''}>${label}</option>`).join('')}</select></label>
-    </div><span class="rr-sr" id="rrStatus" role="status"></span><div id="ratingList">${ratingList(d)}</div>
-    <details class="rr-guide"><summary>Как устроен рейтинг</summary>
-      <p>Первые пять мест выделены. Первое место получает звание по выбранному направлению. Руководители салонов в рейтинг не входят.</p>
-      <dl>${Object.values(LEAD_T).map(([icon,title,desc])=>`<div><dt><i aria-hidden="true">${icon}</i> ${esc(title)}</dt><dd>${esc(desc)}</dd></div>`).join('')}</dl></details>`;
+    <label class="rr-select">Вид рейтинга <select id="rrType"${desktop?' aria-describedby="rrBasis"':''}>${RT_TABS.map(([k,label])=>`<option value="${k}"${RT===k?' selected':''}>${label}</option>`).join('')}</select></label>
+    ${desktop?`<p class="rr-basis" id="rrBasis">${esc(RATING_BASIS[RT])}</p>`:''}</div>${desktop?guide:''}
+    <span class="rr-sr" id="rrStatus" role="status"></span><div id="ratingList">${ratingList(d)}</div>${desktop?'':guide}`;
 }
 function chooseRating(type){
   if(!DATA||type===RT||!RT_TABS.some(([k])=>k===type))return;
@@ -9969,11 +9983,12 @@ function chooseRating(type){
   if(!card||!list)return;
   card.querySelectorAll('[data-rt]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.rt===RT)));
   const select=card.querySelector('#rrType');if(select)select.value=RT;
+  const basis=card.querySelector('#rrBasis');if(basis)basis.textContent=RATING_BASIS[RT];
   list.innerHTML=ratingList(DATA);
   const status=card.querySelector('#rrStatus');
   if(status){
     const rows=ratingRows(DATA),win=rows.find(r=>r.place===1),my=rows.find(r=>r.me);
-    status.textContent=RT_TABS.find(([k])=>k===RT)[1]+'. '+(win?'Победитель: '+win.name+'. ':'')+(rows.length?(my?'Ваше место: '+my.place+'.':'Вас нет в этом списке.'):'Пока нет данных.');
+    status.textContent=RT_TABS.find(([k])=>k===RT)[1]+'. '+(basis?basis.textContent+' ':'')+(win?'Победитель: '+win.name+'. ':'')+(rows.length?(my?'Ваше место: '+my.place+'.':'Вас нет в этом списке.'):'Пока нет данных.');
   }
   globalThis.ThemeAvatars?.refresh(card,true);
 }

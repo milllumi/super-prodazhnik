@@ -77,7 +77,9 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     await p.setViewportSize({width:390,height:860});
     await p.locator('#mnav [data-mt=rating][aria-current=page]').waitFor();
     assert.ok(await p.locator('#content #ratingCard').isVisible());
+    assert.equal(await p.locator('#rrBasis').count(),0);
     await p.setViewportSize({width:1440,height:860});await ensure('main');
+    assert.ok(await p.locator('#sellerRail #rrBasis').isVisible());
    }
   }else{
    const rating=p.locator('#mnav [data-mt=rating]');

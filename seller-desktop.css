@@ -41,6 +41,10 @@
  #sellerRail #ratingCard .rr-tabs{display:none}
  #sellerRail #ratingCard .rr-select{display:block}
  #sellerRail #ratingCard .rr-select select{display:block;min-height:36px;margin-block-start:3px}
+ #sellerRail #ratingCard .rr-basis{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.35}
+ #sellerRail #ratingCard .rr-guide--desktop{border-block:1px solid var(--line);margin-block:0 10px}
+ #sellerRail #ratingCard .rr-guide--desktop summary{min-height:36px;padding:8px 1px;color:var(--text);line-height:1.4}
+ #sellerRail #ratingCard .rr-guide--desktop p+p{margin-block-start:6px}
  #sellerRail #ratingCard :is(.rr-has-winner,.rr-board .rlist){grid-template-columns:minmax(0,1fr)}
  #sellerRail #ratingCard .rr-winner{grid-template-columns:88px minmax(0,1fr);gap:8px;padding:8px}
  #sellerRail #ratingCard .rr-portrait .rating-avatar{width:88px;height:88px;border-radius:18px}
