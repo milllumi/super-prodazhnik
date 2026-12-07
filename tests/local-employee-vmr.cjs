@@ -47,8 +47,11 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.locator('#newsGate').waitFor({state:'hidden'});
       }
       await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
-      await p.locator(width<900?'#mnav [data-mt="__tasks"]':'#btnTasks').click();
-      await p.locator('#tasksModal [data-tk="vmr"]').click();
+      assert.equal(await p.locator('#btnTasks').isVisible(),false);
+      if(width<900){await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt=vmr]').click();}
+      else await p.locator('#attachSellerNav [data-attach-nav=vmr]').click();
+      await p.locator('#vmrHistory').click();
+      await p.getByRole('dialog',{name:'История ручных замеров'}).waitFor();
       await p.locator('#tkBody [data-vmr-scope="received"]').waitFor();
       const scope=p.locator('#tkBody [data-vmr-history]');
       assert.equal(await scope.locator('[data-mvm]').count(),2);

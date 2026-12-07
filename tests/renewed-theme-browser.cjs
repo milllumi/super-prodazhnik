@@ -41,7 +41,7 @@ try {
  await p.locator('#anVmr .vmr-report-title').waitFor();
  assert.equal(await p.locator('html').getAttribute('data-design'),'renewed');
  assert.ok(await p.locator('[data-renewed-style]').evaluateAll(ar=>ar.length>=3&&ar.every(l=>l.media==='all')));
- assert.equal(await p.locator('#mnav [data-mt="__tasks"]').count(),1);
+ assert.equal(await p.locator('#mnav [data-mt="__tasks"]').count(),role==='seller'?0:1);
  assert.ok(await p.locator('.home-focus').count()>0);
  assert.equal(await p.locator('#vmrCrumb').getAttribute('hidden'),null);
  assert.ok((await p.locator('#anVmr').textContent()).includes('80%'));
@@ -83,11 +83,12 @@ try {
  await p.reload({waitUntil:'domcontentloaded'});await gate();await legacy();
  await p.evaluate(()=>tasksOpen());
  assert.equal(await p.locator('#tasksModal .tk-eyebrow').count(),0);
- assert.ok(await p.locator('#tasksModal [data-tk="vmr"]').getAttribute('aria-pressed')==='true');
+ if(role==='seller')await p.getByRole('dialog',{name:'История ручных замеров'}).waitFor();
+ else assert.ok(await p.locator('#tasksModal [data-tk="vmr"]').getAttribute('aria-pressed')==='true');
  await p.keyboard.press('Escape');
  assert.equal(await p.locator('#tasksModal').count(),0);
  if(role!=='seller'){await p.evaluate(()=>setTab('dayres'));assert.equal(await p.locator('.dy-heading').count(),0);assert.ok(await p.locator('#m-dayres .dr-t2').count()>0);}
- if(role==='seller'&&width===320){assert.ok(await p.locator('#btnTasks').isVisible());}
+ if(role==='seller'&&width===320){assert.equal(await p.locator('#btnTasks').isVisible(),false);assert.ok(await p.locator('#mnav [data-mt=rating]').isVisible());}
  assert.deepEqual(badReq,[]);assert.deepEqual(errors,[]);
  console.log('PASS',width,role,colorScheme);await ctx.close();
  }));

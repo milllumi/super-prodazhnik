@@ -20,7 +20,7 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   await p.locator('#btnTheme').click(); await p.locator('#themePanel .th-pre [data-pre="'+theme+'"]').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
   assert.equal(await p.locator('html').getAttribute('data-pre'),theme);
   if(width>=1024)await p.locator('#attachSellerNav [data-attach-nav=rating]').click();
-  else {await p.locator('#mnav [data-mt=__more]').click();await p.locator('#msheet [data-mt=rating]').click();}
+  else {await p.locator('#mnav [data-mt=rating]').click();}
   const card=p.locator('#ratingCard'), portrait=card.locator('.rr-winner .rating-avatar'), actualWinner=card.locator('.rr-winner h3');
   await portrait.waitFor();
   assert.equal(await card.locator(".rr-filters .dd").count(),0);
@@ -60,12 +60,13 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
    await choose('acc');
    assert.equal(await portrait.getAttribute('data-avatar-key'),await card.locator('.rlist li.me .rating-avatar').getAttribute('data-avatar-key'));
    await p.locator('#btnTheme').click();await p.locator('#avatarOpen').click();
-   const dlg=p.locator('#profileAvatarDialog');await dlg.locator('[data-av-file]:enabled').waitFor();
+   const dlg=p.locator('#profileAvatarDialog');await dlg.locator('[data-av-choose]:enabled').waitFor();
    const buffer=Buffer.from(await p.evaluate(()=>{const cv=document.createElement('canvas');cv.width=cv.height=160;cv.getContext('2d').fillRect(0,0,160,160);return cv.toDataURL('image/png').split(',')[1];}),'base64');
    await dlg.locator('[data-av-file]').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer});
-   await dlg.locator('[data-av-save]:enabled').click();await dlg.getByText('Аватарка сохранена.').waitFor();
+   await dlg.locator('[data-av-save]:enabled').click();await dlg.waitFor({state:'detached'});await p.locator('#profileAvatarToast').getByText('Аватарка сохранена.').waitFor();
    await portrait.locator('img').waitFor();
    assert.equal(await portrait.locator('img').getAttribute('src'),await card.locator('.rlist li.me img').getAttribute('src'));
+   await p.locator('#btnTheme').click();await p.locator('#avatarOpen').click();
    await dlg.locator('[data-av-delete]').click();
    await portrait.locator('img').waitFor({state:'detached'});
    await p.keyboard.press('Escape');

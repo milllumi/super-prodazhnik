@@ -38,13 +38,19 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.locator('#ngGo').click();
       }
       await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
-      const entry=p.locator(width<=900?'#mnav [data-mt="__tasks"]':'#btnTasks');
+      if(role==='seller'){
+        assert.equal(await p.locator('#btnTasks').isVisible(),false);
+        await p.locator('#mnav [data-mt=__more]').click();
+        await p.locator('#msheet [data-mt=attach]').click();
+      }
+      const entry=p.locator(role==='seller'?'[data-seller-receipts]':width<=900?'#mnav [data-mt="__tasks"]':'#btnTasks');
       await entry.click();
-      const dialog=p.getByRole('dialog',{name:'Задания'});
+      const dialog=p.getByRole('dialog',{name:role==='seller'?'Чеки без допов':'Задания',exact:true});
       await dialog.getByRole('heading',{name:'Только телефон в чеке'}).waitFor();
-      assert.equal(await dialog.getByRole('button',{name:'Чеки',exact:true}).getAttribute('aria-pressed'),'true');
+      if(role==='seller')assert.equal(await dialog.locator('[data-tk]').count(),0);
+      else assert.equal(await dialog.getByRole('button',{name:'Чеки',exact:true}).getAttribute('aria-pressed'),'true');
       assert.equal(await dialog.getByRole('button',{name:'Модерация',exact:true}).count(),role==='tm'?1:0);
-      assert.equal(await dialog.locator('[data-tk-count=att]').textContent(),await p.evaluate(()=>fmt(tasksCounts().att)));
+      if(role!=='seller')assert.equal(await dialog.locator('[data-tk-count=att]').textContent(),await p.evaluate(()=>fmt(tasksCounts().att)));
       assert.equal(await p.locator('#app').evaluate(el=>!!el.closest('[inert]')),true);
       assert.equal(await p.locator('#tkX').evaluate(el=>el===document.activeElement),true);
       assert.equal(await dialog.locator('.tk-mc').evaluate(el=>getComputedStyle(el).backgroundColor.startsWith('rgb(')&&el.scrollWidth<=el.clientWidth+1),true);

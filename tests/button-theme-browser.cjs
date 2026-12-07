@@ -51,8 +51,8 @@ const expected={
    assert.equal(await p.locator('html').getAttribute('data-design'),null);
    await click('#avatarOpen');
    const noAddon=p.locator('#profileAvatarDialog');
-   await noAddon.locator('[data-av-file]:enabled').waitFor();
-   skin(await style(noAddon.locator('[data-av-save]')),'action');
+   await noAddon.locator('[data-av-choose]:enabled').waitFor();
+   skin(await style(noAddon.locator('[data-av-choose]')),'action');
    const x=noAddon.locator('[data-av-close]');await x.waitFor();
    assert.equal(await x.evaluate(el=>Math.round(el.getBoundingClientRect().width)),44);
    await x.click();
@@ -62,10 +62,9 @@ const expected={
   skin(await style(p.locator('#thSchemeSelect')),'field');
   await click('#avatarOpen');
   const dlg=p.locator('#profileAvatarDialog');await dlg.waitFor();
-  await dlg.locator('[data-av-file]:enabled').waitFor();
-  const s=dlg.locator('[data-av-save]');assert.equal(await s.isDisabled(),true);
-  assert.ok(await s.evaluate(el=>Number(getComputedStyle(el).opacity)<.7));
-  skin(await style(s),'action');
+  await dlg.locator('[data-av-choose]:enabled').waitFor();
+  const s=dlg.locator('[data-av-save]');assert.equal(await s.isVisible(),false);
+  skin(await style(dlg.locator('[data-av-choose]')),'action');
   if(role==='tm'){const target=dlg.locator('[data-av-target]');await target.waitFor();skin(await style(target),'field');}
   await click('#profileAvatarDialog [data-av-close]');await dlg.waitFor({state:'hidden'});
   if(await p.locator('#themePanel').isVisible())await click('#thX');
@@ -95,9 +94,17 @@ const expected={
    await p.locator('#vmrFilters').waitFor();await click('#vmrFilters [data-vmr-dismiss]');
    await route('receiptquality');const reload=p.locator('#m-receiptquality button.chipb').first();await reload.waitFor();skin(await style(reload),'action');
   }
-  await p.evaluate(()=>tasksOpen());const tasks=p.locator('#tasksModal .tk-tab');await tasks.first().waitFor();
-  skin(await style(tasks.first()),'chip');const pressed=p.locator('#tasksModal .tk-tab[aria-pressed=true]');assert.equal(await pressed.count(),1);
-  assert.ok((await style(pressed)).h>=39);await p.keyboard.press('Escape');
+  if(role==='seller'){
+   assert.equal(await p.locator('#btnTasks').isVisible(),false);
+   await route('vmr');await p.locator('#vmrHistory').click();
+   await p.getByRole('dialog',{name:'История ручных замеров'}).waitFor();
+   assert.equal(await p.locator('#tasksModal .tk-tab').count(),0);
+   await p.keyboard.press('Escape');
+  }else{
+   await p.evaluate(()=>tasksOpen());const tasks=p.locator('#tasksModal .tk-tab');await tasks.first().waitFor();
+   skin(await style(tasks.first()),'chip');const pressed=p.locator('#tasksModal .tk-tab[aria-pressed=true]');assert.equal(await pressed.count(),1);
+   assert.ok((await style(pressed)).h>=39);await p.keyboard.press('Escape');
+  }
   assert.deepEqual(error,[]);assert.deepEqual(bad,[]);
   console.log('PASS',width,scheme,preset,role);
   await c.close();

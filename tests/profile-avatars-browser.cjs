@@ -20,7 +20,7 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
   if(role==='seller'){
    if(width>=1024)await p.locator('#attachSellerNav [data-attach-nav=rating]').click();
-   else {await p.locator('#mnav [data-mt=__more]').click();await p.locator('#msheet [data-mt=rating]').click();}
+   else {await p.locator('#mnav [data-mt=rating]').click();}
    assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'rating');
    assert.ok(await p.locator('#ratingCard .rating-avatar').count()>0);
    assert.equal(await p.locator('#mainc').isVisible(),false);

@@ -54,13 +54,7 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await focus.getByRole('heading',{name:'План на смену'}).waitFor();
         assert.match(await focus.locator('.home-rows').innerText(),/За месяц/);
         assert.match(await focus.locator('footer').innerText(),/не за текущую смену/);
-        // A genuine state from the app: if either feed has a task the shortcut points to its category.
-        await p.waitForFunction(()=>!!taskReviewCache() || !!TASK_RECEIPTS);
-        const choice=await focus.locator('[data-home-task-open]').getAttribute('data-home-task-open');
-        await focus.locator('[data-home-task-open]').click();
-        assert.equal(await p.locator('[data-tk="'+choice+'"]').getAttribute('aria-pressed'),'true');
-        await p.keyboard.press('Escape');
-        await p.locator('#tasksModal').waitFor({state:'hidden'});
+        assert.equal(await focus.locator('[data-home-task-open]').count(),0);
       } else {
         const label=spec.role==='tm'?'Отклонения по салонам':'Точки, где нужно внимание';
         await focus.getByRole('heading',{name:label}).waitFor();
@@ -75,7 +69,12 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.waitForFunction(()=>document.querySelector('#wrap').dataset.tab==='forecast');
         assert.equal(await p.evaluate(()=>SEL==='all'),false);
       }
-      if(spec.width<900){
+      if(spec.role==='seller'){
+        assert.equal(await p.locator('#btnTasks').isVisible(),false);
+        if(spec.width<900)await p.locator('#mnav [data-mt=rating]').click();
+        else await p.locator('#attachSellerNav [data-attach-nav=rating]').click();
+        assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'rating');
+      }else if(spec.width<900){
         const nav=p.locator('#mnav [data-mt="__tasks"]');
         assert.match(await nav.innerText(),/Задания/);
         const tab=await p.locator('#wrap').getAttribute('data-tab');

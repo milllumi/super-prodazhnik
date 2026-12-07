@@ -2311,9 +2311,7 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 .mvm-cm-full{font-size:14px;line-height:1.55;margin-top:8px;white-space:pre-wrap}
 .mvm-cm-full::before{content:"💬 Комментарий";display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px}
 @media(max-width:560px){.mvm-item{grid-template-columns:50px 1fr}.mvm-cr{padding:10px 11px}}
-/* ===== «Задания» — отдельная подсвеченная кнопка и окно ===== */
-#btnTasks{background:linear-gradient(180deg,rgba(64,160,255,.95),rgba(10,132,255,.92));color:#fff;border:1px solid rgba(255,255,255,.45);box-shadow:0 6px 18px rgba(10,132,255,.4),0 0 0 2px color-mix(in srgb,var(--blue) 30%,transparent)}
-#btnTasks:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(10,132,255,.5),0 0 0 2px color-mix(in srgb,var(--blue) 45%,transparent)}
+/* ===== «Задания» ===== */
 /* Оперативный экран: те же данные и статусы, без пересчёта источников. */
 .home-focus{container-type:inline-size}
 .home-focus .home-eyebrow{margin-bottom:5px}
@@ -2341,8 +2339,6 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 @media not all and (min-width:901px) and (hover:hover) and (pointer:fine){html[data-design="renewed"] .home-tasks-top{display:none}}
 @media(max-width:359px){.mn-l{font-size:9px}.mn-ic svg{width:23px;height:23px}}
 
-#tasksDot{animation:tkPulse 2.2s ease-in-out infinite}
-@keyframes tkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 .tk-modal{position:fixed;inset:0;z-index:215;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);display:grid;place-items:center;padding:16px;animation:thIn .3s var(--spring)}
 .tk-mc{width:min(820px,100%);max-height:92vh;display:flex;flex-direction:column;border-radius:26px;background:var(--g-bg);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--g-bd);box-shadow:var(--g-sh);overflow:hidden}
 .tk-h{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid var(--g-bd)}
@@ -2493,13 +2489,12 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
   <header class="top"><div class="top-in">
     <span class="brand"><svg class="lg" viewBox="0 0 64 64"><use href="#lg"/></svg><span class="wmw"><span class="wm">SUPER <b>PRO</b>дажник</span><span class="byline">by Miller</span></span><span id="demoTag" class="demo" hidden>ДЕМО</span></span>
     <span id="vmrCrumb" hidden>Рабочий стол / <b>ВМР</b></span>
-    <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"><button type="button" data-attach-nav="main">Результаты</button><button type="button" data-attach-nav="point">Мой салон</button><button type="button" data-attach-nav="bonus">Мой бонус</button><button type="button" data-attach-nav="attach">Аттачмент</button><button type="button" data-attach-nav="rating">Рейтинг</button></nav>
     <span class="sp"></span>
     <span class="pill" id="upd"></span>
     <button class="icon-btn" id="btnSearch" title="Поиск отчётов (/)" aria-label="Поиск отчётов"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg></button>
     <button class="icon-btn" id="btnNews" title="Новости" aria-label="Новости"><svg viewBox="0 0 24 24"><path d="M4 5h13a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2z"/><path d="M19 9h1a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2"/><path d="M8 9h7M8 13h7M8 16h4"/></svg><i class="dot" id="newsDot" hidden></i></button>
     <span class="bell-w"><button class="icon-btn" id="btnBell" title="Уведомления" aria-label="Уведомления"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8L6 17z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button><i class="bell-d" id="bellDot" hidden></i></span>
-    <span class="bell-w home-tasks-top"><button class="icon-btn" id="btnTasks" title="Задания" aria-label="Задания"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11M9 12h11M9 19h11"/><circle cx="4.5" cy="5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="19" r="1.6"/></svg><i class="bell-d" id="tasksDot" hidden></i></button></span>
+    <span class="bell-w home-tasks-top" hidden><button class="icon-btn" id="btnTasks" title="Задания" aria-label="Задания"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11M9 12h11M9 19h11"/><circle cx="4.5" cy="5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="19" r="1.6"/></svg><i class="bell-d" id="tasksDot" hidden></i></button></span>
     <button class="icon-btn" id="btnTheme" title="Оформление" aria-label="Оформление"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-1.5-2.2.6-1.4-.2-2.8-1.7-2.8"/></svg></button>
     <button class="icon-btn" id="btnRefresh" title="Обновить"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <button class="icon-btn" id="btnLogout" title="Выйти"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
@@ -2513,7 +2508,9 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
   <div class="upd-line" id="updLine" aria-live="polite"></div>
 
   <nav class="tabbar" id="tabnav" aria-label="Разделы отчётов"><div id="vmrDeskBrand" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>SUPER PROдажник</span></div><div class="mbar"><div class="mgrip" id="mgrip" title="Меню">Меню</div><button class="mcol" id="mcol" type="button" title="Свернуть" aria-label="Свернуть меню">—</button></div><button class="mfab" id="mfab" type="button" title="Открыть меню" aria-label="Открыть меню">☰</button><button type="button" class="cp-nav-scroll" id="cpNavPrev" aria-label="Прокрутить меню влево">‹</button><div class="seg" id="tabseg"></div><button type="button" class="cp-nav-scroll" id="cpNavNext" aria-label="Прокрутить меню вправо">›</button><button type="button" id="vmrDeskTasks" class="chipb" data-vmr-app-action="btnTasks" hidden>Задания <span data-vmr-task-count hidden></span></button></nav>
-  <main>
+  <div class="seller-workspace">
+  <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"></nav>
+  <main id="workMain" tabindex="-1">
     <div id="mvmOfflineBanner" class="card" hidden style="margin-bottom:12px">
       <strong class="sub" data-mvm-status role="status"></strong>
       <button type="button" class="chipb" data-mvm-open>Продолжить замер</button>
@@ -2608,6 +2605,7 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       </section>
     </div>
   </main>
+  </div>
 
   <nav class="mnav" id="mnav" aria-label="Разделы" hidden></nav>
   <div class="msheet" id="msheet" hidden></div>
@@ -4083,7 +4081,8 @@ window.TMBonus={
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js"></script>
 <script src="vmr-offline.js"></script>
-<link rel="stylesheet" href="button-theme.css?v=menu-photo1">
+<link rel="stylesheet" href="button-theme.css?v=seller-nav1">
+<link rel="stylesheet" href="seller-desktop.css?v=seller-nav1">
 <script>
 /* ================== НАСТРОЙКА ==================
    Вставьте сюда URL веб-приложения Apps Script (см. README).
@@ -4209,6 +4208,7 @@ function showLogin(msg){
   try{ WP_UI.vmr = {}; }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
   document.body.classList.remove('menu-dock');
+  TABSET='';$('#tabseg').replaceChildren();
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
 }
 /* шаги входа: name -> (enter | set) */
@@ -4272,7 +4272,7 @@ $('#loginForm').addEventListener('submit', async e=>{
   }catch(err){ $('#loginErr').textContent='Сервер не ответил. Проверьте интернет и попробуйте ещё раз.'; }
   b.disabled = false;
 });
-$('#btnLogout').onclick = ()=>{ GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
+$('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
 $('#btnRefresh').onclick = ()=>{ if (WRAP.dataset.tab==='vmr') return loadMyVmr(true); if (WRAP.dataset.tab==='pivot') return loadPivot(true); if (WRAP.dataset.tab==='tariffs') return loadTariffs(true); if (WRAP.dataset.tab==='reports') loadReports(true); if (WRAP.dataset.tab==='dl') loadDL(true); if (WRAP.dataset.tab==='teambonus') loadTeamBonus(true); if (WRAP.dataset.tab==='dayres') loadDayPlan(true); if (WRAP.dataset.tab==='analytics') ANCACHE={}; if (WRAP.dataset.tab==='auth') loadAuth(true); load(true,true); };
 
 /* ---------- вкладки ---------- */
@@ -4316,6 +4316,7 @@ function buildTabs(role,d){ menuInit(); try{ themeLoad(); }catch(e){}
   const shortLabels={results:'Месяц',dayres:'Итоги',days:'Дни',vmr:'ВМР',forecast:'Прогноз',pulse:'Неделя',attach:'Допы',analytics:'Аналитика',cards:'Карточки',pivot:'Сводная',reports:'Отчёты',dl:'ДЛ',auth:'Входы',access:'Доступы',receiptquality:'Журнал',tariffs:'Тарифы',tmbonus:'Бонус ТМ',links:'Ссылки',bonus:'Бонус',main:'Результаты',point:'Точка',rating:'Рейтинг',recon:'Сверка',dayplan:'План дня',summary:'Свод',teambonus:'Команда'};
   $('#tabseg').innerHTML = T.map(t=>{const label=shortLabels[t[0]]||(t[0].startsWith('g_')?(shortLabels[t[0].slice(2)]||t[1])+' +':t[1]);return `<button data-tab="${t[0]}" aria-label="${esc(t[1])}" title="${esc(t[1])}"><span class="cp-nav-full">${esc(t[1])}</span><span class="cp-nav-short" aria-hidden="true">${esc(label)}</span></button>`;}).join('');
   $('#tabseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if (MENU_DRAG) return; setTab(b.dataset.tab); scrollTo({top:0,behavior:'smooth'}); });
+  if(role==='seller') buildSellerNav();
   menuGroups(); setTab(T[0][0]); menuApply();
   try{ const nv=$('#mnav'); if (nv) nv.hidden=false; mnavBuild(tabsFor(role,d), role); }catch(e){}
 }
@@ -4332,19 +4333,46 @@ function updLine(d){ const el=$('#updLine'); if (!el) return; if (WRAP.dataset.t
   const chk = lc ? lc.d+(lc.t?' в '+lc.t:'') : '';
   el.textContent=(d.guest?'Доступ к отчётам до '+grFmt(d.guest.until)+' · ':'')+(upd?'Данные обновлены '+upd:'')+(chk?(upd?' · ':'')+'последний чек '+chk:''); }
 function renewedDesign(){ return document.documentElement.dataset.design==='renewed'; }
+const SELLER_NAV_GROUPS = [
+  ['Рабочие разделы',[['main','Результаты'],['point','Мой салон'],['attach','Аттачмент'],['vmr','ВМР']]],
+  ['Мои показатели',[['bonus','Мой бонус'],['rating','Рейтинг']]]
+];
+const sellerSection = id => TABS.seller.some(([key])=>key===id)||id==='news';
+const sellerSectionHash = id => '#section='+id;
+const sellerSectionInUrl = ()=>/^#section=([a-z]+)$/.exec(location.hash)?.[1]||'';
+function buildSellerNav(){
+  $('#attachSellerNav').innerHTML = '<div class="snav-title">Кабинет продавца</div>'
+   +SELLER_NAV_GROUPS.map(([label,links])=>'<div class="snav-group"><h2>'+esc(label)+'</h2>'+links.map(([id,text])=>`<a href="${sellerSectionHash(id)}" data-attach-nav="${id}">${mnIco(id)}<span>${esc(text)}</span></a>`).join('')+'</div>').join('');
+}
+function sellerNavigate(t){
+  if(ROLE!=='seller'||!sellerSection(t))return;
+  try{if(location.hash!==sellerSectionHash(t))history.pushState(null,'',sellerSectionHash(t));}catch(_){}
+  if(WRAP.dataset.tab!==t)setTab(t);
+  scrollTo({top:0});
+}
 function syncDesignShell(t){
-  ['vmrDeskBrand','vmrDeskTasks','vmrCrumb','vmrUtility'].forEach(id=>{const e=document.getElementById(id);if(e){ e.hidden=!renewedDesign()||!['vmr','dayres'].includes(t); if('open' in e)e.open=false; }});
+  const seller=WRAP.classList.contains('role-seller');
+  ['vmrDeskBrand','vmrDeskTasks','vmrCrumb','vmrUtility'].forEach(id=>{const e=document.getElementById(id);if(e){ e.hidden=!renewedDesign()||!['vmr','dayres'].includes(t)||(seller&&id==='vmrDeskTasks'); if('open' in e)e.open=false; }});
+  const action=$('.home-tasks-top');if(action)action.hidden=seller;
   const attachNav=$('#attachSellerNav');
   if(attachNav){
-    attachNav.hidden=!renewedDesign()||!WRAP.classList.contains('role-seller');
+    attachNav.hidden=!seller;
     attachNav.querySelectorAll('[data-attach-nav]').forEach(button=>{
       if(button.dataset.attachNav===t) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
     });
   }
 }
 $('#attachSellerNav')?.addEventListener('click',e=>{
-  const button=e.target.closest('[data-attach-nav]');
-  if(renewedDesign()&&WRAP.classList.contains('role-seller')&&button){setTab(button.dataset.attachNav);scrollTo({top:0});}
+  const link=e.target.closest('[data-attach-nav]');
+  if(ROLE!=='seller'||!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();sellerNavigate(link.dataset.attachNav);
+});
+addEventListener('hashchange',()=>{
+  if(ROLE!=='seller'||!DATA||$('#app').hidden)return;
+  const t=sellerSectionInUrl()||(!location.hash&&'main');
+  if(t&&sellerSection(t)&&t!==WRAP.dataset.tab){
+    setTab(t);scrollTo({top:0});
+  }
 });
 function setTab(t){
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
@@ -4403,8 +4431,10 @@ function loadReceiptQuality(){
   });
 }
 $('#btnNews').onclick = ()=>{
-  if (WRAP.dataset.tab==='news'){ setTab(PREV_TAB || tabsFor(ROLE,DATA)[0][0]); }
-  else { PREV_TAB = WRAP.dataset.tab; setTab('news'); }
+  const current=WRAP.dataset.tab;
+  const next=current==='news' ? PREV_TAB || tabsFor(ROLE,DATA)[0][0] : 'news';
+  if(current!=='news')PREV_TAB=current;
+  if(ROLE==='seller')sellerNavigate(next);else setTab(next);
   scrollTo({top:0});
 };
 /* ---------- загрузка ---------- */
@@ -4538,9 +4568,6 @@ function homeShiftPlans(d) {
   const sc=d.schedule||{}, shifts=sc.planned>0?sc.planned:0, left=sc.left>0?sc.left:daysLeft;
   return (d.metrics||[]).filter(m=>m.planMonth>0).map(m=>({m,lin:shifts?m.planMonth/shifts:m.planDay,lag:Math.max(0,m.planMonth-m.fact)/left,shift:sc.left>0}));
 }
-function homeTaskMarkup(){
-  return '<div class="home-task" data-home-task><span><b data-home-task-title>Следующее задание</b><small data-home-task-note>Чеки без допов и проверки ВМР</small></span><button type="button" class="home-action" data-home-task-open="rev">Задания</button></div>';
-}
 function homeSellerPlan(d){
   const values=homeShiftPlans(d), today=(d.next3||[]).find(x=>x.day==='сегодня') || (d.next3||[])[0];
   const yourShift=today?.kind==='shift' && today.time ? today.shift+' смена · '+today.time : '';
@@ -4548,7 +4575,6 @@ function homeSellerPlan(d){
   return `<section class="card fade home-focus" aria-labelledby="homeSellerTitle" data-home="seller">
     <div class="eyebrow home-eyebrow">Рабочий день</div><h2 id="homeSellerTitle">План на смену</h2>
     <div class="sub">${noShifts?'По графику до конца месяца смен не осталось.':off?'Сегодня по графику выходной. Ниже — ориентир на рабочий день.':yourShift?esc(yourShift):'Цели и выполнение по вашим направлениям.'}</div>
-    ${homeTaskMarkup()}
     <div class="home-rows">${values.map(({m,lin,lag,shift})=>`<div class="home-row"><span><b>${esc(m.label)}</b><small>За месяц: ${fm(m,m.fact)} из ${fm(m,m.planMonth)}</small><span class="home-progress" aria-hidden="true"><i style="width:${Number.isFinite(m.pct)?Math.max(0,Math.min(100,m.pct)):0}%"></i></span></span><span class="home-row-value"><b>${noShifts?'—':fm(m,lag)}</b><em>${noShifts?'нет смен':!shift?'в день (ориентир)':lag>lin*1.05?'с учётом отставания':'на смену в среднем'}</em></span></div>`).join('') || '<div class="empty">Личный план пока не загружен.</div>'}</div>
     ${values.length?`<footer>${noShifts?'':values[0].shift?'Остаток плана распределён на оставшиеся смены. ':'Графика оставшихся смен нет: показан ориентир на оставшиеся дни месяца. '}Факт показан за месяц, не за текущую смену.</footer>`:''}</section><div data-home-season></div>`;
 }
@@ -4628,7 +4654,10 @@ function pointHTML(d){
     ${r.noFact?'<div class="dp-note">Фактических данных по этой точке в KPI ОСС пока нет — показан только план.</div>':''}<div class="dp-note">Точка определяется по графику: там, где у вас больше всего часов. План — из листа «План», факт — из KPI ОСС; остаток, «на день», выполнение и прогноз считаются по формулам шаблона.</div>`;
 }
 function renderSeller(d){
+  const firstView=ROLE!=='seller'||!TABSET.startsWith('seller:')||!$('#tabseg').querySelector('[data-tab]');
   switchRole('seller');
+  const linked=sellerSectionInUrl();
+  if(firstView&&sellerSection(linked))setTab(linked);
   $('#mgrView').hidden = true;
   const first = d.name.split(' ');
   const hp = d.hours.plan>0 ? Math.min(100,d.hours.fact/d.hours.plan*100) : 0;
@@ -6792,6 +6821,10 @@ function menuOrdered(T){
 const menuDesk = () => matchMedia('(min-width:901px) and (hover:hover) and (pointer:fine)').matches;
 function menuApply(){
   const nav = $('#tabnav'); if (!nav) return;
+  if(ROLE==='seller'){
+    nav.classList.remove('menu-float','collapsed','menu-attached');nav.style.left=nav.style.top='';
+    document.body.classList.remove('menu-dock');return;
+  }
   const desk = menuDesk(), p = menuPref();
   nav.classList.toggle('menu-float', desk);
   nav.classList.toggle('collapsed', desk && !!p.collapsed);
@@ -6957,7 +6990,12 @@ async function loadUnifiedVmr(force,role){
   if(SLICE_VMR_NEXT){VMRS=Object.assign({},SLICE_VMR_NEXT,{dd:false});SLICE_VMR_NEXT=null;}
   VMR_OWN=role!=='tm';
   host.innerHTML=renewedDesign()?'<div class="stack"><div id="vmrWarning" hidden class="vmr-source-alert" role="status"></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div><details class="vmr-extra"><summary>Источники, история и сохранённые срезы</summary><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></details></div>':'<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
-  host.querySelector('#vmrHistory').onclick=()=>{ if(TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close')); TASK_TAB='vmr'; tasksOpen(); };
+  const historyButton=host.querySelector('#vmrHistory');
+  if(role==='seller'&&renewedDesign()){
+    const bar=document.createElement('div');bar.className='seller-context';
+    host.firstElementChild.prepend(bar);bar.append(historyButton);
+  }
+  historyButton.onclick=()=>{ if(TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close')); TASK_TAB='vmr'; tasksOpen(); };
   const retry=host.querySelector('#vmrRetry'), details=host.querySelector('#vmrSource'), box=host.querySelector('#anVmr');
   retry.onclick=()=>loadUnifiedVmr(true,role);
   mountVmrSlices(host,box);
@@ -8625,7 +8663,11 @@ function tasksRefresh(){
   const d = $('#tasksDot'); if (!d) return;
   if (!MANUAL && !TASKS_PREF && ROLE==='manager'){ TASKS_PREF = true; manualEnsure().then(()=>{ try{ tasksRefresh(); }catch(e){} }); }   // подтянуть замеры для точного счётчика
   const c = tasksCounts(), n = c.vmr+c.att+c.rev+c.news;
-  d.hidden = !n; d.textContent = n>99 ? '99' : String(n);
+  const label=n>99?'99+':String(n);
+  d.hidden = !n; d.textContent = label;
+  const taskName=n?'Задания, всего '+n:'Задания';
+  $('#btnTasks')?.setAttribute('aria-label',taskName);
+  $('#vmrDeskTasks')?.setAttribute('aria-label',taskName);
   const vn=document.querySelector('[data-vmr-task-count]');
   if(vn){vn.hidden=!n;vn.textContent=n>99?'99+':String(n);}
   d.title = `Замеры: ${c.vmr} · Чеки: ${c.att} · Разбор: ${c.rev}`+(tasksCanModerate()?` · Модерация: ${c.news}`:'');
@@ -8685,7 +8727,9 @@ async function tasksOpen(){
   if(!tabs.some(([key])=>key===TASK_TAB)) TASK_TAB=tabs[0][0];
   const counts=tasksCounts();
   const scope=vmrRole()==='tm'?'Все доступные салоны':ROLE==='manager'?'Закреплённые салоны':'Ваши задания';
-  m.innerHTML = fresh?`<div class="tk-mc"><div class="tk-h"><div><small class="tk-eyebrow">Работа по салонам</small><h2 id="tkTitle">Задания</h2><small>${scope}</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вид задания">${tabs.map(([key,label])=>`<button type="button" class="tk-tab" data-tk="${key}" aria-controls="tkBody" aria-pressed="${key===TASK_TAB}">${label}<span aria-hidden="true" data-tk-count="${key}">${tasksBadgeValue(key,counts)}</span></button>`).join('')}</div><div class="tk-b" id="tkBody" role="region" aria-label="Список заданий"></div></div>`:`<div class="tk-mc"><div class="tk-h"><div><b id="tkTitle">📋 Задания</b><small>ручные замеры ВМР, комментарии, анкеты на разбор и модерация</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вкладки заданий">${tabs.map(([k,label])=>`<button type="button" class="chipb" data-tk="${k}" aria-pressed="${TASK_TAB===k}">${label}</button>`).join('')}</div><div class="tk-b" id="tkBody"></div></div>`;
+  const contextual=ROLE==='seller'&&(TASK_TAB==='vmr'||TASK_TAB==='att');
+  const contextTitle=TASK_TAB==='vmr'?'История ручных замеров':'Чеки без допов';
+  m.innerHTML = contextual?`<div class="tk-mc"><div class="tk-h"><div><h2 id="tkTitle">${contextTitle}</h2></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-b" id="tkBody" role="region" aria-label="${contextTitle}"></div></div>`:fresh?`<div class="tk-mc"><div class="tk-h"><div><small class="tk-eyebrow">Работа по салонам</small><h2 id="tkTitle">Задания</h2><small>${scope}</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вид задания">${tabs.map(([key,label])=>`<button type="button" class="tk-tab" data-tk="${key}" aria-controls="tkBody" aria-pressed="${key===TASK_TAB}">${label}<span aria-hidden="true" data-tk-count="${key}">${tasksBadgeValue(key,counts)}</span></button>`).join('')}</div><div class="tk-b" id="tkBody" role="region" aria-label="Список заданий"></div></div>`:`<div class="tk-mc"><div class="tk-h"><div><b id="tkTitle">📋 Задания</b><small>ручные замеры ВМР, комментарии, анкеты на разбор и модерация</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вкладки заданий">${tabs.map(([k,label])=>`<button type="button" class="chipb" data-tk="${k}" aria-pressed="${TASK_TAB===k}">${label}</button>`).join('')}</div><div class="tk-b" id="tkBody"></div></div>`;
   document.body.appendChild(m);
   const close=taskModalControls(m,focusBack,()=>{
     TASK_OPEN=false;
@@ -8894,7 +8938,7 @@ async function tasksBodyNews(host){
   host.innerHTML = items.map(n=>`<div class="tk-item"><i style="background:color-mix(in srgb,var(--purple) 20%,transparent)">📰</i><div><b>${esc(n.title||'')}</b><small>${esc(n.author||'')}${n.role?' · '+esc(n.role):''} · ${esc(n.date||'')}</small>${n.text?`<p class="mvm-cm" style="margin:6px 0 0;font-size:13px;line-height:1.45">${esc(String(n.text).slice(0,220))}</p>`:''}</div>${tm?`<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-tkn="${esc(n.id)}" data-tkd="approve">Опубликовать</button><button type="button" class="btn ghost" data-tkn="${esc(n.id)}" data-tkd="delete">Удалить</button></span>`:''}</div>`).join('');
   host.querySelectorAll('[data-tkn]').forEach(b=>b.onclick=async()=>{ b.disabled=true; try{ const r = await api({action:'news_moderate', token:store.get('token'), id:b.dataset.tkn, decision:b.dataset.tkd}); if (r && r.ok){ xToast(b.dataset.tkd==='approve'?'✅ Новость опубликована':'Новость удалена'); if (!taskActive(host,'news',token)) return; NEWS = null; await tasksBodyNews(host); tasksRefresh(); } else { b.disabled=false; } }catch(e){ b.disabled=false; } });
 }
-document.addEventListener('click', e=>{ try{ if (e.target.closest && e.target.closest('#btnTasks')) tasksOpen(); }catch(_){} });
+document.addEventListener('click', e=>{ try{ if (ROLE==='manager' && e.target.closest && e.target.closest('#btnTasks')) tasksOpen(); }catch(_){} });
 setInterval(()=>{ try{ tasksRefresh(); }catch(_){} }, 120000);
 /* =================== Attachment: допродажи в чеках со смартфоном =================== */
 const attTaskKey = c => JSON.stringify([c.c,c.s,c.d]);
@@ -8963,10 +9007,11 @@ async function loadAttach(force){
 const attSkin = () => typeof renewedDesign==='function' && renewedDesign() ? globalThis.ThemeAttach : null;
 function attView(){
   const skin=attSkin();
+  const shortcut=ROLE==='seller'?'<div class="seller-context"><button type="button" class="chipb" data-seller-receipts>Чеки без допов</button></div>':'';
   if(ATTR.tot && (ATTR.checks||[]).length!==ATTR.tot.n) {
     const caution='<div class="card empty" role="status">Источник передал неполную детализацию. Ниже показана полная серверная сводка без фильтров; для фильтрации требуется новая версия Apps Script.</div>';
     const body=caution+attPane(Object.assign({},ATTR,{checks:[]}),{partial:true});
-    return skin?'<div class="att-renewed">'+skin.title({scope:ATTR.scope})+body+'</div>':body;
+    return skin?'<div class="att-renewed">'+skin.title({scope:ATTR.scope})+shortcut+body+'</div>':shortcut+body;
   }
   const all = ATTR.checks||[], isos = all.map(c=>attIso(c.d)).filter(Boolean).sort(), mn = isos[0]||'', mx = isos[isos.length-1]||'';
   const salons = [...new Set(all.map(c=>c.s))].sort(), u = ATT_UI;
@@ -8978,9 +9023,9 @@ function attView(){
   ATT_UI.mn = mn; ATT_UI.mx = mx;
   if(skin){
     const labels=[qk.find(x=>x[0]===String(u.per||'')&&u.per)?.[1],u.wk?'Неделя '+attWkLbl(u.wk):'',u.salon?rpShort(u.salon):''].filter(Boolean);
-    return '<div class="att-renewed">'+skin.title({scope:mdl.scope,filter:controls,summary,selected:labels})+attPane(mdl)+'</div>';
+    return '<div class="att-renewed">'+skin.title({scope:mdl.scope,filter:controls,summary,selected:labels})+shortcut+attPane(mdl)+'</div>';
   }
-  return `<div class="card fade at-flt">${controls}<div class="note-s">${summary}</div></div>`+attPane(mdl);
+  return shortcut+`<div class="card fade at-flt">${controls}<div class="note-s">${summary}</div></div>`+attPane(mdl);
 }
 function attPane(r,view={}){
   const T = r.tot, CAT = r.cats, cn = k => (CAT.find(c=>c.k===k)||{}).t||k, cfg = r.cfg||{}, mine = r.scope==='me', skin=attSkin();
@@ -9102,6 +9147,8 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
   draw();
 }
 function attBind(host){ const rr = () => { host.innerHTML = attView(); attBind(host); };
+  const receipts=host.querySelector('[data-seller-receipts]');
+  if(receipts)receipts.onclick=()=>{ if(TASK_OPEN)$('#tasksModal')?.dispatchEvent(new Event('close'));TASK_TAB='att';tasksOpen(); };
   host.querySelectorAll('[data-atc]').forEach(b=>b.onclick = e=>{ e.preventDefault(); e.stopPropagation(); attQuick(b.dataset.atKey, rr); });
   const skin=attSkin();
   host.querySelectorAll('[data-atf]').forEach(b=>b.onclick=()=>{ ATT_UI.f = b.dataset.atf; rr(); if(skin)host.querySelector(`[data-atf="${ATT_UI.f}"]`)?.focus({preventScroll:true}); });
@@ -9192,7 +9239,7 @@ function siteReports(){
   if (DATA && (DATA.canLinks || DATA.guest)) RPTS.forEach(r=>{ const id = 'rpt:'+r[0]; if (seen[id]) return; seen[id] = 1; out.push({id, t:r[1], tab:'reports', rpt:r[0], kind:'rpt', g:'Отчёты', kw:SR_RPT_KW[r[0]]||'', pres:true}); });
   return out;
 }
-function srGo(it){ try{ if (it.rpt) RPT = it.rpt; setTab(it.tab); scrollTo({top:0, behavior:'smooth'}); }catch(e){} }
+function srGo(it){ try{ if (it.rpt) RPT = it.rpt; if(ROLE==='seller'&&sellerSection(it.tab))sellerNavigate(it.tab);else{setTab(it.tab);scrollTo({top:0, behavior:'smooth'});} }catch(e){} }
 let SR_SEL = 0, SR_LIST = [], SR_RETURN = null;
 function srClose(){
   const p=$('#srPan'); if(!p||p.hidden) return;
@@ -9598,8 +9645,9 @@ let MN_ALL = [], MN_PRIM = [], MN_OPEN = false;
 function mnavBuild(T, role){
   const nav = $('#mnav'); if (!nav) return;
   MN_ALL = T.map(x=>({id:x[0], t:x[1]}));
-  if(renewedDesign()) MN_ALL.push({id:'__tasks',t:'Задания'});
-  const pref = renewedDesign() ? (role==='manager' ? ['results','dayres','vmr','__tasks'] : ['main','point','bonus','__tasks']) : (role==='manager' ? ['results','dayres','vmr','attach'] : ['main','point','attach','bonus']), more = MN_ALL.length > 5;
+  if(renewedDesign()&&role==='manager') MN_ALL.push({id:'__tasks',t:'Задания'});
+  const pref = role==='seller' ? ['main','point','bonus','rating'] : renewedDesign() ? ['results','dayres','vmr','__tasks'] : ['results','dayres','vmr','attach'];
+  const more = MN_ALL.length > 5;
   let prim = MN_ALL.slice();
   if (more){ prim = pref.map(id=>MN_ALL.find(x=>x.id===id)).filter(Boolean); for (const x of MN_ALL){ if (prim.length>=4) break; if (prim.indexOf(x)<0) prim.push(x); } prim = prim.slice(0,4); }
   MN_PRIM = prim.map(x=>x.id);
@@ -9611,6 +9659,7 @@ function mnavBuild(T, role){
 }
 function mnGo(id){ try{ if (navigator.vibrate) navigator.vibrate(6); }catch(e){} msClose(true);
   if (id==='__tasks'){ tasksOpen(); return; }
+  if(ROLE==='seller'){sellerNavigate(id);return;}
   setTab(id); scrollTo({top:0, behavior:'smooth'}); }
 function mnavSync(t){
   const nav = $('#mnav'); if (!nav) return;

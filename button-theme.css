@@ -140,9 +140,6 @@ html[data-pre]:root :is(
 }
 html[data-pre]:root :is(
  #profileAvatarDialog [data-av-save],
- #btnTasks,
- #vmrDeskTasks,
- button[data-home-task-open],
  #tasksModal button.btn:not(.ghost),
  #atq button.btn:not(.ghost),
  #vmrFilters button.btn:not(.ghost),
@@ -741,4 +738,28 @@ html[data-pre]:root :is(#app select:not(#calc select,#tmb select),#profileAvatar
  html[data-pre]:root .vm-pop .vm-opt input{appearance:auto;-webkit-appearance:checkbox}
  html[data-pre]:root .vm-pop .vm-opt input::after{content:none!important}
  html[data-pre]:root :is(#app select:not(#calc select,#tmb select),#profileAvatarDialog select,#themePanel select,#tasksModal select) :is(option,optgroup){background-color:Canvas;color:CanvasText}
+}
+
+/* Access to Tasks is a secondary action, not an active tab. Accent the count
+   alone, regardless of preset or whether the Tasks dialog is open. */
+html[data-pre]:root :is(#btnTasks,#vmrDeskTasks,#mnav [data-mt="__tasks"],button[data-home-task-open]){
+ --ct-bg:color-mix(in srgb,var(--card) 92%,var(--muted));
+ --ct-foreground:var(--text);
+ --ct-stroke:var(--line);
+ --ct-shadow:none;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html[data-pre]:root #mnav [data-mt="__tasks"]{
+ --ct-bg:transparent;
+ --ct-stroke:transparent;
+}
+html[data-pre]:root #mnav [data-mt="__tasks"] :is(.mn-ic,.mn-l){color:inherit;background:transparent}
+html[data-pre]:root :is(#tasksDot,#vmrDeskTasks [data-vmr-task-count],#mnav [data-mt="__tasks"] .mn-task-mark){
+ background:var(--ct-main)!important;color:var(--ct-main-ink)!important;
+ font-weight:800;font-variant-numeric:tabular-nums;animation:none;
+}
+@media(forced-colors:active){
+ html[data-pre]:root :is(#tasksDot,#vmrDeskTasks [data-vmr-task-count],#mnav [data-mt="__tasks"] .mn-task-mark){
+  background:Highlight!important;color:HighlightText!important;forced-color-adjust:none;
+ }
 }
