@@ -67,7 +67,10 @@
     let filter='all',page=1,seq=0;
     async function load(newFilter,newPage,focus){
       const run=++seq; filter=newFilter;page=newPage;
-      refresh.disabled=true;body.setAttribute('aria-busy','true');message.textContent='Проверяем выгрузку и привязки…';
+      refresh.disabled=true;
+      const wait=run===1&&globalThis.SiteBootLoader?.wait?.('receiptquality','Проверяем выгрузку и привязки…');
+      if(wait&&wait.includes('data-sl-report='))body.innerHTML=wait;
+      else {body.setAttribute('aria-busy','true');message.textContent='Проверяем выгрузку и привязки…';}
       let data;try{data=await request({action:'receipt_quality',filter,page});}catch(_){}
       if(seq!==run||!body.isConnected||!valid())return;
       refresh.disabled=false;body.removeAttribute('aria-busy');

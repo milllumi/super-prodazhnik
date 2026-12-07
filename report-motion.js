@@ -22,6 +22,7 @@
     function place(){
       if(live!==bar)return;
       if(reduce.matches||pane.hidden||root.hasAttribute('data-theme-wipe')||document.querySelector('#siteBoot .sl-screen:not([hidden])')||!pane.getClientRects().length){cancel();return;}
+      if([...pane.querySelectorAll('[data-sl-report]')].some(wait=>wait.getClientRects().length)){cancel();return;}
       const rect=pane.getBoundingClientRect();
       const head=document.querySelector('.top')?.getBoundingClientRect();
       const inset=10,left=Math.max(inset,rect.left+inset);

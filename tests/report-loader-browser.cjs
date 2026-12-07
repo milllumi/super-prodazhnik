@@ -1,0 +1,78 @@
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
+const {chromium}=require('playwright');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+(async()=>{
+  const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};
+  const server=http.createServer(async(req,res)=>{try{
+    const u=new URL(req.url,'http://127.0.0.1'), f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));
+    if(!f.startsWith(root+'/'))throw Error();
+    res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');res.end(await fs.readFile(f));
+  }catch{res.statusCode=404;res.end();}});
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+  const b=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM}:{}),args:['--no-sandbox']});
+  try {
+    for(const [width,preset,scheme,touch,reduce] of [[1440,'classic','light',false,false],[390,'pixel','dark',true,false],[1440,'style','dark',false,false],[320,'comic','light',true,false],[390,'style','light',true,true],[1440,'comic','dark',false,true]]){
+      const c=await b.newContext({viewport:{width,height:820},hasTouch:touch,isMobile:touch,colorScheme:scheme,reducedMotion:reduce?'reduce':'no-preference',serviceWorkers:'block'});
+      await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+      await c.addInitScript(()=>localStorage.setItem('ny','0'));
+      const p=await c.newPage(),error=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>error.push(e.message));
+      await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+      await p.locator('#btnIntranet').click();await p.locator('[data-demo="tm"]').click();
+      await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
+      if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
+      await p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();},[preset,scheme]);
+      await p.evaluate(()=>{
+        window.waitForFixture={}; const orig=api;
+        api=(data,opt)=>window.holdActions?.has(data.action)?new Promise((resolve,reject)=>{
+          (waitForFixture[data.action]||=[]).push((kind)=>kind==='error'?reject(Error('fixture network')):resolve(orig(data,opt)));
+        }):orig(data,opt);
+        window.holdActions=new Set(['cards_get','tm_report']);
+        window.resume=(action,kind)=>waitForFixture[action]?.shift()?.(kind);
+      });
+      const visit=async(route)=>p.evaluate(k=>{scrollTo(0,0);setTab(k);},route);
+      const cards=p.locator('#m-cards [data-sl-report="cards"]');
+      const reportArt=cards.locator('.sl-surface');
+      await visit('cards');await cards.waitFor();
+      assert.equal(await reportArt.locator('.sl-mark use').getAttribute('href'),'#lg');
+      assert.equal(await reportArt.locator('.sl-job').textContent(),'Карточки');
+      assert.match(await reportArt.getAttribute('class'),new RegExp('sl-'+preset+'$'));
+      assert.equal((await cards.getAttribute('class'))==='sl-dark',scheme==='dark');
+      assert.equal(await reportArt.locator('.sl-route svg:visible').count(),1);
+      const animations=await reportArt.evaluate(e=>e.getAnimations({subtree:true}).map(a=>a.animationName));
+      if(reduce)assert.deepEqual(animations,[]);else assert.ok(animations.some(n=>n===({classic:'sl-orbit',pixel:'sl-tile',style:'sl-scan',comic:'sl-stamp'}[preset])));
+      assert.equal(await p.locator('#siteBoot .sl-screen:visible').count(),0);
+      assert.equal(await p.locator('#app').getAttribute('inert'),null);
+      assert.equal(await p.locator('#btnTheme').isVisible(),true);
+      assert.equal(await reportArt.evaluate(e=>getComputedStyle(e).position),'static');
+      assert.equal(await reportArt.evaluate(e=>document.querySelector('#m-cards').contains(e)),true);
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      await p.waitForTimeout(70);
+      assert.equal(await p.locator('.report-route-cue').count(),0);
+      if(!reduce&&process.env.PREVIEW==='1')await p.screenshot({path:require('node:path').join(__dirname,'cards-'+preset+'.png')});
+      await p.evaluate(()=>resume('cards_get'));
+      await cards.waitFor({state:'detached'});
+      const toggle=p.locator('#m-cards [data-cpg="emp"]');
+      await toggle.focus();await p.keyboard.press('Space');
+      assert.equal(await cards.count(),0,'Filter does not replay loader');
+      assert.equal(await toggle.evaluate(e=>e===document.activeElement),true);
+      await p.evaluate(()=>resume('cards_get','error'));
+      await p.locator('#m-cards').getByText('Нет связи. Нажмите «Обновить».').waitFor();
+      await visit('forecast');
+      assert.equal(await p.locator('#m-forecast [data-sl-report]').count(),0,'Preloaded forecast is never blocked');
+      await visit('dl');
+      const dl=p.locator('#m-dl [data-sl-report="dl"]');await dl.waitFor();await visit('forecast');
+      assert.equal(await dl.isVisible(),false,'Changing route hides pending pane immediately');
+      await p.evaluate(()=>resume('tm_report'));
+      await visit('analytics');
+      assert.equal(await p.locator('#m-analytics .an4-headline').isVisible(),true,'Local analytics visible even if data is still loading in sibling panels');
+      const staff=p.locator('#m-analytics [data-an-tab="staff"]');
+      await staff.click();
+      await p.locator('#anContrib [data-sl-report="analytics"]').waitFor();
+      await p.evaluate(()=>{while(window.waitForFixture.tm_report?.length)resume('tm_report');});
+      await p.locator('#anContrib [data-sl-report="analytics"]').waitFor({state:'detached'});
+      assert.deepEqual(error,[]);
+      console.log('PASS',width,preset,scheme,reduce?'reduced':'motion','actual async pending→ready/error, stable focus, no filter/reload or cached branch blocking');
+      await c.close();
+    }
+  }finally{await b.close();await new Promise(r=>server.close(r));}
+})().catch(err=>{console.error(err);process.exit(1);});

@@ -103,7 +103,7 @@
     const s={...options,list:[],dialog:null,busy:false};
     states.set(root,s);
     if(!s.valid())return;
-    root.innerHTML='<div class="card empty" role="status">Загружаем источники…</div>';
+    root.innerHTML=(globalThis.SiteBootLoader?.wait?.('links','Загружаем источники…') ?? '<div class="card empty" role="status">Загружаем источники…</div>');
     try{
       const r=await s.request({action:'links_get'});
       if(!isCurrent(root,s))return;

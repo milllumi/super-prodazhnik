@@ -48,13 +48,14 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    await loader.waitFor();
    assert.equal(await rootLoader.getAttribute('data-sl-preset'),pre);assert.equal(await rootLoader.getAttribute('data-sl-color'),scheme==='system'?system:scheme);
    assert.equal(await loader.locator('.sl-art:visible').count(),1);
-   assert.equal(await loader.locator('.sl-'+expectedArt).isVisible(),true);
+   assert.equal(await loader.locator('.sl-job').textContent(),'SUPER PROдажник');
+   assert.equal(await loader.locator('.sl-mark use[href="#lg"]').isVisible(),true);
    assert.equal(await app.getAttribute('inert'),'');assert.equal(await app.getAttribute('aria-busy'),'true');
    await p.waitForFunction(()=>document.querySelector('.sl-notification').textContent==='Загружаем данные');
    const dims=await loader.evaluate(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height,innerWidth,innerHeight];});
    assert.deepEqual(dims.slice(0,4),[0,0,dims[4],dims[5]]);
    const cssAnimations=await loader.evaluate(e=>e.getAnimations({subtree:true}).map(a=>a.animationName).filter(n=>n?.startsWith('sl-')));
-   if(motion==='reduce')assert.deepEqual(cssAnimations,[]);else assert.ok(cssAnimations.some(n=>n.includes({classic:'orbit',pixel:'cell',style:'scan',comic:'stamp'}[pre])));
+   if(motion==='reduce')assert.deepEqual(cssAnimations,[]);else assert.ok(cssAnimations.some(n=>n.includes({classic:'orbit',pixel:'tile',style:'scan',comic:'stamp'}[pre])));
    if(outcome==='escape'){await p.keyboard.press('Escape');await loader.waitFor({state:'hidden'});assert.equal(await app.getAttribute('inert'),null);}
    if(outcome==='watchdog'){
     await p.clock.fastForward(12020);await loader.waitFor({state:'hidden'});assert.equal(await app.getAttribute('inert'),null);

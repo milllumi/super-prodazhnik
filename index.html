@@ -2522,15 +2522,15 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       <section class="pane" data-pane="analytics" id="m-analytics" data-report-motion hidden></section>
       <section class="pane" data-pane="dl" id="m-dl" data-report-motion hidden></section>
       <section class="pane" data-pane="teambonus" id="m-teambonus" data-report-motion hidden></section>
-      <section class="pane" data-pane="auth" id="m-auth" hidden></section>
-      <section class="pane" data-pane="access" id="m-access" hidden></section>
+      <section class="pane" data-pane="auth" id="m-auth" data-report-motion hidden></section>
+      <section class="pane" data-pane="access" id="m-access" data-report-motion hidden></section>
       <section class="pane" data-pane="vmr" id="m-vmr" data-report-motion hidden></section>
       <section class="pane" data-pane="pivot" id="m-pivot" data-report-motion hidden></section>
       <section class="pane" data-pane="tariffs" id="m-tariffs" data-report-motion hidden></section>
       <section class="pane" data-pane="cards" id="m-cards" data-report-motion hidden></section>
       <section class="pane" data-pane="recon" id="m-recon" data-report-motion hidden></section>
       <section class="pane" data-pane="receiptquality" id="m-receiptquality" data-report-motion hidden></section>
-      <section class="pane" data-pane="links" id="m-links" hidden></section>
+      <section class="pane" data-pane="links" id="m-links" data-report-motion hidden></section>
       <section class="pane" data-pane="tmbonus" id="m-tmbonus" data-report-motion hidden>
         <div id="tmb">
           <header class="tmb-page-head">
@@ -4093,7 +4093,7 @@ window.TMBonus={
 
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
-<script src="receipt-quality.js"></script>
+<script src="receipt-quality.js?v=loader-motion2"></script>
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
@@ -4136,14 +4136,14 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-auth.css?v=tm-control1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-aligned1">
-<link rel="stylesheet" href="site-loader.css?v=boot-theme1">
-<script src="site-loader.js?v=boot-theme1"></script>
+<link rel="stylesheet" href="site-loader.css?v=loader-motion2">
+<script src="site-loader.js?v=loader-motion2"></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
-<link rel="stylesheet" href="report-motion.css?v=report-motion2">
-<script src="report-motion.js?v=report-motion2"></script>
+<link rel="stylesheet" href="report-motion.css?v=report-motion3">
+<script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=report-buttons1">
 <script src="report-buttons.js?v=report-buttons1"></script>
-<script src="tm-control-links.js?v=tm-control1"></script>
+<script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=tm-control1"></script>
 <script src="chart-daily.js?v=daily-plan1"></script>
@@ -4485,6 +4485,9 @@ sellerDesktop.addEventListener('change',()=>{
     globalThis.ThemeAvatars?.refresh(card,true);
   }
 });
+function reportWait(key,text){
+  return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="card empty" role="status">'+esc(text)+'</div>';
+}
 function setTab(t){
   const previousReportRoute=WRAP.dataset.tab;
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
@@ -4508,30 +4511,33 @@ function setTab(t){
     else if(target.bottom>bottom)activeRail.scrollTop+=target.bottom-bottom;
   });
   document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
-  if (t==='bonus') ensureCalc();
-  if (t==='tmbonus') ensureTmb();
-  { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='dayres'); }
-  if (t==='links') loadLinks();
-  else globalThis.TMControlLinks?.dismiss($('#m-links'));
-  if(t!=='access')$('#m-access dialog[open]')?.close();
-  if (t==='reports') loadReports();
-  if (t==='dl') loadDL();
-  if (t==='teambonus') loadTeamBonus();
-  if (t==='analytics') loadAnalytics();
-  if (t==='dayres') loadDayPlan();
-  if (t==='auth') loadAuth();
-  if (t==='access') loadAccess();
-  if (t==='vmr') loadMyVmr();
-  if (t==='pivot') loadPivot();
-  if (t==='tariffs') loadTariffs();
-  if (t==='attach') loadAttach();
-  if (t==='pulse') loadPulse();
-  if (t==='cards') cardsLoad($('#m-cards'));
-  if (t==='recon') reconLoad($('#m-recon'));
-  if (t==='receiptquality') loadReceiptQuality();
-  else if ($('#m-receiptquality')?.childElementCount) $('#m-receiptquality').replaceChildren();
-  if (t==='news'){ applyView(); loadNews(); }
-  else if ($('#newsView') && !$('#newsView').hidden){ $('#newsView').hidden = true; if (DATA){ if (ROLE==='manager') $('#mgrView').hidden=false; else $('#content').hidden=false; } }
+  globalThis.SiteBootLoader?.route?.(previousReportRoute,t);
+  try {
+    if (t==='bonus') ensureCalc();
+    if (t==='tmbonus') ensureTmb();
+    { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='dayres'); }
+    if (t==='links') loadLinks();
+    else globalThis.TMControlLinks?.dismiss($('#m-links'));
+    if(t!=='access')$('#m-access dialog[open]')?.close();
+    if (t==='reports') loadReports();
+    if (t==='dl') loadDL();
+    if (t==='teambonus') loadTeamBonus();
+    if (t==='analytics') loadAnalytics();
+    if (t==='dayres') loadDayPlan();
+    if (t==='auth') loadAuth();
+    if (t==='access') loadAccess();
+    if (t==='vmr') loadMyVmr();
+    if (t==='pivot') loadPivot();
+    if (t==='tariffs') loadTariffs();
+    if (t==='attach') loadAttach();
+    if (t==='pulse') loadPulse();
+    if (t==='cards') cardsLoad($('#m-cards'));
+    if (t==='recon') reconLoad($('#m-recon'));
+    if (t==='receiptquality') loadReceiptQuality();
+    else if ($('#m-receiptquality')?.childElementCount) $('#m-receiptquality').replaceChildren();
+    if (t==='news'){ applyView(); loadNews(); }
+    else if ($('#newsView') && !$('#newsView').hidden){ $('#newsView').hidden = true; if (DATA){ if (ROLE==='manager') $('#mgrView').hidden=false; else $('#content').hidden=false; } }
+  } finally { globalThis.SiteBootLoader?.closeRoute?.(); }
   if(ROLE==='seller')globalThis.ThemeAvatars?.refresh($('#ratingCard'),true);
   globalThis.ReportMotion?.show(previousReportRoute,t,ROLE);
 }
@@ -5419,7 +5425,7 @@ async function tmControlRead(tab,action,force,settle,wait){
   }
   const now={id:session.id,data:null};
   TM_CONTROL_LOADS.set(tab,now);
-  el.innerHTML='<div class="card empty rp-wait" role="status"><span class="rp-spin"></span>'+wait+'</div>';
+  el.innerHTML=reportWait(tab,wait);
   let r;
   try{r=await api({action,token:session.token});}catch(_){r={error:'net'};}
   if(TM_CONTROL_LOADS.get(tab)!==now||!session.current())return;
@@ -5816,7 +5822,7 @@ async function rpLoad(key, force, host, guest){
   if (key==='recon') return reconLoad(el, force);
   const dl = key==='dl' && host==='#dlBody' ? dlGuard(el,'rate',!!guest) : null;
   const sk = rpKey(guest ? key+':g' : key);
-  el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Проверяем доступ и загружаем лист…</div>';
+  el.innerHTML = reportWait(dl?'dl':'reports','Проверяем доступ и загружаем лист…');
   try{
     const r = await api({action:'tm_report', token:store.get('token'), name:key, fresh:!!force, guest:guest||undefined});
     if (dl && !dl.valid()) return;
@@ -5850,7 +5856,7 @@ let TBD = null;
 async function loadTeamBonus(force){
   const el = $('#m-teambonus'); if (!el) return;
   if (!TBD && !force) TBD = bonusStored('team');
-  if (!TBD || force){ el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Считаем бонус по сотрудникам…</div>'; try{ TBD = await api({action:'dl_bonus', team:true, token:store.get('token'), fresh:!!force}); bonusKeep('team', TBD); }catch(e){ TBD = {error:'net'}; } }
+  if (!TBD || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dl':'teambonus','Считаем бонус по сотрудникам…'); try{ TBD = await api({action:'dl_bonus', team:true, token:store.get('token'), fresh:!!force}); bonusKeep('team', TBD); }catch(e){ TBD = {error:'net'}; } }
   if (WRAP.dataset.tab!=='teambonus') return;
   el.innerHTML = dlBonusPane(TBD, true); animate();
 }
@@ -5860,7 +5866,7 @@ async function dlBonusLoad(force){
   const req=dlGuard(el,'bonus',!!g);
   let R = g ? DLBG : DLB;
   if (!R && !force) R = bonusStored(k);
-  if (!R || force){ el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Считаем бонус по сотрудникам…</div>'; try{ R = await api({action:'dl_bonus', token:req.token, fresh:!!force, guest:g||undefined}); }catch(e){ R = {error:'net'}; } }
+  if (!R || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dl':'teambonus','Считаем бонус по сотрудникам…'); try{ R = await api({action:'dl_bonus', token:req.token, fresh:!!force, guest:g||undefined}); }catch(e){ R = {error:'net'}; } }
   if (!req.valid()) return;
   if (g) DLBG = R; else DLB = R;
   bonusKeep(k,R);
@@ -6138,7 +6144,7 @@ function reconDraw(el, r){
 async function reconLoad(el, force){
   if (!el) return;
   const ck='rp:recon'; let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
-  if (cached && !force) reconDraw(el,cached); else if (!cached) el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем…</div>';
+  if (cached && !force) reconDraw(el,cached); else if (!cached) el.innerHTML = reportWait(el.id==='m-recon'?'recon':'reports','Загружаем…');
   try{
     const r = await api({action:'recon_get', token:store.get('token'), fresh:!!force});
     if (r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if(!cached) el.innerHTML='<div class="card empty">Не удалось загрузить ('+esc(r.error)+').</div>'; return; }
@@ -6475,7 +6481,7 @@ async function cardsLoad(el, force){
   };
   if (cached && !force) draw(cached); else if (!cached){
     const focus=el.contains(document.activeElement)?document.activeElement?.dataset?.cpg:'';
-    el.innerHTML=seg+'<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем карточки…</div>';
+    el.innerHTML=seg+reportWait(el.id==='m-cards'?'cards':'reports','Загружаем карточки…');
     bind();if(focus)el.querySelector('[data-cpg="'+focus+'"]')?.focus({preventScroll:true});
   }
   try{
@@ -7418,8 +7424,8 @@ function loadAnalytics(){
     const dest=el.querySelector(key);
     if(dest)dest.innerHTML=html||`<div class="card empty" role="status">${state}</div>`;
   }
-  showReport('#anContrib','Загружаем сотрудников…');
-  showReport('#anSim','Загружаем SIM…');
+  showReport('#anContrib','',reportWait('analytics','Загружаем сотрудников…'));
+  showReport('#anSim','',reportWait('analytics','Загружаем SIM…'));
   const valid=()=>analyticsView===view&&ANCACHE===cache&&el.isConnected&&DATA&&
     scope===JSON.stringify([store.get('login'),store.get('token'),DATA.roleTitle,tm,!!gOn(DATA,'analytics'),DATA.accessRevision||''])&&
     !!(viewD(DATA,'analytics')?.canLinks||gOn(DATA,'analytics'))&&!$('#app').hidden;
@@ -7451,7 +7457,8 @@ async function loadUnifiedVmr(force,role){
   }
   if(SLICE_VMR_NEXT){VMRS=Object.assign({},SLICE_VMR_NEXT,{dd:false});SLICE_VMR_NEXT=null;}
   VMR_OWN=role!=='tm';
-  host.innerHTML=renewedDesign()?'<div class="stack"><div id="vmrWarning" hidden class="vmr-source-alert" role="status"></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div><details class="vmr-extra"><summary>Источники, история и сохранённые срезы</summary><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></details></div>':'<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></div><div id="anVmr"><div class="card empty">Загружаем ВМР…</div></div></div>';
+  const waiting=reportWait('vmr','Загружаем ВМР…');
+  host.innerHTML=renewedDesign()?'<div class="stack"><div id="vmrWarning" hidden class="vmr-source-alert" role="status"></div><div id="anVmr">'+waiting+'</div><details class="vmr-extra"><summary>Источники, история и сохранённые срезы</summary><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></details></div>':'<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></div><div id="anVmr">'+waiting+'</div></div>';
   const historyButton=host.querySelector('#vmrHistory');
   if(role==='seller'&&renewedDesign()){
     const bar=document.createElement('div');bar.className='seller-context';
@@ -8228,6 +8235,7 @@ body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r}
     if(sellerBonusMenu){sellerBonusMenu.setAttribute('aria-label',sellerBonusLabel);sellerBonusMenu.title=sellerBonusLabel;sellerBonusMenu.querySelectorAll('.cp-nav-full,.cp-nav-short').forEach(x=>x.textContent=sellerBonusLabel);}
   }
   if (T.ios===16) de.dataset.ios = '16'; else if (T.ios==='px') de.dataset.ios = 'px'; else if (T.ios==='cm'){ de.dataset.ios = 'cm'; if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ de.dataset.ios = 'bk'; if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } } else de.removeAttribute('data-ios');
+  globalThis.SiteBootLoader?.syncReports?.();
   if(typeof window.getAppChartTheme==='function'){
     const palette=window.getAppChartTheme(),series=palette.series;
     STC.hi=palette.good;STC.mid=palette.op;STC.lo=palette.bad;
@@ -9176,7 +9184,8 @@ async function tasksOpen(){
     tasksBody(body);
   });
   m.querySelector('#tkX').focus({preventScroll:true});
-  tasksBody(body);
+  globalThis.SiteBootLoader?.route?.(null,'tasks');
+  try { tasksBody(body); } finally { globalThis.SiteBootLoader?.closeRoute?.(); }
 }
 function tasksBody(host){
   if (!host) return;
@@ -9233,7 +9242,7 @@ function showTaskVmrList(host, scopes, canSend) {
 }
 async function tasksBodyVmr(host){
   const token=store.get('token');
-  if (!MANUAL) host.innerHTML='<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем…</div>';
+  if (!MANUAL) host.innerHTML=reportWait('tasks','Загружаем…');
   const r=await manualEnsure();
   if (!taskActive(host,'vmr',token)) return;
   if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
@@ -9264,7 +9273,7 @@ async function tasksBodyAtt(host, limit = 80, reuse = false){
   const token = store.get('token');
   let d = reuse ? TASK_RECEIPTS : null;
   if (!d || !Array.isArray(d.taskChecks)){
-    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем чеки только с телефонами…</div>';
+    host.innerHTML = reportWait('tasks','Загружаем чеки только с телефонами…');
     try { d = await api({action:'attach_tasks', token}); }catch(e){ d = null; }
   }
   if (!taskActive(host,'att',token)) return;
@@ -9303,7 +9312,7 @@ function taskReviewCache(){
   return ANCACHE.vmrScope===scope && Array.isArray(ANCACHE.vmrStats) ? ANCACHE.vmrStats : null;
 }
 async function tasksBodyRev(host,force=false){
-  host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем анкеты…</div>';
+  host.innerHTML = reportWait('tasks','Загружаем анкеты…');
   const token=store.get('token'), login=store.get('login'), role=vmrRole();
   const scope=role+':'+String(login||'')+':'+String(token||'');
   let rows=!force?taskReviewCache():null;
@@ -9359,7 +9368,7 @@ async function tasksBodyRev(host,force=false){
 }
 async function tasksBodyNews(host){
   const token = store.get('token');
-  host.innerHTML = '<div class="sub">Загружаем новости…</div>';
+  host.innerHTML = reportWait('tasks','Загружаем новости…');
   let feed;
   try { feed = await newsFetch(); } catch(e) {}
   if (!taskActive(host,'news',token)) return;
@@ -9429,7 +9438,7 @@ function demoAttach(){
 async function loadAttach(force){
   const host = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!host) return;
   if (!ATTR || force){
-    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Считаем чеки со смартфонами…</div>';
+    host.innerHTML = reportWait('attach','Считаем чеки со смартфонами…');
     const token=store.get('token'), who=store.get('login'), role=ROLE, sequence=++ATT_LOAD;
     let r;
     try{r=await api({action:'attach',token,fresh:!!force});}catch(_){r={error:'net'};}
@@ -10651,6 +10660,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-theme.js"></script>
 <script src="chart-copy.js?v=chart-actions2" defer></script>
 <script src="pivot-core.js"></script>
-<script src="tm-tools.js"></script>
+<script src="tm-tools.js?v=loader-motion2"></script>
 </body>
 </html>

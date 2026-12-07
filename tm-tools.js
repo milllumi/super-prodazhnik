@@ -54,7 +54,7 @@
     const host = $tool('m-pivot'); if (!host) return;
     if (!tm()) { state.dataset = null; state.result = null; return message(host, 'Сводная таблица доступна только ТМ.'); }
     const id = config && config.source || state.source || 'sales', login = owner(), sequence = ++state.sequence;
-    message(host, 'Загружаем данные для сводной таблицы…');
+    const opening=globalThis.SiteBootLoader?.wait?.('pivot','Загружаем данные для сводной таблицы…'); if(opening)host.innerHTML=opening;else message(host,'Загружаем данные для сводной таблицы…');
     try {
       const data = await dataset(id, force);
       if (!tm() || owner() !== login || sequence !== state.sequence) return;
@@ -150,7 +150,7 @@
   async function loadTariffs(force) {
     const host = $tool('m-tariffs'); if (!host) return;
     if (!tm()) { tariffState.data = null; tariffState.edits.clear(); return message(host, 'Группы тарифов доступны только ТМ.'); }
-    const sequence = ++tariffState.sequence, login = owner(); message(host, 'Загружаем справочник тарифов…');
+    const sequence = ++tariffState.sequence, login = owner(); const opening=globalThis.SiteBootLoader?.wait?.('tariffs','Загружаем справочник тарифов…'); if(opening)host.innerHTML=opening;else message(host,'Загружаем справочник тарифов…');
     try {
       const data = await api({ action: 'tariffs_get', token: store.get('token'), fresh: !!force });
       if (!tm() || owner() !== login || sequence !== tariffState.sequence) return;
