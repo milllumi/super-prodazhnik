@@ -119,3 +119,55 @@ html[data-pre]:root :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-re
     outline:2px solid Highlight;outline-offset:-3px;
   }
 }
+
+/* Controls in the compact Reports and Cards drafts. Greeting and auto-sort add no controls. */
+html[data-pre]:root #m-reports .rp-tg{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:var(--rb-mode-h);max-width:100%;
+  border:var(--rb-stroke) solid var(--rb-line)!important;border-radius:var(--rb-action-r)!important;
+  color:var(--rb-ink)!important;background:var(--rb-surface)!important;
+  box-shadow:var(--rb-shadow)!important;
+  font:700 13px/1.2 var(--rb-family)!important;
+}
+html[data-pre]:root #m-reports .rp-tg[aria-expanded=true]{
+  color:var(--rb-selected-ink,var(--rb-ink))!important;background:var(--rb-selected)!important;
+  border-color:var(--rb-selected-line)!important;
+  text-decoration:underline;text-underline-offset:2px;
+}
+html[data-pre]:root :is(#m-cards select[data-cc-select],#m-reports .rp-top .dd-b,#m-reports .rp-top .dd-o){
+  min-height:var(--rb-field-h);max-width:100%;
+  font-family:var(--rb-family);font-weight:680;line-height:1.2;
+}
+html[data-pre]:root :is(#m-reports .rp-tg,#m-reports .rp-top .dd-b,#m-reports .rp-top .dd-o):focus-visible{
+  outline:2px solid var(--rb-focus)!important;outline-offset:1px!important;
+}
+html[data-pre]:root :is(#m-cards,#m-reports) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn):is(:disabled,.busy,[aria-busy=true]){
+  color:var(--muted)!important;background:var(--rb-surface)!important;cursor:progress;
+}
+@media (hover:hover){
+  html[data-pre]:root #m-reports .rp-tg:not([aria-expanded=true],:disabled):hover{
+    color:var(--rb-ink)!important;background:var(--rb-well)!important;
+  }
+}
+@media (max-width:480px){
+  :is(#m-cards,#m-reports) .rd-with-toolbar:has(>.xt[data-rb-tools]){
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  :is(#m-cards,#m-reports) .rd-with-toolbar:has(>.xt[data-rb-tools])>[data-rd-title]{
+    grid-column:1/-1;grid-row:1;
+  }
+  :is(#m-cards,#m-reports) .rd-with-toolbar>.xt[data-rb-tools]{
+    grid-column:1/-1;grid-row:2;justify-self:start;justify-content:flex-start;gap:4px;
+    max-width:100%;
+  }
+  :is(#m-cards,#m-reports) .rd-with-toolbar>.xt[data-rb-tools] button[data-x]{
+    min-inline-size:var(--rb-action-h);min-block-size:var(--rb-action-h);
+  }
+  /* Use the visible text labels instead of crowding the group with repeated glyphs. */
+  html[data-pre]:root :is(#m-cards,#m-reports) .rd-with-toolbar>.xt[data-rb-tools] button[data-x] svg{
+    display:none!important;
+  }
+}
+@media (forced-colors:active){
+  html[data-pre]:root #m-reports .rp-tg[aria-expanded=true]{outline:2px solid Highlight;outline-offset:-3px}
+}

@@ -1685,7 +1685,7 @@ function reconBuild_(ss, u) {
 // Находит на листе все таблицы «дата × салоны» (и сводные «Значения») правее и ниже основных блоков: защита экрана, ПЗУ, часы,
 // наушники, БП, чистка, пакет, трафик и т. п. Результат фильтруется по салонам руководителя (итоги пересчитываются).
 function cardsAll_(ss) {
-  return cached_('cards:all', TTL_, function () {
+  return cached_('cards:all:v2', TTL_, function () {
     return { cards: cardsModel_(ss) };                          // карточки считаем из чеков (раньше — сводные правее основных блоков)
   });
 }
@@ -1702,6 +1702,33 @@ function cardsGet_(req) {
   if (req.by === 'emp') return { cards: cardsByEmp_(ss, want), salons: names, month: all.month || '', by: 'emp' };
   const out = [];
   all.cards.forEach(function (cd) {
+    if (cd.countFromReceipts === true && cd.kind === 'days' && !cd.pct) {
+      // Only names already authorized for this request. A missing product sale is a monthly zero,
+      // not a fabricated daily observation. Do not copy data from other salons.
+      const have = Object.create(null), seen = Object.create(null);
+      cd.salons.forEach(function (n, i) {
+        const k = norm_(n); if (!k || !want[k]) return;
+        have[k] = Object.prototype.hasOwnProperty.call(have, k) ? -1 : i;
+      });
+      const names2 = names.filter(function (n) {
+        const k = norm_(n); if (!k || seen[k]) return false; seen[k] = true; return true;
+      });
+      if (!names2.length) return;
+      const idx2 = names2.map(function (n) {
+        const i = have[norm_(n)]; return Number.isInteger(i) ? i : null;
+      });
+      const pick2 = function (a) {
+        return idx2.map(function (i) { return i != null && i >= 0 && Number.isFinite(a[i]) ? a[i] : null; });
+      };
+      const v2 = cd.v.map(pick2), tot2 = idx2.map(function (i, j) {
+        if (i === -1) return null; // ambiguous source names are not a known zero
+        return v2.reduce(function (t, r) { return t + (r[j] || 0); }, 0);
+      });
+      out.push({ title: cd.title, dir: cd.dir, kind: cd.kind, pct: false, salons: names2,
+        days: cd.days, plan: cd.plan, sums: (cd.sums || []).map(function (x) { return { label: x.label, vals: pick2(x.vals) }; }),
+        v: v2, tot: tot2 });
+      return;
+    }
     const idx = []; cd.salons.forEach(function (n, i) { if (want[norm_(n)]) idx.push(i); });
     if (!idx.length) return;
     const pick = function (a) { return idx.map(function (i) { return a[i]; }); };
@@ -2035,14 +2062,15 @@ function cardsByEmp_(ss, want) {
 function cardsModel_(ss) {
   const m = salesModel_(ss), out = [];
   EXTRA_CARDS_.forEach(function (c) {
-    const data = m.cards[c.key]; if (!data) return;
+    if (!m.maxDay || !m.month || !m.year) return;
+    const data = m.cards[c.key] || {};
     const salons = sortedKeys_(data), days = [], v = [], plan = [];
     for (let d = 1; d <= m.maxDay; d++) {
       days.push(pad2_(d) + '.' + pad2_(m.month) + '.' + m.year); plan.push(null);
       v.push(salons.map(function (s) { const x = data[s] && data[s][d]; return x === undefined ? null : x; }));
     }
     const tot = salons.map(function (s, j) { let t = 0; v.forEach(function (r) { t += r[j] || 0; }); return t; });
-    out.push({ title: c.title, dir: c.dir, kind: 'days', pct: false, salons: salons, days: days, plan: plan, v: v, tot: tot, sums: [] });
+    out.push({ title: c.title, dir: c.dir, kind: 'days', pct: false, countFromReceipts: true, salons: salons, days: days, plan: plan, v: v, tot: tot, sums: [] });
   });
   return out;
 }

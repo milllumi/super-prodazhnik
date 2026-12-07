@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const get=f=>fs.readFileSync(path.join(root,f),'utf8');
+assert.match(get('AGENTS.md'),/report_card_guardian/);
+assert.match(get('.codex/agents/report-card-guardian.toml'),/^name\s*=\s*"report_card_guardian"/m);
+const page=get('index.html'),server=get('Code.gs');
+const pick=(start,end)=>page.slice(page.indexOf(start),page.indexOf(end,page.indexOf(start)+start.length));
+const day=pick('function rpDaysCard','let CPG='), emp=pick('function rpEmpCard','function rpPivotCard');
+for(const v of ['rp-dh','rp-sal','rp-sv','cc-shops','data-card-export-data','rpCardsText','rp-ns'])assert.ok(day.includes(v),'Salon card lost '+v);
+assert.ok(!day.includes('Подробно по дням'),'Removed daily disclosure returned to Cards');
+for(const v of ['Сотрудник','Дней','Продаж','За смену'])assert.ok(emp.includes(v),'Employee card lost '+v);
+assert.match(server,/if \(!u\.manager\) return \{ error: 'forbidden' \}/,'manager guard is missing');
+assert.match(server,/grantHas_\(ss, u, 'cards'\)/,'assigned Cards scope changed');
+console.log('PASS historical card fields, protected scope markers and approved UI removal');

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const get=f=>fs.readFileSync(path.join(root,f),'utf8');
+const policy=get('AGENTS.md'),agent=get('.codex/agents/report-button-guardian.toml'),skill=get('.agents/skills/report-button-guardian/SKILL.md');
+assert.match(policy,/report_button_guardian/);assert.match(policy,/report-button-guardian/);
+assert.match(agent,/^name\s*=\s*"report_button_guardian"/m);assert.match(agent,/^developer_instructions\s*=/m);
+assert.match(skill,/^name:\s*report-button-guardian$/m);
+const page=get('index.html'),sw=get('sw.js'),theme=get('report-buttons.css');
+const tag=page.match(/report-buttons\.css\?v=[a-z0-9-]+/i)?.[0];
+assert.ok(tag,'Report button stylesheet must carry a cache version');
+assert.ok(sw.includes("'" + tag + "'")||sw.includes('"' + tag + '"'),'Pages and service worker must reference the same report button version');
+assert.match(theme,/:focus-visible/);assert.match(theme,/disabled|aria-disabled/);
+console.log('PASS project button guardian, theme state markers and matching service-worker asset');

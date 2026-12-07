@@ -26,16 +26,16 @@
     const ticks=Array.from({length:Math.round((top-bottom)/step)+1},(_,i)=>+((bottom+i*step).toPrecision(8)));
     return {bottom,top,ticks};
   }
-  function render({title,labels,actual,plan,unit,tip,id}){
+  function render({title,labels,actual,plan,unit,tip,id,outletActual}){
     if(!labels.length)return '';
     const recent=labels.findLastIndex((d,i)=>!!d&&finite(actual[i]));
     const i=recent<0?0:recent, havePlan=Array.isArray(plan)&&plan.some(finite);
-    const design={title,labels:labels.map(date),actual,plan:havePlan?plan:null,unit,recent};
+    const design={title,labels:labels.map(date),actual,plan:havePlan?plan:null,unit,recent,outletActual};
     const options=design.labels.map((d,k)=>`<option value="${k}"${k===i?' selected':''}>${esc(d)}</option>`).join('');
     const payload=esc(JSON.stringify(design));
     return `<section class="cc-chart" data-cards-chart="${payload}" aria-label="График: ${esc(title)}">
       <div class="cc-readout${havePlan?'':' cc-readout-solo'}" data-chart-last>
-        <div class="cc-date chart-last-date"><label for="${esc(id)}-day" data-cc-caption>${recent<0?'Дата': 'Последний день с фактом'}</label><b class="cc-sr" data-cc-date>${esc(design.labels[i])}</b>
+        <div class="cc-date chart-last-date"><label for="${esc(id)}-day" data-cc-caption>Дата</label><b class="cc-sr" data-cc-date>${esc(design.labels[i])}</b>
           <select id="${esc(id)}-day" data-cc-select aria-label="Дата графика: ${esc(title)}">${options}</select></div>
         <dl><div class="chart-last-pair"><dt class="chart-last-sr">Значения дня</dt>
           <dd class="cc-fact chart-last-fact"><span>Факт</span><b data-cc-fact>${esc(value(actual[i],unit))}</b></dd>
@@ -64,7 +64,12 @@
     const {d,svg,host}=state;
     const width=Math.round(svg.getBoundingClientRect().width);
     if(width<60)return;
-    const height=width<420?168:203;
+    const layout=host.closest('.cc-layout'), shops=layout?.querySelector('.cc-shops');
+    const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
+    const overhead=(host.querySelector('.cc-readout')?.offsetHeight||0)+(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
+    const base=width<420?168:203;
+    // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
+    const height=paired?Math.max(base,Math.min(430,Math.round(shops.getBoundingClientRect().height-overhead))):base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     const {w,h,l,r,t,b,x,y,dx,ticks}=geometry(width,height,d);state.geo={x,dx,l};
@@ -85,11 +90,21 @@
     const {d,host,svg,select}=s;
     i=Math.max(0,Math.min(d.labels.length-1,i));s.i=i;
     const fact=value(d.actual[i],d.unit),plan=d.plan?value(d.plan[i],d.unit):null;
-    host.querySelector('[data-cc-caption]').textContent=i===d.recent?'Последний день с фактом':d.recent<0?'Дата · нет факта':'Выбранный день';
+    host.querySelector('[data-cc-caption]').textContent=i===d.recent?'Дата':d.recent<0?'Дата · нет факта':'Выбранный день';
     host.querySelector('[data-cc-date]').textContent=d.labels[i];
     host.querySelector('[data-cc-fact]').textContent=fact;
     const planNode=host.querySelector('[data-cc-plan]');if(planNode)planNode.textContent=plan;
     select.value=String(i);
+    if(Array.isArray(d.outletActual)){
+      const shops=host.parentElement?.querySelector('.cc-shops');
+      const date=shops?.querySelector('[data-cc-shop-date]');
+      if(date)date.textContent=d.labels[i];
+      shops?.querySelectorAll('[data-cc-shop-day]').forEach((el,j)=>{
+        const v=value(d.outletActual[i]?.[j],d.unit);
+        el.textContent=v;
+        el.setAttribute('aria-label','Факт '+d.labels[i]+': '+v);
+      });
+    }
     svg.querySelector('.cc-current')?.classList.remove('cc-current');
     svg.querySelector('.cc-axis-current')?.classList.remove('cc-axis-current');
     svg.querySelector('[data-cc-bar="'+i+'"]')?.classList.add('cc-current');
@@ -101,17 +116,17 @@
     for(const entry of entries){
       const host=entry.target;
       if(!host.isConnected){ro.unobserve(host);continue;}
-      const s=charts.get(host);if(s)paint(s);
+      const s=charts.get(host)||charts.get(host.querySelector?.('[data-cards-chart]'));if(s)paint(s);
     }
   }):null;
   function bind(report){
     if(report?.id!=='m-cards')return;
-    if(ro)for(const host of report._cardsCharts||[])ro.unobserve(host);
+    if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
     for(const host of hosts){
       const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot'),select=host.querySelector('[data-cc-select]');
       const s={d,host,svg,select,i:Math.max(0,d.recent)};
-      charts.set(host,s);paint(s);ro?.observe(host);
+      charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
       select.addEventListener('change',()=>update(s,+select.value,true));
       svg.addEventListener('click',e=>{
         if(!s.geo)return;

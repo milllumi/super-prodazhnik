@@ -149,3 +149,32 @@ body:has(script[src*="chart-copy.js"]) #m-cards .rp-chart+.rp-sal{margin-block-s
   #m-cards .rp-dh h2{font-size:17px}
   #m-cards .rp-dh .rp-big{font-size:22px}
 }
+
+/* Compact follow-up for «Отчёты» only; Cards retain their established density. */
+#m-reports{
+  --rp-gap:8px;--rp-pad:10px;--rd-gap:6px;--rd-row:29px;
+}
+#m-reports .rp-top{gap:4px 8px;align-items:center}
+#m-reports .rp-top .rp-up{gap:4px 6px}
+#m-reports .rp-top .rp-up .note-s:empty{display:none}
+#m-reports .rp-top .rp-up .note-s{margin:0;line-height:1.3}
+#m-reports :is(.rp-c,.rp-mc){padding:7px 9px}
+#m-reports :is(.rp-mx,.rp-ser) .rp-cards{align-content:start;margin-block:0}
+#m-reports :is(.rp-dh,.rp-h){margin-block-end:3px}
+#m-reports .rp-dh h2{margin-block:0}
+#m-reports .rd-with-toolbar{column-gap:7px;row-gap:3px}
+#m-reports .rp-meta{margin-block:0;line-height:1.3}
+#m-reports .rp-chart{padding:4px 6px 3px;margin-block:0 4px}
+#m-reports .rp-chart .chart-last{margin-block:1px 3px;padding:4px 6px;gap:3px 8px}
+#m-reports .rp-chart .chart-last dl{gap:3px 8px}
+#m-reports .rp-chart :is(.rp-cl,.rp-leg,.rp-legend){margin-block:3px 0}
+#m-reports .rp-tg{margin-block-start:3px}
+#m-reports .rp-s{padding-block:3px}
+#m-reports .rp-grid :is(th,td){padding-block:3px}
+@media (min-width:681px) and (pointer:fine){
+  #m-reports .rp-cards:not(.wide){grid-template-columns:repeat(auto-fit,minmax(min(100%,224px),1fr))}
+  #m-reports .rp-cards.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,284px),1fr))}
+}
+@media (max-width:680px),(pointer:coarse){
+  #m-reports{--rp-pad:9px;--rd-control:44px}
+}

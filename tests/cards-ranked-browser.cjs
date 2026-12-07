@@ -26,7 +26,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     window.__daily={kind:'day',title:'Тестовая карточка с очень длинным названием направления',dir:'Детали продаж',salons,pct:false,
       days:['01.12.2026','02.12.2026','03.12.2026'],plan:[2,4,8],v:[[1,null,7,5,null,-1,0],[1,null,2,4,null,-2,0],[2,null,2,2,null,-3,0]],tot:[4,null,11,11,null,-6,0],sums:[{label:'Проверка',vals:[10,null,30,31,20,60,55]}]};
     window.__emp={kind:'emp',title:'По сотрудникам',total:11,rows:[
-      {name:'Алена Ноль',days:2,n:0},{name:'Лев Нет',days:4,n:null},{name:'Юрий Первый',days:5,n:7},{name:'Яна Второй',days:2,n:7},{name:'Даня Возврат',days:3,n:-3}]};
+      {name:'Алена Ноль',days:2,n:0},{name:'Лев Нет',days:4,n:null},{name:'Тим Нет смен',days:0,n:40},{name:'Нина Больше продаж',days:10,n:12},{name:'Юрий Первый',days:5,n:7},{name:'Яна Второй',days:2,n:7},{name:'Даня Возврат',days:3,n:-3}]};
     api=async(params,opts)=>{
       if(params.action!=='cards_get')return before(params,opts);
       window.__cardReads.push([params.own,params.by]);
@@ -64,12 +64,42 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.match(await day.evaluate(el=>cardText(el)),/Последний день: 03\.12/);
   await p.evaluate(async()=>{window.__daily.sums[0].vals[0]=22;await cardsLoad(document.getElementById('m-cards'),true);});
   assert.equal(await day.locator('[data-card-export-data]').isVisible(),false);
+  await p.evaluate(async()=>{
+    window.__daily.title='Дней без продажи · Защита экрана';
+    for(let i=0;i<9;i++){
+      window.__daily.salons.push('Демо салон '+(i+1));window.__daily.tot.push(0);
+      window.__daily.v.forEach(r=>r.push(null));window.__daily.sums[0].vals.push(null);
+    }
+    await cardsLoad(document.getElementById('m-cards'),true);
+  });
+  assert.equal(await day.locator('.rp-s').count(),16);
+  const zero=day.locator('.rp-s').filter({hasText:'Демо салон 9'});
+  assert.equal(await zero.locator('.rp-sv').innerText(),'0\u00a0шт');
+  assert.equal(await zero.locator('.rp-sb i').getAttribute('data-w'),'0.0');
+  assert.equal(await zero.locator('[data-cc-shop-day]').innerText(),'—');
+  const astra=day.locator('.rp-s').filter({hasText:'Астра'});
+  assert.equal(await astra.locator('[data-cc-shop-day]').innerText(),'2\u00a0шт');
+  await day.locator('[data-cc-select]').selectOption('0');
+  assert.equal(await astra.locator('[data-cc-shop-day]').innerText(),'7\u00a0шт');
+  assert.equal(await astra.locator('.rp-sv').innerText(),'11\u00a0шт');
+  assert.equal(await day.locator('[data-cc-shop-date]').innerText(),'01.12');
+  assert.match(await zero.locator('.rp-ns').innerText(),/продаж в этом месяце не было/);
+  const top=await day.evaluate(e=>{
+    const a=e.querySelector('.cc-chart').getBoundingClientRect(),b=e.querySelector('.cc-shops').getBoundingClientRect(),svg=e.querySelector('.cc-plot'),v=svg.viewBox.baseVal;
+    return {chart:a.top,side:b.top,h:v.height,left:+svg.querySelector('.cc-grid').getAttribute('x1')};
+  });
+  assert.ok(top.left<=39,'Y axis begins near left edge');
+  if(width>900){assert.ok(Math.abs(top.chart-top.side)<2);assert.ok(top.h>203,'long desktop list should get taller plot');}
+  else {assert.ok(top.side>top.chart);assert.equal(top.h,168);}
+  if(process.env.CARD_SAMPLE)await day.screenshot({path:process.env.CARD_SAMPLE+'/Защита-экрана-'+width+'.png'});
   await panel.locator('[data-cpg="emp"]').click();
   const emps=panel.locator('.rp-emp tbody tr');
   await emps.first().waitFor();
-  assert.deepEqual(await emps.locator('td:first-child').allTextContents(),['Юрий Первый','Яна Второй','Алена Ноль','Даня Возврат','Лев Нет']);
-  assert.deepEqual(await emps.locator('td:nth-child(3)').allTextContents(),['7','7','0','-3','—']);
+  assert.deepEqual(await emps.locator('td:first-child').allTextContents(),['Яна Второй','Юрий Первый','Нина Больше продаж','Алена Ноль','Даня Возврат','Лев Нет','Тим Нет смен']);
+  assert.deepEqual(await emps.locator('td:nth-child(3)').allTextContents(),['7','7','12','0','-3','—','40']);
   assert.equal(await emps.last().locator('td:nth-child(4)').innerText(),'—');
+  const val=await emps.locator('td:nth-child(4)').allTextContents();
+  assert.deepEqual(val,['3,5','1,4','1,2','0','-1','—','—']);
   const rank=await p.evaluate(()=>rpCardOrder(7,i=>[1.23,1.24,null,1.31,-.02,-.08,-1.45][i],1));
   assert.deepEqual(rank,[3,0,1,4,5,6,2],'same displayed values retain input tie order, missing go last');
   assert.ok(await p.evaluate(()=>window.__cardReads.every(x=>x[0]===true)));

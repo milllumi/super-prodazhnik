@@ -4122,13 +4122,13 @@ window.TMBonus={
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
-<link rel="stylesheet" href="report-density.css?v=cards-stable1">
+<link rel="stylesheet" href="report-density.css?v=reports-compact2">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
 <link rel="stylesheet" href="tm-analytics.css?v=analytics-kpi1">
 <script src="analytics-kpi-forecast.js?v=analytics-kpi1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
-<link rel="stylesheet" href="cards-charts.css?v=cards-chart1">
-<script src="cards-charts.js?v=cards-chart1"></script>
+<link rel="stylesheet" href="cards-charts.css?v=cards-metric2">
+<script src="cards-charts.js?v=cards-metric2"></script>
 <link rel="stylesheet" href="tm-period.css?v=tm-period1">
 <script src="tm-period.js?v=tm-period1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
@@ -4141,7 +4141,7 @@ window.TMBonus={
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
-<link rel="stylesheet" href="report-buttons.css?v=report-buttons1">
+<link rel="stylesheet" href="report-buttons.css?v=controls-followup2">
 <script src="report-buttons.js?v=report-buttons1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -6023,7 +6023,7 @@ function rcLbl(x, base, txt, bw, fs, cls, step, i){      // base — нижня�
 function rpRecentSummary(date, entries){
   if(!date) return '<div class="chart-last chart-last-empty" data-chart-last>Нет факта по дням</div>';
   return `<div class="chart-last" data-chart-last>
-    <div class="chart-last-date">Последний день с фактом · <b>${esc(date)}</b></div>
+    <div class="chart-last-date">Дата · <b>${esc(date)}</b></div>
     <dl>${entries.map(({name,plan,fact,f})=>{
       const display=v=>Number.isFinite(v)?esc(f(v)):'—';
       return `<div class="chart-last-pair">${name?`<dt>${esc(name)}</dt>`:'<dt class="chart-last-sr">Показатели</dt>'}<dd>
@@ -6338,7 +6338,8 @@ function rpCopyText(title, dateLbl, rows, fmtV, goal){
 }
 /* текст «Карточек»: общий факт и факт за последний день; группы — «продажи были» и «не было продаж» (сколько дней с последней продажи) */
 function rpCardsText(cd, labels, lj, f, tot){
-  if (lj<0) return `📦 ${cd.title}\nПродаж за месяц пока нет.`;
+  if (lj<0) return `📦 ${cd.title}\nПродаж за месяц пока нет.` +
+    (cd.salons.length ? '\n'+cd.salons.map((n,j)=>'• '+rpShort(n)+' — всего '+f(tot[j])).join('\n') : '');
   const dayLbl = labels[lj], n = cd.salons.length, col = j => cd.v.map(r=>r[j]);
   const rows = cd.salons.map((nm,j)=>{ const a = col(j), last = a[lj];
     let gap = 0, since = ''; for (let i=lj;i>=0;i--){ if (a[i]!=null && a[i]!==0){ since = labels[i]; break; } gap++; }
@@ -6426,10 +6427,13 @@ function rpCardOrder(size, valueAt, digits=0){
   }).sort((a,b)=>a.key==null?(b.key==null?a.i-b.i:1):b.key==null?-1:b.key-a.key||a.i-b.i).map(x=>x.i);
 }
 function rpEmpCard(cd){
-  const source=cd.rows||[], rows=rpCardOrder(source.length,i=>source[i].n).map(i=>source[i]);
+  const source=cd.rows||[];
+  const perShift=x=>Number.isFinite(x.days)&&x.days>0&&Number.isFinite(x.n)?x.n/x.days:null;
+  const rows=source.map((x,i)=>({x,i,per:perShift(x)})).sort((a,b)=>
+    a.per==null?(b.per==null?a.i-b.i:1):b.per==null?-1:b.per-a.per||a.i-b.i);
   return `<section class="card rp-dir rp-emp"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
     <div class="rp-big num">${fmt(cd.total||0)}<small>продаж за месяц</small></div></div>
-    <div class="tbl"><table class="rp-et"><thead><tr><th>Сотрудник</th><th class="num">Дней</th><th class="num">Продаж</th><th class="num" title="Продаж ÷ отработанных дней">За смену</th></tr></thead><tbody>${rows.map(x=>{ const per = x.days>0&&Number.isFinite(x.n) ? x.n/x.days : null; return `<tr><td>${esc(x.name)}</td><td class="num">${x.days==null?'—':x.days}</td><td class="num"><b>${Number.isFinite(x.n)?fmt(x.n):'—'}</b></td><td class="num">${per==null?'—':fmt(per,1)}</td></tr>`; }).join('')}</tbody></table></div><div class="note-s" style="margin-top:8px">«За смену» — продажи ÷ отработанные дни.</div></section>`;
+    <div class="tbl"><table class="rp-et"><thead><tr><th>Сотрудник</th><th class="num">Дней</th><th class="num">Продаж</th><th class="num" title="Продаж ÷ отработанных дней">За смену</th></tr></thead><tbody>${rows.map(({x,per})=>{ return `<tr><td>${esc(x.name)}</td><td class="num">${x.days==null?'—':x.days}</td><td class="num"><b>${Number.isFinite(x.n)?fmt(x.n):'—'}</b></td><td class="num">${per==null?'—':fmt(per,1)}</td></tr>`; }).join('')}</tbody></table></div><div class="note-s" style="margin-top:8px">«За смену» — продажи ÷ отработанные дни.</div></section>`;
 }
 function rpPivotCard(cd,i){
   const sub = [['Салон'].concat(cd.rows.map(x=>x.label)).concat(['Итого'])];
@@ -6447,7 +6451,11 @@ function rpDaysCard(cd,i){
   const mxT = Math.max(1,...tot.map(v=>Math.abs(v||0))), mx = Math.max(1,...cd.v.flatMap(r=>r.map(v=>Math.abs(v||0))));
   const nsCard = /дней без продаж/i.test(cd.title||'');
   const tdy = (typeof DATA!=='undefined' && DATA && DATA.today>0 && DATA.today<99) ? DATA.today : 99;
-  const noSale = j => { if (!nsCard) return ''; let n=0; for (let ri=cd.days.length-1; ri>=0; ri--){ if (Number(cd.days[ri].slice(0,2))>=tdy) continue; const v=cd.v[ri][j]; if (v==null || v===0) n++; else break; }
+  const noSale = j => { if (!nsCard) return '';
+    if (tot[j]==null) return '<span class="rp-ns">нет данных</span>';
+    if (tot[j]===0 && !cd.v.some(row=>Number.isFinite(row[j])&&row[j]>0))
+      return '<span class="rp-ns bad">продаж в этом месяце не было</span>';
+    let n=0; for (let ri=cd.days.length-1; ri>=0; ri--){ if (Number(cd.days[ri].slice(0,2))>=tdy) continue; const v=cd.v[ri][j]; if (v==null || v===0) n++; else break; }
     return `<span class="rp-ns ${n?'bad':'good'}" title="Дней подряд без продажи защиты экрана — с последней продажи">${n?n+' дн. с последней продажи защиты':'продажа была вчера'}</span>`; };
   const chips = j => (cd.sums||[]).map(x=>{ const v=x.vals[j]; if (v==null) return ''; const l=x.label.toLowerCase();
     return /прогноз/.test(l) ? fcChip(v) : /отстав/.test(l) ? `<span class="rp-gap ${v>0?'bad':'good'}" title="Отставание">${v>0?'−':'+'}${fmt(Math.abs(v))}</span>` : `<span class="rp-chip"><em>${esc(x.label)}</em> ${fmt(v,1)}${/%/.test(x.label)?'':''}</span>`; }).join('');
@@ -6455,17 +6463,18 @@ function rpDaysCard(cd,i){
   const ctxId = 'rt'+(++RPTX_N);
   RPTX[ctxId] = () => rpCardsText(cd, labels, lj, f, tot);
   const plotOpts={color:col,line:plan,f,extra:i=>rank.map(j=>cd.v[i][j]!=null?rpShort(cd.salons[j])+': '+f(cd.v[i][j]):null).filter(Boolean)};
-  const chart=skin?skin.render({title:cd.title,labels,actual:perDay,plan,unit,tip:i=>rpTip(i,labels,perDay,plotOpts),id:ctxId}):rpBars(perDay,labels,plotOpts);
+  const chart=skin?skin.render({title:cd.title,labels,actual:perDay,plan,unit,tip:i=>rpTip(i,labels,perDay,plotOpts),id:ctxId,
+    outletActual:cd.v.map(row=>rank.map(j=>Number.isFinite(row[j])?row[j]:null))}):rpBars(perDay,labels,plotOpts);
   return `<section class="card rp-dir${skin?' cc-card':''}" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
     <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
-    ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3>':'<div class="rp-chart">'+chart+'</div>'}
-    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${Math.max(2,Math.abs(tot[j]||0)/mxT*100).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div></div>`;}).join('')}</div>${skin?'</section></div>':''}
+    ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3><div class="cc-shop-caption">Итог месяца · за <span data-cc-shop-date></span></div>':'<div class="rp-chart">'+chart+'</div>'}
+    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${(Number.isFinite(tot[j])&&tot[j]!==0?Math.max(2,Math.abs(tot[j])/mxT*100):0).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${skin?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за выбранную дату">—</div>':''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
     <div hidden data-card-export-data><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl">${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div></div></section>`;
 }
 let CPG = 'salons';   // страница отчёта «Карточки»: salons — по салонам, emp — по сотрудникам
 async function cardsLoad(el, force){
-  const own = !(GV && gHas(DATA,'cards')), emp = CPG==='emp', ck = (own ? 'rp:cards' : 'rp:cards:g') + (emp ? ':emp' : ''); let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
+  const own = !(GV && gHas(DATA,'cards')), emp = CPG==='emp', ck = (own ? 'rp:cards' : 'rp:cards:g') + (emp ? ':emp' : ':v2'); let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
   const token=store.get('token'), who=store.get('login'), sequence=cardsLoad.sequence=(cardsLoad.sequence||0)+1;
   const current=()=>el.isConnected&&DATA?.role==='manager'&&store.get('token')===token&&store.get('login')===who&&
     cardsLoad.sequence===sequence&&emp===(CPG==='emp')&&own===!(GV&&gHas(DATA,'cards'));
