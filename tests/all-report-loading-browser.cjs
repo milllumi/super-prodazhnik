@@ -115,7 +115,15 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    }
   }else{
    await route('attach','attach',['attach'],'#attc');
-   await route('vmr','vmr',['vmr_mine','vmr_manual_get'],'#vmrc');
+   await held(['vmr_mine','vmr_manual_get']);await visit('vmr');
+   const vmrPending=p.locator('#vmrc #vmrWarning');
+   await vmrPending.waitFor();
+   await p.waitForFunction(()=>requested.includes('vmr_mine')&&requested.includes('vmr_manual_get'));
+   if(await mark('vmr','#vmrc').count())await inspect('vmr','#vmrc');
+   else assert.match(await vmrPending.innerText(),/предыдущей полной загрузки/);
+   await p.evaluate(()=>{hold.clear();release('error');});
+   await p.waitForFunction(()=>!document.querySelector('#vmrc [data-sl-report=vmr]')&&!document.querySelector('#vmrc #vmrWarning')?.textContent.includes('ожидаем'));
+   console.log('PASS seller cold loader or warm snapshot and revalidation vmr');
    for(const tab of ['main','point','bonus','rating']){
      await visit(tab);assert.equal(await p.locator('[data-sl-report]:visible').count(),0,'preloaded '+tab);
    }

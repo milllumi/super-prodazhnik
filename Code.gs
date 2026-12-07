@@ -157,7 +157,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'performance-2026-12-07-v2'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -280,7 +280,8 @@ function data_(req) {
   const user = access.filter(function (a) { return a.key === key; })[0];
   if (!user) return { error: 'auth' };                // убрали из списка «Доступ» — доступ закрыт сразу
   AUTH_LIVE_ = true; AUTH_SHOPS_ = null;
-  try { maintain_(ss); } catch (e) {}
+  // VMR watch runs on the authenticated background poll or the scheduled warmer.
+  // Never perform it synchronously in the first work-screen response.
   try { const vk = 'vis:' + key, cc = CacheService.getScriptCache(); if (!cc.get(vk)) { cc.put(vk, '1', 3600); authLog_(user, 'визит', req.dev); } } catch (e) {}
   const accessRevision = userDataKey_(ss, user, access);
   const out0 = cached_(accessRevision, TTL_, function () {
@@ -360,6 +361,7 @@ function warm_(fresh) {
   const access = readAccess_(ss);
   try { kpiShops_(ss, access); kpiGrades_(ss); } catch (e) {}
   Object.keys(TM_REPORTS).forEach(function (k) { try { tmReportRaw_(ss, k); } catch (e) {} });
+  try { maintain_(ss); } catch (e) {}
   try { salesModel_(ss); detailsGrid_(ss); incomeModel_(ss); scheduleHours_(ss); } catch (e) {}      // расчёты по чекам (вместо сводных таблиц)
   try { cardsAll_(ss); } catch (e) {}
   try { dlBonusFull_(ss); } catch (e) {}                              // «Бонус»: считаем заранее, при открытии вкладки — из кэша
@@ -626,12 +628,15 @@ function grantsSet_(req) {
 }
 
 /* ---------- ссылки: редактировать может только ТМ ---------- */
-function sessionUser_(ss, token) {
+function sessionUser_(ss, token, context) {
   const raw = CacheService.getScriptCache().get('t:' + token);
   if (!raw) return null;
-  const key = JSON.parse(raw).key;
-  const user = readAccessRaw_(ss).filter(function (a) { return a.key === key; })[0] || null;
-  if (user) AUTH_LIVE_ = true;
+  const key = JSON.parse(raw).key, access = readAccessRaw_(ss);
+  const user = access.filter(function (a) { return a.key === key; })[0] || null;
+  if (user) {
+    AUTH_LIVE_ = true;
+    if (context) context.access = access;
+  }
   return user;
 }
 function linksGet_(req) {
@@ -1544,6 +1549,18 @@ function vmrReport_(ss) {
   } catch (e) { return { error: 'vmr_source', name: 'отчет по вмр ММБ', diagnostics: diagnostics }; }
 }
 const TM_REPORTS = { details: 'Детали продаж салоны', summary: 'общий свод', fact: 'Факт продаж', dl: 'Сотрудники ДЛ', sim: 'Детализация СИМ', recon: 'Сопоставления 1с и рег', vmr: 'отчет по вмр ММБ' };
+function vmrDelivery_(rep,req) {
+  if(req.compactVmr!==true || !rep || !Array.isArray(rep.grid))return rep;
+  const header=vmrHeaderInfo_(rep.grid);
+  if(!header)return rep;
+  const grid=rep.grid.map(function (row,index) {
+    if(index<=header.row || !Array.isArray(row))return row;
+    let length=row.length;
+    while(length>0&&(row[length-1]===''||row[length-1]==null))length--;
+    return length===row.length?row:row.slice(0,length);
+  });
+  return Object.assign({},rep,{grid:grid});
+}
 function tmReport_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
@@ -1551,6 +1568,7 @@ function tmReport_(req) {
   if (!(req.name === 'dl' && u.manager) && !repAllowed_(ss, u, req.name === 'dl' ? 'dl' : req.name === 'vmr' ? 'vmr' : 'reports')) return { error: 'forbidden' };   // «Сотрудники ДЛ» — и РТТ/УТТ (только свои)   // ТМ или временный доступ (по отмеченным разделам)
   if (req.name === 'vmr' && u.roleTitle !== 'ТМ') return vmrMine_(req);   // ВМР у РТТ/УТТ — только их ТТ (в т.ч. при выданном доступе)
   const rep = tmReportRaw_(ss, req.name);
+  if(req.name==='vmr')return vmrDelivery_(rep,req);
   const gst = !!req.guest && req.name === 'dl' && u.roleTitle !== 'ТМ' && grantHas_(ss, u, 'dl');       // выданный доступ «Сотрудники ДЛ» — вся сеть, как у ТМ (отдельный пункт меню у гостя)
   if (req.name !== 'dl' || u.roleTitle === 'ТМ' || !rep.grid || gst) return rep;                // «Сотрудники ДЛ» у РТТ/УТТ — только их сотрудники
   const shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
@@ -1587,7 +1605,7 @@ function reconGet_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   if (!u.manager) return { error: 'forbidden' };
-  return cached_('recon:' + u.key, TTL_, function () { return reconBuild_(ss, u); });
+  return cached_('recon:scope:' + userDataKey_(ss, u, readAccessRaw_(ss)), TTL_, function () { return reconBuild_(ss, u); });
 }
 function dateParts_(s) { const m = /^(\d{1,2})\.(\d{2})\.(\d{4})/.exec(String(s).trim()); return m ? { d: +m[1], m: +m[2], y: +m[3] } : null; }
 function readTrafficByName_(ss) {
@@ -1883,7 +1901,8 @@ function salesRows_(ss) {
       const nm = lcase_(String(x[0] || '').trim()); if (i === 0 || !nm || excl.hasOwnProperty(nm)) return;    // VLOOKUP берёт первое совпадение
       excl[nm] = (x[1] === '' || x[1] === null) ? '' : Number(x[1]);
     });
-    return { rows: rows, excl: excl, unnamed: unnamed };
+    // Distinguishes newly read raw data even after same-size edits or same-time replacements.
+    return { rows: rows, excl: excl, unnamed: unnamed, generation: Utilities.getUuid() };
   });
 }
 // Дата и время последнего загруженного чека: «дд.мм.гггг чч:мм» (по листу выгрузки чеков)
@@ -2136,7 +2155,11 @@ function tariffRevision_(rows) {
 function tariffsSnapshot_(ss) {
   const sh = sheetByName_(ss, RAW_.TARIFFS), rates = sheetByName_(ss, RAW_.RATES);
   if (!sh) return { error: 'missing_tariffs' };
-  const grid = sh.getDataRange().getDisplayValues(), rateGrid = rates ? rates.getDataRange().getDisplayValues() : [], groups = Object.create(null), valid = Object.create(null);
+  const grid = sh.getDataRange().getDisplayValues(), groups = Object.create(null), valid = Object.create(null);
+  // Only the first 39 rows and four columns enter the tariff UI. Keep the full
+  // tariff grid (including trailing columns) for the existing optimistic revision.
+  const rateRows = rates ? rates.getLastRow() : 0, rateCols = rateRows ? rates.getLastColumn() : 0;
+  const rateGrid = rateRows && rateCols ? rates.getRange(1, 1, Math.min(39, rateRows), Math.min(4, rateCols)).getDisplayValues() : [];
   const categories = rateGrid.length ? [rateGrid[0][1], rateGrid[0][2], rateGrid[0][3]] : [];
   for (let r = 2; r < Math.min(rateGrid.length, 40); r++) {
     const name = String(rateGrid[r][0] || '').trim();
@@ -2876,8 +2899,8 @@ function attTaskBindings_(ss, access) {
       Object.keys(readSalonSheet_(ss).salons || {}));
   } catch (e) { return none(); }
 }
-function attTaskAccess_(ss, session) {
-  const access = readAccessRaw_(ss);
+function attTaskAccess_(ss, session, checkedAccess) {
+  const access = checkedAccess || readAccessRaw_(ss);
   const own = attTaskPerson_(access,session.name || session.key,false);
   const role = own && own.key===session.key && own.roleTitle === session.roleTitle ? norm_(own.roleTitle) : '';
   const manages = CONFIG.MANAGER_ROLES.indexOf(role)>=0, sells = CONFIG.SELLER_ROLES.indexOf(role)>=0;
@@ -2939,19 +2962,27 @@ function attTaskMatch_(ss, u, id) {
 function attTaskCommentMatch_(c, id, salon) {
   return id === c.id || (c.legacy && id === c.c && norm_(salon) === norm_(c.s));
 }
+function attSnapshot_(kind, data, identity, compute) {
+  // Older raw caches lack an identity; continue to compute rather than guess.
+  if (!data || !data.generation) return compute();
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([data.generation, identity]));
+  const key = 'att:' + kind + ':3:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  return cached_(key, 300, compute);
+}
 function attachReport_(req) {
-  const ss = ss_(), u = sessionUser_(ss, req.token);
+  const ss = ss_(), auth = {}, u = sessionUser_(ss, req.token, auth);
   if (!u) return { error: 'auth' };
   const data = salesRows_(ss); if (data.missing) return { missing: true };
-  let rows = data.rows || [], scope = 'all', mgrOf = null, shops = [];
+  let scope = 'all', mgrOf = null, shops = [], managerSig = [];
+  const access = auth.access;
   if (u.roleTitle !== 'ТМ') {
     if (u.manager) {
-      shops = kpiShops_(ss, readAccess_(ss))[u.key] || [];
-      rows = rows.filter(function (r) { return shops.some(function (sh) { return sameSalon_(r.s, sh); }); }); scope = 'tt';
-    } else { rows = rows.filter(function (r) { return norm_(r.e) === u.key; }); scope = 'me'; }
+      shops = kpiShops_(ss, access)[u.key] || []; scope = 'tt';
+    } else scope = 'me';
   }
   if (scope === 'all') {                                   // ТМ: привязка салонов к руководителям (РТТ/УТТ)
-    const acc = readAccess_(ss), ks = kpiShops_(ss, acc), mg = acc.filter(function (a) { return a.manager && a.roleTitle !== 'ТМ'; }), memo = {};
+    const ks = kpiShops_(ss, access), mg = access.filter(function (a) { return a.manager && a.roleTitle !== 'ТМ'; }), memo = {};
+    managerSig = mg.map(function (a) { return [a.key, a.name, ks[a.key] || []]; });
     mgrOf = function (salon) {
       if (memo.hasOwnProperty(salon)) return memo[salon];
       let nm = '';
@@ -2959,19 +2990,29 @@ function attachReport_(req) {
       return (memo[salon] = nm);
     };
   }
-  const out = attachModel_(rows, mgrOf); out.scope = scope;
-  return Object.assign(out,attTaskEnvelope_(ss,u,data,out.checks));
+  const model = attSnapshot_('model', data, [u.key,u.roleTitle,scope,shops,managerSig], function () {
+    const allRows = data.rows || [];
+    const rows = scope === 'all' ? allRows : scope === 'me' ?
+      allRows.filter(function (r) { return norm_(r.e) === u.key; }) :
+      allRows.filter(function (r) { return shops.some(function (sh) { return sameSalon_(r.s, sh); }); });
+    return attachModel_(rows,mgrOf);
+  });
+  return Object.assign({},model,{scope:scope},attTaskEnvelope_(ss,u,data,model.checks,access));
 }
 function attTaskReport_(req) {
-  const ss = ss_(), u = sessionUser_(ss, req.token);
+  const ss = ss_(), auth = {}, u = sessionUser_(ss, req.token,auth);
   if (!u) return { error:'auth' };
   const data = salesRows_(ss);
   if (!data || data.missing) return { error:'missing' };
-  return attTaskEnvelope_(ss,u,data); // без старого аналитического набора и его более широкой области доступа
+  return attTaskEnvelope_(ss,u,data,null,auth.access);
 }
-function attTaskEnvelope_(ss, u, data, legacyChecks) {
-  const taskAccess = attTaskAccess_(ss,u);
-  const taskChecks = attTaskChecks_((data.rows || []).concat(data.unnamed || []), u, taskAccess);
+function attTaskEnvelope_(ss, u, data, legacyChecks, checkedAccess) {
+  const taskAccess = attTaskAccess_(ss,u,checkedAccess);
+  const signature = [u.key,u.roleTitle,taskAccess.scope,Array.from(taskAccess.shops).sort(),
+    Array.from(taskAccess.tmOf.entries()).sort(),taskAccess.access.map(function (a) { return [a.key,a.name,a.roleTitle]; })];
+  const taskChecks = attSnapshot_('tasks',data,signature,function () {
+    return attTaskChecks_((data.rows || []).concat(data.unnamed || []),u,taskAccess);
+  });
   const all = taskChecks.length ? attComAll_(ss) : {};
   const oldIds = new Map(), out = { taskScope:taskAccess.scope, taskComments:Object.create(null),
     taskBound:taskAccess.scope==='tt' ? taskAccess.shops.size>0 : taskAccess.scope==='me', canConfirm:u.roleTitle==='ТМ' };
@@ -3065,7 +3106,7 @@ function vmrMine_(req) {
   } else {
     pred = function (r) { return iFio >= 0 && norm_(r[iFio]) === u.key; };
   }
-  return { name: rep.name, at: rep.at, truncated: rep.truncated, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) };
+  return vmrDelivery_({ name: rep.name, at: rep.at, truncated: rep.truncated, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) },req);
 }
 
 /* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ — на сотрудника, ТМ видит все ---------- */
@@ -3509,6 +3550,7 @@ function maintain_(ss) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(3000)) return;
   try {
+    if (cc.get('maint')) return;
     cc.put('maint', '1', 300);
     try { vmrWatch_(ss); } catch (e) {}
   } finally { lock.releaseLock(); }
@@ -3824,18 +3866,21 @@ function receiptQualityNumber_(v) {
   return /^[+-]?(?:\d+(?:[,.]\d+)?|[,.]\d+)$/.test(String(v == null ? '' : v).replace(/\s/g,''));
 }
 function receiptQualityScan_(rows, tz, access, bindings, filter, page) {
+  const model = receiptQualityIndex_(rows, tz, access, bindings);
+  return receiptQualityPage_(model, filter, page);
+}
+function receiptQualityIndex_(rows, tz, access, bindings) {
   const normValue = function(v){return String(v == null ? '' : v).trim();};
   const shown = function(v){return String(v || '').slice(0,180);};
-  const receipts = new Map(), employees = new Map(), detail = [];
-  let first = '', last = '', rawCount = 0, knownIssues = 0, unknownIssues = 0, matched = 0;
+  const declared = function (v) { const t=normValue(v); return /^(?:#(?:N\/A|REF!|VALUE!|Н\/Д)|nan|[-–—])$/i.test(t)?'':t; };
+  const receipts = new Map(), employees = new Map(), dates = new Map(), detail = [];
+  let first = '', last = '', rawCount = 0, knownIssues = 0, unknownIssues = 0;
   const counts = {};
   RECEIPT_QUALITY_ISSUES_.forEach(function(k){counts[k]={receipts:0,lines:0};});
   const collect = function (entry, isReceipt) {
     if (!entry.issues.size) return;
     if (isReceipt) knownIssues++; else unknownIssues++;
     entry.issues.forEach(function (k) { counts[k][isReceipt?'receipts':'lines']++; });
-    if (filter !== 'all' && !entry.issues.has(filter)) return;
-    matched++;
     detail.push({ check:shown(entry.c), salon:shown(entry.s), date:entry.d, row:entry.row, lineCount:entry.n,
       employeeLabels:Array.from(entry.labels).slice(0,4).map(shown), reason:Array.from(entry.issues), receipt:isReceipt });
   };
@@ -3843,8 +3888,9 @@ function receiptQualityScan_(rows, tz, access, bindings, filter, page) {
     // Только содержательные позиции A:K, не пустой хвост и не значение группы само по себе.
     if (!x.slice(1,9).some(function(v){ return normValue(v) !== ''; }) && ![x[9],x[10]].some(function(v){ return normValue(v) && (!receiptQualityNumber_(v) || numCell_(v)!==0); })) return;
     rawCount++;
-    const declared = function (v) { const t=normValue(v); return /^(?:#(?:N\/A|REF!|VALUE!|Н\/Д)|nan|[-–—])$/i.test(t)?'':t; };
-    const c=declared(x[6]), s=declared(x[4]), d=receiptQualityDate_(x[7],tz), e=declared(x[5]), ek=norm_(e), sk=norm_(s);
+    const cell = x[7], id = cell instanceof Date ? cell.getTime() : String(cell || '').trim().slice(0,10);
+    if (!dates.has(id)) dates.set(id,receiptQualityDate_(cell,tz));
+    const c=declared(x[6]), s=declared(x[4]), d=dates.get(id), e=declared(x[5]), ek=norm_(e), sk=norm_(s);
     if (d) { if (!first || d < first) first=d; if (d > last) last=d; }
     const key=c && sk && d ? attTaskKey_(c,sk,d) : '';
     let y = key && receipts.get(key);
@@ -3873,9 +3919,44 @@ function receiptQualityScan_(rows, tz, access, bindings, filter, page) {
   });
   receipts.forEach(function (y) { if (y.people.size>1) y.issues.add('employee_conflict'); collect(y,true); });
   detail.sort(function(a,b){return b.date.localeCompare(a.date)||b.row-a.row;});
+  return {counts:counts, knownIssues:knownIssues, unknownIssues:unknownIssues,
+    detail:detail, rawCount:rawCount, receiptCount:receipts.size, first:first, last:last};
+}
+function receiptQualityPage_(model, filter, page) {
+  const detail = filter === 'all' ? model.detail : model.detail.filter(function (x) { return x.reason.indexOf(filter) >= 0; });
   const pageSize=50, pages=Math.max(1,Math.ceil(detail.length/pageSize)); page=Math.max(1,Math.min(pages,page));
-  return {counts:counts, knownIssues:knownIssues, unknownIssues:unknownIssues, matched:matched, page:page, pages:pages,
-    rows:detail.slice((page-1)*pageSize,page*pageSize), rawCount:rawCount, receiptCount:receipts.size, first:first, last:last};
+  const result = Object.assign({},model,{matched:detail.length,page:page,pages:pages,rows:detail.slice((page-1)*pageSize,page*pageSize)});
+  delete result.detail;
+  return result;
+}
+function receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated) {
+  // A completed import by itself is not a revision: operators can edit Sheets
+  // directly. Derive the cache key only from the actual typed input snapshot.
+  // Never reuse an incomplete/legacy import, failed binding lookup, or truncation.
+  if (!info || info.status !== 'complete' || !binding || truncated) return receiptQualityIndex_(raw,tz,access,binding);
+  let cache, key;
+  try {
+    // JSON serializes Dates as strings; mark their cells to avoid confusing
+    // an actual Sheets Date and a manually entered ISO literal.
+    const dated=[];
+    for (let r=0;r<raw.length;r++) {
+      let mask=0;
+      for (let c=1;c<11;c++) if (raw[r][c] instanceof Date) mask |= 1 << c;
+      if (mask) dated.push(r,mask);
+    }
+    key='rq-index-v1:'+tariffRevision_([info.started,info.at,info.total,tz,
+      access.map(function (u) { return [u.key,u.name]; }),Array.from(binding.tmOf.keys()).sort(),dated,raw]);
+    cache=CacheService.getScriptCache();
+    const saved=cache.get(key);
+    if (saved) return JSON.parse(saved);
+  } catch (e) {}
+  const index=receiptQualityIndex_(raw,tz,access,binding);
+  // Bound one native cache entry, with a conservative UTF-8 upper bound.
+  if (cache && key) try {
+    const body=JSON.stringify(index);
+    if (body.length<=30000) cache.put(key,body,45);
+  } catch (e) {}
+  return index;
 }
 function receiptQualityBindings_(ss,access) {
   try {
@@ -3916,7 +3997,7 @@ function receiptQualityReport_(req) {
   } catch (e) { return {error:'source_unavailable'}; }
   finally {lock.releaseLock();}
   const binding=receiptQualityBindings_(ss,access);
-  const out=receiptQualityScan_(raw,tz,access,binding,filter,page);
+  const out=receiptQualityPage_(receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated),filter,page);
   return Object.assign(out,{at:new Date().toISOString(),tz:tz,filter:filter,truncated:truncated,bindings:!!binding,
     importStatus:info || legacy, history:history});
 }

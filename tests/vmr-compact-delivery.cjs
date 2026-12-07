@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const gs=fs.readFileSync(path.join(root,'Code.gs'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const range=(s,a,b)=>{const u=s.indexOf(a),v=s.indexOf(b,u);assert.ok(u>=0&&v>u);return s.slice(u,v)};
+const c=vm.createContext({});
+vm.runInContext(range(gs,'function vmrHeaderInfo_(grid)','function vmrValidCount_')+range(gs,'function vmrDelivery_(rep,req)','function tmReport_')+
+ range(html,'const VMR_CR =','function vmrPeriod('),c);
+const h=['ТТ','ТМ','Фио сотрудника','Дата проверки','Сценарий','1. Приветствие','6.1. Продукт','6.3. Кредит','Оценка','Комментарий','Ссылка','Примечание','','',''];
+const fill=r=>r.concat(Array(h.length-r.length).fill(''));
+const sample={grid:[['Шапка',''],h,fill(['Салон A','Миллер','А́втор','02.12.2026','Запрос','1','Комбо','0','80','Контакт','https://example.com/recording']),fill(['Салон Б','Миллер','Проверка','01.12.2026','Продажа','0','','0','0','','','',0]),fill(['Салон В','Миллер','Проверка','01.12.2026','Продажа','1','Ответ','0','98.3','',null,'','',false])],scope:'tt',truncated:true};
+const before=JSON.stringify(sample), out=c.vmrDelivery_(sample,{compactVmr:true});
+assert.equal(JSON.stringify(sample),before,'source object is never mutated');
+assert.equal(out.grid[1],h,'the full questionnaire header is preserved');
+assert.equal(out.grid[2].length,11);
+assert.equal(out.grid[3].at(-1),0,'explicit zero is preserved');
+assert.equal(out.grid[4].at(-1),false);
+assert.ok(JSON.stringify(out).length<before.length);
+assert.equal(out.scope,'tt');assert.equal(out.truncated,true);
+assert.equal(c.vmrDelivery_(sample,{}),sample);
+const visible=g=>JSON.stringify(c.vmrParse(g).map(r=>({...r,raw:h.map((_,i)=>String(r.raw[i]??''))})));
+assert.equal(visible(sample.grid),visible(out.grid),'grades, fields, links, raw questionnaire and comments remain equivalent');
+console.log('PASS compact VMR never changes scope, true zeros, header, raw questionnaire answers, or old-client shape');

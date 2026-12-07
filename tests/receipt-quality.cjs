@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
@@ -17,7 +18,9 @@ const users={
 };
 const shop='Мира 30а', noBinding='Другой салон', date='06.12.2026 10:12:34';
 const row=(check,tt=shop,e='Аан Продавец',d=date,qty=1,sum=0,name='Модель')=>['Телефоны и планшеты',name,'','Демо',tt,e,check,d,'Карта',qty,sum];
-const noSheet={getSheetByName:()=>null,getSpreadsheetTimeZone:()=> 'Europe/Moscow'};
+const noSheet={getSheetByName:()=>null,getSpreadsheetTimeZone:()=>testZone};
+const cache=new Map();
+let hits=0,cacheAvailable=true, shopBound=true, testZone='Europe/Moscow';
 let reads=0,held=false,blocked=false,writes=0,warms=0,duplicate=false,sourceMissing=false,bindingsAvailable=true;
 let data=[Array(11).fill('header')];
 const core={getLastRow:()=>data.length,getMaxRows:()=>60001,
@@ -29,12 +32,14 @@ const core={getLastRow:()=>data.length,getMaxRows:()=>60001,
 };
 const ss={...noSheet,getSheetByName:()=>sourceMissing?null:core};
 Object.assign(ctx,{
+  CacheService:{getScriptCache:()=>({get(k){if(!cacheAvailable)throw Error('cache offline');if(cache.has(k))hits++;return cache.get(k);},put:(k,v)=>cache.set(k,v)})},
+  Utilities:{DigestAlgorithm:{SHA_256:'sha'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],formatDate:()=> '06.12.2026'},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>{assert.ok(held,'audit scope locked');props.set(k,v);}})},
   LockService:{getScriptLock:()=>({tryLock(){if(blocked||held)return false;held=true;return true;},waitLock(){assert.ok(!held);held=true;},releaseLock(){held=false;}})},
   SpreadsheetApp:{flush(){assert.ok(held);}},
   ss_:()=>ss, sheetByName_:()=>sourceMissing?null:core,sessionUser_:(_,token)=>users[token],
   readAccessRaw_:()=>Object.values(users).concat(duplicate?[users.tm]:[]),
-  receiptQualityBindings_:()=>bindingsAvailable?{tmOf:new Map([[shop.toLowerCase(),users.tm.key]])}:null,
+  receiptQualityBindings_:()=>bindingsAvailable?{tmOf:new Map(shopBound?[[shop.toLowerCase(),users.tm.key]]:[])}:null,
   scheduleWarm_:()=>warms++
 });
 const api=b=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify(b)}}));
@@ -84,6 +89,31 @@ assert.equal(imp([row('2')],1,3).ok,true);
 r=report();assert.equal(r.importStatus.status,'complete');assert.equal(r.rawCount,3);assert.equal(r.importStatus.seen,3);
 assert.equal(imp([row('4')],0,4,{secret:'invalid'}).error,'forbidden');
 assert.equal(report().importStatus.total,3);
+const hitsBefore=hits;
+r=report('tm',{filter:'employee_missing',page:2});
+assert.equal(hits,hitsBefore+1,'different filters and pages reuse verified complete snapshot');
+assert.equal(r.matched,0);
+const beforeManual=hits;
+data[1][5]='';
+r=report();
+assert.equal(hits,beforeManual,'same-row manual edit misses cache even with unchanged import confirmation');
+assert.equal(r.counts.employee_missing.receipts,1);
+shopBound=false;
+r=report();assert.equal(r.counts.shop_unbound.receipts,3,'manual binding edits affect report');shopBound=true;
+const originalName=users.a.name; users.a.name='Совсем Другое Имя';
+r=report();assert.equal(r.counts.employee_unbound.receipts,2,'manual access roster edits affect report');users.a.name=originalName;
+data[1][7]=vm.runInContext("new Date('2026-12-06T00:00:00.000Z')",ctx);
+r=report();assert.equal(r.counts.date_invalid.lines,0);
+data[1][7]='2026-12-06T00:00:00.000Z';
+r=report();assert.equal(r.counts.date_invalid.lines,1,'typed Date and ISO literal cannot collide');
+cacheAvailable=false;
+r=report();assert.equal(r.counts.date_invalid.lines,1,'cache outage does not block a live report');cacheAvailable=true;
+const cacheHits=hits;
+assert.deepEqual(report('rtt'),{error:'forbidden'});
+assert.equal(hits,cacheHits,'denied requests cannot look up a verified snapshot');
+testZone='UTC';
+r=report();assert.equal(r.tz,'UTC');assert.equal(hits,cacheHits,'zone changes require fresh index');
+testZone='Europe/Moscow';
 data=[data[0],...Array.from({length:211},(_,i)=>row('y'+i))];
 const beforeReject=writes; assert.equal(imp([row('short')],0,5).error,'too_small'); assert.equal(writes,beforeReject);
 assert.equal(report().history[0].status,'rejected'); assert.equal(report().history[0].oldRows,211);

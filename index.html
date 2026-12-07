@@ -4367,6 +4367,7 @@ function shellClosePopovers(){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
+  vmrReadReset();
   globalThis.SiteBootLoader?.finish();
   msClose(true);shellClosePopovers();
   const who=$('#thWho');if(who)who.textContent='';
@@ -4761,6 +4762,7 @@ function paint(d){
   const accessChanged=!!DATA&&reportDataScope(DATA)!==reportDataScope(d);
   if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
+    vmrReadReset();
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
@@ -5328,7 +5330,7 @@ function ensureTmb(){
     const isLive=()=>token===store.get('token')&&login===store.get('login')&&DATA?.canLinks&&!$('#app').hidden;
     window.TMBonus.init({key:DATA.name.toLowerCase(), me:DATA.name, isLive, api:b=>api(Object.assign({token},b)), vmr:async force=>{
       if(!isLive()||vmrRole()!=='tm')return null;
-      const official=await api({action:'tm_report',name:'vmr',token,fresh:!!force});
+      const official=await api({action:'tm_report',name:'vmr',token,fresh:!!force,compactVmr:true});
       if(!isLive()||!official||official.error||official.missing||official.truncated||!Array.isArray(official.grid))return null;
       const rows=official.grid.length?vmrParse(official.grid):[];
       return {rows:rows.map(r=>({...r,source:'official'})),complete:true};
@@ -7887,17 +7889,18 @@ async function loadTmVmr(force){ return loadUnifiedVmr(force,'tm'); }
 async function loadUnifiedVmr(force,role){
   const host=$(role==='seller'?'#vmrc':'#m-vmr'); if(!host) return;
   const token=store.get('token'), owner=store.get('login');
-  const scope=role+':'+String(owner||'')+':'+String(token||'');
+  const scope=vmrScopeKey(role);
   const sequence=loadUnifiedVmr.seq=(loadUnifiedVmr.seq||0)+1;
-  const live=()=>host.isConnected && owner===store.get('login') && token===store.get('token') && sequence===loadUnifiedVmr.seq;
+  const live=()=>host.isConnected && owner===store.get('login') && token===store.get('token') && sequence===loadUnifiedVmr.seq && scope===vmrScopeKey(role) && !$('#app').hidden;
   if (ANCACHE.vmrScope!==scope) {
     ANCACHE.vmrScope=scope; delete ANCACHE.vmrStats; delete ANCACHE.vmrSourceMeta;
     VMRS={tm:role==='tm'?null:'all',y:'all',m:'all',sc:'all',tt:[],w:'all',src:'all',fio:'all',dd:false};
   }
   if(SLICE_VMR_NEXT){VMRS=Object.assign({},SLICE_VMR_NEXT,{dd:false});SLICE_VMR_NEXT=null;}
   VMR_OWN=role!=='tm';
-  const waiting=reportWait('vmr','Загружаем ВМР…');
-  host.innerHTML=renewedDesign()?'<div class="stack"><div id="vmrWarning" hidden class="vmr-source-alert" role="status"></div><div id="anVmr">'+waiting+'</div><details class="vmr-extra"><summary>Источники, история и сохранённые срезы</summary><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></details></div>':'<div class="stack"><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></div><div id="anVmr">'+waiting+'</div></div>';
+  const prior=vmrCompleteMemo(scope);
+  const waiting=prior?'':reportWait('vmr','Загружаем ВМР…');
+  host.innerHTML=renewedDesign()?'<div class="stack"><div id="vmrWarning" hidden class="vmr-source-alert" role="status"></div><div id="anVmr">'+waiting+'</div><details class="vmr-extra"><summary>Источники, история и сохранённые срезы</summary><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></details></div>':'<div class="stack"><div id="vmrWarning" hidden class="vmr-source-alert" role="status"></div><div class="card"><button type="button" class="chipb" id="vmrRetry">Обновить ВМР</button> <button type="button" class="chipb" id="vmrHistory">История ручных замеров</button><span id="vmrSource" class="sub" role="status"></span><div data-vmr-slices></div></div><div id="anVmr">'+waiting+'</div></div>';
   const historyButton=host.querySelector('#vmrHistory');
   if(role==='seller'&&renewedDesign()){
     const bar=document.createElement('div');bar.className='seller-context';
@@ -7907,25 +7910,72 @@ async function loadUnifiedVmr(force,role){
   const retry=host.querySelector('#vmrRetry'), details=host.querySelector('#vmrSource'), box=host.querySelector('#anVmr');
   retry.onclick=()=>loadUnifiedVmr(true,role);
   mountVmrSlices(host,box);
-  const pair=await vmrSources(role,token,force);
-  if(!live() || !box.isConnected) return;
-  if (pair.official?.error==='auth' && pair.manual?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
-  const {rows,a,b}=vmrSourceRows(pair,role);
-  const officialCount=rows.filter(r=>r.source==='official').length, manualCount=rows.length-officialCount;
-  // Старый кэш остаётся выгрузкой: «Задания → На разбор» использует его для проверок из отчёта.
-  if (a) { if (role==='tm'){ ANCACHE.vmr=pair.official; ANCACHE.vmrRows=a; } else MYVMR={rows:a}; }
-  else if (role==='tm') { delete ANCACHE.vmr; delete ANCACHE.vmrRows; }
-  else MYVMR=null;
-  ANCACHE.vmrStats=rows; ANCACHE.vmrReviewPartial=!a||!b;
-  ANCACHE.vmrSourceMeta={official:{loaded:!!a,at:pair.official?.at,truncated:!!pair.official?.truncated},manual:{loaded:!!b,at:pair.manual?.snapshotAt}};
-  details.textContent=' В выгрузке ММБ: '+(a?officialCount+(pair.official.truncated?' (часть данных)':''):'не загрузилась')+
-    ' · Ручные замеры: '+(b?manualCount:'не загрузились');
-  const warning=host.querySelector('#vmrWarning'), partial=!a||!b||pair.official?.truncated;
-  if(warning){warning.hidden=!partial;
-  if(partial) warning.textContent=(!a||!b?'Отчёт загружен не полностью. ':'Выгрузка ММБ содержит только часть данных. ')+details.textContent.trim();}
-  if (!rows.length && host.querySelector('.vmr-extra')) host.querySelector('.vmr-extra').open=true;
-  box.innerHTML=rows.length?anVmr(rows):(renewedDesign()?vmrTitle():'')+'<div class="card vmr-block empty">'+(a||b?'В доступных источниках проверок пока нет.':'Не удалось загрузить оба источника ВМР.')+vmrMetricExplanation([], 'Весь период')+'</div>';
-  vmrBind();
+  const warning=host.querySelector('#vmrWarning'), sources=host.querySelector('.vmr-extra');
+  const notify=(text='')=>{warning.hidden=!text;warning.textContent=text;};
+  const paintRows=rows=>{
+    box.innerHTML=rows.length?anVmr(rows):(renewedDesign()?vmrTitle():'')+'<div class="card vmr-block empty">В доступных источниках проверок пока нет.'+vmrMetricExplanation([], 'Весь период')+'</div>';
+    vmrBind();
+  };
+  const publishComplete=(pair,joined)=>{
+    const {rows,a,b}=joined, officialCount=rows.filter(r=>r.source==='official').length;
+    if(role==='tm'){ANCACHE.vmr=pair.official;ANCACHE.vmrRows=a;}else MYVMR={rows:a};
+    ANCACHE.vmrScope=scope;ANCACHE.vmrStats=rows;ANCACHE.vmrReviewPartial=false;
+    ANCACHE.vmrSourceMeta={official:{loaded:true,at:pair.official?.at,truncated:false},manual:{loaded:true,at:b.snapshotAt}};
+    details.textContent=' В выгрузке ММБ: '+officialCount+' · Ручные замеры: '+(rows.length-officialCount);
+  };
+  const invalidateView=()=>{
+    if(ANCACHE.vmrScope===scope){
+      delete ANCACHE.vmrStats;delete ANCACHE.vmrSourceMeta;delete ANCACHE.vmrReviewPartial;
+      if(role==='tm'){delete ANCACHE.vmr;delete ANCACHE.vmrRows;}else MYVMR=null;
+    }
+  };
+  const status=(latest,complete)=>{
+    if(!live()||!box.isConnected)return;
+    const label=(r,key)=>{
+      if(r===undefined)return 'ожидаем';
+      if(r?.error||!Array.isArray(r?.[key])||(key==='items'&&role==='tm'&&r.tm!==true))return 'не загрузилось';
+      if(r.truncated)return 'неполная выгрузка';
+      return 'получено';
+    };
+    notify('ММБ: '+label(latest.official,'grid')+' · Ручные замеры: '+label(latest.manual,'items')+
+      (complete?' · Показаны результаты предыдущей полной загрузки.':' · Для сводной статистики нужны оба полных источника.'));
+  };
+  if(prior){publishComplete(prior.pair,prior.joined);paintRows(prior.joined.rows);status({},true);}
+  const pair=await vmrSources(role,token,force,p=>{
+    if(!live())return;
+    if(vmrDenied(p)){
+      invalidateView();box.innerHTML=(renewedDesign()?vmrTitle():'')+'<div class="card vmr-block empty">Перепроверяем доступ к источникам ВМР.</div>';
+    }
+    status(p,!!prior&&!vmrDenied(p));
+  });
+  if(!live()||!box.isConnected)return;
+  if(pair.official?.error==='auth'&&pair.manual?.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
+  const denied=vmrDenied(pair);
+  const joined=vmrCompleteSources(pair,role);
+  if(joined){
+    vmrSources.complete={scope,pair,joined,when:Date.now()};
+    const same=!!prior&&pair.official.at&&pair.manual.snapshotAt&&pair.official.at===prior.pair.official.at&&pair.manual.snapshotAt===prior.pair.manual.snapshotAt;
+    publishComplete(pair,joined);if(!same)paintRows(joined.rows);
+    notify();
+    if(!joined.rows.length&&sources)sources.open=true;
+    return;
+  }
+  // A single current source can still show individual questionnaires. Never
+  // present it as a complete aggregate, and never mix it with older rows.
+  const available=denied?null:vmrSourceRows(pair,role);
+  invalidateView();
+  if(available?.rows.length){
+    const {rows,a,b}=available;
+    if(a){if(role==='tm'){ANCACHE.vmr=pair.official;ANCACHE.vmrRows=a;}else MYVMR={rows:a};}
+    ANCACHE.vmrScope=scope;ANCACHE.vmrStats=rows;ANCACHE.vmrReviewPartial=true;
+    ANCACHE.vmrSourceMeta={official:{loaded:!!a,at:pair.official?.at,truncated:!!pair.official?.truncated},manual:{loaded:!!b,at:b?.snapshotAt}};
+    box.innerHTML=anVmr(rows,true);vmrBind();
+  }else{
+    box.innerHTML=(renewedDesign()?vmrTitle():'')+'<div class="card vmr-block empty">Сводная статистика пока недоступна. Повторите загрузку или откройте историю ручных замеров.</div>';
+  }
+  details.textContent=' Сводная статистика недоступна: проверьте состояние обоих источников.';
+  if(sources)sources.open=true;
+  status(pair,false);
 }
 /* окраска шапок групп в цвет направления (берётся из точки в заголовке) */
 (function(){ const run = root => (root.querySelectorAll ? root : document).querySelectorAll('th.g:not([data-t])').forEach(th=>{ th.dataset.t='1'; const i=th.querySelector('.gd i'); if (i && i.style.background) th.style.setProperty('--gc', i.style.background); });
@@ -8014,7 +8064,7 @@ function mountVmrSlices(host,box){
     storage:localStorage,account:sliceIdentity(),get:()=>VMRS,apply:state=>{
       VMRS=Object.assign({},state,{dd:false});
       if(!ANCACHE.vmrStats?.length)return;
-      box.classList.add('vm-still');box.innerHTML=anVmr(ANCACHE.vmrStats);vmrBind();
+      box.classList.add('vm-still');box.innerHTML=anVmr(ANCACHE.vmrStats,ANCACHE.vmrReviewPartial);vmrBind();
       host.querySelector('[data-vmr-slices] summary')?.focus({preventScroll:true});
     }
   });
@@ -8173,18 +8223,49 @@ function vmrMergeRows(official,feed,role){
 function vmrRole(){
   return (DATA && DATA.roleTitle==='ТМ') || (DEMO && DEMO_TM()) ? 'tm' : ROLE==='manager' ? 'manager' : 'seller';
 }
-async function vmrSources(role, token, force){
-  const request = body => Promise.resolve().then(()=>api(body)).catch(()=>({error:'network'}));
-  const [official,manual]=await Promise.all([
-    request(role==='tm'?{action:'tm_report',name:'vmr',token,fresh:!!force}:{action:'vmr_mine',token,fresh:!!force}),
-    request({action:'vmr_manual_get',token,statsOnly:true,fresh:!!force})
-  ]);
-  return {official,manual};
+function vmrScopeKey(role){
+  return JSON.stringify([role,store.get('login')||'',store.get('token')||'',DATA?.roleTitle||'',DATA?.accessRevision||'',
+    DATA?.accessRevision?'':(DATA?.salons||[]).map(x=>x.name??x)]);
+}
+function vmrDenied(pair){
+  return [pair.official?.error,pair.manual?.error].some(x=>['auth','forbidden','no_access'].includes(x));
+}
+function vmrCompleteMemo(scope){
+  const m=vmrSources.complete;
+  return m?.scope===scope&&Date.now()-m.when<120000?m:null;
+}
+function vmrCompleteSources(pair,role){
+  if(vmrDenied(pair)||pair.official?.truncated||pair.manual?.truncated||(role==='tm'&&pair.manual?.tm!==true))return null;
+  const joined=vmrSourceRows(pair,role);
+  return joined.a&&joined.b?joined:null;
+}
+function vmrReadReset(){
+  vmrSources.complete=null;vmrSources.pending?.clear();
+}
+function vmrSources(role,token,force,progress){
+  const scope=vmrScopeKey(role);
+  const key=JSON.stringify([scope,token,!!force]), pending=vmrSources.pending??=new Map();
+  let active=pending.get(key);
+  if(!active){
+    active={seen:{},watchers:new Set(),promise:null};
+    const request=(source,body)=>Promise.resolve().then(()=>api(body)).catch(()=>({error:'network'})).then(result=>{
+      active.seen[source]=result??{error:'network'};
+      if(pending.get(key)===active&&vmrDenied(active.seen)&&vmrSources.complete?.scope===scope)vmrSources.complete=null;
+      for(const listener of active.watchers)listener(active.seen);
+    });
+    active.promise=Promise.all([
+      request('official',role==='tm'?{action:'tm_report',name:'vmr',token,fresh:!!force,compactVmr:true}:{action:'vmr_mine',token,fresh:!!force,compactVmr:true}),
+      request('manual',{action:'vmr_manual_get',token,statsOnly:true,fresh:!!force})
+    ]).then(()=>active.seen).finally(()=>{if(pending.get(key)===active)pending.delete(key);});
+    pending.set(key,active);
+  }
+  if(progress){active.watchers.add(progress);if(Object.keys(active.seen).length)progress(active.seen);}
+  return active.promise;
 }
 function vmrSourceRows(result,role){
   const {official,manual}=result;
   const a=official && !official.error && Array.isArray(official.grid) ? (official.grid.length?vmrParse(official.grid):[]) : null;
-  const b=manual && !manual.error && Array.isArray(manual.items) ? manual : null;
+  const b=manual && !manual.error && Array.isArray(manual.items) && (role!=='tm'||manual.tm===true) ? manual : null;
   return {rows:vmrMergeRows(a,b,role),a,b};
 }
 function vmrFiltered(rows, withMonth=true, noWeek=false, state=VMRS){
@@ -8259,7 +8340,13 @@ function vmrTitle(){
 function vmrExportDialog(){
   return '<dialog id="vmrExport" class="vmr-filters" aria-labelledby="vmrExportTitle"><form method="dialog"><header><h2 id="vmrExportTitle">Экспорт ВМР</h2><button type="submit" class="icon-btn" aria-label="Закрыть">×</button></header><div class="vmr-e-actions"><label>Что экспортировать <select data-vmr-export-section><option value="report">Весь отчёт</option><option value="summary">Оценка и динамика</option><option value="review">Проверки на разбор</option><option value="details">Подробные таблицы</option></select></label><button type="button" data-vmr-export-as="png">Скопировать как картинку</button><button type="button" data-vmr-export-as="xlsx">Скачать Excel</button></div></form></dialog>';
 }
-function anVmrClassic(all){
+function vmrPartialList(rows){
+  const list=rows.slice().sort((a,b)=>(b.dt||0)-(a.dt||0)),shown=list.slice(0,30);
+  return '<section class="card vmr-block" data-vmr-partial><h2>Проверки из доступного источника</h2><p class="sub">Сводная оценка недоступна. Здесь отдельные анкеты без расчёта итогов.</p>'+
+    (shown.length?vmrReviewRows(shown,vmrRole()!=='seller'):'<p class="sub">По выбранным фильтрам проверок нет.</p>')+
+    (list.length>shown.length?'<p class="sub">Показаны 30 последних. Используйте фильтры, чтобы сузить список.</p>':'')+'</section>';
+}
+function anVmrClassic(all,partial=false){
   if (!all || !all.length) return '<div class="card empty">Нет доступных проверок ВМР.</div>';
   const tms=vmrTmOptions(all);
   const ttOpts=[...new Set(all.map(r=>r.tt).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -8309,6 +8396,7 @@ function anVmrClassic(all){
     ${employees.length>1?sel('fio','Сотрудник','Все сотрудники',employees.map(x=>[x,x])):''}
     </div><fieldset><legend>Торговые точки</legend><p class="sub">Ничего не выбрано — все доступные салоны.</p><div class="vmr-shop-options">${ttOpts.map(t=>`<label><input type="checkbox" name="shop" value="${esc(t)}"${VMRS.tt.includes(t)?' checked':''}><span>${esc(t)}</span></label>`).join('')}</div></fieldset></div><footer><button type="button" data-vmr-reset class="btn ghost">Сбросить</button><button type="submit" class="btn">Применить</button></footer></form></dialog>`;
   const prefix=toolbar+filterForm;
+  if(partial)return prefix+vmrPartialList(cur);
   if (!cur.length) return prefix+`<div class="card fade"><div class="eyebrow">ВМР · проверки</div><h2>Оценка проверок ВМР</h2><div class="empty" style="margin-top:12px">По выбранным фильтрам проверок нет.</div>${vmrMetricExplanation(cur,seriesPeriod)}</div>`;
   // --- KPI
   const avgAll = vmrAv(cur.map(r=>r.s)), byTT = Object.create(null); cur.forEach(r=>(byTT[r.tt]=byTT[r.tt]||[]).push(r.s));
@@ -8364,8 +8452,8 @@ function anVmrClassic(all){
   const rev = vmrRevCard(base,vmrRole(),showYear);
   return prefix+`<div class="stack">${head}${dyn}${t1}${t2}${t3}${t4}${rev}</div>`;
 }
-function anVmr(all){
-  if (!renewedDesign()) return anVmrClassic(all);
+function anVmr(all,partial=false){
+  if (!renewedDesign()) return anVmrClassic(all,partial);
   if (!all || !all.length) return '<div class="card empty">Нет доступных проверок ВМР.</div>';
   const tms=vmrTmOptions(all);
   const ttOpts=[...new Set(all.map(r=>r.tt).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -8402,7 +8490,7 @@ function anVmr(all){
   const seriesPeriod=[slicePeriodNames[VMRS.period],absolutePeriod==='Весь период'&&slicePeriodNames[VMRS.period]?'':absolutePeriod].filter(Boolean).join(' · ');
   const salonSummary=VMRS.tt.length===0?'Все салоны':VMRS.tt.length===1?vmrTT(VMRS.tt[0]):VMRS.tt.length+' сал.';
   const sourceSummary=[categories.find(([k])=>k===VMRS.src)?.[1]||'Все источники',sliceQualityNames[VMRS.quality],activeTm!=='all'?'ТМ: '+activeTm:''].filter(Boolean).join(' · ');
-  const toolbar=`<div class="vmr-toolbar" aria-label="Фильтры отчёта ВМР"><div class="vmr-toolbar-text"><b title="${esc(seriesPeriod)}">${esc(seriesPeriod)}</b><span title="${esc(salonSummary+' · '+sourceSummary)}">${esc(salonSummary)} <small>·</small> ${esc(sourceSummary)}</span></div><div class="vmr-toolbar-actions"><button type="button" class="chipb" data-vmr-filters aria-controls="vmrFilters" aria-haspopup="dialog">Фильтры${totalFilters?` <span aria-label="Активно: ${totalFilters}" class="vmr-count">${totalFilters}</span>`:''}</button><button type="button" class="chipb" data-vmr-export aria-haspopup="dialog" aria-controls="vmrExport">Экспорт</button></div></div>`;
+  const toolbar=`<div class="vmr-toolbar" aria-label="Фильтры отчёта ВМР"><div class="vmr-toolbar-text"><b title="${esc(seriesPeriod)}">${esc(seriesPeriod)}</b><span title="${esc(salonSummary+' · '+sourceSummary)}">${esc(salonSummary)} <small>·</small> ${esc(sourceSummary)}</span></div><div class="vmr-toolbar-actions"><button type="button" class="chipb" data-vmr-filters aria-controls="vmrFilters" aria-haspopup="dialog">Фильтры${totalFilters?` <span aria-label="Активно: ${totalFilters}" class="vmr-count">${totalFilters}</span>`:''}</button>${partial?'':'<button type="button" class="chipb" data-vmr-export aria-haspopup="dialog" aria-controls="vmrExport">Экспорт</button>'}</div></div>`;
   const filterForm=`<dialog class="vmr-filters" id="vmrFilters" aria-labelledby="vmrFilterTitle"><form><header><h2 id="vmrFilterTitle">Фильтры ВМР</h2><button type="button" class="icon-btn" data-vmr-dismiss aria-label="Закрыть">×</button></header><div class="vmr-filter-scroll"><div class="vmr-filter-grid">${sel('y','Год','Все годы',years.map(y=>[y,y]))}
     ${sel('m','Месяц','Все месяцы',allMonths.map(m=>[m,vmrMonthLabel(m,true)]))}
     ${sel('w','Неделя','Все недели',allWeeks.map(w=>[w,vmrWeekLabel(all,w,true),[...allWeeksByPeriod.get(w)].join(',')]))}
@@ -8414,7 +8502,8 @@ function anVmr(all){
     ${!VMR_OWN&&tms.length&&all.some(r=>r.source==='manual'&&!r.tm)?'<p class="sub vmr-tm-note">Ручные замеры без однозначной привязки видны в «Все ТМ».</p>':''}
     ${employees.length>1?sel('fio','Сотрудник','Все сотрудники',employees.map(x=>[x,x])):''}
     </div><fieldset><legend>Торговые точки</legend><p class="sub">Ничего не выбрано — все доступные салоны.</p><div class="vmr-shop-options">${ttOpts.map(t=>`<label><input type="checkbox" name="shop" value="${esc(t)}"${VMRS.tt.includes(t)?' checked':''}><span>${esc(t)}</span></label>`).join('')}</div></fieldset></div><footer><button type="button" data-vmr-reset class="btn ghost">Сбросить</button><button type="submit" class="btn">Применить</button></footer></form></dialog>`;
-  const prefix=vmrTitle()+toolbar+filterForm+vmrExportDialog();
+  const prefix=vmrTitle()+toolbar+filterForm+(partial?'':vmrExportDialog());
+  if(partial)return prefix+vmrPartialList(cur);
   if (!cur.length) return prefix+`<div class="card vmr-block empty"><h2>По выбранным фильтрам проверок нет</h2><div class="sub">Нет оценки, а не 0%.</div>${vmrMetricExplanation(cur,seriesPeriod)}</div>`;
   // --- KPI
   const avgAll = vmrAv(cur.map(r=>r.s)), byTT = Object.create(null); cur.forEach(r=>(byTT[r.tt]=byTT[r.tt]||[]).push(r.s));
@@ -8479,7 +8568,7 @@ function anVmr(all){
 }
 function vmrBind(){
   const el = $('#anVmr'); if (!el) return;
-  const redraw=()=>{ el.classList.add('vm-still'); el.innerHTML=anVmr(ANCACHE.vmrStats); vmrBind(); };
+  const redraw=()=>{ el.classList.add('vm-still'); el.innerHTML=anVmr(ANCACHE.vmrStats,ANCACHE.vmrReviewPartial); vmrBind(); };
   const button=el.querySelector('[data-vmr-filters]');
   const dialog=el.querySelector('#vmrFilters');
   const form=dialog?.querySelector('form');
@@ -9765,17 +9854,17 @@ async function tasksBodyAtt(host, limit = 80, reuse = false){
   host.querySelectorAll('[data-at-row]').forEach(b=>b.onclick=()=>attQuick(checks[Number(b.dataset.atRow)],()=>{ if (taskActive(host,'att',token)) tasksBodyAtt(host,limit,true); },d,b));
 }
 function taskReviewCache(){
-  const role=vmrRole(), scope=role+':'+String(store.get('login')||'')+':'+String(store.get('token')||'');
+  const role=vmrRole(), scope=vmrScopeKey(role);
   return ANCACHE.vmrScope===scope && Array.isArray(ANCACHE.vmrStats) ? ANCACHE.vmrStats : null;
 }
 async function tasksBodyRev(host,force=false){
   const token=store.get('token'), login=store.get('login'), role=vmrRole();
-  const scope=role+':'+String(login||'')+':'+String(token||'');
+  const scope=vmrScopeKey(role);
   let rows=!force?taskReviewCache():null;
   if (!rows){
     host.innerHTML=reportWait('tasks','Загружаем анкеты…');
     const pair=await vmrSources(role,token,force);
-    if (!taskActive(host,'rev',token) || login!==store.get('login')) return;
+    if (!taskActive(host,'rev',token) || login!==store.get('login') || scope!==vmrScopeKey(role)) return;
     if (pair.official?.error==='auth' && pair.manual?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
     const joined=vmrSourceRows(pair,role);
     if(!joined.a && !joined.b){
@@ -9783,13 +9872,13 @@ async function tasksBodyRev(host,force=false){
       host.querySelector('button').onclick=()=>tasksBodyRev(host,true); return;
     }
     rows=joined.rows; ANCACHE.vmrScope=scope; ANCACHE.vmrStats=rows;
-    ANCACHE.vmrReviewPartial=!joined.a||!joined.b;
+    ANCACHE.vmrReviewPartial=!joined.a||!joined.b||!!pair.official?.truncated||!!pair.manual?.truncated;
   }
-  if (!taskActive(host,'rev',token) || login!==store.get('login')) return;
+  if (!taskActive(host,'rev',token) || login!==store.get('login') || scope!==vmrScopeKey(role)) return;
   const low=rows.filter(r=>r.s<REV_LOW).sort((a,b)=>a.s-b.s);
   const items=low.map(r=>Object.assign({},r,{date:r.d,tt:r.tt,score:r.s}));
   const render=()=>{
-    if(!taskActive(host,'rev',token)||login!==store.get('login')) return;
+    if(!taskActive(host,'rev',token)||login!==store.get('login')||scope!==vmrScopeKey(vmrRole())) return;
     const f=TASK_REVIEW_FILTER;
     const wrong=f.from&&f.to&&f.from>f.to, filtered=wrong?[]:filterTaskVmrHistory(vmrReviewPeriodRows(items,f),f).filter(r=>!f.source||f.source===r.source);
     const shown=filtered.slice(0,TASK_REVIEW_LIMIT);
@@ -10154,13 +10243,13 @@ function wpVmrSelection(rows,f) {
   return {rows:month?items.filter(r=>r.month===month):items,period:month?vmrMonthLabel(month,true):f.from||f.to?'выбранный период':'все доступные даты'};
 }
 async function wpVmrControls(el) {
-  const token=store.get('token'), login=store.get('login'), box=el.querySelector('#wpVmrControls');
+  const token=store.get('token'), role=vmrRole(), scope=vmrScopeKey(role), box=el.querySelector('#wpVmrControls');
   if(!box || box.dataset.ready==='1') return;
   box.dataset.ready='1';
   let rows=taskReviewCache();
   if(!rows)box.innerHTML=reportWait('pulse','Загружаем варианты фильтров ВМР…');
-  if(!rows)rows=vmrSourceRows(await vmrSources(vmrRole(),token,false),vmrRole()).rows;
-  if(!box.isConnected||token!==store.get('token')||login!==store.get('login'))return;
+  if(!rows)rows=vmrSourceRows(await vmrSources(role,token,false),role).rows;
+  if(!box.isConnected||scope!==vmrScopeKey(vmrRole()))return;
   const items=rows.map(r=>Object.assign({},r,{date:r.d}));
   const render=()=>{
     box.innerHTML=taskVmrHistoryFilters(items,WP_UI.vmr,false,true)+'<p class="note-s">Без дат используется последний доступный месяц. Эти фильтры влияют только на слайды ВМР.</p>';
@@ -10196,8 +10285,9 @@ async function wpData(){
   let att = null, vmr = null;
   try{ const r = await api({action:'attach', token:store.get('token')}); if (r && r.tot){ const all = r.checks||[], isos = all.map(c=>attIso(c.d)).filter(Boolean).sort(), mx = isos[isos.length-1]||'', from = mx ? attShift(mx,6) : ''; const wk = all.filter(c=>attIso(c.d)>=from); att = {week:attBuild(wk), month:attBuild(all), mx, from}; } }catch(e){}
   try{
-    const role=vmrRole(), token=store.get('token'), scope=role+':'+String(store.get('login')||'')+':'+String(token||'');
-    const rows=ANCACHE.vmrScope===scope && Array.isArray(ANCACHE.vmrStats) ? ANCACHE.vmrStats : vmrSourceRows(await vmrSources(role,token,false),role).rows;
+    const role=vmrRole(),token=store.get('token'),scope=vmrScopeKey(role);
+    const rows=ANCACHE.vmrScope===scope&&!ANCACHE.vmrReviewPartial&&Array.isArray(ANCACHE.vmrStats)?ANCACHE.vmrStats:vmrCompleteSources(await vmrSources(role,token,false),role)?.rows||[];
+    if(scope!==vmrScopeKey(vmrRole()))throw new Error('vmr_scope_changed');
     if (rows.length){ const ts=rows.filter(r=>r.dt).map(r=>+r.dt), mx=ts.length?Math.max(...ts):0, wk=mx?rows.filter(r=>r.dt&&+r.dt>mx-7*864e5):rows.slice(-20); vmr={rows,wk,mx}; }
   }catch(e){}
   return {d, A, dirs, sal, att, vmr, end};
