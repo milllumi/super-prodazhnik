@@ -53,6 +53,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -93,7 +99,7 @@ html[data-pre]:root :is(
  #themePanel #thX,
  #btnTasks,
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
- #mnav [data-mt="__tasks"],
+ #mnav :is([data-mt="__tasks"],[data-mt="__more"]),
  .att-renewed .xt button,
  .fc2 .xt button
 ){
@@ -158,6 +164,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -184,7 +196,7 @@ html[data-pre]:root :is(
  .slices-panel button,
  #m-pivot .pv-app button,
  #m-tariffs .pv-app button
-):where([aria-pressed="true"],[aria-selected="true"],[aria-current="location"],[aria-current="page"],.on,:has(>#themeLayout:checked)){
+):where([aria-pressed="true"],[aria-selected="true"],[aria-current="location"],[aria-current="page"],.on,:has(>#themeLayout:checked),.vm-opt:has(>input:checked)){
 --ct-bg:var(--ct-selected);--ct-foreground:var(--ct-selected-ink);--ct-stroke:var(--ct-selected-stroke);--ct-shadow:var(--ct-selected-shadow);
 }
 html[data-pre]:root :is(
@@ -196,6 +208,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -235,6 +253,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -274,6 +298,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -335,6 +365,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -413,7 +449,7 @@ color:var(--ct-neutral-ink);background:var(--ct-neutral);border:var(--ct-border)
   border-radius:var(--ct-action-r);box-shadow:var(--ct-neutral-shadow);font-family:var(--ct-family);
   font-weight:var(--ct-weight);min-height:38px;padding:4px 8px;margin-inline-end:7px;cursor:pointer;
 }
-html[data-pre]:root #mnav [data-mt="__tasks"]{
+html[data-pre]:root #mnav :is([data-mt="__tasks"],[data-mt="__more"]){
 backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
 }
 html[data-pre]:root[data-design="renewed"] #wrap:is([data-tab="vmr"],[data-tab="dayres"]) #tabnav.menu-float #tabseg>button.on{
@@ -439,6 +475,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -477,6 +519,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -517,6 +565,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -573,6 +627,12 @@ html[data-pre]:root :is(
  #vmrDeskTasks,
  #vmrUtility>summary,
  #vmrUtility>div>button,
+ .dd > .dd-b,
+ .dd-pop .dd-o,
+ .vm-dd > .chipb,
+ .vm-pop .vm-opt,
+ #msheet .ms-t,
+ #mnav [data-mt="__more"],
  #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
  #mnav [data-mt="__tasks"],
  #notifPanel :is([data-ntg],.chipb,.btn),
@@ -599,7 +659,7 @@ html[data-pre]:root :is(
  .slices-panel button,
  #m-pivot .pv-app button,
  #m-tariffs .pv-app button
-):where([aria-pressed="true"],[aria-selected="true"],[aria-current="location"],[aria-current="page"],.on,:has(>#themeLayout:checked)){
+):where([aria-pressed="true"],[aria-selected="true"],[aria-current="location"],[aria-current="page"],.on,:has(>#themeLayout:checked),.vm-opt:has(>input:checked)){
 outline:2px solid Highlight;outline-offset:-3px;
 }
 }
@@ -627,4 +687,58 @@ outline:2px solid Highlight;outline-offset:-3px;
 #vmrFilters header .icon-btn,#vmrExport header .icon-btn,#atq #atqX,
 #mvmX,#m-dayres .dy-dialog header button,.att-filter-dialog header [data-att-filter-close]{
  width:44px;min-width:44px;height:44px;flex:0 0 44px;padding:0;display:grid;place-items:center
+}
+
+/* Apply the selected preset to actions rendered inside dropdowns and mobile
+   sheets, not only to exposed filter buttons. Keep opened surfaces opaque. */
+html[data-pre]:root{
+ --ct-menu-surface:var(--card);--ct-menu-r:16px;--ct-menu-shadow:0 12px 30px rgba(20,30,55,.24);
+}
+html[data-pre="pixel"]:root{--ct-menu-surface:var(--sc);--ct-menu-r:20px;--ct-menu-shadow:0 6px 20px rgba(20,30,55,.19)}
+html[data-pre="style"]:root{--ct-menu-r:12px;--ct-menu-shadow:3px 4px 0 color-mix(in srgb,var(--accent) 38%,transparent)}
+html[data-pre="comic"]:root{--ct-menu-r:6px;--ct-menu-shadow:5px 5px 0 var(--cm-red)}
+html[data-pre]:root :is(.dd-pop,.vm-pop,#vmrUtility[open]>div,#msheet .ms-p){
+ background:var(--ct-menu-surface)!important;color:var(--ct-neutral-ink);
+ border:var(--ct-border) solid var(--ct-neutral-stroke)!important;
+ border-radius:var(--ct-menu-r)!important;box-shadow:var(--ct-menu-shadow)!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html[data-pre]:root #vmrUtility[open]>div{top:calc(100% + 6px)!important;display:grid;gap:4px;padding:7px;max-width:min(275px,calc(100vw - 24px))}
+html[data-pre]:root :is(.dd-pop .dd-list,.vm-pop .vm-list){gap:4px;padding:3px;scroll-padding-block:3px}
+html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt,#vmrUtility>div>button){
+ --ct-radius:var(--ct-chip-r);
+ --ct-bg:var(--ct-menu-surface);--ct-shadow:none;
+}
+/* Repeat the existing selector weight of the list rows for the selected state. */
+html[data-pre]:root :is(.dd-pop .dd-o[aria-selected="true"],.vm-pop .vm-opt:has(>input:checked),.dd>.dd-b[aria-expanded="true"],.vm-dd.open>.chipb,#mnav [data-mt="__more"][aria-expanded="true"],#vmrUtility[open]>summary){
+ --ct-bg:var(--ct-selected);--ct-foreground:var(--ct-selected-ink);--ct-stroke:var(--ct-selected-stroke);--ct-shadow:var(--ct-selected-shadow);
+}
+html[data-pre]:root :is(.dd-pop .dd-o[aria-selected="true"],.vm-pop .vm-opt:has(>input:checked)){
+ position:relative;z-index:1;
+}
+html[data-pre]:root .dd>.dd-b[aria-expanded="true"] .dd-k,
+html[data-pre]:root .vm-pop .vm-opt:has(>input:checked) small{color:inherit;opacity:.85}
+html[data-pre]:root .vm-pop .vm-opt input{border-color:currentColor}
+html[data-pre]:root .vm-pop .vm-opt input:checked{background:var(--ct-selected-ink);border-color:currentColor}
+html[data-pre]:root .vm-pop .vm-opt input:checked::after{border-color:var(--ct-selected)}
+html[data-pre="classic"]:root .vm-pop .vm-opt input:checked::after{border-color:#07559e}
+html[data-pre]:root .vm-pop .vm-opt:has(> input:focus-visible){outline:2px solid var(--ct-focus);outline-offset:1px}
+html[data-pre]:root #msheet .ms-t{--ct-radius:var(--ct-action-r);min-width:0;min-height:92px}
+html[data-pre]:root #msheet .ms-ic{border-radius:var(--ct-chip-r);background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
+html[data-pre]:root #msheet .ms-n{font-weight:var(--ct-weight)}
+/* Native picker UI may be drawn by the OS (notably iOS). Do not replace its
+   semantics, keyboard behavior or form values; tint options when supported. */
+html[data-pre]:root :is(#app select:not(#calc select,#tmb select),#profileAvatarDialog select,#themePanel select,#tasksModal select) :is(option,optgroup){
+ color:var(--ct-neutral-ink);background-color:var(--ct-menu-surface);
+}
+@media(prefers-reduced-motion:reduce){
+ html[data-pre]:root :is(.dd.open .dd-pop,.vm-dd.open .vm-pop){animation:none!important}
+}
+@media(forced-colors:active){
+ html[data-pre]:root :is(.dd-pop,.vm-pop,#vmrUtility[open]>div,#msheet .ms-p){
+  background:Canvas!important;color:CanvasText;border:1px solid CanvasText!important;box-shadow:none!important;
+ }
+ html[data-pre]:root .vm-pop .vm-opt input{appearance:auto;-webkit-appearance:checkbox}
+ html[data-pre]:root .vm-pop .vm-opt input::after{content:none!important}
+ html[data-pre]:root :is(#app select:not(#calc select,#tmb select),#profileAvatarDialog select,#themePanel select,#tasksModal select) :is(option,optgroup){background-color:Canvas;color:CanvasText}
 }

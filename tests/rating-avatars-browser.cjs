@@ -30,7 +30,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
     else if(i===0)row.avatarKey=keyPeer;
    }
   }
-  let own=data.photo, peer=data.photo, listCalls=0, responseHold=null, saved=null;
+  let own=data.photo, peer=data.photo, listCalls=0, responseHold=null, saved=null, tries=0, finishSave;
   await c.route('**/*',async r=>{
     if(r.request().url().startsWith(origin+'/'))return r.continue();
     if(!/^https:\/\/script\.google\.com\/macros\//.test(r.request().url())||r.request().method()!=='POST')return r.abort();
@@ -47,7 +47,13 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
       if(listCalls===2 && !noKey && width>=1024)await new Promise(r=>responseHold=r);
       ans={ok:true,avatars:snapshot};break;
      }
-     case 'avatar_set': own=saved=q.avatar;ans={ok:true,avatar:own,key:keySelf,own:true};break;
+     case 'avatar_set':
+      tries++;
+      if(mode==='renewed'&&tries===1){
+       await new Promise(resolve=>{finishSave=resolve;});
+       ans={error:'network'};break;
+      }
+      own=saved=q.avatar;ans={ok:true,avatar:own,key:keySelf,own:true};break;
      case 'avatar_delete': own='';ans={ok:true,avatar:'',key:keySelf,own:true};break;
      default: ans={};
     }
@@ -76,13 +82,35 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   }
   await p.locator('#btnTheme').click();await p.locator('#avatarOpen').click();
   const dlg=p.locator('#profileAvatarDialog');
-  await dlg.locator('[data-av-file]:enabled').waitFor();
+  await dlg.locator('[data-av-choose]:enabled').waitFor();
+  assert.equal(await p.locator('#themePanel').isVisible(),false);
+  if(mode==='renewed'){
+   await dlg.locator('[data-av-file]').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
+   await dlg.getByText('Не удалось открыть фото. Выберите другой файл.').waitFor();
+   assert.equal(await dlg.getByRole('button',{name:'Сохранить фото'}).count(),0);
+  }
   await dlg.locator('[data-av-file]').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:Buffer.from(data.png,'base64')});
-  await dlg.locator('[data-av-save]:enabled').click();await dlg.getByText('Аватарка сохранена.',{exact:false}).waitFor();
+  await dlg.locator('[data-av-photo]').waitFor();
+  assert.equal(tries,0);
+  if(mode==='renewed'){
+   const preview=await dlg.locator('[data-av-photo]').getAttribute('src');
+   await dlg.locator('[data-av-save]:enabled').click();
+   await dlg.getByText('Сохраняем фото…').waitFor();
+   await p.keyboard.press('Escape');
+   assert.equal(await dlg.isVisible(),true);
+   for(let i=0;!finishSave&&i<80;i++)await p.waitForTimeout(25);
+   assert.ok(finishSave);finishSave();
+   await dlg.getByText('Не удалось сохранить фото. Попробуйте ещё раз.').waitFor();
+   assert.equal(await dlg.locator('[data-av-photo]').getAttribute('src'),preview);
+  }
+
+  await dlg.locator('[data-av-save]:enabled').click();await dlg.waitFor({state:'detached'});await p.locator('#profileAvatarToast').getByText('Аватарка сохранена.',{exact:false}).waitFor();
   assert.ok(saved&&saved!==data.photo);
   await p.waitForFunction(s=>document.querySelector('#ratingCard .rlist li.me img')?.getAttribute('src')===s,'data:image/jpeg;base64,'+saved);
   responseHold?.();await p.waitForTimeout(120);
   assert.equal(await portrait.getAttribute('src'),'data:image/jpeg;base64,'+saved);
+  if(!await p.locator('#themePanel').isVisible())await p.locator('#btnTheme').click();
+  await p.locator('#avatarOpen').click();
   await dlg.locator('[data-av-delete]').click();
   await dlg.getByText('Аватарка удалена.',{exact:false}).waitFor();
   await portrait.waitFor({state:'detached'});

@@ -4069,9 +4069,9 @@ window.TMBonus={
 <script src="seller-salon.js"></script>
 <link rel="stylesheet" href="seller-bonus.css" media="not all" data-renewed-style>
 <script src="seller-bonus.js"></script>
-<link rel="stylesheet" href="profile-avatars.css">
+<link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
 <link rel="stylesheet" href="seller-rating.css" media="not all" data-renewed-style>
-<script src="profile-avatars.js"></script>
+<script src="profile-avatars.js?v=menu-photo1"></script>
 <script src="theme-attach.js"></script>
 <link rel="stylesheet" href="theme-dl.css">
 <script src="theme-dl.js" defer></script>
@@ -4083,7 +4083,7 @@ window.TMBonus={
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js"></script>
 <script src="vmr-offline.js"></script>
-<link rel="stylesheet" href="button-theme.css">
+<link rel="stylesheet" href="button-theme.css?v=menu-photo1">
 <script>
 /* ================== НАСТРОЙКА ==================
    Вставьте сюда URL веб-приложения Apps Script (см. README).
@@ -7809,7 +7809,10 @@ function themePanel(){
       const effective=s=>s==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;
       applyThemeChoice(()=>{THEME.scheme=next;},false,effective(from)!==effective(next));
     };
-    p.querySelector('#avatarOpen').onclick = e=>globalThis.ThemeAvatars?.open(e.currentTarget);
+    p.querySelector('#avatarOpen').onclick = () => {
+      globalThis.ThemeAvatars?.open(document.getElementById('btnTheme'));
+      if (document.querySelector('#profileAvatarDialog[open]')) p.hidden = true;
+    };
     p.querySelector('#nyTg').onclick = () => nyToggle();
     p.querySelector('#thX').onclick = () => { p.hidden = true; };
     document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#themePanel,#btnTheme')) p.hidden = true; });

@@ -22,6 +22,7 @@
   welcome?.cleanup?.();welcome=null;manualOpens++;
   generation++;inflight=0;activeRefresh=null;ownPhoto=null;selfRequest=null;selfSnapshot=null;identity='';photos.clear();samplePhotos.clear();demoIds.clear();
   if(dialog?.open)dialog.close();
+  const toast=document.querySelector('#profileAvatarToast');if(toast){clearTimeout(toastTimer);toast.remove();}
  }
  const check=c=>{
   if(!c?.token||!c.login)return false;
@@ -144,10 +145,10 @@
  window.addEventListener('online',()=>recheck(true));
  matchMedia('(min-width:1024px)').addEventListener?.('change',()=>recheck(true));
  async function encode(file){
-  if(!file||!/^image\/(jpeg|png|webp)$/i.test(file.type)||file.size>8*1024*1024)throw Error('Выберите JPG, PNG или WebP размером до 8 МБ.');
+  if(!file||!(/^image\/(jpeg|png|webp)$/i.test(file.type)||(!file.type&&/\.(?:jpe?g|png|webp)$/i.test(file.name)))||file.size>8*1024*1024)throw Error('Выберите JPG, PNG или WebP размером до 8 МБ.');
   const url=URL.createObjectURL(file), image=new Image();
   try{
-   image.src=url;await image.decode();
+   image.src=url;try{await image.decode();}catch(_){throw Error('Не удалось открыть фото. Выберите другой файл.');}
    const w=image.naturalWidth,h=image.naturalHeight,side=Math.min(w,h);
    if(!side||w*h>32e6)throw Error('Слишком большое разрешение фото.');
    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{alpha:false});
@@ -188,59 +189,83 @@
   if(r?.ok===true&&r.missing===true&&r.hasAvatar===false&&r.avatar===''&&!r.unavailable){open(null,true);return;}
   if(r?.ok!==true)welcome=null; // a later successful app refresh may retry the temporary failure
  }
+ let toastTimer=0;
+ function avatarToast(message){
+  let el=document.querySelector('#profileAvatarToast');
+  if(!el){
+   el=document.createElement('div');el.id='profileAvatarToast';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.append(el);
+  }
+  clearTimeout(toastTimer);el.hidden=false;el.textContent=message;
+  toastTimer=setTimeout(()=>{el.hidden=true;el.textContent='';},4200);
+ }
  function open(trigger,onboarding=false){
   const c=credentials();if(!check(c)||dialog?.open)return;
   if(!onboarding)manualOpens++;
   const g=generation;
   dialog=document.createElement('dialog');dialog.id='profileAvatarDialog';dialog.setAttribute('aria-labelledby','profileAvatarTitle');
-  dialog.innerHTML='<header><div><h2 id="profileAvatarTitle">Аватарка</h2><p data-av-help></p></div><button type="button" class="btn ghost" data-av-close aria-label="Закрыть">×</button></header>'
-  +'<label data-av-select-wrap hidden>Чью аватарку изменить<select data-av-target><option value="">Моя аватарка</option></select></label>'
+  dialog.innerHTML='<header><div><h2 id="profileAvatarTitle"></h2><p data-av-help></p></div><button type="button" class="btn ghost" data-av-close aria-label="Закрыть">×</button></header>'
+  +'<label data-av-select-wrap hidden>Чья аватарка<select data-av-target><option value="">Моя аватарка</option></select></label>'
   +'<div class="av-editor-preview"><span data-av-initial aria-hidden="true"></span><img data-av-photo alt="Предпросмотр аватарки" hidden></div>'
-  +'<label class="av-file">Новое фото <input type="file" data-av-file accept="image/jpeg,image/png,image/webp"></label><p data-av-status role="status" aria-live="polite"></p>'
-  +'<footer><button type="button" class="btn ghost" data-av-delete disabled>Удалить фото</button><button type="button" class="btn" data-av-save disabled>Сохранить фото</button></footer>';
+  +'<input type="file" data-av-file accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>'
+  +'<p data-av-status role="status" aria-live="polite"></p>'
+  +'<footer><button type="button" class="btn" data-av-choose>Выбрать фото</button><button type="button" class="btn" data-av-save hidden>Сохранить фото</button>'
+  +'<div class="av-secondary"><button type="button" class="btn ghost" data-av-replace hidden>Выбрать другое</button><button type="button" class="btn ghost" data-av-delete hidden>Удалить фото</button>'
+  +'<button type="button" class="btn ghost" data-av-later hidden>Позже</button></div></footer>';
   const d=dialog;
-  if(onboarding){
-   d.dataset.avOnboarding='';
-   d.querySelector('h2').textContent='Добавьте аватарку';
-   const later=d.querySelector('[data-av-delete]');
-   later.removeAttribute('data-av-delete');later.dataset.avLater='';later.textContent='Позже';later.disabled=false;later.onclick=()=>d.close();
-  }
+  if(onboarding)d.dataset.avOnboarding='';
   document.body.append(d);
-  const get=s=>d.querySelector(s), pick=get('[data-av-target]'), file=get('[data-av-file]'), save=get('[data-av-save]'), del=get('[data-av-delete]'), status=get('[data-av-status]'), im=get('[data-av-photo]');
-  let existing='',pending='', rev=0, users=new Map(), ready=onboarding, busy=false;
-  get('[data-av-help]').textContent=onboarding?'Фото появится рядом с вашим именем в рейтинге. Его можно добавить и позже в разделе «Оформление».':(c.tm?'Вы можете менять свою аватарку и фото других пользователей.':'Вы можете менять только свою аватарку.')+(c.demo?' Это деморежим.':'');
+  const get=s=>d.querySelector(s), pick=get('[data-av-target]'), file=get('[data-av-file]'), choose=get('[data-av-choose]'), replace=get('[data-av-replace]'), save=get('[data-av-save]'), del=get('[data-av-delete]'), later=get('[data-av-later]'), close=get('[data-av-close]'), status=get('[data-av-status]'), im=get('[data-av-photo]');
+  let existing=onboarding?'':(ownPhoto?.v||''),pending='',targetRev=0,users=new Map(),busy='';
+  const present=()=>d.open&&live(c,g);
+  const authorized=i=>present()&&targetRev===i;
+  get('#profileAvatarTitle').textContent=onboarding?'Добавьте аватарку':c.tm?'Аватарки пользователей':'Моя аватарка';
+  get('[data-av-help]').textContent=(c.tm?'Выберите свою аватарку или сотрудника.':'Фото появится рядом с вашим именем в рейтинге.')+(c.demo?' Это деморежим.':'');
   const paint=()=>{
    const value=pending||existing;
-   if(value){im.src=src(value);im.hidden=false;}else{im.hidden=true;im.removeAttribute('src');}
+   if(value){const uri=src(value);if(im.getAttribute('src')!==uri)im.src=uri;im.hidden=false;}else{im.hidden=true;im.removeAttribute('src');}
    get('[data-av-initial]').textContent=initials(users.get(pick.value)?.name||c.name);
-   save.disabled=busy||!ready||!pending;if(del)del.disabled=busy||!ready||!existing;file.disabled=busy||!ready;pick.disabled=busy;
+   choose.hidden=!!pending;choose.disabled=!!busy;choose.textContent=existing?'Заменить фото':'Выбрать фото';
+   save.hidden=!pending;save.disabled=!!busy||!pending;save.textContent=busy==='write'?'Сохраняем…':'Сохранить фото';
+   replace.hidden=!pending;replace.disabled=!!busy;
+   del.hidden=onboarding||!existing||!!pending;del.disabled=!!busy;
+   later.hidden=!onboarding;later.disabled=busy==='write';close.disabled=busy==='write';pick.disabled=!!busy;
   };
-  const authorized=i=>d.open&&live(c,g)&&rev===i;
-  const statusOf=r=>r?.error==='auth'?'Сессия истекла. Войдите снова.':r?.error==='forbidden'?'У этой роли нет доступа к выбранной аватарке.':r?.error==='bad_image'?'Не удалось принять фото. Выберите другой файл.':r?.error==='bad_request'?'Не удалось открыть аватарку. Проверьте обновление сервера.':'Не удалось сохранить или загрузить фото. Попробуйте ещё раз.';
+  const statusOf=(r,remove)=>r?.error==='auth'?'Сессия истекла. Войдите снова.':r?.error==='forbidden'?'У этой роли нет доступа к выбранной аватарке.':r?.error==='bad_image'?'Не удалось принять фото. Выберите другой файл.':remove?'Не удалось удалить фото. Попробуйте ещё раз.':'Не удалось сохранить фото. Попробуйте ещё раз.';
   async function load(){
-   const i=++rev,key=pick.value;existing='';pending='';ready=false;file.value='';status.textContent='Загружаем…';paint();
+   const i=++targetRev,key=pick.value;existing=key?'':(ownPhoto?.v||'');pending='';status.textContent='';paint();
    let r;try{r=await request(c,key?{action:'avatar_admin_get',key}:{action:'avatar_self'});}catch(_){}
    if(!authorized(i))return;
-   ready=!!r?.ok;existing=photo(r?.avatar);
-   if(ready&&!key){cacheOwn(r);recheck(false);}
-   status.textContent=ready?(r.unavailable?'Сохранённое фото недоступно. Его можно заменить.':''):statusOf(r);paint();
+   if(r?.ok){
+    existing=photo(r.avatar);
+    if(!key){cacheOwn(r);recheck(false);}
+   }
+   if(!busy&&!pending&&(!r?.ok||r.unavailable))status.textContent='Текущее фото недоступно. Можно выбрать новое.';
+   paint();
   }
   pick.onchange=load;
+  const browse=()=>{if(!busy){file.value='';file.click();}};
+  choose.onclick=replace.onclick=browse;
   file.onchange=async()=>{
-   const i=++rev, chosen=file.files[0];pending='';status.textContent='';paint();
-   if(!chosen)return;
-   busy=true;status.textContent='Подготавливаем фото…';paint();
-   try{const v=await encode(chosen);if(!authorized(i))return;pending=v;status.textContent='Предпросмотр. Нажмите «Сохранить фото».';
+   const chosen=file.files[0];if(!chosen||busy)return;
+   const i=targetRev;
+   busy='prepare';status.textContent='Подготавливаем фото…';paint();
+   try{
+    const v=await encode(chosen);if(!authorized(i))return;
+    pending=v;status.textContent='Фото готово к сохранению.';
    }catch(e){if(!authorized(i))return;status.textContent=e.message||'Не удалось открыть изображение.';}
-   if(authorized(i)){busy=false;paint();}
+   if(authorized(i)){
+    busy='';paint();
+    if(document.activeElement===document.body||document.activeElement===choose||document.activeElement===replace||document.activeElement===file)(pending?save:choose).focus({preventScroll:true});
+   }
   };
   async function update(remove){
-   const i=++rev,key=pick.value;
-   busy=true;status.textContent=remove?'Удаляем фото…':'Сохраняем фото…';paint();
+   if(busy||(remove?!existing:!pending))return;
+   const i=++targetRev,key=pick.value;
+   busy='write';status.textContent=remove?'Удаляем фото…':'Сохраняем фото…';paint();
    const body={action:remove?'avatar_delete':'avatar_set',...(key?{key}:{}),...(!remove?{avatar:pending}:{})};
    let r;try{r=await request(c,body);}catch(_){}
    if(!authorized(i))return;
-   busy=false;
+   busy='';
    if(r?.ok){
     existing=photo(r.avatar);pending='';file.value='';inflight++;activeRefresh=null;
     const committed={v:existing,at:now()};
@@ -249,17 +274,22 @@
     const matching=KEY.test(r.key||'')?r.key:key;
     if(KEY.test(matching||''))photos.set(matching,committed);
     if(!c.demo){try{channel?.postMessage('changed');}catch(_){}}
-    status.textContent=(remove?'Аватарка удалена.':'Аватарка сохранена.')+(r.cleanupPending?' Предыдущее фото ещё не удалено из закрытого хранилища.':'');
+    const message=(remove?'Аватарка удалена.':'Аватарка сохранена.')+(r.cleanupPending?' Предыдущее фото ещё не удалено из закрытого хранилища.':'');
     recheck(false);
-   }
-   else status.textContent=statusOf(r);
+    if(!remove&&!c.tm){d.close();avatarToast(message);return;}
+    status.textContent=message;
+   }else status.textContent=statusOf(r,remove);
    paint();
+   if(r?.ok)choose.focus({preventScroll:true});else (remove?del:save).focus({preventScroll:true});
   }
-  save.onclick=()=>update(false);if(del)del.onclick=()=>update(true);get('[data-av-close]').onclick=()=>d.close();
+  save.onclick=()=>update(false);del.onclick=()=>update(true);
+  later.onclick=close.onclick=()=>{if(busy!=='write')d.close();};
+  d.addEventListener('cancel',e=>{if(busy==='write')e.preventDefault();});
   d.addEventListener('close',()=>{d.remove();if(dialog===d)dialog=null;if(trigger?.getClientRects().length)trigger.focus({preventScroll:true});else document.querySelector('#btnTheme')?.focus({preventScroll:true});},{once:true});
-  d.showModal();if(onboarding){try{sessionStorage.setItem('profile-avatar-prompt-seen',c.login);}catch(_){}paint();file.focus();}else load();
+  paint();d.showModal();choose.focus({preventScroll:true});
+  if(onboarding){try{sessionStorage.setItem('profile-avatar-prompt-seen',c.login);}catch(_){}}else load();
   if(c.tm)request(c,{action:'avatar_admin'}).then(r=>{
-   if(!d.open||!live(c,g)||!r?.ok||!Array.isArray(r.users))return;
+   if(!present()||!r?.ok||!Array.isArray(r.users))return;
    for(const u of r.users)if(KEY.test(u.key||'')&&!users.has(u.key)){
     users.set(u.key,u);pick.add(new Option(String(u.name||'')+' · '+String(u.role||''),u.key));
    }

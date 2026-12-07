@@ -3,17 +3,25 @@
 #ratingCard .rating-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #ratingCard .nm .rating-display{display:inline;white-space:normal;overflow-wrap:anywhere}
 #ratingCard .rlist .nm{white-space:normal}
-#profileAvatarDialog{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-height:calc(100dvh - 26px);width:min(440px,calc(100% - 24px));overflow:auto}
+#profileAvatarDialog{box-sizing:border-box;color:var(--text);background:var(--card-solid,var(--card));border:1px solid var(--line);border-radius:var(--radius,18px);padding:clamp(16px,4vw,24px);max-height:calc(100dvh - 26px);width:min(420px,calc(100% - 24px));overflow:auto;box-shadow:var(--shadow);color-scheme:light dark}
 #profileAvatarDialog::backdrop{background:rgba(15,21,35,.6)}
-#profileAvatarDialog header,#profileAvatarDialog footer{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-#profileAvatarDialog header h2{margin:0 0 4px}#profileAvatarDialog p{margin:0;color:var(--muted);font-size:13px}
-#profileAvatarDialog [data-av-close]{min-width:44px;min-height:44px}
-#profileAvatarDialog label:not([hidden]){display:grid;gap:5px;margin:9px 0;font-weight:680}
-#profileAvatarDialog :is(select,input){width:100%;font:inherit;min-height:40px;color:var(--text)}
-#profileAvatarDialog select{background:var(--card);border:1px solid var(--line);padding:4px 7px;border-radius:8px}
-#profileAvatarDialog .av-editor-preview{width:88px;height:88px;position:relative;display:grid;place-items:center;margin:14px auto;border:1px solid var(--line);background:var(--track);border-radius:50%;overflow:hidden;font-size:26px;font-weight:780}
+#profileAvatarDialog header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#profileAvatarDialog header h2{margin:0 0 5px;font-size:clamp(19px,5vw,24px);line-height:1.16}
+#profileAvatarDialog p{margin:0;color:var(--muted);font-size:13px;line-height:1.35}
+#profileAvatarDialog [data-av-close]{flex:none;width:44px;min-height:44px;padding:0;font-size:24px;line-height:1}
+#profileAvatarDialog label:not([hidden]){display:grid;gap:5px;margin:12px 0 0;font-weight:680}
+#profileAvatarDialog select{width:100%;font:inherit;min-height:44px;color:var(--text);background:var(--card-solid,var(--card));border:1px solid var(--line);padding:4px 9px;border-radius:var(--radius,10px)}
+#profileAvatarDialog .av-editor-preview{width:106px;height:106px;position:relative;display:grid;place-items:center;margin:15px auto 10px;border:1px solid var(--line);background:var(--track);border-radius:50%;overflow:hidden;font-size:31px;font-weight:780}
 #profileAvatarDialog .av-editor-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#profileAvatarDialog footer{margin-top:12px}#profileAvatarDialog footer button:disabled{opacity:.55}
+#profileAvatarDialog [data-av-status]{min-height:1.35em;text-align:center;overflow-wrap:anywhere}
+#profileAvatarDialog footer{display:grid;gap:6px;margin-top:8px}
+#profileAvatarDialog .av-secondary{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+#profileAvatarDialog .av-secondary:not(:has(> :not([hidden]))){display:none}
+#profileAvatarDialog footer button{min-height:44px}
+#profileAvatarDialog footer button:disabled{opacity:.55}
+#profileAvatarDialog [hidden],#profileAvatarToast[hidden]{display:none!important}
+#profileAvatarToast{box-sizing:border-box;position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:210;width:max-content;max-width:calc(100vw - 24px);padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius,14px);background:var(--card-solid,var(--card));color:var(--text);font-size:14px;font-weight:680;box-shadow:var(--shadow);text-align:center;overflow-wrap:anywhere}
+@media(min-width:1024px){#profileAvatarToast{bottom:24px}}
 #themePanel #avatarOpen{width:100%;min-height:44px}
 @media(min-width:1024px){
  html[data-design="renewed"] #wrap.role-seller[data-tab=rating] #content {grid-template-columns:minmax(0,1fr)}

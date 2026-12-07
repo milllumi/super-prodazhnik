@@ -29,11 +29,11 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
    if(!await p.locator('#themePanel').isVisible())await p.locator('#btnTheme').click();
    await p.locator('#avatarOpen').click();
    await p.locator('#profileAvatarDialog').waitFor();
-   await p.locator('#profileAvatarDialog [data-av-file]:enabled').waitFor();
+   await p.locator('#profileAvatarDialog [data-av-choose]:enabled').waitFor();
   }
   await editor();
   const dlg=p.locator('#profileAvatarDialog'), pick=dlg.locator('[data-av-target]');
-  if(role==='tm'){await pick.waitFor();const opts=await pick.locator('option').allTextContents();assert.ok(opts.some(x=>x.includes('Иванов')));const k=await pick.locator('option').filter({hasText:/^Иванов Демо · ПТТ$/}).getAttribute('value');await pick.selectOption(k);await dlg.locator('[data-av-file]:enabled').waitFor();}
+  if(role==='tm'){await pick.waitFor();const opts=await pick.locator('option').allTextContents();assert.ok(opts.some(x=>x.includes('Иванов')));const k=await pick.locator('option').filter({hasText:/^Иванов Демо · ПТТ$/}).getAttribute('value');await pick.selectOption(k);await dlg.locator('[data-av-choose]:enabled').waitFor();}
   else assert.equal(await pick.isVisible(),false);
   const buffer=Buffer.from(await p.evaluate(()=>{
    const c=document.createElement('canvas');c.width=240;c.height=200;
@@ -41,11 +41,13 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
    return c.toDataURL('image/png').split(',')[1];
   }),'base64');
   await dlg.locator('[data-av-file]').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer});
-  await dlg.locator('[data-av-save]:enabled').click();
-  await dlg.getByText('Аватарка сохранена.').waitFor();
+  await dlg.locator('[data-av-save]:enabled').waitFor();
   const src=await dlg.locator('[data-av-photo]').getAttribute('src');assert.ok(src.startsWith('data:image/jpeg;base64,'));
   assert.ok(src.split(',')[1].length<=32768);
   assert.equal(await dlg.locator('[data-av-photo]').evaluate(i=>i.naturalWidth),160);
+  await dlg.locator('[data-av-save]:enabled').click();
+  if(role==='tm'){await dlg.getByText('Аватарка сохранена.').waitFor();}
+  else{await dlg.waitFor({state:'detached'});await p.locator('#profileAvatarToast').getByText('Аватарка сохранена.').waitFor();await editor();}
   if(role==='seller'){
    await p.locator('#ratingCard .rlist li.me .rating-avatar.has-photo img').waitFor();
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));

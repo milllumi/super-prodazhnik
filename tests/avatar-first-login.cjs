@@ -93,10 +93,14 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    assert.equal(await prompt.count(),0);assert.equal(avatarCount,1);
   }else if(mode==='no-news-upload'){
    await prompt.waitFor();assert.equal(avatarCount,1);
-   await prompt.locator('[data-av-file]').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:Buffer.from(data.png,'base64')});
-   await prompt.getByRole('button',{name:'Сохранить фото'}).click();await prompt.getByText('Аватарка сохранена.',{exact:false}).waitFor();
+   assert.equal(await prompt.getByRole('button',{name:'Сохранить фото'}).count(),0);
+   const filePicker=p.waitForEvent('filechooser');await prompt.getByRole('button',{name:'Выбрать фото'}).click();
+   await (await filePicker).setFiles({name:'portrait.png',mimeType:'image/png',buffer:Buffer.from(data.png,'base64')});
+   await prompt.getByRole('img',{name:'Предпросмотр аватарки'}).waitFor();
+   assert.equal(saved,false);
+   await prompt.getByRole('button',{name:'Сохранить фото'}).click();await p.locator('#profileAvatarToast').getByText('Аватарка сохранена.',{exact:false}).waitFor();
    assert.equal(saved,true);
-   await p.keyboard.press('Escape');await prompt.waitFor({state:'detached'});
+   await prompt.waitFor({state:'detached'});
   }else if(mode==='stale-relogin'||mode==='do-not-interrupt'){
    await p.waitForFunction(()=>GATE_DONE);
    const end=Date.now()+5000;while(!released&&Date.now()<end)await p.waitForTimeout(25);
