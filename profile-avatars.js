@@ -3,6 +3,7 @@
  'use strict';
  const KEY=/^[0-9a-f]{32}$/, B64=/^\/9j\/[A-Za-z0-9+/]*={0,2}$/, limit=24*1024;
  const photos=new Map(), samplePhotos=new Map(), demoIds=new Map();
+ let startupPhoto=null;
  let identity='', dialog=null, generation=0, inflight=0, ownPhoto=null, selfRequest=null, selfSnapshot=null, welcome=null, manualOpens=0;
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
  const photo=x=>typeof x==='string'&&x.length<=32768&&x.length%4===0&&B64.test(x)?x:'';
@@ -20,7 +21,7 @@
  function reset(){
   try{sessionStorage.removeItem('profile-avatar-prompt-seen');}catch(_){}
   welcome?.cleanup?.();welcome=null;manualOpens++;
-  generation++;inflight=0;activeRefresh=null;ownPhoto=null;selfRequest=null;selfSnapshot=null;identity='';photos.clear();samplePhotos.clear();demoIds.clear();
+  startupPhoto=null;generation++;inflight=0;activeRefresh=null;ownPhoto=null;selfRequest=null;selfSnapshot=null;identity='';photos.clear();samplePhotos.clear();demoIds.clear();
   if(dialog?.open)dialog.close();
   const toast=document.querySelector('#profileAvatarToast');if(toast){clearTimeout(toastTimer);toast.remove();}
  }
@@ -74,13 +75,28 @@
  const ratingVisible=el=>!!(el?.isConnected&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&!document.hidden);
  const expired=(record,age)=>!record||record.at<now()-age;
  let activeRefresh=null, channel=null;
+ function prefetchStartup(token,login){
+  if(!token||!login||navigator.onLine===false)return null;
+  const job={token,login,at:now(),response:null};
+  startupPhoto=job;
+  job.response=api({action:'avatar_self',token},{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(6500):undefined}).catch(()=>null);
+  return job.response.then(async r=>{
+   const v=r?.ok&&!r.unavailable?photo(r.avatar):'';
+   if(!v||startupPhoto!==job||store.get('token')!==token||store.get('login')!==login)return null;
+   const img=new Image();img.alt='';img.decoding='async';img.src=src(v);
+   try{await img.decode();}catch(_){return null;}
+   return startupPhoto===job&&store.get('token')===token&&store.get('login')===login?img:null;
+  });
+ }
  async function readOwn(c){
   const k=who(c);
   if(selfSnapshot?.k===k&&!expired(selfSnapshot,3000))return selfSnapshot.response;
   if(selfRequest?.k===k)return selfRequest.pending;
   const g=generation, job={k,pending:null};
   selfRequest=job;
-  job.pending=api({action:'avatar_self',token:c.token}).then(r=>{
+  const preload=startupPhoto?.token===c.token&&startupPhoto.login===c.login&&!startupPhoto.claimed&&!expired(startupPhoto,3000)?startupPhoto.response:null;
+  if(preload)startupPhoto.claimed=true;
+  job.pending=(preload||api({action:'avatar_self',token:c.token})).then(r=>{
    if(selfRequest===job&&live(c,g)&&r?.ok){
     selfSnapshot={k,at:now(),response:r};
     cacheOwn(r);
@@ -138,7 +154,7 @@
  // The signal never contains a name, token, opaque key or photo, only a request to refresh.
  if(channel)channel.onmessage=e=>{
    if(e.data!=='changed')return;
-   ownPhoto=null;selfRequest=null;selfSnapshot=null;photos.clear();inflight++;activeRefresh=null;recheck(true);
+   startupPhoto=null;ownPhoto=null;selfRequest=null;selfSnapshot=null;photos.clear();inflight++;activeRefresh=null;recheck(true);
  };
  document.addEventListener('visibilitychange',()=>recheck(true));
  window.addEventListener('focus',()=>recheck(true));
@@ -270,7 +286,7 @@
     existing=photo(r.avatar);pending='';file.value='';inflight++;activeRefresh=null;
     const committed={v:existing,at:now()};
     const own=!key || r.own===true;
-    if(own){selfRequest=null;selfSnapshot=null;cacheOwn(r);}
+    if(own){startupPhoto=null;selfRequest=null;selfSnapshot=null;cacheOwn(r);}
     const matching=KEY.test(r.key||'')?r.key:key;
     if(KEY.test(matching||''))photos.set(matching,committed);
     if(!c.demo){try{channel?.postMessage('changed');}catch(_){}}
@@ -296,5 +312,5 @@
    get('[data-av-select-wrap]').hidden=false;
   }).catch(()=>{});
  }
- globalThis.ThemeAvatars={reset,mark,refresh,open,offerAfterNews};
+ globalThis.ThemeAvatars={reset,mark,refresh,open,offerAfterNews,prefetchStartup};
 })();

@@ -78,19 +78,20 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   const prompt=p.getByRole('dialog',{name:'Добавьте аватарку'});
   if(mode==='unread'){
    await p.getByRole('dialog',{name:'Новости',exact:true}).waitFor();
-   assert.equal(await prompt.count(),0);assert.equal(avatarCount,0);
+   assert.equal(await p.locator('#siteBoot .sl-screen').isVisible(),false);
+   assert.equal(await prompt.count(),0);assert.equal(avatarCount,1);
    await p.locator('#newsGate [data-read]').click();await p.locator('#ngGo').click();
    await p.locator('#ngMsg').getByText(/Не удалось сохранить/).waitFor();
-   assert.equal(await prompt.count(),0);assert.equal(avatarCount,0);
+   assert.equal(await prompt.count(),0);assert.equal(avatarCount,1);
    failRead=false;await p.locator('#ngGo').click();await prompt.waitFor();
    assert.equal(await p.locator('#newsGate').count(),0);
-   assert.equal(avatarCount,1); // editor opens only after the confirmed existence check
+   const afterNews=avatarCount;assert.ok(afterNews===1||afterNews===2); // startup may prefetch, but the missing-photo editor still requires confirmed news
    await prompt.getByRole('button',{name:'Позже',exact:true}).click();
    await prompt.waitFor({state:'detached'});
    await p.locator('#btnRefresh').click();await settle(p);
-   assert.equal(avatarCount,1);
+   assert.equal(avatarCount,afterNews);
    await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>GATE_DONE);await settle(p);
-   assert.equal(await prompt.count(),0);assert.equal(avatarCount,1);
+   assert.equal(await prompt.count(),0);assert.equal(avatarCount,afterNews+1);
   }else if(mode==='no-news-upload'){
    await prompt.waitFor();assert.equal(avatarCount,1);
    assert.equal(await prompt.getByRole('button',{name:'Сохранить фото'}).count(),0);
@@ -121,12 +122,12 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    await p.waitForFunction(()=>GATE_DONE);await settle(p);assert.equal(avatarCount,1);assert.equal(await prompt.count(),0);
    failAvatar=false;await p.locator('#btnRefresh').click();await prompt.waitFor();assert.equal(avatarCount,2);
   }else if(mode==='news-retry'){
-   await p.waitForFunction(()=>!!DATA);await settle(p);assert.equal(avatarCount,0);assert.equal(await prompt.count(),0);
+   await p.waitForFunction(()=>!!DATA&&!document.querySelector('#siteBoot .sl-screen:not([hidden])'));await settle(p);assert.equal(avatarCount,1);assert.equal(await prompt.count(),0);
    failNews=false;await p.locator('#btnRefresh').click();await prompt.waitFor();assert.equal(avatarCount,1);
   }else{
    await p.waitForFunction(()=>GATE_DONE);await settle(p);
    assert.equal(await prompt.count(),0);
-   assert.equal(avatarCount,['manager','demo'].includes(mode)?0:1);
+   assert.equal(avatarCount,mode==='demo'?0:1);
   }
   assert.deepEqual(errors,[]);
   console.log('PASS',mode,width);

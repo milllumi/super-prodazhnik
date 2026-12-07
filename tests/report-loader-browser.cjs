@@ -29,6 +29,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
         window.holdActions=new Set(['cards_get','tm_report']);
         window.resume=(action,kind)=>waitForFixture[action]?.shift()?.(kind);
       });
+      await p.locator('#siteBoot .sl-screen').waitFor({state:'hidden'});
       const visit=async(route)=>p.evaluate(k=>{scrollTo(0,0);setTab(k);},route);
       const cards=p.locator('#m-cards [data-sl-report="cards"]');
       const reportArt=cards.locator('.sl-surface');
@@ -39,11 +40,20 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       assert.equal((await cards.getAttribute('class'))==='sl-dark',scheme==='dark');
       assert.equal(await reportArt.locator('.sl-route svg:visible').count(),1);
       const animations=await reportArt.evaluate(e=>e.getAnimations({subtree:true}).map(a=>a.animationName));
-      if(reduce)assert.deepEqual(animations,[]);else assert.ok(animations.some(n=>n===({classic:'sl-orbit',pixel:'sl-tile',style:'sl-scan',comic:'sl-stamp'}[preset])));
+      if(reduce)assert.deepEqual(animations,[]);else{
+        assert.ok(animations.includes(({classic:'sl4-classic-aurora',pixel:'sl4-material-swell',style:'sl4-style-scan',comic:'sl4-comic-paper'}[preset])));
+        assert.ok(animations.includes('sl4-report-grid'));
+      }
+      const art=await reportArt.evaluate(el=>{
+        const stage=el.querySelector('.sl4-stage'),r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();
+        return [r.width-s.width,r.height-s.height,getComputedStyle(stage).pointerEvents,stage.getAttribute('aria-hidden')];
+      });
+      assert.ok(Math.abs(art[0])<3&&Math.abs(art[1])<3,'Backdrop stays within report pane');
+      assert.deepEqual(art.slice(2),['none','true']);
       assert.equal(await p.locator('#siteBoot .sl-screen:visible').count(),0);
       assert.equal(await p.locator('#app').getAttribute('inert'),null);
       assert.equal(await p.locator('#btnTheme').isVisible(),true);
-      assert.equal(await reportArt.evaluate(e=>getComputedStyle(e).position),'static');
+      assert.ok(['static','relative'].includes(await reportArt.evaluate(e=>getComputedStyle(e).position)));
       assert.equal(await reportArt.evaluate(e=>document.querySelector('#m-cards').contains(e)),true);
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await p.waitForTimeout(70);
