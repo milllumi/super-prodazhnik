@@ -51,7 +51,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       assert.equal(await surface.locator('.vmr-main-kpis .vm-k').nth(1).locator('b').textContent(),'80%');
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
       assert.ok(await p.locator('#app .top .brand').isVisible());
-      assert.equal(await p.locator('#app .top #tabnav').isVisible(),role!=='seller'&&width>=901);
+      assert.equal(await p.locator('#app .seller-workspace #tabnav').isVisible(),role!=='seller'&&width>=901);
       assert.equal(await surface.locator('.xt').count(),0);
       assert.equal(await surface.locator('[data-vmr-breakdowns]').getAttribute('open'),null);
       if(process.env.VISUAL_SCREENSHOTS){

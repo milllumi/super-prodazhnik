@@ -2456,7 +2456,7 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 <!-- ПРИЛОЖЕНИЕ -->
 <div id="app" hidden>
   <div class="demo-banner" id="demoBanner" hidden>Это демо-доступ, который предоставил Илья Миллер. Если хотите полный доступ — переходите к нему в команду.</div>
-  <header class="top"><div class="top-in">
+  <header class="top"><a class="desk-skip" id="deskSkip" href="#workMain">К содержимому</a><div class="top-in">
     <span class="brand"><svg class="lg" viewBox="0 0 64 64"><use href="#lg"/></svg><span class="wmw"><span class="wm">SUPER <b>PRO</b>дажник</span><span class="byline">by Miller</span></span><span id="demoTag" class="demo" hidden>ДЕМО</span></span>
     <span id="vmrCrumb" hidden>Рабочий стол / <b>ВМР</b></span>
     <span class="sp"></span>
@@ -2475,13 +2475,17 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       <button type="button" data-vmr-app-action="btnLogout">Выйти</button>
     </div></details>
   </div>
-    <nav class="tabbar" id="tabnav" aria-label="Разделы отчётов" hidden><div class="seg" id="tabseg"></div><button type="button" id="vmrDeskTasks" class="chipb" data-vmr-app-action="btnTasks" hidden>Задания <span data-vmr-task-count hidden></span></button></nav>
-    <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"></nav>
   </header>
-  <div class="upd-line" id="updLine" aria-live="polite"></div>
 
   <div class="seller-workspace">
-  <div id="sellerRail" hidden></div>
+  <div class="upd-line" id="updLine" aria-live="polite"></div>
+  <nav class="tabbar desktop-rail" id="tabnav" aria-label="Разделы отчётов" hidden>
+    <div id="tabseg" class="rail-sections"></div>
+    <button type="button" id="vmrDeskTasks" class="chipb" data-vmr-app-action="btnTasks" hidden>Задания <span data-vmr-task-count hidden></span></button>
+  </nav>
+  <div class="desktop-rail" id="sellerRail" hidden>
+    <nav class="attach-seller-nav" id="attachSellerNav" aria-label="Разделы продавца" hidden></nav>
+  </div>
   <main id="workMain" tabindex="-1">
     <div id="mvmOfflineBanner" class="card" hidden style="margin-bottom:12px">
       <strong class="sub" data-mvm-status role="status"></strong>
@@ -4054,7 +4058,7 @@ window.TMBonus={
 <script src="vmr-workflow.js"></script>
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
-<link rel="stylesheet" href="seller-desktop.css?v=unified-nav1">
+<link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -4285,11 +4289,24 @@ function tabsFor(role,d){
 }
 function buildTabs(role,d){ menuInit(); try{ themeLoad(); }catch(e){}
   const T = tabsFor(role,d); TABSET = role+':'+T.map(x=>x[0]).join();
-  const shortLabels={results:'Месяц',dayres:'Итоги',days:'Дни',vmr:'ВМР',forecast:'Прогноз',pulse:'Неделя',attach:'Допы',analytics:'Аналитика',cards:'Карточки',pivot:'Сводная',reports:'Отчёты',dl:'ДЛ',auth:'Входы',access:'Доступы',receiptquality:'Журнал',tariffs:'Тарифы',tmbonus:'Бонус ТМ',links:'Ссылки',bonus:'Бонус',main:'Результаты',point:'Точка',rating:'Рейтинг',recon:'Сверка',dayplan:'План дня',summary:'Свод',teambonus:'Команда'};
-  $('#tabseg').innerHTML = T.map(t=>{const label=shortLabels[t[0]]||(t[0].startsWith('g_')?(shortLabels[t[0].slice(2)]||t[1])+' +':t[1]);return `<button data-tab="${t[0]}" aria-label="${esc(t[1])}" title="${esc(t[1])}"><span class="cp-nav-full">${esc(t[1])}</span><span class="cp-nav-short" aria-hidden="true">${esc(label)}</span></button>`;}).join('');
-  $('#tabseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ setTab(b.dataset.tab); scrollTo({top:0,behavior:'smooth'}); });
+  const tab=([id,label])=>`<button class="rail-row" type="button" data-tab="${id}">${deskRailIcon(id)}<span class="cp-nav-full">${esc(label)}</span></button>`;
+  if(role==='manager'){
+    const groups=new Map();
+    T.forEach(entry=>{
+      const group=tabGroup(entry[0])||'Другие разделы';
+      if(!groups.has(group))groups.set(group,[]);
+      groups.get(group).push(entry);
+    });
+    $('#tabseg').innerHTML=Array.from(groups,([title,rows],i)=>railGroup(title,rows.map(tab).join(''),'managerRailGroup'+i)).join('');
+  }else{
+    $('#tabseg').innerHTML=T.map(tab).join('');
+  }
+  $('#tabseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    setTab(b.dataset.tab);
+    scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+  });
   if(role==='seller') buildSellerNav();
-  menuGroups(); setTab(T[0][0]); menuApply();
+  setTab(T[0][0]); menuApply();
   try{ const nv=$('#mnav'); if (nv) nv.hidden=false; mnavBuild(tabsFor(role,d), role); }catch(e){}
 }
 function applyView(){
@@ -4305,14 +4322,30 @@ function updLine(d){ const el=$('#updLine'); if (!el) return; if (WRAP.dataset.t
   const chk = lc ? lc.d+(lc.t?' в '+lc.t:'') : '';
   el.textContent=(d.guest?'Доступ к отчётам до '+grFmt(d.guest.until)+' · ':'')+(upd?'Данные обновлены '+upd:'')+(chk?(upd?' · ':'')+'последний чек '+chk:''); }
 function renewedDesign(){ return document.documentElement.dataset.design==='renewed'; }
-const SELLER_NAV_LINKS = [['main','Результаты'],['point','Мой салон'],['attach','Аттачмент'],['vmr','ВМР'],['bonus','Мой бонус']];
+const SELLER_NAV_GROUPS = [
+  ['Рабочие разделы',[['main','Результаты'],['point','Мой салон'],['attach','Аттачмент'],['vmr','ВМР']]],
+  ['Мои показатели',[['bonus','Мой бонус']]]
+];
+function railGroup(title,html,id){
+  return `<section class="rail-group" aria-labelledby="${id}"><h2 id="${id}">${esc(title)}</h2>${html}</section>`;
+}
+const DESK_RAIL_ICONS={
+  pivot:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M10 9.5v10M15.5 9.5v10"/>',
+  tariffs:'<path d="M4 5h8l8 8-7 7-9-9zM8 9h.01"/>',
+  access:'<path d="m12 3 7 3v6c0 3.5-2.6 6.4-7 8.5C7.6 18.4 5 15.5 5 12V6zM8.8 12l2 2 4.5-4.5"/>'
+};
+function deskRailIcon(id){
+  const key=id.replace(/^g_/,'');
+  const path=DESK_RAIL_ICONS[key];
+  return path?`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`:mnIco(id);
+}
 const sellerDesktop = matchMedia('(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine)');
 const ratingShowcase = () => renewedDesign() || (ROLE==='seller' && sellerDesktop.matches);
 const sellerSection = id => TABS.seller.some(([key])=>key===id)||id==='news';
 const sellerSectionHash = id => '#section='+id;
 const sellerSectionInUrl = ()=>/^#section=([a-z]+)$/.exec(location.hash)?.[1]||'';
 function buildSellerNav(){
-  $('#attachSellerNav').innerHTML = SELLER_NAV_LINKS.map(([id,text])=>`<a href="${sellerSectionHash(id)}" data-attach-nav="${id}">${mnIco(id)}<span>${esc(text)}</span></a>`).join('');
+  $('#attachSellerNav').innerHTML=SELLER_NAV_GROUPS.map(([title,items],i)=>railGroup(title,items.map(([id,text])=>`<a class="rail-row" href="${sellerSectionHash(id)}" data-attach-nav="${id}">${deskRailIcon(id)}<span>${esc(text)}</span></a>`).join(''),'sellerRailGroup'+i)).join('');
 }
 function sellerNavigate(t){
   if(ROLE!=='seller'||!sellerSection(t))return;
@@ -4374,6 +4407,15 @@ function setTab(t){
     const active=x.dataset.tab===virt;
     x.classList.toggle('on',active);
     if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');
+  });
+  const activeRail=ROLE==='manager'?$('#tabnav'):$('#sellerRail');
+  requestAnimationFrame(()=>{
+    const row=activeRail.querySelector('.rail-row[aria-current="page"]');
+    if(!row||!activeRail.clientHeight)return;
+    const target=row.getBoundingClientRect(),railBox=activeRail.getBoundingClientRect();
+    const top=railBox.top+8,bottom=railBox.bottom-8;
+    if(target.top<top)activeRail.scrollTop+=target.top-top;
+    else if(target.bottom>bottom)activeRail.scrollTop+=target.bottom-bottom;
   });
   document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
   if (t==='bonus') ensureCalc();
@@ -6847,7 +6889,7 @@ addEventListener('resize', ()=>{ clearTimeout(_rt); _rt = setTimeout(()=>{ if (M
 
 
 
-/* Единственная закреплённая шапка: навигация управляется ролью, а не сохранённым состоянием панели. */
+/* Шапка и фиксированная по месту панель используют общую высоту верхней границы. */
 function menuApply(){
   $('#tabnav').hidden=ROLE!=='manager';
 }
@@ -6855,6 +6897,11 @@ function menuInit(){
   if(menuInit.done)return;
   menuInit.done=true;
   const header=$('#app .top');
+  $('#deskSkip').addEventListener('click',e=>{
+    e.preventDefault();
+    $('#workMain').focus({preventScroll:true});
+    $('#workMain').scrollIntoView({block:'start',behavior:'instant'});
+  });
   const syncHeight=()=>WRAP.style.setProperty('--site-top-height',Math.ceil(header.getBoundingClientRect().height)+'px');
   if('ResizeObserver' in window)new ResizeObserver(syncHeight).observe(header);
   else addEventListener('resize',syncHeight);
@@ -9992,13 +10039,9 @@ document.addEventListener('pointerdown', e => {
   });
 })();
 
-/* группы меню: подписи над первой кнопкой каждой группы (ПК — вертикальная панель, телефон — разделители) */
+/* Группы разделов для меню на ПК и меню «Ещё» на телефоне. */
 const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','forecast','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon','pivot']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','receiptquality','links','tariffs']]];
 const tabGroup = id => { if (DATA && DATA.guest && !DATA.canLinks && (id.indexOf('g_')===0 || id==='reports')) return 'Предоставили доступ'; for (const g of TAB_GROUPS) if (g[1].indexOf(id)>=0) return g[0]; return ''; };
-function menuGroups(){
-  const seg = document.getElementById('tabseg'); if (!seg) return; const mgr = !!(DATA && DATA.role==='manager'); let prev = null;
-  seg.querySelectorAll('button').forEach(b=>{ const g = mgr ? tabGroup(b.dataset.tab) : ''; if (g && g!==prev) b.setAttribute('data-gl', g); else b.removeAttribute('data-gl'); if (g) prev = g; });
-}
 
 /* =================== ДИАГНОСТИКА РУКОВОДИТЕЛЯ: вердикт, светофор салонов, потери, достижимость плана, действия, дни недели, трафик =================== */
 const WD_N = ['вс','пн','вт','ср','чт','пт','сб'];

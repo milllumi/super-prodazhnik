@@ -1,68 +1,84 @@
-/* The header is one sticky surface. Desktop navigation is a row of that surface, not a floating panel. */
+/* Desktop shell: header and fixed-in-place sidebar share one surface; no floating or collapsed state. */
 #wrap.role-seller #tabnav{display:none!important}
-#sellerRail,#attachSellerNav{display:none}
-@media(min-width:901px) and (hover:hover) and (pointer:fine){
- #app .top #tabnav:not([hidden]){
-  position:static;display:flex;align-items:flex-start;justify-content:flex-start;gap:8px;
-  max-width:1180px;width:100%;margin:0 auto;padding:0 20px 9px;
-  background:none;border:0;border-radius:0;box-shadow:none!important;
-  backdrop-filter:none;-webkit-backdrop-filter:none;
+#sellerRail,#attachSellerNav,#deskSkip{display:none}
+@media(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine){
+ #wrap.role-manager{--desktop-rail-width:clamp(182px,18vw,225px)}
+ #wrap.role-manager #tabnav:not([hidden]){display:grid!important}
+ #wrap.role-manager #tabnav #vmrDeskTasks:not([hidden]){
+  display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;
+  margin-block-start:9px;padding:4px 8px;text-align:start;
  }
- #wrap:is([data-tab="vmr"],[data-tab="dayres"]) #app .top #tabnav{max-width:1260px}
- #app .top #tabseg{
-  display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;flex:1;gap:4px;
-  max-width:none;min-width:0;width:auto;padding:2px 0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;
- }
- #app .top #tabseg>button{
-  flex:0 0 auto;min-height:32px;padding:4px 8px;white-space:nowrap;
-  border:var(--ct-border,1px) solid transparent!important;border-radius:var(--ct-chip-r,10px);
-  background:none!important;color:var(--text);box-shadow:none!important;
-  font-family:var(--ct-family,inherit);font-size:13px;font-weight:var(--ct-weight,650);
-  line-height:1.2;transform:none;
- }
- #app .top #tabseg>button:not(.on):hover{background:var(--ct-field,var(--track))!important}
- #app .top #tabseg>button.on{
-  background:var(--ct-selected,var(--track))!important;color:var(--ct-selected-ink,var(--text))!important;
-  border-color:var(--ct-selected-stroke,var(--line))!important;box-shadow:var(--ct-selected-shadow,none)!important;
- }
- #app .top #tabseg>button:focus-visible{
-  outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px;
- }
- #app .top #tabseg>button[data-gl]:not(:first-child){margin-inline-start:6px}
- #app .top #tabseg>button[data-gl]:not(:first-child)::before{
-  content:"";position:absolute;inset:23% auto 23% -6px;width:1px;background:var(--line);pointer-events:none;
- }
- #wrap.role-manager:is([data-tab="vmr"],[data-tab="dayres"]) #app .top #vmrDeskTasks:not([hidden]){
-  display:inline-flex;flex:none;align-items:center;gap:6px;min-height:34px;padding:3px 8px;
- }
+ html[data-design="renewed"] #wrap.role-manager #app .top .home-tasks-top{display:inline-flex}
  html[data-design="renewed"] #wrap.role-manager:is([data-tab="vmr"],[data-tab="dayres"]) #app .top .home-tasks-top{display:none}
 }
-@media(min-width:901px) and (max-width:1120px) and (hover:hover) and (pointer:fine){
- #app .top #tabseg .cp-nav-full{display:none}
- #app .top #tabseg .cp-nav-short{display:inline}
-}
 @media(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine){
- #wrap.role-seller .seller-workspace{display:grid;grid-template-columns:clamp(274px,25vw,342px) minmax(0,1fr);gap:clamp(14px,2vw,28px);align-items:start;max-width:1452px;margin-inline:auto;padding:16px clamp(14px,2vw,28px) 46px;box-sizing:border-box}
- #wrap.role-seller .seller-workspace>main{width:100%;max-width:none;min-width:0;margin:0;padding:0}
- #wrap.role-seller :is(#mnav,#msheet){display:none!important}
- #wrap.role-seller #sellerRail:not([hidden]){
-  display:grid;grid-template-columns:minmax(0,1fr);position:sticky;top:calc(var(--site-top-height,78px) + 10px);align-self:start;gap:12px;min-width:0;
-  max-height:calc(100dvh - var(--site-top-height,78px) - 24px);overflow:auto;scrollbar-width:thin;padding:2px 3px 4px 2px;
+ #wrap.role-seller{--desktop-rail-width:clamp(256px,24vw,320px)}
+ #wrap:is(.role-manager,.role-seller){--site-shell-surface:var(--card-solid,var(--card))}
+ #wrap:is(.role-manager,.role-seller) #app .top{
+  background:var(--site-shell-surface);background-image:none;
+  box-shadow:none!important;border-bottom:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none;
  }
- #wrap.role-seller #app .top #attachSellerNav:not([hidden]){
-  display:flex;flex-wrap:wrap;gap:5px;width:100%;max-width:1452px;
-  padding:0 clamp(14px,2vw,28px) 9px;margin:0 auto;box-sizing:border-box;
+ #wrap:is(.role-manager,.role-seller) #app .top-in{max-width:1452px;padding-inline:clamp(14px,2vw,28px)}
+ #wrap:is(.role-manager,.role-seller) #app .seller-workspace{
+  max-width:1452px;margin-inline:auto;box-sizing:border-box;padding-inline:clamp(14px,2vw,28px);
  }
- #attachSellerNav a{
-  display:flex;align-items:center;gap:9px;min-height:37px;min-width:0;padding:5px 7px;
-  color:var(--text);text-decoration:none;font-family:var(--ct-family,inherit);font-size:13px;line-height:1.25;font-weight:var(--ct-weight,650);
-  border:var(--ct-border,1px) solid transparent;border-radius:var(--ct-chip-r,10px);
+ #wrap:is(.role-manager,.role-seller) :is(#mnav,#msheet){display:none!important}
+ #wrap:is(.role-manager,.role-seller) #deskSkip{
+  display:block;position:absolute;inset-block-start:5px;inset-inline-start:8px;z-index:2;
+  color:var(--text);background:var(--site-shell-surface);padding:8px 12px;border-radius:var(--ct-chip-r,8px);
  }
- #attachSellerNav a span{min-width:0;overflow-wrap:anywhere}
- #attachSellerNav a svg{width:18px;height:18px;flex:none}
- #attachSellerNav a:hover{background:var(--ct-field,var(--track))}
- #wrap.role-seller #attachSellerNav a[aria-current=page]{color:var(--ct-selected-ink,var(--text));background:var(--ct-selected,var(--track));border-color:var(--ct-selected-stroke,var(--accent));box-shadow:var(--ct-selected-shadow,none)}
- #attachSellerNav a:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
+ #deskSkip:not(:focus){width:1px;height:1px;overflow:hidden;padding:0;clip-path:inset(50%);white-space:nowrap}
+ #deskSkip:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
+ #wrap #workMain{scroll-margin-block-start:calc(var(--site-top-height,60px) + 10px)}
+ #wrap.role-seller #app .seller-workspace,
+ #wrap.role-manager:has(#tabnav:not([hidden])) #app .seller-workspace{
+  display:grid;grid-template-columns:var(--desktop-rail-width) minmax(0,1fr);
+  grid-template-rows:auto 1fr;grid-template-areas:"rail update" "rail content";
+  column-gap:clamp(14px,2vw,28px);align-items:start;padding-block-end:36px;
+ }
+ #wrap:is(.role-manager,.role-seller) #app .seller-workspace:has(.desktop-rail:not([hidden]))>main{
+  grid-area:content;width:100%;max-width:none;min-width:0;margin:0;padding:16px 0 0;
+ }
+ #wrap:is(.role-manager,.role-seller) #app .seller-workspace #updLine{
+  grid-area:update;max-width:none;width:100%;margin:0;padding:7px 0 0;
+ }
+ #wrap:is(.role-manager,.role-seller) #app .seller-workspace .desktop-rail:not([hidden]){
+  grid-area:rail;position:sticky;top:var(--site-top-height,60px);align-self:start;align-content:start;
+  inset-inline:auto;bottom:auto;width:100%;max-width:none;min-width:0;margin:0;
+  max-height:calc(100dvh - var(--site-top-height,60px));overflow:auto;
+  scrollbar-width:thin;overscroll-behavior-y:contain;scroll-padding-block:9px;
+  border:0;border-inline-end:1px solid var(--line);border-radius:0;
+  background:var(--site-shell-surface);background-image:none;
+  box-shadow:none!important;backdrop-filter:none;-webkit-backdrop-filter:none;
+  padding:12px 9px 16px;box-sizing:border-box;
+ }
+ #wrap.role-seller #sellerRail:not([hidden]){display:grid;gap:12px}
+ #wrap.role-seller #attachSellerNav:not([hidden]),#tabseg.rail-sections{
+  display:grid;gap:12px;min-width:0;
+ }
+ .desktop-rail .rail-group{display:grid;gap:2px;min-width:0}
+ .desktop-rail .rail-group+.rail-group{border-top:1px solid var(--line);padding-block-start:8px}
+ .desktop-rail .rail-group h2{margin:0 6px 3px;color:var(--muted);font-size:11px;line-height:1.35;font-weight:700;letter-spacing:.025em}
+ #wrap #app .desktop-rail .rail-row{
+  position:relative;display:flex;align-items:center;gap:8px;min-height:38px;min-width:0;width:100%;padding:5px 8px;
+  text-align:start;text-decoration:none;color:var(--text);background:transparent;
+  font-family:var(--ct-family,inherit);font-size:13px;font-weight:var(--ct-weight,650);line-height:1.2;
+  border:var(--ct-border,1px) solid transparent;border-radius:var(--ct-chip-r,10px);box-shadow:none;
+  transform:none;cursor:pointer;scroll-margin-block:4px;
+ }
+ #wrap #app .desktop-rail .rail-row svg{width:18px;height:18px;flex:none}
+ #wrap #app .desktop-rail .rail-row span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ #wrap #app .desktop-rail .rail-row:hover{background:var(--ct-field,var(--track))}
+ #wrap #app .desktop-rail .rail-row[aria-current=page]{
+  color:var(--ct-selected-ink,var(--text));background:var(--ct-selected,var(--track));
+  border-color:var(--ct-selected-stroke,var(--line));box-shadow:var(--ct-selected-shadow,none);
+  font-weight:800;
+ }
+ #wrap #app .desktop-rail .rail-row[aria-current=page]::before{
+  content:"";position:absolute;inset-block:24%;inset-inline-start:1px;width:3px;
+  border-radius:3px;background:currentColor;pointer-events:none;
+ }
+ #wrap #app .desktop-rail .rail-row:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
  #wrap.role-seller #content{grid-template-columns:minmax(0,1fr);min-width:0}
  #wrap.role-seller #content>*{grid-column:1;grid-row:auto;min-width:0}
  #wrap.role-seller[data-tab="main"] #content>:not(#mainc),
@@ -95,8 +111,11 @@
 
 }
 @media(forced-colors:active){
- #attachSellerNav a[aria-current=page],#app .top #tabseg>button.on{outline:2px solid Highlight;outline-offset:-3px}
- #attachSellerNav a:focus-visible,#app .top #tabseg>button:focus-visible{outline-color:CanvasText}
+ #wrap #app .desktop-rail .rail-row[aria-current=page]{outline:2px solid Highlight;outline-offset:-3px}
+ #wrap #app .desktop-rail .rail-row:focus-visible{outline-color:CanvasText;outline-offset:1px}
+}
+@media(prefers-reduced-motion:reduce){
+ #wrap #app .desktop-rail .rail-row{transition:none;animation:none}
 }
 .seller-context{display:flex;justify-content:flex-end}
 .seller-context>.chipb{min-height:44px}
