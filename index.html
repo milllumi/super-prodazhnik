@@ -4108,7 +4108,7 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-rating.css">
 <script src="profile-avatars.js?v=menu-photo1"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
-<link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card1">
+<link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css">
 <script src="theme-dl.js" defer></script>
@@ -4122,15 +4122,19 @@ window.TMBonus={
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
-<link rel="stylesheet" href="report-density.css?v=compact1">
+<link rel="stylesheet" href="report-density.css?v=cards-stable1">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
 <link rel="stylesheet" href="tm-analytics.css?v=analytics1">
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
+<link rel="stylesheet" href="cards-charts.css?v=cards-chart1">
+<script src="cards-charts.js?v=cards-chart1"></script>
 <link rel="stylesheet" href="tm-period.css?v=tm-period1">
 <script src="tm-period.js?v=tm-period1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-access.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-auth.css?v=tm-control1">
+<link rel="stylesheet" href="site-spacing.css">
+<link rel="stylesheet" href="cards-compact.css?v=cards-compact1">
 <script src="tm-control-links.js?v=tm-control1"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=tm-control1"></script>
@@ -6384,11 +6388,19 @@ function rpCardsHTML(r){
   return head + r.cards.map((cd,i)=>cd.kind==='pivot' ? rpPivotCard(cd,i) : cd.kind==='emp' ? rpEmpCard(cd) : rpDaysCard(cd,i)).join('');
 }
 /* «Карточки» → «Сотрудники»: без графиков — сколько дней отработано и сколько продаж */
+// Rank by the numbers as displayed; 0 and negatives are valid, blanks go last.
+function rpCardOrder(size, valueAt, digits=0){
+  const shown=new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:digits});
+  return Array.from({length:size},(_,i)=>{
+    const value=valueAt(i);
+    return {i,key:Number.isFinite(value)?Number(shown.format(value)):null};
+  }).sort((a,b)=>a.key==null?(b.key==null?a.i-b.i:1):b.key==null?-1:b.key-a.key||a.i-b.i).map(x=>x.i);
+}
 function rpEmpCard(cd){
-  const rows = cd.rows||[];
-  return `<section class="card rp-dir rp-emp fade"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
+  const source=cd.rows||[], rows=rpCardOrder(source.length,i=>source[i].n).map(i=>source[i]);
+  return `<section class="card rp-dir rp-emp"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
     <div class="rp-big num">${fmt(cd.total||0)}<small>продаж за месяц</small></div></div>
-    <div class="tbl"><table class="rp-et"><thead><tr><th>Сотрудник</th><th class="num">Дней</th><th class="num">Продаж</th><th class="num" title="Продаж ÷ отработанных дней">За смену</th></tr></thead><tbody>${rows.map(x=>{ const per = x.days>0 ? x.n/x.days : null; return `<tr><td>${esc(x.name)}</td><td class="num">${x.days==null?'—':x.days}</td><td class="num"><b>${fmt(x.n||0)}</b></td><td class="num">${per==null?'—':fmt(per,1)}</td></tr>`; }).join('')}</tbody></table></div><div class="note-s" style="margin-top:8px">«За смену» — продажи ÷ отработанные дни.</div></section>`;
+    <div class="tbl"><table class="rp-et"><thead><tr><th>Сотрудник</th><th class="num">Дней</th><th class="num">Продаж</th><th class="num" title="Продаж ÷ отработанных дней">За смену</th></tr></thead><tbody>${rows.map(x=>{ const per = x.days>0&&Number.isFinite(x.n) ? x.n/x.days : null; return `<tr><td>${esc(x.name)}</td><td class="num">${x.days==null?'—':x.days}</td><td class="num"><b>${Number.isFinite(x.n)?fmt(x.n):'—'}</b></td><td class="num">${per==null?'—':fmt(per,1)}</td></tr>`; }).join('')}</tbody></table></div><div class="note-s" style="margin-top:8px">«За смену» — продажи ÷ отработанные дни.</div></section>`;
 }
 function rpPivotCard(cd,i){
   const sub = [['Салон'].concat(cd.rows.map(x=>x.label)).concat(['Итого'])];
@@ -6396,11 +6408,13 @@ function rpPivotCard(cd,i){
   return `<section class="rp-cardblk fade"><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div>${rpGrid(sub.map(r=>r.map(String)),{})}</section>`;
 }
 function rpDaysCard(cd,i){
-  const col = rpPal[(i+2)%rpPal.length], pct = cd.pct, f = v=>v==null?'—':(pct?fmt(v)+'%':fmt(v,1));
+  const skin=globalThis.CardsCharts, unit=skin?.unit(cd);
+  const col = rpPal[(i+2)%rpPal.length], pct = cd.pct, f = v=>skin?skin.value(v,unit):v==null?'—':(pct?fmt(v)+'%':fmt(v,1));
   const labels = cd.days.map(d=>d.slice(0,5));
   const perDay = cd.v.map(row=>{ const x=row.filter(v=>v!=null); return x.length ? (pct ? avgOf(x) : x.reduce((a,b)=>a+b,0)) : null; });
   const plan = (!pct && cd.plan.some(Number.isFinite)) ? cd.plan : null;
   const tot = cd.tot||[], tv = tot.filter(v=>v!=null), grand = tv.length ? (pct ? avgOf(tv) : tv.reduce((a,b)=>a+b,0)) : null;
+  const rank=rpCardOrder(cd.salons.length,i=>tot[i],skin?2:pct?0:1);
   const mxT = Math.max(1,...tot.map(v=>Math.abs(v||0))), mx = Math.max(1,...cd.v.flatMap(r=>r.map(v=>Math.abs(v||0))));
   const nsCard = /дней без продаж/i.test(cd.title||'');
   const tdy = (typeof DATA!=='undefined' && DATA && DATA.today>0 && DATA.today<99) ? DATA.today : 99;
@@ -6411,28 +6425,43 @@ function rpDaysCard(cd,i){
   const fcRow = (cd.sums||[]).find(x=>/прогноз/i.test(x.label)), lj = (()=>{ for (let i=cd.v.length-1;i>=0;i--) if (cd.v[i].some(v=>v!=null)) return i; return -1; })();
   const ctxId = 'rt'+(++RPTX_N);
   RPTX[ctxId] = () => rpCardsText(cd, labels, lj, f, tot);
-  return `<section class="card rp-dir fade" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
-    <div class="rp-big num">${grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
-    <div class="rp-chart">${rpBars(perDay, labels, {color:col, line:plan, f, extra:i=>cd.salons.map((n,j)=>cd.v[i][j]!=null?rpShort(n)+': '+f(cd.v[i][j]):null).filter(Boolean)})}</div>
-    <div class="rp-sal">${cd.salons.map((n,j)=>`<div class="rp-s"><div class="rp-sn">${esc(rpShort(n))}${noSale(j)}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${Math.max(2,Math.abs(tot[j]||0)/mxT*100).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${chips(j)?`<div class="rp-sx">${chips(j)}</div>`:''}</div>`).join('')}</div>
-    <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
-    <div hidden><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${cd.salons.map((n,j)=>`<th title="${esc(n)}">${j+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl">${rpK(plan[ri])}</td>`:''}${row.map(v=>v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-    <ol class="rp-leg">${cd.salons.map((n,j)=>`<li><b>${j+1}</b>${esc(rpShort(n))}</li>`).join('')}</ol></div></div></section>`;
+  const plotOpts={color:col,line:plan,f,extra:i=>rank.map(j=>cd.v[i][j]!=null?rpShort(cd.salons[j])+': '+f(cd.v[i][j]):null).filter(Boolean)};
+  const chart=skin?skin.render({title:cd.title,labels,actual:perDay,plan,unit,tip:i=>rpTip(i,labels,perDay,plotOpts),id:ctxId}):rpBars(perDay,labels,plotOpts);
+  return `<section class="card rp-dir${skin?' cc-card':''}" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
+    <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
+    ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3>':'<div class="rp-chart">'+chart+'</div>'}
+    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=chips(j);return `<div class="rp-s"><div class="rp-sn">${esc(rpShort(n))}${noSale(j)}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${Math.max(2,Math.abs(tot[j]||0)/mxT*100).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
+    <div hidden data-card-export-data><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl">${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
+    <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div></div></section>`;
 }
 let CPG = 'salons';   // страница отчёта «Карточки»: salons — по салонам, emp — по сотрудникам
 async function cardsLoad(el, force){
   const own = !(GV && gHas(DATA,'cards')), emp = CPG==='emp', ck = (own ? 'rp:cards' : 'rp:cards:g') + (emp ? ':emp' : ''); let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
+  const token=store.get('token'), who=store.get('login'), sequence=cardsLoad.sequence=(cardsLoad.sequence||0)+1;
+  const current=()=>el.isConnected&&DATA?.role==='manager'&&store.get('token')===token&&store.get('login')===who&&
+    cardsLoad.sequence===sequence&&emp===(CPG==='emp')&&own===!(GV&&gHas(DATA,'cards'));
   const seg = `<div class="chips rt-tabs cp-seg" role="group" aria-label="Карточки по">${[['salons','Салоны'],['emp','Сотрудники']].map(x=>`<button class="chipb" data-cpg="${x[0]}" aria-pressed="${CPG===x[0]}">${x[1]}</button>`).join('')}</div>`;
   const bind = () => el.querySelectorAll('[data-cpg]').forEach(b=>b.onclick=()=>{ if (CPG===b.dataset.cpg) return; CPG=b.dataset.cpg; cardsLoad(el); });
-  const draw = r => { el.innerHTML = seg + rpCardsHTML(r); bind(); rpBindDensity(el); animate(); };
-  if (cached && !force) draw(cached); else if (!cached){ el.innerHTML = seg + '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем карточки…</div>'; bind(); }
+  const draw = r => {
+    const focused=el.contains(document.activeElement)?document.activeElement:null;
+    const focusedMode=focused?.dataset?.cpg||'';
+    el.innerHTML=seg+rpCardsHTML(r);
+    bind();decorate(el);rpBindDensity(el);globalThis.CardsCharts?.bind(el);
+    if(focusedMode)el.querySelector('[data-cpg="'+focusedMode+'"]')?.focus({preventScroll:true});
+    animate();
+  };
+  if (cached && !force) draw(cached); else if (!cached){
+    const focus=el.contains(document.activeElement)?document.activeElement?.dataset?.cpg:'';
+    el.innerHTML=seg+'<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем карточки…</div>';
+    bind();if(focus)el.querySelector('[data-cpg="'+focus+'"]')?.focus({preventScroll:true});
+  }
   try{
-    const r = await api({action:'cards_get', token:store.get('token'), fresh:!!force, own:own, by:emp?'emp':'salons'});
-    if (emp!==(CPG==='emp')) return;   // пока грузилось, переключили страницу
+    const r = await api({action:'cards_get', token, fresh:!!force, own:own, by:emp?'emp':'salons'});
+    if(!current())return;
     if (r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if(!cached){ el.innerHTML=seg+'<div class="card empty">Не удалось загрузить ('+esc(r.error)+').</div>'; bind(); } return; }
     const same = cached && !force && JSON.stringify(cached)===JSON.stringify(r);
     store.set(ck, JSON.stringify(r)); if (!same) draw(r);
-  }catch(e){ if(!cached){ el.innerHTML=seg+'<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; bind(); } }
+  }catch(e){ if(current()&&!cached){ el.innerHTML=seg+'<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; bind(); } }
 }
 const DIR_LABELS_RP = {phones:'телефоны',acc:'аксессуары',serv:'услуги',sim:'сим',ins:'страховки'};
 
@@ -6866,8 +6895,8 @@ const ICO_XL  = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" str
 const XSEL = '.card, .rp-mc, section.rp-mx, section.rp-ser';
 const XHAS = 'svg.rp-svg,.bars,.rp-sal,.rp-sbars,.rp-stack,.fbar,table,.rp-cards,.dr-tiles';
 function canXl(){ return !!(DATA && DATA.role==='manager'); }
-function decorate(){
-  document.querySelectorAll(XSEL).forEach(el=>{
+function decorate(root=document){
+  root.querySelectorAll(XSEL).forEach(el=>{
     if (el.classList.contains('hx') || el.classList.contains('empty')) return;
     if (el.closest('#calc,#tmb,#login,#newsView,#m-receiptquality') || renewedDesign()&&el.closest('#anVmr,.vmr-extra,#m-dayres')) return;
     const hasT = !!el.querySelector(XHAS);
@@ -6886,11 +6915,11 @@ function decorate(){
     }
     el.insertBefore(xt, el.firstChild);
   });
-  document.querySelectorAll('.hx > .xt').forEach(x=>{ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); });
+  root.querySelectorAll('.hx > .xt').forEach(x=>{ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); });
 }
 let _dq=0; new MutationObserver(()=>{ clearTimeout(_dq); _dq=setTimeout(decorate,70); }).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('click', e=>{
-  const b = e.target.closest && e.target.closest('.xt button'); if (!b) return;
+  const b = e.target.closest && e.target.closest('.xt button[data-x]'); if (!b) return;
   e.stopPropagation(); const card = b.closest('.hx');
   if (b.dataset.x==='img') copyCard(card,b); else if (b.dataset.x==='txt') copyCardText(card,b); else xlCard(card,b);
 }, true);
@@ -7783,7 +7812,7 @@ function anVmrClassic(all){
   // --- динамика + структура сценариев
   const unknown=cur.some(r=>!r.scen), sections=[...scenarios,...(unknown?['']:[])], scLabel=v=>v||'Без сценария';
   const scn = sections.map(s=>({n:s, v:cur.filter(r=>r.scen===s).length, c:VMR_SCC[s]||'var(--muted)', a:vmrAv(cur.filter(r=>r.scen===s).map(r=>r.s))}));
-  const dyn = `<div class="card fade"><div class="eyebrow">Динамика</div><h2>Средняя оценка по месяцам</h2><div class="vm-split"><div class="vm-chart">${vmrLine(ms)}</div>
+  const dyn = `<div class="card fade vmr-month-dynamics"><div class="eyebrow">Динамика</div><h2>Средняя оценка по месяцам</h2><div class="vm-split"><div class="vm-chart">${vmrLine(ms)}</div>
     <div class="vm-side"><h3 class="an-h3" style="margin-top:0">Сценарии</h3>${vmrDonut(scn)}<div class="an-legend" style="flex-direction:column;gap:6px;margin:8px 0 0">${scn.map(p=>`<span><i style="background:${p.c}"></i>${esc(scLabel(p.n))}: <b>${p.v}</b>${p.a!=null?` · ${fmt(p.a)}%`:''}</span>`).join('')}</div></div></div>
     <div class="note-s" style="margin-top:6px">Линия — средняя оценка по всем проверкам месяца, столбики — число проверок. Пунктир: порог ${REV_LOW}%.</div></div>`;
   // --- сводная 1: ТТ × месяц
@@ -9411,11 +9440,13 @@ function attPane(r,view={}){
   where.push(seg(r.pay, z=>z.k, '💳 Слабая оплата', 3));
   const mainCard = `<div class="card fade"><h2>Главное — где проваливаемся</h2><ul class="dg-list">${where.filter(Boolean).map(b=>`<li>${b}</li>`).join('')}</ul></div>`;
 
-  const bars = catRows.map(c=>{ const col = attCatCol(c.k,c.p); return `<div class="at-r"><div class="at-n"><span class="at-d" style="background:${ATT_COL[c.k]}"></span>${esc(c.t)}<small>${fmt(c.pcs)} шт · ${fmt(c.ch)} чеков</small></div>
-      <div class="at-b"><i style="width:${Math.min(100,c.p)}%;background:${col}"></i><u style="left:${Math.min(100,c.tgt)}%" title="Ориентир ${c.tgt}%"></u></div>
-      <div class="at-v" style="color:${col}">${fmt(c.p)}%<small>провал ${fmt(c.fail)}%</small></div></div>`; }).join('');
-  const penCard = `<div class="card fade"><h2>Проникновение по группам</h2><div class="at-s">Доля чеков со смартфоном, где есть хотя бы одна позиция группы. Чёрточка — ориентир.</div>${skin?'':attSalonChips()}<div class="at-l">${bars}</div>
-    <div class="note-s" style="margin-top:10px">Считаем позиции от ${rub(cfg.itemMin||100)} за штуку, в штуках. Смартфон — от ${rub(cfg.phoneMin||4000)} за штуку, кнопочные телефоны и планшеты не учитываются. Ориентиры (${CAT.map(c=>c.t.split(' ')[0]+' '+(ATT_TGT[c.k]||30)+'%').join(', ')}) — условные, для цвета.</div></div>`;
+  const bars = catRows.map(c=>{
+    const col = attCatCol(c.k,c.p);
+    return `<div class="at-r at-penetration-row"><div class="at-n"><span><i class="at-d" style="background:${ATT_COL[c.k]}" aria-hidden="true"></i>${esc(c.t)}</span><small>${fmt(c.pcs)} шт · ${fmt(c.ch)} чеков</small></div>
+      <div class="at-b" aria-hidden="true">${c.p>0?`<i style="width:${Math.min(100,c.p)}%;background:${col}"></i>`:''}<u style="left:${Math.min(100,c.tgt)}%"></u></div>
+      <div class="at-v"><b class="num" style="color:${col}">${fmt(c.p)}%</b><small>Ориентир ${c.tgt}%</small></div></div>`;
+  }).join('');
+  const penCard = `<section class="card fade at-penetration"><h2>Проникновение по группам</h2><p class="at-s">Доля чеков со смартфоном с товаром или услугой из группы. Отметка на полосе — ориентир.</p>${skin?'':attSalonChips()}<div class="at-l">${bars}</div></section>`;
 
   const agg = arr => { const z = {n:0,phn:0,pcs:0,dsum:0,none:0}; arr.forEach(c=>{ z.n++; z.phn += c.ph.q; let p = 0; c.it.forEach(i=>{ p += i.q; z.dsum += i.k; }); z.pcs += p; if (!p) z.none++; }); return z; };
   const rate = z => z.phn>0 ? z.pcs/z.phn : 0, avgRate = rate(T), rateCol = v => v<2.5 ? STC.lo : v>3.2 ? STC.hi : 'inherit';   /* допов на телефон: <2,5 — красный, 2,5–3,2 — без цвета, >3,2 — зелёный */
@@ -9442,8 +9473,7 @@ function attPane(r,view={}){
   const listCard=attReceiptPane(r,view);
   if(skin){
     const listHtml=listCard;
-    const detail=`<details class="att-math"><summary>Как считаем показатели</summary><p>Допы на телефон — количество учитываемых позиций, делённое на количество смартфонов. Допы от ${rub(cfg.itemMin||100)} за штуку. Смартфоны от ${rub(cfg.phoneMin||4000)}, без кнопочных телефонов и планшетов.</p><p>Доля чеков без допов — чеки без учитываемых допов среди всех чеков со смартфоном. Сумма допов на телефон: <b>${rub(rubPh)}</b>.</p></details>`;
-    return skin.layout({metricsHtml:skin.metrics({per:T.phn>0?dec1(perPh):'—',none:fmt(noneP)+'%',perNote:`${fmt(T.pcs)} допов на ${fmt(T.phn)} телеф.`,noneNote:`${fmt(T.none)} из ${fmt(T.n)} чеков со смартфоном`}),list:listHtml,groups:penCard,detail,additional:[mainCard,treeCard,salonCard,sellCard,bandCard],receipts:!view.partial});
+    return skin.layout({metricsHtml:skin.metrics({per:T.phn>0?dec1(perPh):'—',none:fmt(noneP)+'%',perNote:`${fmt(T.pcs)} допов на ${fmt(T.phn)} телеф.`,noneNote:`${fmt(T.none)} из ${fmt(T.n)} чеков со смартфоном`}),list:listHtml,groups:penCard,additional:[mainCard,treeCard,salonCard,sellCard,bandCard],receipts:!view.partial});
   }
   return `<div class="stack">${hero}${mainCard}${penCard}${treeCard}${salonCard}${sellCard}${bandCard}${listCard}</div>`;
 }
@@ -10570,7 +10600,7 @@ document.addEventListener('app-chart-theme-ready',()=>{try{themeApply(true);}cat
 document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}catch(e){}});
 </script>
 <script src="chart-theme.js"></script>
-<script src="chart-copy.js?v=chart-actions1" defer></script>
+<script src="chart-copy.js?v=chart-actions2" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js"></script>
 </body>

@@ -114,3 +114,38 @@
 }
 /* Small repeatable metric tiles have a slightly tighter inset than full-width report cards. */
 :is(#m-reports,#m-cards) :is(.rp-c,.rp-mc){padding:8px 10px}
+
+/* «Карточки»: stable text and control layout while live data and action buttons arrive. */
+#m-cards{
+  --cards-body-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --cards-chart-tools:39px;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
+  animation:none!important;transform:none!important;
+}
+#m-cards :is(.card,.rp-cardblk){
+  transition:none!important;animation:none!important;transform:none!important;opacity:1!important;
+}
+#m-cards :is(.rp-cap,.rp-dh,.rp-dh h2,.rp-dh .eyebrow,.rp-dh .rp-big,.rp-dh .rp-big small,.rp-sn,.rp-sv,.rp-sx,.chart-last,.chart-last b,.rp-et,.rp-grid,.rp-leg,.rp-tg,.note-s){
+  font-family:var(--cards-body-font)!important;
+}
+#m-cards .rd-with-toolbar{grid-template-columns:minmax(0,1fr) calc(3 * var(--rd-control) + 6px)}
+#m-cards .rd-with-toolbar.rp-emp{grid-template-columns:minmax(0,1fr) calc(2 * var(--rd-control) + 3px)}
+#m-cards .rp-dh{display:grid;grid-template-columns:minmax(0,1fr) clamp(110px,16vw,150px);align-items:start}
+#m-cards .rp-dh>div:first-child{min-width:0;width:100%}
+#m-cards .rp-dh>.rp-big{min-width:0}
+@media(max-width:680px),(pointer:coarse){
+  #m-cards .rp-dh{grid-template-columns:minmax(0,1fr)}
+}
+#m-cards .rp-dh h2{font-size:18px;line-height:1.24;font-weight:720}
+#m-cards .rp-dh .rp-big{font-size:23px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#m-cards .rp-dh .rp-big small{font-size:11px;line-height:1.28;white-space:normal}
+#m-cards :is(.rp-sn,.rp-sv,.rp-et th,.rp-et td,.rp-grid th,.rp-grid td){font-size:13px;line-height:1.25}
+#m-cards .rp-sv{font-variant-numeric:tabular-nums}
+/* The PNG tool is mounted just before each graph. Reserve the same row before mounting it. */
+body:has(script[src*="chart-copy.js"]) #m-cards .rp-chart:not(:has(>.chart-copy-actions))>.rp-svg{margin-block-start:var(--cards-chart-tools)}
+body:has(script[src*="chart-copy.js"]) #m-cards .rp-chart+.rp-sal{margin-block-start:var(--cards-chart-tools)}
+@media(max-width:600px),(pointer:coarse){
+  #m-cards{--cards-chart-tools:51px}
+  #m-cards .rp-dh h2{font-size:17px}
+  #m-cards .rp-dh .rp-big{font-size:22px}
+}

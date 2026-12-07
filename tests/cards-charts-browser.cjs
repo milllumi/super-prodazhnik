@@ -1,0 +1,89 @@
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
+const {chromium}=require('playwright');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const clean=s=>s.replace(/\s+/gu,' ').trim();
+const days=Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')+'.12.2026');
+const salons=['Южный','Парк Хаус','Центральный'],actual=days.map((_,i)=>i>=26?null:i===25?0:(i*17)%47);
+const plan=days.map((_,i)=>i===14?null:31+i%7);
+const response={salons,cards:[
+ {title:'Защита экрана',dir:'Аксессуары',kind:'days',salons,days,plan,v:actual.map(v=>[null,v,null]),tot:[null,7,237],sums:[]},
+ {title:'ПЗУ',dir:'Аксессуары',kind:'days',salons,days,plan:days.map(()=>null),v:actual.map(v=>[null,v,null]),tot:[null,7,237],sums:[]},
+ {title:'Конверсия',dir:'Услуги',kind:'days',salons,days,plan:[],pct:true,v:actual.map(v=>[null,v,null]),tot:[null,7,23.7],sums:[]}
+]};
+(async()=>{
+const server=http.createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://127.0.0.1'), f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+'/'))throw Error();
+ res.setHeader('content-type',{'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.webmanifest':'application/manifest+json'}[path.extname(f)]||'application/octet-stream');res.end(await fs.readFile(f));}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {}),args:['--no-sandbox']});
+try {
+ for(const [width,touch,preset,scheme] of [[1440,false,'classic','light'],[390,true,'pixel','dark'],[320,true,'comic','light']]){
+  const c=await browser.newContext({viewport:{width,height:900},hasTouch:touch,isMobile:touch,colorScheme:scheme,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:true});
+  await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  await c.addInitScript(()=>{localStorage.setItem('ny','0');Object.defineProperty(window,'ClipboardItem',{value:undefined,configurable:true});});
+  const p=await c.newPage(),error=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>error.push(e.message));
+  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await p.locator('#btnIntranet').click();await p.locator('[data-demo="tm"]').click();
+  await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
+  if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
+  await p.locator('#btnTheme').click();await p.locator('#themePanel [data-pre="'+preset+'"]').click();await p.locator('#thX').click();
+  await p.evaluate(response=>{const base=api;api=(q,o)=>q.action==='cards_get'&&q.by==='salons'?Promise.resolve(response):base(q,o);},response);
+  const go=async key=>{
+   if(width>=1024)await p.locator('#tabnav [data-tab="'+key+'"]').click();
+   else{await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="'+key+'"]').click();}
+   await p.waitForFunction(key=>WRAP.dataset.tab===key,key);
+  };
+  await go('cards');
+  const view=p.locator('#m-cards'),a=view.locator('.cc-card').first(),plot=a.locator('.cc-plot');
+  await plot.locator('.cc-grid').first().waitFor({state:'attached'});
+  assert.equal(await a.locator('[data-cc-select] option').count(),31);
+  assert.match(clean(await a.locator('.cc-readout').innerText()),/Последний день с фактом.*Факт 0 шт.*План 35 шт/);
+  assert.equal(await a.locator('[data-cc-select]').inputValue(),'25');
+  assert.equal(await plot.locator('.cc-bar').count(),26); // zero is a point, null days are not
+  assert.match(await plot.locator('.cc-plan-line').getAttribute('d'),/^M.* C.* M.* C/);
+  assert.ok(await plot.locator('.cc-x').count()<31);
+  const [lastX]=await plot.locator('.cc-x').allTextContents().then(x=>x.slice(-1));assert.equal(lastX,'31.12');
+  const graph=a.locator(':scope > .xt .chart-copy-btn'),card=a.locator(':scope > .xt [data-x=img]');
+  await graph.waitFor();assert.equal(await graph.innerText(),'График');
+  assert.ok(await graph.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'graph caption must fit inside the button');
+  assert.equal(await card.innerText(),'Карточка');
+  assert.equal(await a.locator('.chart-copy-btn').count(),1);
+  assert.equal(await a.locator(':scope > .xt [data-x=txt]').innerText(),'Текст');
+  assert.equal(await a.locator(':scope > .xt [data-x=xl]').innerText(),'Excel');
+  const names=await a.locator('.rp-sn').allTextContents();assert.deepEqual(names,['Центральный','Парк Хаус','Южный']);
+  const b0=await plot.boundingBox();
+  await plot.focus();await p.keyboard.press('End');
+  assert.equal(await a.locator('[data-cc-select]').inputValue(),'30');
+  assert.match(clean(await a.locator('.cc-readout').innerText()),/Выбранный день.*Факт —.*План 33 шт/);
+  const b1=await plot.boundingBox();assert.ok(Math.abs((b1.y-b0.y))<1&&Math.abs(b1.height-b0.height)<1,'chart shifts across selections');
+  await a.locator('[data-cc-select]').selectOption('25');
+  await plot.scrollIntoViewIfNeeded();
+  await plot.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const screen=await plot.evaluate(e=>{const bar=e.querySelector('[data-cc-bar="3"]'),b=bar.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];});
+  if(touch)await p.touchscreen.tap(...screen);else await p.mouse.click(...screen);
+  assert.equal(await a.locator('[data-cc-select]').inputValue(),'3');
+  assert.match(clean(await a.locator('.cc-readout').innerText()),/Факт 4 шт.*План 34 шт/);
+  const sheets=await a.evaluate(el=>cardSheets(el));
+  assert.equal(sheets.find(o=>o.name==='График 1').rows.length,32);
+  assert.deepEqual(sheets.find(o=>o.name==='График 1').rows[26].slice(0,3),['26.12',0,35]);
+  assert.equal(await a.locator('[data-tg]').count(),0);
+  assert.equal(await a.locator('[data-card-export-data]').isVisible(),false);
+  assert.ok(sheets.some(x=>x.rows?.[0]?.[0]==='Дата'&&x.rows[0].includes('План на день')));
+  const b=view.locator('.cc-card').nth(1),d=view.locator('.cc-card').nth(2);
+  assert.equal(await b.locator('.cc-plan-line,[data-cc-plan]').count(),0);
+  assert.match(await d.locator('.cc-readout').innerText(),/0%/);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(process.env.CARDS_SHOTS){await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:path.join(process.env.CARDS_SHOTS,'cards-charts-'+width+'.png')});}
+  const download=p.waitForEvent('download');await graph.click();
+  const saved=await download,bytes=await fs.readFile(await saved.path());
+  assert.deepEqual([...bytes.slice(0,8)],[137,80,78,71,13,10,26,10]);assert.ok(bytes.length>800);
+  await go('reports');
+  assert.equal(await p.locator('#m-reports .cc-card').count(),0);
+  await p.locator('#m-reports svg.rp-svg').first().waitFor();
+  assert.deepEqual(error,[]);
+  console.log('PASS',width,preset,scheme,'31 dates, no jump, day controls, null/zero, curve, rank/detail, workbook & PNG');
+  await c.close();
+ }
+}finally{await browser.close();await new Promise(r=>server.close(r));}
+})().catch(err=>{console.error(err);process.exit(1)});

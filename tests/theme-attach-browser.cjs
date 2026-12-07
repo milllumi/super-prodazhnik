@@ -47,6 +47,16 @@ const shell=process.env.CHROMIUM;
    const actual = await host.locator('[data-att-metric="share"] strong').innerText();
    assert.equal(actual,await p.evaluate(()=>fmt(attPct(ATTR.tot.none,ATTR.tot.n))+'%'));
    assert.equal(await host.locator(':scope .at-flt').count(),0);
+   const penetration=host.locator('.at-penetration');
+   assert.equal(await penetration.locator('.at-penetration-row').count(),7);
+   assert.equal(await penetration.getByText('Ориентир 40%',{exact:true}).count(),2);
+   assert.equal(await penetration.getByText(/провал/i).count(),0);
+   assert.equal(await host.getByText(/как считаем показатели/i).count(),0);
+   for(const row of await penetration.locator('.at-penetration-row').all()){
+    const boxes=await row.evaluate(el=>['.at-n','.at-b','.at-v'].map(k=>el.querySelector(k).getBoundingClientRect().toJSON()));
+    const intersects=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    assert.ok(!intersects(boxes[0],boxes[1])&&!intersects(boxes[0],boxes[2])&&!intersects(boxes[1],boxes[2]));
+   }
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    if(process.env.ATT_SHOTS&&((role==='seller'&&scheme==='light')||(role==='manager'&&width===390)))await p.screenshot({path:path.join(process.env.ATT_SHOTS,`actual-${role}-${width}-${scheme}.png`)});
    const trigger=host.locator('[data-att-filter-open]'), dlg=host.locator('[data-att-filter-dialog]');

@@ -60,7 +60,7 @@
   }
   function mount(){
     document.querySelectorAll('#app :is('+selectors+')').forEach(el=>{
-      if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]'))return;
+      if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]')||el.matches('#m-cards .cc-card .rp-sal'))return;
       if(el.parentElement.closest(plots.map(row=>row[0]).join(',')))return;
       if(!isolated(el)&&!el.querySelector('i,svg,canvas,.fb-fact,[data-day]'))return;
       styleCardTools(el);
@@ -72,13 +72,16 @@
       button.title='Скопировать график, не всю карточку';
       button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
       button.addEventListener('click',()=>share(el,button));bar.append(button);
-      anchor(el).before(bar);buttons.set(el,{bar,button});
+      const paired=el.matches('#m-cards svg[data-card-chart-copy]')?el.closest('.hx')?.querySelector(':scope > .xt'):null;
+      if(paired){bar.classList.add('cc-copy-slot');bar._chartTarget=el;paired.prepend(bar);}
+      else anchor(el).before(bar);
+      buttons.set(el,{bar,button});
       controlVisibility(el,bar);
     });
     document.querySelectorAll('[data-chart-copy-control]').forEach(bar=>{
       const anchor=bar.nextElementSibling;
-      const target=anchor?.matches(selectors)?anchor:anchor?.querySelector('canvas[role="img"]');
-      if(!target||buttons.get(target)?.bar!==bar)bar.remove();
+      const target=bar._chartTarget||(anchor?.matches(selectors)?anchor:anchor?.querySelector('canvas[role="img"]'));
+      if(!target?.isConnected||buttons.get(target)?.bar!==bar)bar.remove();
       else controlVisibility(target,bar);
     });
   }
@@ -269,12 +272,12 @@
     const rows=[];
     if(recent&&seen(recent)){
       const date=normalText(recent.querySelector('.chart-last-date b')?.textContent);
-      if(date)rows.push('Последний день: '+date);
+      if(date)rows.push((normalText(recent.querySelector('[data-cc-caption]')?.textContent)||'Последний день')+': '+date);
       for(const row of recent.querySelectorAll('.chart-last-pair')){
         const name=row.querySelector('dt:not(.chart-last-sr)');
         const plan=normalText(row.querySelector('.chart-last-plan b')?.textContent);
         const fact=normalText(row.querySelector('.chart-last-fact b')?.textContent);
-        if(plan||fact)rows.push((name?normalText(name.textContent)+' · ':'')+'План: '+(plan||'—')+' · Факт: '+(fact||'—'));
+        if(plan||fact)rows.push((name?normalText(name.textContent)+' · ':'')+(!plan&&recent.matches('.cc-readout-solo')?'Факт: '+fact:'План: '+(plan||'—')+' · Факт: '+(fact||'—')));
       }
     }else if(period)rows.push(period);
     return {title,rows};

@@ -87,10 +87,16 @@ const empResponse={by:'emp',salons:shops,cards:[
     for(let i=0;i<30;i++){const fresh=read();if(fresh.card.pad===expected)return fresh;await flush();}
     throw new Error('Density stylesheet did not settle to '+expected);
    };
-   const styled=read(), prev=sheet.media;sheet.media='not all';sheet.sheet.disabled=true;
+   const compact=n.closest('#m-cards')&&document.querySelector('link[href^="cards-compact.css"]');
+   const styled=read(), prev=sheet.media, prevCompact=compact?.media;
+   sheet.media='not all';sheet.sheet.disabled=true;
+   if(compact){compact.media='not all';compact.sheet.disabled=true;}
    let original;
    try{original=await styleWhen(styled.outside.pad);}
-   finally{sheet.media=prev;sheet.sheet.disabled=false;await styleWhen(styled.card.pad);}
+   finally{sheet.media=prev;sheet.sheet.disabled=false;
+     if(compact){compact.media=prevCompact;compact.sheet.disabled=false;}
+     await styleWhen(styled.card.pad);}
+
    return {styled,original};
   });
   const tolerable=async (card,key,metric=false)=>{
@@ -105,6 +111,14 @@ const empResponse={by:'emp',salons:shops,cards:[
    const chartBox=await chart.boundingBox(), cardBox=await card.boundingBox();
    assert.ok(chartBox.width>Math.min(190,width*.60)&&chartBox.height>=72,'plot was too small: '+JSON.stringify(chartBox));
    assert.ok(chartBox.x>=cardBox.x-1&&chartBox.x+chartBox.width<=cardBox.x+cardBox.width+1,'plot clipped outside the card');
+   if(await card.locator('[data-cc-select]').count()){
+    assert.equal(await card.locator('[data-cc-select]').inputValue(),'1');
+    assert.match(clean(await card.locator('[data-chart-last]').innerText()),/Факт 0.*План 0/);
+    await card.locator('[data-cc-select]').selectOption('0');
+    assert.match(clean(await card.locator('[data-cc-status]').textContent()),/01\.12.*Факт/);
+    await card.locator('[data-cc-select]').selectOption('1');
+    return;
+   }
    assert.match(clean(await card.locator('[data-chart-last]').innerText()),/02\.12.*План 0.*Факт 0/);
    assert.match(await chart.locator('.chart-plan-curve').first().getAttribute('d'),/^M.* C/);
    await chart.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
@@ -170,7 +184,8 @@ const empResponse={by:'emp',salons:shops,cards:[
   assert.equal(await cards.locator('.rp-dir').count(),2);
   await tolerable(daily,'Карточки: салоны');
   if(process.env.DENSITY_SHOTS)await p.screenshot({path:path.join(process.env.DENSITY_SHOTS,'density-cards-'+width+'.png')});
-  await checkChart(daily);await checkDetail(daily);
+  await checkChart(daily);assert.equal(await daily.locator('[data-tg]').count(),0);
+  assert.equal(await daily.locator('[data-card-export-data]').isVisible(),false);
   const changeCardMode=async (id,label)=>{
    const tab=cards.locator('[data-cpg='+id+']');
    if(await tab.isVisible())await tab.click();

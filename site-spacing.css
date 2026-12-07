@@ -1,0 +1,69 @@
+/*
+ * Report rhythm: adjacent, independent sections have one owner for spacing.
+ * Use parent row-gap for flow, not accumulating margins on unrelated cards.
+ * Shared form rows, compact table cells, and inner chart/receipt layouts keep their density.
+ */
+:root{--site-section-gap:12px}
+@media(min-width:901px){:root{--site-section-gap:14px}}
+:root[data-pre="comic"]{--site-section-gap:16px} /* leaves room for the Comic offset edge */
+
+/* «Месяц» ТМ contains standalone cards and multi-card rows, including "Салоны рядом". */
+#app .tp-month{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ row-gap:var(--site-section-gap);
+}
+#app .tp-month>.tp-grid{
+ margin-block-end:0;
+ row-gap:var(--site-section-gap);
+}
+
+/* Only the outer card groups, independent summary panels, and navigation siblings. */
+html[data-design="renewed"] #app .fc2,
+html[data-design="renewed"] #app .fc2>.fc2-diag,
+html[data-design="renewed"] #app .salon2-grid:not([hidden]),
+#m-dayres .dy-content,
+#ratingCard .rr-content,
+#ratingCard .rr-overview,
+#anVmr .vmr-feature,
+#m-analytics :is(.an4-grid,.an4-aside),
+#m-access .grc-grid{
+ row-gap:var(--site-section-gap);
+}
+html[data-design="renewed"] #app .fc2>.fc2-diag,
+#ratingCard .rr-content{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+}
+#ratingCard .rr-content>:is(.rr-overview,.rr-board){margin-block:0}
+#anVmr .vmr-report{row-gap:max(13px,var(--site-section-gap))}
+html[data-design="renewed"] #app :is(.salon2-grid:not([hidden]),.sellerBonus .decks),
+#m-analytics :is(.an4-grid,.an4-aside),
+#m-access .grc-grid,
+#ratingCard .rr-overview{
+ column-gap:var(--site-section-gap);
+}
+
+/* Existing stacks that already intentionally reserve more air are not compressed. */
+html[data-design="renewed"] #m-dl #dlBody.stack{
+ row-gap:max(var(--rp-gap,16px),var(--site-section-gap));
+}
+
+/* Nested disclosure labels do not get the normal heading export reservation.
+   Put existing toolbars on an independent row in these two cards. */
+#app .tp-month-data>.xt,
+#m-analytics .an4-aside .an4-surface:has(>.an4-details)>.xt{
+ position:static;
+ inset:auto;
+ justify-content:flex-end;
+ flex-wrap:wrap;
+ margin-block-end:6px;
+}
+/* VMR month trend can get its copy controls after the chart is revealed. Keep
+   them in flow on narrow screens so the long headline has a full line. */
+@media(max-width:600px){
+ #app .vmr-month-dynamics>.xt{
+  position:static;inset:auto;justify-content:flex-end;flex-wrap:wrap;margin-block-end:6px;
+ }
+ #app .vmr-month-dynamics>:is(.eyebrow,h2){padding-inline-end:0}
+}
