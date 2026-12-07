@@ -193,13 +193,17 @@
       work.discovery='failed';work.notice=errText(e.message);
     }finally{
       work.discovering=false;
-      if(tariffLive(work)&&!work.busy)renderTariffs($tool('tfSearch')?.value,'tfFind');
+      if(tariffLive(work)&&!work.busy)renderTariffs($tool('tfSearch')?.value);
     }
   }
   function renderTariffs(query,restore) {
     const host=$tool('m-tariffs'),work=tariffState,data=work.data;
     if(!tariffLive(work)||!data)return;
     const q = String(query || '').trim().toLowerCase(), rows = data.rows;
+    const active=document.activeElement, within=host.contains(active);
+    const prior=within&&active?.dataset?.tfRow?`[data-tf-row="${active.dataset.tfRow}"][data-tf-key="${active.dataset.tfKey}"]`:
+      within&&active?.id==='tfSearch'?'#tfSearch':'';
+    const caret=prior==='#tfSearch'?[active.selectionStart,active.selectionEnd]:null;
     host.innerHTML = `<div class="pv-app"><header class="pv-title"><div><span class="pv-eyebrow">Настройка расчётов ТМ</span><h1>Группы тарифов</h1><p>Назначьте тарифной номенклатуре группу из действующего справочника ставок.</p></div><button type="button" id="tfReload"${work.busy?' disabled':''}>Обновить справочник</button></header>
       <p class="pv-note">${DEMO ? 'Демо: изменения не записываются в Google Таблицу и не меняют условные бонусы демо.' : 'Существующие тарифы: меняются только группа и абонемент. Новые тарифы из продаж добавляются в справочник после вашего сохранения. Ставки не изменяются.'} Тарифы без группы и с ошибками показаны для ручного назначения. Доплата абонемента применяется только для группы «Золото / Комбо сим 3 мес».</p>
       ${(data.diagnostics || []).length ? '<p role="alert">Не удалось прочитать тарифы из продаж. Показан доступный справочник; обновите источник, чтобы проверить новые тарифы.</p>' : ''}
@@ -216,6 +220,7 @@
     $tool('tfReload').onclick = () => loadTariffs(true);
     if($tool('tfFind'))$tool('tfFind').onclick=findTariffOffers;
     if(restore)$tool(restore)?.focus({preventScroll:true});
+    else if(prior){const target=host.querySelector(prior);target?.focus({preventScroll:true});if(caret)target?.setSelectionRange(...caret);}
     host.querySelectorAll('[data-tf-row]').forEach(select => select.onchange = e => {
       if(!tariffLive(work)||select.disabled)return;
       const key=select.dataset.tfKey,row=data.rows.find(r=>r.row===Number(select.dataset.tfRow));
