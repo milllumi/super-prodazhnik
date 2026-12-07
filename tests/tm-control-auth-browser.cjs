@@ -10,7 +10,12 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const b=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {}),args:['--no-sandbox']});
  try{
- for(const [width,scheme] of [[1440,'light'],[390,'dark'],[320,'light']]){
+ for(const [width,scheme,theme] of [
+  [1440,'light','classic'],[390,'dark','classic'],
+  [1440,'dark','pixel'],[390,'light','pixel'],
+  [1440,'light','style'],[320,'dark','style'],
+  [1440,'dark','comic'],[390,'light','comic'],
+ ]){
   const c=await b.newContext({viewport:{width,height:900},colorScheme:scheme,reducedMotion:'reduce',serviceWorkers:'block',timezoneId:'Europe/Moscow'});
   await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
   await c.addInitScript(()=>localStorage.setItem('ny','0'));
@@ -18,6 +23,9 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
   await p.locator('#btnIntranet').click();await p.locator('[data-demo="tm"]').click();
   await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
+  await p.evaluate(({theme,scheme})=>{store.set(themeKey(),JSON.stringify({pre:theme,scheme,layout:true}));themeLoad();},{theme,scheme});
+  assert.equal(await p.locator('html').getAttribute('data-pre'),theme);
+  assert.equal(await p.locator('html').getAttribute('data-theme'),scheme);
   if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
   await p.evaluate(()=>{
     const before=api;window.__authReadCount=0;
@@ -44,6 +52,26 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   else await p.locator('#tabseg [data-tab="auth"]').click();
   const pane=p.locator('#m-auth .tma'), staff=p.locator('[data-tma-staff]'), chart=p.locator('[data-tma-chart]');
   await pane.getByRole('heading',{name:'Входы',exact:true}).waitFor();
+  await chart.getByRole('button',{name:/Скопировать диаграмму как PNG:/}).waitFor();
+  const spacing=await pane.evaluate(host=>{
+    const rect=s=>host.querySelector(s).getBoundingClientRect();
+    const [page,stats,layout,activity,table,history]=['.tma-page','.tma-stats','.tma-layout','.tma-main>.tma-card:first-child','.tma-main>.tma-card:last-child','.tma-history'].map(rect);
+    const [toolbar,plot,readout,footerDate,fields,tableWrap,historyFilter,events]=['.chart-copy-actions','.tma-plot','.tma-readout','.tma-dates .tma-last','.tma-tools','.tma-tablewrap','#tmaWho','.tma-events'].map(rect);
+    const minGap=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-section-gap'));
+    return {minGap,headerKpi:stats.top-page.bottom,kpiCards:layout.top-stats.bottom,mainCards:table.top-activity.bottom,
+      historyGap:history.top>=table.bottom?history.top-table.bottom:history.left-activity.right,
+      chartSpace:plot.top-toolbar.bottom,afterDates:readout.top-footerDate.bottom,
+      fieldsGap:tableWrap.top-fields.bottom,historyFieldGap:events.top-historyFilter.bottom};
+  });
+  assert.ok(spacing.minGap>=12);
+  for(const key of ['headerKpi','kpiCards','mainCards','historyGap'])
+    assert.ok(spacing[key]>=spacing.minGap-.5,theme+' '+width+' '+key+': '+JSON.stringify(spacing));
+  for(const [key,value] of [['chartSpace',8],['afterDates',4],['fieldsGap',8],['historyFieldGap',8]])
+    assert.ok(spacing[key]>=value-.5,theme+' '+width+' '+key+': '+JSON.stringify(spacing));
+  if(process.env.AUTH_SPACING_CAPTURE&&((theme==='style'&&width===1440)||(theme==='comic'&&width===390))){
+    await p.evaluate(()=>scrollTo(0,0));
+    await p.screenshot({path:path.join(process.env.AUTH_SPACING_CAPTURE,'Входы-'+(width===1440?'ПК':'телефон')+'.png'),animations:'disabled',fullPage:width!==1440});
+  }
   assert.equal(await pane.locator('.tma-stats dd').allTextContents().then(x=>x.join(',')),'3,2,1,1');
   assert.equal(await chart.locator('[data-tma-day]').count(),7);
   assert.match(await chart.locator('[data-tma-readout]').innerText(),/07\.12\s*·\s*1 сотрудник/);
@@ -71,7 +99,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.equal(await p.evaluate(()=>window.__authReadCount),1);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(error,[]);await c.close();
-  console.log('PASS',width,scheme,'TM journal, KPI, ranges, keyboard, filters, full table and event history, one authorized fetch');
+  console.log('PASS',width,scheme,theme,spacing,'TM journal, KPI, ranges, keyboard, filters, full table and event history, one authorized fetch');
  }
  }finally{await b.close();await new Promise(r=>server.close(r));}
 })().catch(err=>{console.error(err);process.exit(1)});

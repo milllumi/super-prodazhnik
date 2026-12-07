@@ -37,8 +37,21 @@
 #m-access .grc-field{width:100%;min-width:0;padding:6px 9px;border:1px solid var(--line);background:var(--card-solid,var(--card))}
 #m-access .grc-form fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;margin:0;padding:3px 8px;border:1px solid var(--line);border-radius:10px;gap:0 6px;min-width:0}
 #m-access .grc-form legend{padding:0 4px;color:var(--muted);font-size:12px;font-weight:730}
-#m-access .grc-check{display:flex;min-width:0;align-items:center;gap:6px;min-height:42px;font-size:12px;line-height:1.24;cursor:pointer}
-#m-access .grc-check input{flex:0 0 auto;height:16px;width:16px;margin:0;accent-color:var(--ct-focus,var(--blue))}
+/* These select a set of sections, not a series of on/off preferences.
+   Opt out of the global theme switches: their animated thumbs overflow compact inputs. */
+#m-access .grc-check{display:flex;min-width:0;align-items:center;gap:8px;min-height:44px;padding-inline:3px;font-size:13px;line-height:1.25;overflow-wrap:anywhere;cursor:pointer}
+#m-access .grc-check input[type=checkbox]{-webkit-appearance:auto;appearance:auto;box-sizing:border-box;flex:0 0 18px;width:18px;height:18px;margin:0;border:revert;border-radius:revert;background:revert;accent-color:var(--ct-focus,var(--blue));cursor:pointer;transition:none}
+#m-access .grc-check input[type=checkbox]::after{content:none}
+#m-access .grc-term .grc-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));box-sizing:border-box;width:100%;gap:3px}
+#m-access .grc-term .grc-seg button{border-radius:var(--ct-field-r,10px)}
+#m-access .grc-term .grc-seg button[aria-pressed=true]{background:var(--ct-selected,var(--card));color:var(--ct-selected-ink,var(--text));box-shadow:inset 0 0 0 1px var(--ct-selected-stroke,var(--ct-focus,var(--blue)))}
+#m-access .grc-form #grGo{width:100%}
+/* Keep the seasonal pointer elsewhere, but don't cover localized access labels. */
+@media(pointer:fine){
+  html[data-ny] #m-access :is(button,.grc-check,input[type=checkbox]){cursor:pointer!important}
+  html[data-ny] #m-access button:disabled{cursor:not-allowed!important}
+  html[data-ny] #m-access .grc-field{cursor:auto!important}
+}
 #m-access #grDateW:not([hidden]){display:grid;gap:4px}
 #m-access .grc-helper{margin:9px 0 0;padding:8px 10px;border-radius:10px;background:var(--track);color:var(--muted);font-size:12px;line-height:1.45}
 #m-access .grc-helper strong{color:var(--text)}
@@ -59,5 +72,4 @@
   #m-access .grc-field{font-size:16px}
   #m-access .grc-row{grid-template-columns:minmax(0,1fr);gap:6px}
   #m-access .grc-row-actions{justify-content:space-between}
-  #m-access .grc-check{min-height:44px}
 }
