@@ -4167,7 +4167,13 @@ const COLORS = {sim:'var(--orange)', smart:'var(--blue)', phones:'var(--blue)', 
 const DIR_ORDER = ['phones','acc','serv','sim','ins'];
 const $ = s => document.querySelector(s);
 const WRAP = $('#wrap');
-const fmt = (n, d=0) => n==null||isNaN(n) ? '—' : new Intl.NumberFormat('ru-RU',{maximumFractionDigits:d}).format(n);
+const reportNumberFormats=new Map();
+const fmt=(n,d=0)=>{
+  if(n==null||isNaN(n))return '—';
+  let f=reportNumberFormats.get(d);
+  if(!f){f=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:d});reportNumberFormats.set(d,f);}
+  return f.format(n);
+};
 const rub = n => fmt(n)+' ₽';
 const fmtU = (n,u) => n==null||isNaN(n) ? '—' : (u==='шт' ? fmt(n,0)+' шт' : rub(n));
 const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -4276,6 +4282,7 @@ async function api(body, opts){
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
   globalThis.SiteBootLoader?.finish();
+  rpClear();
   try{tmControlReset();}catch(_){}
   queueMicrotask(pushLogout);
   globalThis.ThemeAvatars?.reset();
@@ -4405,7 +4412,7 @@ $('#btnRefresh').onclick = ()=>{
   if(tab==='dl')loadDL(true);
   if(tab==='teambonus')loadTeamBonus(true);
   if(tab==='dayres')loadDayPlan(true);
-  if(tab==='analytics')ANCACHE={};
+  if(tab==='analytics'){ANCACHE={};for(const key of ['dl','sim'])reportReadCache.delete(reportReadKey(key));}
   if(tab==='auth')loadAuth(true);
   const local=['reports','dl','teambonus','auth'].includes(tab);
   const target=pane?.getClientRects().length?pane:$('#content');
@@ -5878,12 +5885,45 @@ const rpMark = h => h && h.mark ? ' class="rp-me"' : '';
 /* ---------- загрузка: сначала из кэша браузера, потом свежие данные ---------- */
 const rpKey = k => 'rp:'+k;
 const reportRequests=new WeakMap();
+// Only already-authorized payloads in the current live session; never persisted to disk.
+const reportReadCache=new Map(), REPORT_SNAPSHOT_MS=120000;
+function reportReadKey(name,guest=false){
+  if(!DATA)return '';
+  const token=store.get('token'),user=store.get('login');
+  if(!token||!user)return '';
+  return JSON.stringify([token,user,DATA.roleTitle,DATA.accessRevision||'',DATA.calcRevision||'',DATA.month||'',!!DATA.canLinks,!!GV,!!guest,name]);
+}
+function reportReadSnapshot(key){
+  const item=key&&reportReadCache.get(key);
+  return item?.payload&&Date.now()-item.at<=REPORT_SNAPSHOT_MS ? item.payload:null;
+}
+function readReportGrid(name,{guest=false,force=false}={}){
+  const key=reportReadKey(name,guest), current=key&&reportReadCache.get(key);
+  if(!force&&current?.request)return current.request;
+  const entry={payload:current?.payload||null,at:current?.at||0};
+  const action={action:'tm_report',name,token:store.get('token'),fresh:!!force,guest:guest||undefined};
+  const job=Promise.resolve().then(()=>api(action)).then(reply=>{
+    if(key&&reportReadCache.get(key)===entry&&reportReadKey(name,guest)===key){
+      if(reply&&!reply.error&&!reply.missing&&Array.isArray(reply.grid)){entry.payload=reply;entry.at=Date.now();}
+      else if(reply?.missing||reply?.error==='auth'||reply?.error==='forbidden')reportReadCache.delete(key);
+    }
+    return reply;
+  }).finally(()=>{if(key&&reportReadCache.get(key)===entry)entry.request=null;});
+  if(key){
+    for(const [k,v] of reportReadCache){if(!v.request&&Date.now()-v.at>REPORT_SNAPSHOT_MS)reportReadCache.delete(k);}
+    entry.request=job;reportReadCache.set(key,entry);
+  }
+  return job;
+}
+function reportGridUnchanged(a,b){
+  return a===b||Boolean(a&&b&&a.name===b.name&&a.calc===b.calc&&a.truncated===b.truncated&&JSON.stringify(a.grid)===JSON.stringify(b.grid));
+}
 function reportRequest(el,scope=()=>true){
   const token=store.get('token'),who=store.get('login'),id={};
   reportRequests.set(el,id);
   return ()=>el.isConnected&&reportRequests.get(el)===id&&token===store.get('token')&&who===store.get('login')&&!$('#app').hidden&&scope();
 }
-function rpClear(){ try{ Object.keys(localStorage).filter(k=>k.indexOf('rp:')===0||k==='dc').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+function rpClear(){ reportReadCache.clear(); try{ Object.keys(localStorage).filter(k=>k.indexOf('rp:')===0||k==='dc').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 async function rpLoad(key, force, host, guest){
   const el = $(host||'#rpBody'); if (!el) return;
   const live=reportRequest(el,()=>$(host||'#rpBody')===el&&(host||RPT===key));
@@ -5892,14 +5932,33 @@ async function rpLoad(key, force, host, guest){
   if (key==='recon') return reconLoad(el, force);
   const dl = key==='dl' && host==='#dlBody' ? dlGuard(el,'rate',!!guest) : null;
   const sk = rpKey(guest ? key+':g' : key);
-  el.innerHTML = reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
+  const scope=reportReadKey(key,guest),cached=reportReadSnapshot(scope);
+  const isLive=()=>live()&&(!dl||dl.valid())&&reportReadKey(key,guest)===scope;
+  if(cached){
+    rpDraw(key,cached,host);
+    // Keep the already visible report in use, including its filters and export controls.
+  }else el.innerHTML=reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
+  const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,dl?'dl':key,'Обновляем отчёт…'):null;
+  const transientNote=()=>{
+    if(!cached){el.innerHTML='<div class="card empty">Нет связи. Нажмите «Обновить».</div>';return;}
+    let note=el.querySelector('[data-rp-network]');
+    if(!note){note=document.createElement('span');note.dataset.rpNetwork='';note.setAttribute('role','status');el.querySelector('.rp-meta')?.append(note);}
+    note.textContent=' · Не удалось обновить, показаны последние загруженные данные';
+  };
   try{
-    const r = await api({action:'tm_report', token:store.get('token'), name:key, fresh:!!force, guest:guest||undefined});
-    if (!live() || (dl && !dl.valid())) return;
-    if (r && r.error){store.del(sk);if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');el.innerHTML = '<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;}
+    const r=await readReportGrid(key,{guest,force});
+    if(!isLive())return;
+    if(r?.error){
+      store.del(sk);
+      if(r.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
+      if(r.error==='forbidden'||!cached){el.innerHTML='<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;}
+      transientNote();return;
+    }
+    if(!r)throw new Error('network');
     store.del(sk);
-    if (host||RPT===key) rpDraw(key, r, host);
-  }catch(e){ if (!live() || (dl && !dl.valid())) return; el.innerHTML = '<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; }
+    if(cached&&reportGridUnchanged(cached,r))el.querySelector('[data-rp-network]')?.remove();
+    else if(host||RPT===key)rpDraw(key,r,host);
+  }catch(e){if(isLive())transientNote();}finally{done?.();}
 }
 function loadDayPlan(){ if (DATA) dayComboDraw(DATA); }
 let DLV = 'rate', DLB = null, DLBG = null, DL_GENERATION = 0;
@@ -7462,7 +7521,7 @@ function anSim(m,selected){
     <div class="note-s" style="margin-top:10px">Без исключённых SIM. Динамика — продажи за последние 7 дней против предыдущих 7; линия — продажи по дням месяца.</div></div>`;
 }
 let ANCACHE = {};
-async function anFetch(key){ try{ const r = await api({action:'tm_report', token:store.get('token'), name:key}); return r && !r.error ? r : null; }catch(e){ return null; } }
+async function anFetch(key){ try{ const r=reportReadSnapshot(reportReadKey(key))||await readReportGrid(key); return r&&!r.error?r:null; }catch(e){ return null; } }
 const AN_CHAPTERS=[['pace','Темп продаж','anPace'],['staff','Вклад сотрудников','anContrib'],['sim','Тарифы SIM','anSim']];
 const AN_RISK=['risk','Риски месяца','anRisk'];
 let analyticsView=null;
@@ -7493,6 +7552,7 @@ function analyticsSelect(view,k,focus=false){
         fcBase,lastCheck:lcFor(d),selected:SEL,state:view.riskFilters
       });
     }
+    if(open&&panel)view.fetchPanel?.(key,panel);
   }
   const paceHeadline=view.el.querySelector('[data-an-headline]');
   if(paceHeadline)paceHeadline.hidden=k==='risk';
@@ -7562,7 +7622,6 @@ function loadAnalytics(openRisk=false){
     <dl class="an4-headline" data-an-headline aria-label="Сводка по темпу" aria-live="polite"></dl>
     ${analyticsTabs(view)}</div>`;
   analyticsPaceRender(view);
-  analyticsSelect(view,view.active,!!wasFocused||openRisk);
   el.onclick=e=>{
     const tab=e.target.closest('[data-an-tab]');
     if(tab&&analyticsView===view)analyticsSelect(view,tab.dataset.anTab);
@@ -7584,21 +7643,27 @@ function loadAnalytics(openRisk=false){
   const valid=()=>analyticsView===view&&ANCACHE===cache&&el.isConnected&&DATA&&
     scope===JSON.stringify([store.get('login'),store.get('token'),DATA.roleTitle,tm,!!gOn(DATA,'analytics'),DATA.accessRevision||''])&&
     !!(viewD(DATA,'analytics')?.canLinks||gOn(DATA,'analytics'))&&!$('#app').hidden;
-  for(const [key,selector,parse,apply,error] of [
-    ['dl','#anContrib',anParseDL,rows=>{view.dlRows=rows;return anContrib(rows,true);},'Не удалось загрузить сотрудников.'],
-    ['sim','#anSim',anParseSim,model=>{view.simModel=model;if(!model.salons[view.simChoice])view.simChoice=-1;return anSim(model,view.simChoice);},'Не удалось загрузить SIM.']
-  ]){
+  const requested=new Set();
+  const sources={
+    staff:['dl','#anContrib',anParseDL,rows=>{view.dlRows=rows;return anContrib(rows,true);},'Не удалось загрузить сотрудников.'],
+    sim:['sim','#anSim',anParseSim,model=>{view.simModel=model;if(!model.salons[view.simChoice])view.simChoice=-1;return anSim(model,view.simChoice);},'Не удалось загрузить SIM.']
+  };
+  view.fetchPanel=chapter=>{
+    if(!Object.hasOwn(sources,chapter)||requested.has(chapter))return;
+    const [key,selector,parse,apply,error]=sources[chapter];
+    requested.add(chapter);
     const memo=cache.an4Scope===scope?cache['an4_'+key]:null;
-    if(!memo)showReport(selector,'',reportWait('analytics',key==='dl'?'Загружаем сотрудников…':'Загружаем SIM…'));
-    Promise.resolve(memo||anFetch(key)).then(report=>{
+    const snapshot=memo||reportReadSnapshot(reportReadKey(key));
+    if(!snapshot)showReport(selector,'',reportWait('analytics',key==='dl'?'Загружаем сотрудников…':'Загружаем SIM…'));
+    Promise.resolve(snapshot||anFetch(key)).then(report=>{
       if(!valid())return;
-      if(!report||!Array.isArray(report.grid)){showReport(selector,error);return;}
-      const model=parse(report.grid);
-      if(!model){showReport(selector,error);return;}
+      const model=report&&Array.isArray(report.grid)?parse(report.grid):null;
+      if(!model){requested.delete(chapter);showReport(selector,error);return;}
       cache.an4Scope=scope;cache['an4_'+key]=report;
       showReport(selector,error,apply(model));
-    }).catch(()=>{if(valid())showReport(selector,error);});
-  }
+    }).catch(()=>{if(valid()){requested.delete(chapter);showReport(selector,error);}});
+  };
+  analyticsSelect(view,view.active,!!wasFocused||openRisk);
 }
 async function loadTmVmr(force){ return loadUnifiedVmr(force,'tm'); }
 async function loadUnifiedVmr(force,role){
@@ -10845,6 +10910,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-theme.js?v=chart-pointer1"></script>
 <script src="chart-copy.js?v=chart-pointer1" defer></script>
 <script src="pivot-core.js"></script>
-<script src="tm-tools.js?v=loader-motion2"></script>
+<script src="tm-tools.js?v=report-reuse1"></script>
 </body>
 </html>

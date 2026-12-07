@@ -19,7 +19,11 @@
     bad_request: 'Сервер отклонил запрос. Проверьте конфигурацию и версию Apps Script.'
   }[code] || 'Не удалось загрузить данные. Повторите попытку.');
   async function dataset(id, force) {
-    const current=await api({action:'data',token:store.get('token')});
+    // Sales use precisely the authorized payload this session already uses in «Месяц».
+    // Changing source or explicitly refreshing keeps the original server check.
+    const reuseSales=id==='sales'&&!force&&DATA?.canLinks&&DATA.roleTitle==='ТМ'&&
+      LAST>0&&Date.now()-LAST<=120000&&Boolean(store.get('token'));
+    const current=reuseSales?DATA:await api({action:'data',token:store.get('token')});
     if(!current||current.error) throw new Error(current&&current.error||'network');
     if(current.roleTitle!=='ТМ'||!current.canLinks) throw new Error('forbidden');
     if (id === 'sales') return Object.assign(P.sales(current), { sourceName: 'Дневной факт салонов', note: 'Рубли и SIM считаются раздельно. Месячный план не дублируется по дням.' });
