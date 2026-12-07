@@ -64,10 +64,86 @@
     const message=dom('div','',titleText,'sub rq-message');message.setAttribute('role','status');
     const refresh=btn('Обновить',title,()=>load(filter,page,null,true));
     const body=dom('div','',layout,'stack');
-    let filter='all',page=1,seq=0,snapshotId='',lastData=null;
-    async function load(newFilter,newPage,focus,refreshSnapshot=false){
-      const run=++seq;
+    let filter='all',page=1,seq=0,lastData=null,verified=null,completeRows=null;
+    let validUntil=0,nextVerify=0,rechecking=false,foregoing=false,denied=false;
+    const alive=()=>body.isConnected&&valid();
+    const matchesSnapshot=(a,b)=>a?.snapshotId&&a.snapshotId===b?.snapshotId&&a.at===b.at;
+    const ok=data=>data&&!data.error&&Array.isArray(data.rows);
+    const safe=data=>data?.sourceView==='sheet' && typeof data.snapshotId==='string' && data.snapshotId &&
+      data.bindings===true && data.truncated===false &&
+      (!data.importStatus||['legacy','complete'].includes(data.importStatus.status));
+    const reset=()=>{lastData=null;verified=null;completeRows=null;validUntil=0;};
+    function remember(data){
+      if(!safe(data)||!matchesSnapshot(verified,data))completeRows=null;
+      verified=data;
+      const at=Date.parse(data.at);
+      validUntil=safe(data)&&Number.isFinite(at)?Math.min(at+60000,Date.now()+45000):0;
+      if(safe(data)&&data.filter==='all'&&data.page===1&&data.pages===1&&
+        Number.isSafeInteger(data.matched)&&data.matched===data.rows.length)
+        completeRows=data.rows;
+    }
+    function localPage(reason,wantedPage){
+      if(!safe(verified)||Date.now()>=validUntil||(reason!=='all'&&!Object.hasOwn(issues,reason)))return null;
+      let rows;
+      if(completeRows!==null)rows=reason==='all'?completeRows:completeRows.filter(r=>Array.isArray(r.reason)&&r.reason.includes(reason));
+      else if(reason!=='all'&&verified.counts?.[reason]?.receipts===0&&verified.counts?.[reason]?.lines===0)rows=[];
+      else return null;
+      const pages=Math.max(1,Math.ceil(rows.length/50)), p=Math.min(pages,Math.max(1,wantedPage));
+      return {...verified,filter:reason,page:p,pages,matched:rows.length,rows:rows.slice((p-1)*50,p*50)};
+    }
+    function activeItem(){
+      const e=document.activeElement;
+      if(!body.contains(e))return null;
+      if(e.matches('[data-rq-reason]'))return '[data-rq-reason]';
+      if(e.matches('[data-rq-page],.rq-controls button'))return '[data-rq-page]';
+      return null;
+    }
+    function show(data,focus){
+      body.replaceChildren();filter=data.filter;page=data.page;lastData=data;
+      message.textContent=(data.sample?'Демонстрационные данные · ':'')+'Снимок от '+stamp(data.at,data.tz)+'.'+
+        (data.snapshotId?' Для проверки изменений нажмите «Обновить».':'');
+      draw(data);
+      if(focus)(body.querySelector(focus)||heading).focus({preventScroll:true});
+    }
+    function reject(data){
+      if(data?.error!=='auth'&&data?.error!=='forbidden')return false;
+      denied=true;seq++;reset();body.replaceChildren();body.removeAttribute('aria-busy');refresh.disabled=true;
+      message.textContent=errors[data.error];
+      if(data.error==='auth')onAuth();
+      return true;
+    }
+    async function recheck(){
+      if(rechecking||foregoing||denied||Date.now()<nextVerify||!safe(verified))return;
+      rechecking=true;nextVerify=Date.now()+20000;
+      const run=seq, before=verified;
+      let data;
+      try{data=await request({action:'receipt_quality',filter:'all',page:1,snapshotId:before.snapshotId});}catch(_){}
+      finally{rechecking=false;}
+      if(!alive()||denied||reject(data)||seq!==run)return;
+      if(!ok(data)){
+        validUntil=0; // keep the dated view, but do not use it to answer new filter selections
+        message.textContent=(errors[data?.error]||'Не удалось проверить актуальность.')+
+          ' Показан снимок от '+stamp(lastData.at,lastData.tz)+'.';
+        return;
+      }
+      const changed=!matchesSnapshot(before,data);
+      remember(data);
+      if(!changed)return;
+      const focus=activeItem(), reason=filter==='shop_unbound'&&!data.bindings?'all':filter;
+      const wantedPage=reason===filter?page:1;
+      const current=localPage(reason,wantedPage)||(reason==='all'&&wantedPage===1?data:null);
+      if(current)show(current,focus);
+      else load(reason,wantedPage,focus,false,true);
+    }
+    async function load(newFilter,newPage,focus,refreshSnapshot=false,serverOnly=false){
+      if(denied||!alive())return;
+      if(!refreshSnapshot&&!serverOnly&&!foregoing){
+        const local=localPage(newFilter,newPage);
+        if(local){show(local,focus);void recheck();return;}
+      }
+      const run=++seq;foregoing=true;
       refresh.disabled=true;
+      const snapshotId=verified?.snapshotId;
       const usingSnapshot=!!snapshotId&&!refreshSnapshot;
       const note=usingSnapshot?'Открываем страницу журнала…':'Читаем лист и проверяем привязки…';
       const loader=globalThis.SiteBootLoader;
@@ -78,22 +154,17 @@
       body.setAttribute('aria-busy','true');
       let data;try{data=await request({action:'receipt_quality',filter:newFilter,page:newPage,
         ...(usingSnapshot?{snapshotId}:{ }),...(refreshSnapshot?{refreshSnapshot:true}:{})});}catch(_){}finally{done?.();}
-      if(seq!==run||!body.isConnected||!valid())return;
-      refresh.disabled=false;body.removeAttribute('aria-busy');
-      if(data?.error==='auth'){body.replaceChildren();lastData=null;snapshotId='';onAuth();return;}
-      if(!data||data.error||!Array.isArray(data.rows)){
-        const denied=data?.error==='forbidden';
-        if(!lastData||denied){body.replaceChildren();lastData=null;snapshotId='';}
+      if(!alive()||denied||reject(data)||seq!==run)return;
+      foregoing=false;refresh.disabled=false;body.removeAttribute('aria-busy');
+      if(!ok(data)){
+        validUntil=0;
+        if(!lastData){body.replaceChildren();reset();}
         else {const select=body.querySelector('[data-rq-reason]');if(select)select.value=filter;}
         message.textContent=(errors[data?.error]||'Журнал не загрузился. Повторите проверку.')+
           (lastData?' Показан снимок от '+stamp(lastData.at,lastData.tz)+'.':'');
         return;
       }
-      body.replaceChildren();filter=data.filter;page=data.page;lastData=data;snapshotId=data.snapshotId||'';
-      message.textContent=(data.sample?'Демонстрационные данные · ':'')+'Снимок от '+stamp(data.at,data.tz)+'.'+
-        (snapshotId?' Для проверки изменений нажмите «Обновить».':'');
-      draw(data);
-      if(focus)body.querySelector(focus)?.focus({preventScroll:true});
+      remember(data);show(data,focus);
     }
     function draw(data){
       const period=data.first?(day(data.first)+(data.last===data.first?'':' — '+day(data.last))):'Даты не найдены';

@@ -32,7 +32,7 @@ let data=[Array(11).fill('header')];
 const core={getSheetId:()=>42,getLastRow:()=>data.length,getMaxRows:()=>60001,
   getRange(r,c,l=1,w=1){
     const read=()=>{reads++;if(updateDuringRead)bookRevision++;assert.ok(held,'raw data snapshot locked');return Array.from({length:l},(_,i)=>Array.from({length:w},(_,j)=>data[r+i-1]?.[c+j-1]??''));};
-    return {getValues:read,clearContent(){assert.ok(held);writes++;for(let i=0;i<l;i++)for(let j=0;j<w;j++)(data[r+i-1] ||= [])[c+j-1]='';},
+    return {getValues:read,isBlank(){assert.ok(held);return !data.slice(r-1,r+l-1).some(row=>row.slice(c-1,c+w-1).some(v=>v!==undefined&&v!==''));},clearContent(){assert.ok(held);writes++;for(let i=0;i<l;i++)for(let j=0;j<w;j++)(data[r+i-1] ||= [])[c+j-1]='';},
       setValues(rows){assert.ok(held);writes++;rows.forEach((v,i)=>v.forEach((cell,j)=>(data[r+i-1] ||= [])[c+j-1]=cell));},setNumberFormat(){assert.ok(held);}};
   }
 };
@@ -205,4 +205,90 @@ assert.equal(imp([row('partial')],0,5,{force:true}).ok,true);
 const afterImport=report('tm',{snapshotId:expired.snapshotId});
 assert.equal(afterImport.importStatus.status,'partial');assert.equal(afterImport.snapshotId,undefined);assert.equal(afterImport.rawCount,1);
 assert.deepEqual(report('tm',{snapshotId:'<not-a-real-id>'}),{error:'bad_request'});
+function readsFor({rowCount=24275,occupied=[],hint=undefined,blankFailure=false,insertAt=0,growAt=0}) {
+ const events=[];let physical=rowCount, insertAfterRead=insertAt||growAt;
+ const content=new Map(occupied.map(([r,col,value])=>[r,{col,value}]));
+ const sh={getLastRow:()=>physical,getRange(r,c,len=1,w=1){
+  return {
+   getRow:()=>r,
+   createTextFinder(pattern){
+    assert.equal(c,1);assert.equal(r,2);assert.equal(w,11);assert.equal(pattern,'[\\s\\S]');
+    events.push(['find',r,len]);
+    return {useRegularExpression(v){assert.equal(v,true);return this;},
+     matchFormulaText(v){assert.equal(v,true);return this;},
+     startFrom(v){assert.equal(v.getRow(),Math.min(60001,physical));return this;},
+     findPrevious(){const h=hint===undefined?Math.max(0,...content.keys()):hint;
+       return h ? {getRow:()=>h} : null;}};
+   },
+   isBlank(){
+    assert.equal(c,1);assert.equal(w,11);events.push(['blank',r,len]);
+    if(blankFailure)throw Error('blank check unavailable');
+    return !Array.from(content.keys()).some(n=>n>=r&&n<r+len);
+   },
+   getValues(){
+    assert.equal(c,1);assert.equal(w,11);events.push(['values',r,len]);
+    const values=Array.from({length:len},(_,i)=>{
+      const row=Array(11).fill(''), cell=content.get(r+i);
+      if(cell)row[cell.col-1]=cell.value;
+      return row;
+    });
+    if(insertAfterRead){content.set(insertAfterRead,{col:11,value:91});physical=Math.max(physical,insertAfterRead);insertAfterRead=0;}
+    return values;
+   }};
+ }};
+ return [ctx.receiptQualityReadRows_(sh),events];
+}
+for(const rowNo of [2,17,1024,2049,2050,6054,8194,24275]){
+ const oldDate=new Date(2026,11,7);
+ const [scan,ranges]=readsFor({occupied:[[rowNo,8,oldDate]]});
+ assert.equal(scan.rows.length,rowNo-1,'range length follows actual last row');
+ assert.equal(scan.sheetRows,24274);
+ assert.equal(scan.truncated,false);
+ assert.equal(scan.rows.at(-1)[7],oldDate,'typed cells are not replaced with formatted strings');
+ assert.equal(ranges.filter(e=>e[0]==='values').length,1);
+}
+let [sparse,ranges]=readsFor({occupied:[[2,1,'head'],[1024,7,'last']],hint:1024});
+assert.deepEqual(ranges,[['find',2,24274],['blank',1025,23251],['values',2,1023],['blank',1025,23251]]);
+assert.equal(sparse.rows.at(-1)[6],'last');
+[sparse,ranges]=readsFor({occupied:[[2,1,'head'],[23897,11,0]],hint:2});
+assert.equal(sparse.rows.length,23896,'large quiet gap does not hide a numeric zero in column K');
+assert.equal(sparse.rows.at(-1)[10],0);
+assert.ok(ranges.filter(e=>e[0]==='blank').length<20,'fallback finds the exact end using logarithmic probes');
+[sparse,ranges]=readsFor({occupied:[[310,6,'seller without receipt number']],hint:0});
+assert.equal(sparse.rows.length,309,'if native text search misses the record the verified boundary still includes it');
+assert.equal(sparse.rows.at(-1)[5],'seller without receipt number');
+[sparse,ranges]=readsFor({occupied:[]});
+assert.equal(sparse.rows.length,0,'empty A:K does not read formula-only rows');
+assert.equal(ranges.some(e=>e[0]==='values'),false);
+[sparse,ranges]=readsFor({occupied:[[1024,7,'first']],blankFailure:true});
+assert.equal(sparse.rows.length,24274,'unavailable blank-check falls back to full read');
+[sparse,ranges]=readsFor({occupied:[[1024,7,'first']],insertAt:4000});
+assert.equal(sparse.rows.length,24274,'paste during the first read forces a full check');
+assert.equal(sparse.rows[3998][10],91);
+[sparse,ranges]=readsFor({rowCount:1100,occupied:[[1024,7,'first']],growAt:3400});
+assert.equal(sparse.rows.length,3399,'sheet growth during read expands the fallback range');
+assert.equal(sparse.rows.at(-1)[10],91);
+[sparse,ranges]=readsFor({rowCount:62000,occupied:[[61000,11,1]]});
+assert.equal(sparse.rows.length,60000);
+assert.equal(sparse.truncated,true,'previous safety ceiling is unchanged and visible');
+assert.deepEqual(ranges,[['blank',60002,1999],['values',2,60000]]);
+[sparse,ranges]=readsFor({rowCount:62000,occupied:[[1024,11,12]]});
+assert.equal(sparse.rows.length,1023);
+assert.equal(sparse.truncated,false,'formula-only rows beyond the ceiling do not mean the receipts were truncated');
+assert.deepEqual(report('rtt',{measure:true}),{error:'forbidden'},'denied roles never receive diagnostic timings');
+assert.deepEqual(report('missing',{measure:true}),{error:'auth'});
+assert.equal(imp([row('diagnostic')],0,1,{force:true}).ok,true);
+const prof=report('tm',{measure:true,refreshSnapshot:true});
+assert.ok(prof.snapshotId);
+assert.deepEqual(Object.keys(prof.timings),['accessMs','sourceMetadataMs','lockMs','auditMs','readSheetMs','bindingsMs','indexMs','saveSnapshotMs','responseMs','totalMs']);
+assert.ok(Object.values(prof.timings).every(n=>Number.isSafeInteger(n)&&n>=0));
+assert.equal(prof.timings.totalMs,Object.values(prof.timings).slice(0,-1).reduce((a,b)=>a+b,0));
+assert.deepEqual(prof.scan,{sheetRows:211,rowsRead:1});
+assert.equal(prof.rawCount,1);
+const cachedProfile=report('tm',{measure:true,snapshotId:prof.snapshotId});
+assert.equal(cachedProfile.reusedSnapshot,true);
+assert.equal(cachedProfile.timings.readSheetMs,undefined);
+assert.equal(cachedProfile.timings.bindingsMs,undefined);
+assert.equal(cachedProfile.scan,undefined);
+assert.equal(report('tm',{snapshotId:prof.snapshotId}).timings,undefined,'timing output never persists in the shared snapshot');
 console.log('PASS receipt journal: access denial, honest diagnostics and pagination, import coverage gaps/duplicates, rejected attempt and read-only review');

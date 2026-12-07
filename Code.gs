@@ -158,7 +158,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'journal-sheet-2026-12-07-v1'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'journal-dynamic-2026-12-07-v1'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -4090,12 +4090,64 @@ function receiptQualitySnapshotSave_(actor,source,roster,revision,model,meta,cap
     return id;
   } catch (e) { return ''; }
 }
+function receiptQualityReadRows_(sh) {
+  const size=function () { return Math.max(0,sh.getLastRow()-1); };
+  const full=function (n) {
+    const span=Math.min(RECEIPT_QUALITY_MAX_,n);
+    return {rows:span?sh.getRange(2,1,span,11).getValues():[],sheetRows:n,truncated:n>RECEIPT_QUALITY_MAX_};
+  };
+  const sheetRows=size();
+  if (sheetRows<=1) return full(sheetRows);
+  try {
+    const ceiling=Math.min(RECEIPT_QUALITY_MAX_,sheetRows);
+    const blankAfter=function (row) {
+      return row===sheetRows || sh.getRange(row+2,1,sheetRows-row,11).isBlank()===true;
+    };
+    // Only mark the report truncated if the raw columns, not formulas
+    // elsewhere on the sheet, extend beyond the existing safety ceiling.
+    if (sheetRows>ceiling && !blankAfter(ceiling)) return full(sheetRows);
+    let end=0;
+    try {
+      // A reverse native search supplies a hint, not proof: formatting,
+      // formula displays, or traversal order can hide a later occupied cell.
+      const last=sh.getRange(2,1,ceiling,11).createTextFinder('[\\s\\S]')
+        .useRegularExpression(true).matchFormulaText(true)
+        .startFrom(sh.getRange(ceiling+1,11)).findPrevious();
+      const row=last?last.getRow()-1:0;
+      if (Number.isInteger(row)&&row>0&&row<=ceiling) end=row;
+    } catch (e) {}
+    if (!blankAfter(end)) {
+      // The shortest verified empty suffix locates the last occupied row,
+      // including single cells beyond gaps and rows missing a receipt number.
+      let lo=end+1, hi=ceiling;
+      while(lo<hi) {
+        const mid=Math.floor((lo+hi)/2);
+        if (blankAfter(mid)) hi=mid; else lo=mid+1;
+      }
+      end=lo;
+    }
+    const rows=end?sh.getRange(2,1,end,11).getValues():[];
+    const latest=size();
+    if (latest===sheetRows && blankAfter(end)) return {rows:rows,sheetRows:sheetRows,truncated:false};
+    // Data arrived below the chosen bound, or a structural edit moved rows.
+    return full(latest);
+  } catch (e) {
+    // When the boundary cannot be proved, preserve the old full read.
+    return full(size());
+  }
+}
 function receiptQualityReport_(req) {
+  // Explicit, TM-only diagnostic: timings contain no sheet values and are never cached.
+  const timings=req.measure===true ? {} : null, started=timings?Date.now():0;
+  let previous=started, scan=null;
+  const step=function (name) { if(timings){const now=Date.now();timings[name]=Math.max(0,now-previous);previous=now;} };
+  const finish=function (out) { if(timings){step('responseMs');timings.totalMs=Math.max(0,previous-started);out.timings=timings;if(scan)out.scan=scan;}return out; };
   const ss=ss_(), session={}, u=sessionUser_(ss,req.token,session);
   if (!u) return {error:'auth'};
   if (!u.manager || u.roleTitle!=='ТМ') return {error:'forbidden'};
   const access=session.access || readAccessRaw_(ss);
   if (access.filter(function(a){return a.key===u.key;}).length!==1) return {error:'forbidden'};
+  step('accessMs');
   const filter=RECEIPT_QUALITY_ISSUES_.indexOf(req.filter)>=0?req.filter:'all';
   const page=Number.isInteger(req.page)&&req.page>0?req.page:1;
   let source='', roster='';
@@ -4122,8 +4174,10 @@ function receiptQualityReport_(req) {
       sheetRevision=receiptQualitySheetRevision_(source,sh,kpiId);
     } catch (e) {}
   }
+  step('sourceMetadataMs');
   const lock=LockService.getScriptLock();
   if (!lock.tryLock(750)) return {error:'busy'};
+  step('lockMs');
   try {
     const audit=receiptQualityAuditRead_(props);
     info=receiptQualityAuditSummary_(audit.active); history=audit.history;
@@ -4141,18 +4195,23 @@ function receiptQualityReport_(req) {
         revision=tariffRevision_([sheetRevision,editRevision,audit,legacy]);
       } catch (e) {}
     }
+    step('auditMs');
     if (cached && revision && cached.head.revision===revision && cached.head.until>Date.now()) {
-      return Object.assign(receiptQualityPage_(cached.payload.model,filter,page),cached.payload.meta,
-        {filter:filter,snapshotId:snapshot,reusedSnapshot:true});
+      return finish(Object.assign(receiptQualityPage_(cached.payload.model,filter,page),cached.payload.meta,
+        {filter:filter,snapshotId:snapshot,reusedSnapshot:true}));
     }
-    const n=Math.max(0,sh.getLastRow()-1);
-    raw=n?sh.getRange(2,1,Math.min(RECEIPT_QUALITY_MAX_,n),11).getValues():[];
+    const read=receiptQualityReadRows_(sh);
+    raw=read.rows; truncated=read.truncated;
     captured=Date.now();
-    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow'; truncated=n>RECEIPT_QUALITY_MAX_;
+    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
+    if(timings) scan={sheetRows:read.sheetRows,rowsRead:raw.length};
   } catch (e) { return {error:'source_unavailable'}; }
   finally {lock.releaseLock();}
+  step('readSheetMs');
   const binding=receiptQualityBindings_(ss,access,kpiId);
+  step('bindingsMs');
   const model=receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated);
+  step('indexMs');
   const meta={at:new Date(captured).toISOString(),tz:tz,truncated:truncated,bindings:!!binding,importStatus:info || legacy,history:history,sourceView:'sheet'};
   const cacheable=revision && binding && !truncated && (!info || model.rawCount===info.total);
   let snapshotId='';
@@ -4161,7 +4220,8 @@ function receiptQualityReport_(req) {
     if (currentSheet===sheetRevision && editRevision===(props.getProperty(RECEIPT_SHEET_EDIT_KEY_) || ''))
       snapshotId=receiptQualitySnapshotSave_(u.key,source,roster,revision,model,meta,captured);
   } catch (e) {}
-  return Object.assign(receiptQualityPage_(model,filter,page),meta,{filter:filter},snapshotId?{snapshotId:snapshotId}:{});
+  step('saveSnapshotMs');
+  return finish(Object.assign(receiptQualityPage_(model,filter,page),meta,{filter:filter},snapshotId?{snapshotId:snapshotId}:{}));
 }
 
 /* ---------- Аватары: частный Drive, фото возвращается только защищённым POST ---------- */
