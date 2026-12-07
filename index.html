@@ -4795,9 +4795,21 @@ function paint(d){
   if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active);}
   { const lc=lcFor(d); $('#upd').textContent = lc ? 'чек '+lc.d.slice(0,5)+(lc.t?' '+lc.t:'') : 'обновлено '+new Date(d.updated).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); } updLine(d);
 }
-async function load(silent, fresh){
-  const token = store.get('token'); if(!token) return showLogin();
-  const identity=store.get('login'), sequence=load.sequence=(load.sequence||0)+1;
+let dataLoadJob=null;
+function load(silent, fresh, afterSave){
+  const token=store.get('token');
+  if(!token){showLogin();return Promise.resolve();}
+  const identity=store.get('login'), pending=dataLoadJob;
+  // A refresh already in flight satisfies a background read, but not vice versa.
+  // Never reuse a pre-save response after a mutation or a request from another session.
+  if(!afterSave&&pending?.token===token&&pending.identity===identity&&(!fresh||pending.fresh))return pending.promise;
+  const job={token,identity,fresh:!!fresh};
+  dataLoadJob=job;
+  job.promise=loadData(silent,fresh,token,identity).finally(()=>{if(dataLoadJob===job)dataLoadJob=null;});
+  return job.promise;
+}
+async function loadData(silent,fresh,token,identity){
+  const sequence=load.sequence=(load.sequence||0)+1;
   const initial=!DATA||!$('#loading').hidden;
   if(initial&&fresh)$('#loading').innerHTML=reportWait('boot','Загружаем данные…',true);
   if (!load.once) bootNewsFetch().catch(()=>{});            // новости запрашиваем параллельно с данными, а не после них
@@ -5666,7 +5678,7 @@ async function loadLinks(){
   return globalThis.TMControlLinks?.mount(el,{
     valid:session.valid,
     request:body=>api({...body,token:session.token},body.action==='links_set'?{signal:new AbortController().signal}:undefined),
-    onSaved:()=>{if(session.valid())load(true);}
+    onSaved:()=>{if(session.valid())load(true,false,true);}
   });
 }
 
