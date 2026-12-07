@@ -1,22 +1,58 @@
-/* Seller navigation is persistent on desktop, with one section in the workspace at a time. */
+/* The header is one sticky surface. Desktop navigation is a row of that surface, not a floating panel. */
 #wrap.role-seller #tabnav{display:none!important}
 #sellerRail,#attachSellerNav{display:none}
+@media(min-width:901px) and (hover:hover) and (pointer:fine){
+ #app .top #tabnav:not([hidden]){
+  position:static;display:flex;align-items:flex-start;justify-content:flex-start;gap:8px;
+  max-width:1180px;width:100%;margin:0 auto;padding:0 20px 9px;
+  background:none;border:0;border-radius:0;box-shadow:none!important;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+ }
+ #wrap:is([data-tab="vmr"],[data-tab="dayres"]) #app .top #tabnav{max-width:1260px}
+ #app .top #tabseg{
+  display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;flex:1;gap:4px;
+  max-width:none;min-width:0;width:auto;padding:2px 0;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible;
+ }
+ #app .top #tabseg>button{
+  flex:0 0 auto;min-height:32px;padding:4px 8px;white-space:nowrap;
+  border:var(--ct-border,1px) solid transparent!important;border-radius:var(--ct-chip-r,10px);
+  background:none!important;color:var(--text);box-shadow:none!important;
+  font-family:var(--ct-family,inherit);font-size:13px;font-weight:var(--ct-weight,650);
+  line-height:1.2;transform:none;
+ }
+ #app .top #tabseg>button:not(.on):hover{background:var(--ct-field,var(--track))!important}
+ #app .top #tabseg>button.on{
+  background:var(--ct-selected,var(--track))!important;color:var(--ct-selected-ink,var(--text))!important;
+  border-color:var(--ct-selected-stroke,var(--line))!important;box-shadow:var(--ct-selected-shadow,none)!important;
+ }
+ #app .top #tabseg>button:focus-visible{
+  outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px;
+ }
+ #app .top #tabseg>button[data-gl]:not(:first-child){margin-inline-start:6px}
+ #app .top #tabseg>button[data-gl]:not(:first-child)::before{
+  content:"";position:absolute;inset:23% auto 23% -6px;width:1px;background:var(--line);pointer-events:none;
+ }
+ #wrap.role-manager:is([data-tab="vmr"],[data-tab="dayres"]) #app .top #vmrDeskTasks:not([hidden]){
+  display:inline-flex;flex:none;align-items:center;gap:6px;min-height:34px;padding:3px 8px;
+ }
+ html[data-design="renewed"] #wrap.role-manager:is([data-tab="vmr"],[data-tab="dayres"]) #app .top .home-tasks-top{display:none}
+}
+@media(min-width:901px) and (max-width:1120px) and (hover:hover) and (pointer:fine){
+ #app .top #tabseg .cp-nav-full{display:none}
+ #app .top #tabseg .cp-nav-short{display:inline}
+}
 @media(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine){
  #wrap.role-seller .seller-workspace{display:grid;grid-template-columns:clamp(274px,25vw,342px) minmax(0,1fr);gap:clamp(14px,2vw,28px);align-items:start;max-width:1452px;margin-inline:auto;padding:16px clamp(14px,2vw,28px) 46px;box-sizing:border-box}
  #wrap.role-seller .seller-workspace>main{width:100%;max-width:none;min-width:0;margin:0;padding:0}
  #wrap.role-seller :is(#mnav,#msheet){display:none!important}
  #wrap.role-seller #sellerRail:not([hidden]){
-  display:grid;grid-template-columns:minmax(0,1fr);position:sticky;top:78px;align-self:start;gap:12px;min-width:0;
-  max-height:calc(100dvh - 94px);overflow:auto;scrollbar-width:thin;padding:2px 3px 4px 2px;
+  display:grid;grid-template-columns:minmax(0,1fr);position:sticky;top:calc(var(--site-top-height,78px) + 10px);align-self:start;gap:12px;min-width:0;
+  max-height:calc(100dvh - var(--site-top-height,78px) - 24px);overflow:auto;scrollbar-width:thin;padding:2px 3px 4px 2px;
  }
- #wrap.role-seller #attachSellerNav:not([hidden]){
-  display:grid;gap:8px;min-width:0;margin:0;padding:9px 10px;
-  background:var(--ct-menu-surface,var(--card));border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));
-  border-radius:var(--ct-menu-r,16px);box-shadow:var(--ct-neutral-shadow,var(--shadow));
+ #wrap.role-seller #app .top #attachSellerNav:not([hidden]){
+  display:flex;flex-wrap:wrap;gap:5px;width:100%;max-width:1452px;
+  padding:0 clamp(14px,2vw,28px) 9px;margin:0 auto;box-sizing:border-box;
  }
- #attachSellerNav .snav-title{padding:3px 5px 0;color:var(--text);font-size:clamp(13px,1.3vw,16px);font-weight:780;line-height:1.2}
- #attachSellerNav .snav-group{display:grid;gap:3px;min-width:0}
- #attachSellerNav .snav-group h2{margin:0 5px 3px;color:var(--muted);font-size:11px;line-height:1.2;letter-spacing:.025em}
  #attachSellerNav a{
   display:flex;align-items:center;gap:9px;min-height:37px;min-width:0;padding:5px 7px;
   color:var(--text);text-decoration:none;font-family:var(--ct-family,inherit);font-size:13px;line-height:1.25;font-weight:var(--ct-weight,650);
@@ -59,8 +95,8 @@
 
 }
 @media(forced-colors:active){
- #attachSellerNav a[aria-current=page]{outline:2px solid Highlight;outline-offset:-3px}
- #attachSellerNav a:focus-visible{outline-color:CanvasText}
+ #attachSellerNav a[aria-current=page],#app .top #tabseg>button.on{outline:2px solid Highlight;outline-offset:-3px}
+ #attachSellerNav a:focus-visible,#app .top #tabseg>button:focus-visible{outline-color:CanvasText}
 }
 .seller-context{display:flex;justify-content:flex-end}
 .seller-context>.chipb{min-height:44px}

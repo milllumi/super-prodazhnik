@@ -46,14 +46,16 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    const left=await p.locator('#ratingCard').boundingBox(), main=await p.locator('#mainc').boundingBox();
    assert.ok(left.x+left.width<=main.x);
    const navBox=await panel.boundingBox();
-   assert.ok(left.y>=navBox.y+navBox.height-1 && Math.abs(left.x-navBox.x)<2);
+   assert.ok(left.y>=navBox.y+navBox.height-1);
+   assert.ok(await p.locator('#app .top #attachSellerNav').isVisible());
+   assert.equal(await panel.evaluate(el=>getComputedStyle(el).position),'static');
    if(width===1440){
     const pinned=await p.evaluate(async()=>{
      scrollTo(0,350);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-     const top=document.querySelector('#sellerRail').getBoundingClientRect().top,y=scrollY;
-     scrollTo(0,0);return {top,y};
+     const top=document.querySelector('#sellerRail').getBoundingClientRect().top,y=scrollY,header=document.querySelector('#app .top').getBoundingClientRect().bottom;
+     scrollTo(0,0);return {top,y,header};
     });
-    assert.ok(pinned.y>100 && Math.abs(pinned.top-78)<2,JSON.stringify(pinned));
+    assert.ok(pinned.y>100 && Math.abs(pinned.top-pinned.header-10)<2,JSON.stringify(pinned));
    }
    const portrait=await p.locator('#ratingCard .rr-portrait .rating-avatar').boundingBox();
    assert.ok(portrait.width>=80&&portrait.y+portrait.height<=860);

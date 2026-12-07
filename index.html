@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>SUPER PROдажник</title>
 <link rel="stylesheet" href="tm-tools.css">
-<link rel="stylesheet" href="chart-theme.css">
+<link rel="stylesheet" href="chart-theme.css?v=daily-plan1">
 <script>
 (function(){
   try {
@@ -168,24 +168,6 @@ h2{font-size:21px;font-weight:700;letter-spacing:-.02em;margin:0 0 16px}
 .g1{background:linear-gradient(135deg,#ffd666,#ff9f0a)}.g2{background:linear-gradient(135deg,#d1d1d6,#8e8e93)}.g3{background:linear-gradient(135deg,#e0a370,#a8672f)}
 
 /* tab bar */
-/* ---------- меню: на ПК — вертикальная перетаскиваемая панель, сворачивается в кнопку; порядок кнопок — у каждого свой ---------- */
-.mbar,.mfab{display:none}
-.seg button.drag{opacity:.75;box-shadow:0 6px 18px rgba(0,0,0,.25);transform:scale(1.04);background:var(--card);z-index:2;position:relative}
-.seg.reord{touch-action:pan-x pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.seg.reord>button{touch-action:pan-x pan-y}
-.tabbar.menu-float{left:auto;right:auto;bottom:auto;width:212px;padding:8px 8px 8px;flex-direction:column;justify-content:flex-start;gap:6px;border:1px solid var(--line);border-radius:20px;box-shadow:0 14px 40px rgba(0,0,0,.18)}
-.tabbar.menu-float .mbar{display:flex;align-items:center;gap:6px;padding:2px 2px 0}
-.tabbar.menu-float .mgrip{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--muted);cursor:default;user-select:none;padding:6px 8px;border-radius:10px;touch-action:none}
-
-.tabbar.menu-float .mcol{border:0;background:var(--track);color:var(--text);width:30px;height:30px;border-radius:10px;cursor:pointer;font-size:16px;line-height:1}
-.tabbar.menu-float .seg{flex-direction:column;max-width:none;width:100%;overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 130px);gap:2px}
-.tabbar.menu-float .seg button{flex:none;text-align:left;padding:10px 14px;font-size:14.5px;cursor:grab}
-.tabbar.menu-float.collapsed{width:auto;padding:0;border-radius:50%;border:0;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-.tabbar.menu-float.collapsed .mbar,.tabbar.menu-float.collapsed .seg{display:none}
-.tabbar.menu-float.collapsed .mfab{display:grid;place-items:center;width:54px;height:54px;border:0;border-radius:50%;background:var(--blue);color:#fff;font-size:24px;cursor:grab;box-shadow:0 10px 28px rgba(10,132,255,.45);touch-action:none}
-body.menu-dock #app main,body.menu-dock #app .top-in{margin-left:auto}
-body.menu-dock{padding-left:236px}
-body.menu-dock:has(#login:not([hidden])){padding-left:0}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--blur);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);border-top:1px solid var(--line)}
 .seg{display:flex;gap:2px;background:var(--track);border-radius:12px;padding:3px;width:100%;max-width:520px}
 .seg button{flex:1;border:0;background:none;padding:9px 6px;border-radius:10px;font-size:15px;font-weight:600;color:var(--text);cursor:pointer}
 .seg button.on{background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.12)}
@@ -1783,16 +1765,6 @@ html[data-ios="bk"] .mnav{box-shadow:0 10px 30px rgba(91,61,245,.28),4px 4px 0 r
 
 .wp-th{margin:14px 0 4px}.wp-th>b{display:block;font-size:13px;color:var(--muted);margin-bottom:2px}
 
-/* ПК: шапка на всю ширину, меню прикреплено к ней слева — одно целое */
-body.menu-dock{padding-left:236px}
-body.menu-dock #app .top,body.menu-dock #app .demo-banner{margin-left:-236px}
-body.menu-dock #app .top{padding-left:236px}
-body.menu-dock #app .demo-banner{padding-left:calc(16px + 236px)}
-html .tabbar.menu-float.menu-attached{width:236px;margin:0;border-radius:0 0 22px 0!important;border-left:0;border-top:0;box-shadow:8px 10px 30px rgba(31,38,135,.10)!important;max-height:calc(100vh - 8px);transition:top .12s linear}
-html .tabbar.menu-float.menu-attached .seg{max-height:calc(100vh - 150px)}
-body.menu-dock #app .top{box-shadow:0 1px 0 var(--line)}
-html[data-ios="bk"] body.menu-dock #app .top,html[data-ios="px"] body.menu-dock #app .top{box-shadow:none}
-
 /* «Стиль»: фон из «Бонус-калькулятора» — точки плывут по диагонали и разбегаются от курсора */
 html[data-ios="bk"]{--bk-dot:rgba(91,61,245,.30)}
 :root[data-theme="dark"][data-ios="bk"]{--bk-dot:rgba(160,140,255,.38)}
@@ -1829,8 +1801,6 @@ html[data-ios="cm"] .brand .wm{text-shadow:2px 2px 0 #fff}
 html[data-ios="cm"] .icon-btn{background:#fff;border:3px solid var(--cm-ink);border-radius:50%;box-shadow:3px 3px 0 var(--cm-ink);color:var(--cm-ink)}
 html[data-ios="cm"] .icon-btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--cm-ink)}
 html[data-ios="cm"] .tabbar,html[data-ios="cm"] .mnav{background:#fff;border:3px solid var(--cm-ink);box-shadow:5px 5px 0 var(--cm-ink)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
-html .tabbar.menu-float.menu-attached{}
-html[data-ios="cm"] .tabbar.menu-float.menu-attached{background:#fff;border:0;border-right:4px solid var(--cm-ink);border-bottom:4px solid var(--cm-ink);box-shadow:5px 5px 0 var(--cm-red)!important;border-radius:0!important}
 html[data-ios="cm"] .seg{background:var(--cm-paper);border:3px solid var(--cm-ink);border-radius:8px}
 html[data-ios="cm"] .seg button,html[data-ios="cm"] #tabseg>button{font-family:var(--fcm-h);font-weight:400;font-size:14px;letter-spacing:.03em;text-transform:uppercase;border-radius:6px;color:var(--cm-ink)}
 html[data-ios="cm"] .seg button.on,html[data-ios="cm"] #tabseg>button.on{background:var(--cm-yel);color:var(--cm-ink);border:3px solid var(--cm-ink);box-shadow:3px 3px 0 var(--cm-red)}
@@ -2504,14 +2474,14 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       <button type="button" data-vmr-app-action="btnRefresh">Обновить приложение</button>
       <button type="button" data-vmr-app-action="btnLogout">Выйти</button>
     </div></details>
-  </div></header>
+  </div>
+    <nav class="tabbar" id="tabnav" aria-label="Разделы отчётов" hidden><div class="seg" id="tabseg"></div><button type="button" id="vmrDeskTasks" class="chipb" data-vmr-app-action="btnTasks" hidden>Задания <span data-vmr-task-count hidden></span></button></nav>
+    <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"></nav>
+  </header>
   <div class="upd-line" id="updLine" aria-live="polite"></div>
 
-  <nav class="tabbar" id="tabnav" aria-label="Разделы отчётов"><div id="vmrDeskBrand" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>SUPER PROдажник</span></div><div class="mbar"><div class="mgrip" id="mgrip" title="Меню">Меню</div><button class="mcol" id="mcol" type="button" title="Свернуть" aria-label="Свернуть меню">—</button></div><button class="mfab" id="mfab" type="button" title="Открыть меню" aria-label="Открыть меню">☰</button><button type="button" class="cp-nav-scroll" id="cpNavPrev" aria-label="Прокрутить меню влево">‹</button><div class="seg" id="tabseg"></div><button type="button" class="cp-nav-scroll" id="cpNavNext" aria-label="Прокрутить меню вправо">›</button><button type="button" id="vmrDeskTasks" class="chipb" data-vmr-app-action="btnTasks" hidden>Задания <span data-vmr-task-count hidden></span></button></nav>
   <div class="seller-workspace">
-  <div id="sellerRail" hidden>
-    <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"></nav>
-  </div>
+  <div id="sellerRail" hidden></div>
   <main id="workMain" tabindex="-1">
     <div id="mvmOfflineBanner" class="card" hidden style="margin-bottom:12px">
       <strong class="sub" data-mvm-status role="status"></strong>
@@ -4063,7 +4033,7 @@ window.TMBonus={
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
 <link rel="stylesheet" href="theme-forecast.css" media="not all" data-renewed-style>
-<script src="theme-forecast.js"></script>
+<script src="theme-forecast.js?v=daily-plan1"></script>
 <link rel="stylesheet" href="theme-attach.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="seller-salon.css" media="not all" data-renewed-style>
 <script src="seller-salon.js"></script>
@@ -4084,7 +4054,8 @@ window.TMBonus={
 <script src="vmr-workflow.js"></script>
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
-<link rel="stylesheet" href="seller-desktop.css?v=seller-guide1">
+<link rel="stylesheet" href="seller-desktop.css?v=unified-nav1">
+<script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
    Вставьте сюда URL веб-приложения Apps Script (см. README).
@@ -4209,7 +4180,7 @@ function showLogin(msg){
   }catch(e){}
   try{ WP_UI.vmr = {}; }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
-  document.body.classList.remove('menu-dock');
+  $('#tabnav').hidden=true;
   TABSET='';$('#tabseg').replaceChildren();
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
 }
@@ -4313,11 +4284,10 @@ function tabsFor(role,d){
   return t;
 }
 function buildTabs(role,d){ menuInit(); try{ themeLoad(); }catch(e){}
-  let T = tabsFor(role,d); TABSET = role+':'+T.map(x=>x[0]).join();
-  T = menuOrdered(T);
+  const T = tabsFor(role,d); TABSET = role+':'+T.map(x=>x[0]).join();
   const shortLabels={results:'Месяц',dayres:'Итоги',days:'Дни',vmr:'ВМР',forecast:'Прогноз',pulse:'Неделя',attach:'Допы',analytics:'Аналитика',cards:'Карточки',pivot:'Сводная',reports:'Отчёты',dl:'ДЛ',auth:'Входы',access:'Доступы',receiptquality:'Журнал',tariffs:'Тарифы',tmbonus:'Бонус ТМ',links:'Ссылки',bonus:'Бонус',main:'Результаты',point:'Точка',rating:'Рейтинг',recon:'Сверка',dayplan:'План дня',summary:'Свод',teambonus:'Команда'};
   $('#tabseg').innerHTML = T.map(t=>{const label=shortLabels[t[0]]||(t[0].startsWith('g_')?(shortLabels[t[0].slice(2)]||t[1])+' +':t[1]);return `<button data-tab="${t[0]}" aria-label="${esc(t[1])}" title="${esc(t[1])}"><span class="cp-nav-full">${esc(t[1])}</span><span class="cp-nav-short" aria-hidden="true">${esc(label)}</span></button>`;}).join('');
-  $('#tabseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if (MENU_DRAG) return; setTab(b.dataset.tab); scrollTo({top:0,behavior:'smooth'}); });
+  $('#tabseg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ setTab(b.dataset.tab); scrollTo({top:0,behavior:'smooth'}); });
   if(role==='seller') buildSellerNav();
   menuGroups(); setTab(T[0][0]); menuApply();
   try{ const nv=$('#mnav'); if (nv) nv.hidden=false; mnavBuild(tabsFor(role,d), role); }catch(e){}
@@ -4335,18 +4305,14 @@ function updLine(d){ const el=$('#updLine'); if (!el) return; if (WRAP.dataset.t
   const chk = lc ? lc.d+(lc.t?' в '+lc.t:'') : '';
   el.textContent=(d.guest?'Доступ к отчётам до '+grFmt(d.guest.until)+' · ':'')+(upd?'Данные обновлены '+upd:'')+(chk?(upd?' · ':'')+'последний чек '+chk:''); }
 function renewedDesign(){ return document.documentElement.dataset.design==='renewed'; }
-const SELLER_NAV_GROUPS = [
-  ['Рабочие разделы',[['main','Результаты'],['point','Мой салон'],['attach','Аттачмент'],['vmr','ВМР']]],
-  ['Мои показатели',[['bonus','Мой бонус']]]
-];
+const SELLER_NAV_LINKS = [['main','Результаты'],['point','Мой салон'],['attach','Аттачмент'],['vmr','ВМР'],['bonus','Мой бонус']];
 const sellerDesktop = matchMedia('(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine)');
 const ratingShowcase = () => renewedDesign() || (ROLE==='seller' && sellerDesktop.matches);
 const sellerSection = id => TABS.seller.some(([key])=>key===id)||id==='news';
 const sellerSectionHash = id => '#section='+id;
 const sellerSectionInUrl = ()=>/^#section=([a-z]+)$/.exec(location.hash)?.[1]||'';
 function buildSellerNav(){
-  $('#attachSellerNav').innerHTML = '<div class="snav-title">Кабинет продавца</div>'
-   +SELLER_NAV_GROUPS.map(([label,links])=>'<div class="snav-group"><h2>'+esc(label)+'</h2>'+links.map(([id,text])=>`<a href="${sellerSectionHash(id)}" data-attach-nav="${id}">${mnIco(id)}<span>${esc(text)}</span></a>`).join('')+'</div>').join('');
+  $('#attachSellerNav').innerHTML = SELLER_NAV_LINKS.map(([id,text])=>`<a href="${sellerSectionHash(id)}" data-attach-nav="${id}">${mnIco(id)}<span>${esc(text)}</span></a>`).join('');
 }
 function sellerNavigate(t){
   if(ROLE!=='seller'||!sellerSection(t))return;
@@ -4356,7 +4322,7 @@ function sellerNavigate(t){
 }
 function syncDesignShell(t){
   const seller=WRAP.classList.contains('role-seller');
-  ['vmrDeskBrand','vmrDeskTasks','vmrCrumb','vmrUtility'].forEach(id=>{const e=document.getElementById(id);if(e){ e.hidden=!renewedDesign()||!['vmr','dayres'].includes(t)||(seller&&id==='vmrDeskTasks'); if('open' in e)e.open=false; }});
+  ['vmrDeskTasks','vmrCrumb','vmrUtility'].forEach(id=>{const e=document.getElementById(id);if(e){ e.hidden=!renewedDesign()||!['vmr','dayres'].includes(t)||(seller&&id==='vmrDeskTasks'); if('open' in e)e.open=false; }});
   const action=$('.home-tasks-top');if(action)action.hidden=seller;
   const rail=$('#sellerRail'), rating=$('#sellerRating');
   const docked=seller&&sellerDesktop.matches;
@@ -4404,8 +4370,11 @@ function setTab(t){
   syncDesignShell(t);
   const sectionName=$('#vmrCrumb b');if(sectionName)sectionName.textContent=t==='dayres'?'Итоги дня':'ВМР';
 
-  $('#tabseg').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x.dataset.tab===virt));
-  { const on=$('#tabseg').querySelector('button.on'), sg=$('#tabseg'); if (on && sg.scrollWidth>sg.clientWidth) sg.scrollLeft = on.offsetLeft - (sg.clientWidth-on.offsetWidth)/2; }
+  $('#tabseg').querySelectorAll('button').forEach(x=>{
+    const active=x.dataset.tab===virt;
+    x.classList.toggle('on',active);
+    if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
   if (t==='bonus') ensureCalc();
   if (t==='tmbonus') ensureTmb();
@@ -4894,6 +4863,14 @@ function salonCompare(d){
   return nr ? `<div class="card fade"><h2>Салоны рядом</h2>${nr}</div>` : '';
 }
 
+/* Only finite source values count as observations; aggregate() also creates zero totals for empty rows. */
+function observedChartDates(list, keys){
+  const found=new Set();
+  for(const s of list)for(const d of s.dirs)if(keys.has(d.key)){
+    for(const z of d.days)if(Number.isFinite(z.v)) found.add(z.d);
+  }
+  return found;
+}
 /* --- по дням --- */
 function daysPane(d, A){
   const opts = [['all','Все направления']].concat(A.dirs.map(a=>[a.key,a.label]));
@@ -4903,6 +4880,7 @@ function daysPane(d, A){
   if (DIRSEL==='all'){
     const dates = [...new Set(A.dirs.flatMap(a=>a.dayList.map(z=>z.d)))].sort(byDate);
     const cut = (d.today>0 && d.today<99) ? d.today : 99, pr = A.dirs.filter(a=>a.planDay>0);
+    const observed=observedChartDates(A.list,new Set(pr.map(a=>a.key)));
     const score = dt => pr.length ? pr.reduce((t,a)=>t+Math.min(200,(a.days[dt]||0)/a.planDay*100),0)/pr.length : null;
     const sc = dates.filter(dt=>Number(dt.slice(0,2))<cut).map(dt=>({dt,s:score(dt)})).filter(z=>z.s!=null);
     const best = sc.slice().sort((a,b)=>b.s-a.s)[0], worst = sc.slice().sort((a,b)=>a.s-b.s)[0], inPlan = sc.filter(z=>z.s>=ST_OK).length;
@@ -4912,6 +4890,7 @@ function daysPane(d, A){
         <div><span>Лучший день</span><b class="num">${best.dt.slice(0,5)} ${WD_N[wdOf(best.dt)]||''}</b><small style="color:${stCol(best.s)}">${fmt(best.s)}% плана дня</small></div>
         <div><span>Слабый день</span><b class="num">${worst.dt.slice(0,5)} ${WD_N[wdOf(worst.dt)]||''}</b><small style="color:${stCol(worst.s)}">${fmt(worst.s)}% плана дня</small></div>
         <div><span>Серия ниже плана</span><b class="num" style="color:${streak>=3?STC.lo:streak>0?STC.mid:STC.hi}">${streak} дн.</b><small>${streak>=3?'🔥 нужна реакция':streak>0?'⚠️ следим':'✅ нет серии'}</small></div></div>
+        ${rpRecent(sc.map(z=>z.dt.slice(0,5)),sc.map(z=>z.s),100,v=>fmt(v)+'%',(_,i)=>observed.has(sc[i].dt))}
         <div class="dy-spark" title="Выполнение плана дня, % по дням">${sc.map(z=>`<i style="height:${Math.min(100,z.s/1.5)}%;background:${stCol(z.s)}" title="${z.dt.slice(0,5)} · ${fmt(z.s)}%"></i>`).join('')}<u style="bottom:${100/1.5}%"></u></div>
         <div class="note-s">Средний процент выполнения плана дня по направлениям (столбики — по дням, пунктир — 100%).</div></div>` : '';
     const scOf = dt => { const z = sc.find(q=>q.dt===dt); return z ? z.s : null; };
@@ -4927,6 +4906,8 @@ function daysPane(d, A){
   } else {
     const a = A.dirs.find(x=>x.key===DIRSEL);
     const f = v=>fmtU(v,a.unit);
+    const observed=observedChartDates(A.list,new Set([a.key]));
+    const actual=a.dayList.filter(z=>observed.has(z.d));
     const sal = A.list;
     const sx = sal.map(s=>s.dirs.find(x=>x.key===a.key));
     body = `<div class="card fade planc"><div class="eyebrow">План на день</div>
@@ -4934,7 +4915,8 @@ function daysPane(d, A){
         ${sal.length>1?`<div class="rp-chips2" style="margin-top:10px">${sx.map((x,i)=>x?`<span class="rp-chip"><em>${esc(rpShort(sal[i].name))}</em> <b class="num">${fmtU(x.planDay,a.unit)}</b></span>`:'').join('')}</div>`:''}
         <div class="rp-note">Нужно продавать в день до конца месяца: <b>${fmtU(a.need,a.unit)}</b></div></div>
       <div class="card fade"><h2>Продажи по дням</h2>
-        ${bars(a.dayList, a.planDay, 'план на день', f)}
+        ${rpRecent(actual.map(z=>z.d.slice(0,5)),actual.map(z=>z.v),a.planDay,f)}
+        ${bars(actual, a.planDay, 'план на день', f)}
         <div class="legend" style="margin-top:12px"><span><i style="background:#0a84ff"></i>Продажи за день</span><span><i style="background:#ff9f0a"></i>Последний день</span></div></div>
       <div class="card fade"><h2>Таблица</h2><div class="tbl mtable"><table>
         <thead><tr><th>Дата</th>${sal.length>1?sal.map(s=>`<th>${esc(s.name.replace(/^КЗН /,''))}</th>`).join(''):''}<th>${sal.length>1?'Итого':'Продано'}</th><th>К плану дня</th></tr></thead><tbody>
@@ -4950,6 +4932,13 @@ function daysPane(d, A){
 function bindDays(){ $('#m-days').querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{DIRSEL=b.dataset.dir; $('#m-days').innerHTML=daysPane(DATA,aggregate(DATA)); bindDays(); animate();}); }
 
 /* --- прогноз --- */
+function forecastRecentByDirection(A){
+  return new Map(A.dirs.map(a=>{
+    const observed=observedChartDates(A.list,new Set([a.key]));
+    const row=a.dayList.findLast(z=>observed.has(z.d));
+    return [a.key,rpRecent(row?[row.d.slice(0,5)]:[],row?[row.v]:[],a.planDay,v=>fmtU(v,a.unit))];
+  }));
+}
 function renderForecastReport(d,A){
   const host=$('#m-forecast'), skin=renewedDesign()?globalThis.ThemeForecast:null;
   if(!host)return;
@@ -4960,7 +4949,7 @@ function renderForecastReport(d,A){
       try{diagnostic=diagPane(d,A,true);}catch(e){console.error(e);error='Диагностика временно недоступна.';}
     }
     const account=store.get('login'), token=store.get('token');
-    host.innerHTML=forecastPane(A,{normalized,fmt,fmtU,diagnostic,error,month:d.month,role:d.roleTitle,left:A.left,salons:d.salons,selected:SEL});
+    host.innerHTML=forecastPane(A,{normalized,fmt,fmtU,diagnostic,error,recent:forecastRecentByDirection(A),month:d.month,role:d.roleTitle,left:A.left,salons:d.salons,selected:SEL});
     skin.bind(host,scope=>{
       const current=DATA;
       if(store.get('login')!==account||store.get('token')!==token||!current||ROLE!=='manager')return;
@@ -4976,7 +4965,7 @@ function renderForecastReport(d,A){
 function forecastPane(A,view){
   if(view&&globalThis.ThemeForecast)return globalThis.ThemeForecast.render(view.normalized,view);
   const withPlan = A.dirs.filter(x=>x.plan>0);
-  const tf = avg(withPlan.filter(x=>x.fcPct!=null).map(x=>x.fcPct));
+  const tf = avg(withPlan.filter(x=>x.fcPct!=null).map(x=>x.fcPct)), recent=forecastRecentByDirection(A);
   const rows = A.dirs.map(a=>{
     const max = Math.max(a.plan, a.forecast, a.fact, 1)*1.08;
     const w = v => Math.min(100, v/max*100);
@@ -4989,6 +4978,7 @@ function forecastPane(A,view){
         <div class="fb-fact" style="background:${col};width:0" data-w="${w(a.fact)}"></div>
         ${a.plan>0?`<div class="fb-plan" style="left:${w(a.plan)}%"></div><span class="fb-lbl" style="left:${w(a.plan)}%">план</span>`:''}
       </div>
+      ${a.plan>0?recent.get(a.key):''}
       <div class="kv num">
         <span>Факт</span><b>${fmtU(a.fact,a.unit)}</b>
         <span>Прогноз на конец месяца</span><b>${fmtU(a.forecast,a.unit)}</b>
@@ -5781,7 +5771,26 @@ function rcLbl(x, base, txt, bw, fs, cls, step, i){      // base — нижня�
   const b = Math.max(base, w+4);
   return {s:`<text class="rp-vl ${cls}" style="font-size:${fs}px" transform="translate(${x.toFixed(1)},${b.toFixed(1)}) rotate(-90)" text-anchor="start" dy=".34em">${txt}</text>`, h:w+3};
 }
-function rpCombo(days, s, conv){
+function rpRecentSummary(date, entries){
+  if(!date) return '<div class="chart-last chart-last-empty" data-chart-last>Нет факта по дням</div>';
+  return `<div class="chart-last" data-chart-last>
+    <div class="chart-last-date">Последний день с фактом · <b>${esc(date)}</b></div>
+    <dl>${entries.map(({name,plan,fact,f})=>{
+      const display=v=>Number.isFinite(v)?esc(f(v)):'—';
+      return `<div class="chart-last-pair">${name?`<dt>${esc(name)}</dt>`:'<dt class="chart-last-sr">Показатели</dt>'}<dd>
+        <span class="chart-last-plan">План <b class="num">${display(plan)}</b></span><span class="chart-last-fact">Факт <b class="num">${display(fact)}</b></span></dd></div>`;
+    }).join('')}</dl></div>`;
+}
+function rpRecent(labels, actual, plan, f, eligible){
+  const row=DailyChart.lastFact(labels,actual,plan,eligible);
+  return rpRecentSummary(row?.label,row?[{...row,f}]:[]);
+}
+function rpPlanCurve(values,x,y,style=''){
+  const {d,dots}=DailyChart.curve(values,x,y);
+  return (d?`<path class="rp-pl chart-plan-curve" d="${d}" fill="none" style="${style}"/>`:'')+
+    dots.map(([px,py])=>`<circle class="rp-pl chart-plan-dot" cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="2" style="${style}"/>`).join('');
+}
+function rpCombo(days, s, conv, pT){
   // как в примере из таблицы: серые столбцы — трафик, узкие столбцы — сим 1с (общая левая шкала «Сим»),
   // плавная линия — конверсия (правая шкала, %), пунктиры — плановая конверсия и план сим
   const n=days.length, W=Math.max(340,Math.min(900,Math.round((($('#app')||document.body).clientWidth||innerWidth)-72))); let H=Math.round(Math.max(200,Math.min(340,W*.46))); const pl=42, pr=46, pb=24, labels=days.map(d=>d.slice(0,5));
@@ -5807,11 +5816,17 @@ function rpCombo(days, s, conv){
   const cvL = cp.length ? `<path d="${smooth(cp)}" fill="none" class="rp-ln" style="stroke:var(--orange)"/>`+cp.map(p=>`<circle class="rp-dot" style="fill:var(--orange)" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2"/>`).join('') : '';
   const cNums = conv.map((v,i)=>v==null?'':rcLbl(xc(i), yR(v)-5, f1(v), bw, fs, 'vc', step, i).s).join('');
   const pcL = s.planConv!=null ? `<line x1="${xc(0).toFixed(1)}" x2="${xc(n-1).toFixed(1)}" y1="${yR(s.planConv).toFixed(1)}" y2="${yR(s.planConv).toFixed(1)}" stroke="var(--orange)" stroke-width="1.8" stroke-dasharray="5 4"/><text class="rp-vl" style="fill:var(--orange)" x="${(W-pr-2).toFixed(1)}" y="${(yR(s.planConv)-4).toFixed(1)}" text-anchor="end">план ${f1(s.planConv)}</text>` : '';
-  const pp=(s.plan||[]).map((v,i)=>v==null||!(v>0)?null:[xc(i),yL(v)]).filter(Boolean);
-  const psL = pp.length ? `<path d="${smooth(pp)}" fill="none" stroke="var(--pink)" stroke-width="1.8" stroke-dasharray="5 4"/>`+(false?(s.plan||[]).map((v,i)=>{ if(!(v>0)) return ''; const sy=s.sim1c[i]==null?9e9:yL(s.sim1c[i])-3, py=yL(v)-4, dy=Math.abs(py-sy)<11?-11:0; return `<text class="rp-vl" style="fill:var(--pink)" x="${xc(i).toFixed(1)}" y="${(py+dy).toFixed(1)}" text-anchor="middle">${v}</text>`; }).join(''):'') : '';
-  const hits=days.map((_,i)=>{ const t=[labels[i],'Трафик: '+(s.traffic[i]==null?'—':fmt(s.traffic[i]))+(s.planConv>0&&s.plan&&s.plan[i]>0?' · план '+fmt(s.plan[i]/s.planConv*100):''),'Сим 1с: '+(s.sim1c[i]==null?'—':s.sim1c[i])+(s.plan&&s.plan[i]>0?' · план '+s.plan[i]:''),'Конверсия: '+(conv[i]==null?'—':f1(conv[i]))+(s.planConv!=null?' · план '+f1(s.planConv):'')].join('\n');
+  const psL = rpPlanCurve(s.plan||[],xc,yL,'stroke:var(--pink)');
+  const latest = DailyChart.lastFact(labels,labels.map((_,i)=>[s.sim1c[i],s.traffic[i],conv[i]].find(Number.isFinite)),null);
+  const recent = latest ? (()=>{ const i=labels.lastIndexOf(latest.label);
+    return rpRecentSummary(latest.label,[
+      {name:'Сим 1С',plan:s.plan?.[i],fact:s.sim1c[i],f:v=>fmt(v)+' шт'},
+      {name:'Трафик',plan:pT[i],fact:s.traffic[i],f:v=>fmt(v)+' чел.'},
+      {name:'Конверсия',plan:s.planConv,fact:conv[i],f:f1}
+    ]); })() : rpRecentSummary(null,[]);
+  const hits=days.map((_,i)=>{ const t=[labels[i],'Трафик: '+(s.traffic[i]==null?'—':fmt(s.traffic[i]))+(Number.isFinite(pT[i])?' · план '+fmt(pT[i]):''),'Сим 1с: '+(s.sim1c[i]==null?'—':s.sim1c[i])+(Number.isFinite(s.plan?.[i])?' · план '+s.plan[i]:''),'Конверсия: '+(conv[i]==null?'—':f1(conv[i]))+(s.planConv!=null?' · план '+f1(s.planConv):'')].join('\n');
     return `<rect class="rp-hit" x="${(pl+i*bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-tip="${tipA(t)}"/>`; }).join('');
-  return `<svg class="rp-svg rc-big" style="max-height:none" viewBox="0 0 ${W} ${H}" role="img">${grid}${tr}${sm}${psL}${pcL}${cvL}${nums}${cNums}${rcAxis(labels,n,W,i=>xc(i),H)}${hits}</svg>`;
+  return `${recent}<svg class="rp-svg rc-big" style="max-height:none" viewBox="0 0 ${W} ${H}" role="img">${grid}${tr}${sm}${psL}${pcL}${cvL}${nums}${cNums}${rcAxis(labels,n,W,i=>xc(i),H)}${hits}</svg>`;
 }
 function rpStackDays(days, a, b, tot){   // a — не актив (снизу), b — актив (сверху)
   const n=days.length, g=rcPrep({}), {W,H,pl,pr,pb,pt}=g, labels=days.map(d=>d.slice(0,5));
@@ -5827,7 +5842,7 @@ function reconBody(r, o){
   const conv = days.map((_,i)=> s.traffic[i]>0 && s.sim1c[i]!=null ? s.sim1c[i]/s.traffic[i]*100 : null);
   const tS=sum(s.sim1c), tT=sum(s.traffic), cAvg = tT>0 ? tS/tT*100 : null, planSum=sum(s.plan||[]);
   // плановый трафик расчётный: план сим на день ÷ плановая конверсия; сравниваем только по дням, где есть факт трафика
-  const pT = days.map((_,i)=> s.planConv>0 && s.plan && s.plan[i]>0 ? s.plan[i]/s.planConv*100 : null);
+  const pT = days.map((_,i)=> s.planConv>0 && Number.isFinite(s.plan?.[i]) ? s.plan[i]/s.planConv*100 : null);
   const tP = pT.reduce((a,v,i)=>a+(v!=null&&s.traffic[i]!=null?v:0),0), tTc = s.traffic.reduce((a,v,i)=>a+(v!=null&&pT[i]!=null?v:0),0);
   const tPct = tP>0 ? tTc/tP*100 : null, tDev = tP>0 ? tTc-tP : null, tCol = tPct==null ? '' : stCol(tPct);
   const sg = v => (v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
@@ -5839,9 +5854,9 @@ function reconBody(r, o){
     out += `<section class="card rp-dir fade"><div class="rp-dh"><div><div class="eyebrow">${esc(o.key==='all'?o.label:rpShort(o.label))}</div><h2>Сим 1с · трафик · конверсия</h2></div>
       <div class="rp-big num">${fmt(tS)}<small>сим 1с за месяц${planSum?' · план '+fmt(planSum):''}</small></div></div>
       <div class="rc-kp num"><div><span>Сим 1с</span><b>${fmt(tS)}</b>${planSum?`<small>план ${fmt(planSum)}</small>`:''}</div>${trafKp}<div><span>Конверсия</span><b>${pf(cAvg)}</b><small>${s.planConv!=null?'план '+pf(s.planConv):''}</small>${cp}</div></div>
-      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:var(--muted);opacity:.5"></i>Трафик</span><span><i class="k" style="background:var(--blue)"></i>Сим 1с</span><span><i class="k" style="background:var(--orange)"></i>Конверсия, %</span><span><i class="k pl"></i>План конв.</span>${planSum?'<span><i class="k pl" style="background:var(--pink)"></i>План сим</span>':''}</div>${rpCombo(days,s,conv)}</div>
+      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:var(--muted);opacity:.5"></i>Трафик</span><span><i class="k" style="background:var(--blue)"></i>Сим 1с</span><span><i class="k" style="background:var(--orange)"></i>Конверсия, %</span><span><i class="k pl"></i>План конв.</span>${has(s.plan)?'<span><i class="k pl" style="background:var(--pink)"></i>План сим</span>':''}</div>${rpCombo(days,s,conv,pT)}</div>
       <div class="rp-note">План трафика — расчётный: план сим на день ÷ плановая конверсия; цвет — выполнение этого плана. Серые столбцы — трафик, синие — сим 1с (левая шкала). Оранжевая линия — конверсия, пунктир — плановая конверсия (правая шкала, %). Розовый пунктир — план сим.</div>
-      ${dt(['Сим 1с','План','Трафик','План траф.','Конв.','План конв.'], days.map((d,i)=>{ const dv = pT[i]!=null&&s.traffic[i]!=null ? s.traffic[i]/pT[i]*100 : null; return [d.slice(0,5), s.sim1c[i]==null?'':s.sim1c[i], (s.plan&&s.plan[i])||'', s.traffic[i]==null?'':(dv==null?fmt(s.traffic[i]):`<span style="color:${stCol(dv)};font-weight:700">${fmt(s.traffic[i])}</span>`), pT[i]==null?'':fmt(pT[i]), conv[i]==null?'':pf(conv[i]), s.planConv!=null?pf(s.planConv):'']; }))}</section>`;
+      ${dt(['Сим 1с','План','Трафик','План траф.','Конв.','План конв.'], days.map((d,i)=>{ const dv = pT[i]>0&&s.traffic[i]!=null ? s.traffic[i]/pT[i]*100 : null; return [d.slice(0,5), s.sim1c[i]==null?'':s.sim1c[i], s.plan?.[i]??'', s.traffic[i]==null?'':(dv==null?fmt(s.traffic[i]):`<span style="color:${stCol(dv)};font-weight:700">${fmt(s.traffic[i])}</span>`), pT[i]==null?'':fmt(pT[i]), conv[i]==null?'':pf(conv[i]), s.planConv!=null?pf(s.planConv):'']; }))}</section>`;
   }
   const A=s.inactive||[], B=s.active||[], O=s.simOp||[];
   if (has(A)||has(B)||has(O)){
@@ -6010,9 +6025,9 @@ function rpBars(vals, labels, o){
   const bars = vals.map((v,i)=>{ if(v==null) return ''; const x=pl+i*bw+bw*.14, w=bw*.72, y0=y(Math.max(v,0)), y1=y(Math.min(v,0)); const last = i===n-1;
     return `<rect class="rp-b${last?' last':''}" style="fill:${o.color||'var(--blue)'}" x="${x.toFixed(1)}" y="${y0.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1.5,y1-y0).toFixed(1)}" rx="2.5"/>`+
       (lbl && v ? `<text class="rp-vl" x="${xc(i).toFixed(1)}" y="${Math.max(9,y0-3).toFixed(1)}" text-anchor="middle">${esc(rpK(v))}</text>` : ''); }).join('');
-  const line = o.line ? '<polyline class="rp-pl" fill="none" points="'+o.line.map((v,i)=>v==null?null:xc(i).toFixed(1)+','+y(v).toFixed(1)).filter(Boolean).join(' ')+'"/>' : '';
+  const line = o.line ? rpPlanCurve(o.line,xc,y) : '';
   const hits = vals.map((v,i)=>`<rect class="rp-hit" x="${(pl+i*bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-tip="${tipA(rpTip(i,labels,vals,o))}"/>`).join('');
-  return `<svg class="rp-svg" viewBox="0 0 ${W} ${H}" role="img">${bars}${line}${rpAxis(labels,n,W,xc,H)}${hits}</svg>`;
+  return `${o.line?rpRecent(labels,vals,o.line,o.f||((v)=>fmt(v,1))):''}<svg class="rp-svg" viewBox="0 0 ${W} ${H}" role="img">${bars}${line}${rpAxis(labels,n,W,xc,H)}${hits}</svg>`;
 }
 function rpLine(vals, labels, o){
   o = o||{}; const n=vals.length; if(!n) return '';
@@ -6021,10 +6036,10 @@ function rpLine(vals, labels, o){
   const x = i => pl+(W-pl-pr)*(n>1?i/(n-1):.5), y = v => pt+(H-pt-pb)*(1-(v-mn)/(mx-mn||1));
   const pts = vals.map((v,i)=>v==null?null:x(i).toFixed(1)+','+y(v).toFixed(1)).filter(Boolean);
   const area = pts.length>1 ? `<polygon style="fill:${o.color||'var(--blue)'}" class="rp-ar" points="${x(0).toFixed(1)},${H-pb} ${pts.join(' ')} ${x(n-1).toFixed(1)},${H-pb}"/>` : '';
-  const pln = o.line ? '<polyline class="rp-pl" fill="none" points="'+o.line.map((v,i)=>v==null?null:x(i).toFixed(1)+','+y(v).toFixed(1)).filter(Boolean).join(' ')+'"/>' : '';
+  const pln = o.line ? rpPlanCurve(o.line,x,y) : '';
   const dots = vals.map((v,i)=>v==null?'':`<circle class="rp-dot" style="fill:${o.color||'var(--blue)'}" cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i===n-1?3.8:2.4}"/>`).join('');
   const step = n>1 ? (W-pl-pr)/(n-1) : W, hits = vals.map((v,i)=>`<rect class="rp-hit" x="${(x(i)-step/2).toFixed(1)}" y="0" width="${step.toFixed(1)}" height="${H}" data-tip="${tipA(rpTip(i,labels,vals,o))}"/>`).join('');
-  return `<svg class="rp-svg" viewBox="0 0 ${W} ${H}" role="img">${area}<polyline fill="none" style="stroke:${o.color||'var(--blue)'}" class="rp-ln" points="${pts.join(' ')}"/>${pln}${dots}${rpAxis(labels,n,W,x,H)}${hits}</svg>`;
+  return `${o.line?rpRecent(labels,vals,o.line,o.f||((v)=>fmt(v,1))):''}<svg class="rp-svg" viewBox="0 0 ${W} ${H}" role="img">${area}<polyline fill="none" style="stroke:${o.color||'var(--blue)'}" class="rp-ln" points="${pts.join(' ')}"/>${pln}${dots}${rpAxis(labels,n,W,x,H)}${hits}</svg>`;
 }
 function rpStack(vals, labels){ // горизонтальная полоса-структура
   const t = vals.reduce((a,b)=>a+(b>0?b:0),0); if(t<=0) return '<div class="rp-stack"></div>';
@@ -6106,7 +6121,7 @@ function rpDetails(g){
     const labels = b.days.map(d=>d[2].slice(0,5)), planDay = b.days.map(d=>rpNum(d[1]));
     const perDay = b.days.map((d,i)=>{ let s=0, any=false; sal.forEach(x=>{ if(x.days[i]!=null){ s+=x.days[i]; any=true; } }); return any?s:null; });
     const sumT = sal.reduce((a,s)=>a+s.total,0), mxT = Math.max(1,...sal.map(s=>Math.abs(s.total)));
-    const done = perDay.filter(v=>v!=null).length, planSum = planDay.reduce((a,v)=>a+(v||0),0);
+    const done = perDay.filter(v=>v!=null).length, planSum = planDay.reduce((a,v)=>a+(v||0),0), havePlan=planDay.some(Number.isFinite);
     const col = COLORS[Object.keys(DIR_LABELS_RP).find(k=>DIR_LABELS_RP[k]===b.dir.toLowerCase())] || rpPal[bi%rpPal.length];
     const mx = Math.max(1,...sal.flatMap(s=>s.days.map(v=>v||0)));
     const grid = `<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th><th title="План на день">пл</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}${b.ci>=0?'<th title="Закрытие плана дня">%</th>':''}</tr></thead><tbody>${b.days.map((d,i)=>`<tr><th>${esc(labels[i].slice(0,2))}</th><td class="pl">${rpK(planDay[i])}</td>${sal.map(s=>{const v=s.days[i]; return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`;}).join('')}${b.ci>=0?(()=>{const p=rpNum(d[b.ci]);return p==null?'<td class="z"></td>':`<td class="cl" style="color:${rpCol(p)}">${fmt(p)}</td>`})():''}</tr>`).join('')}</tbody></table>
@@ -6116,8 +6131,8 @@ function rpDetails(g){
     RPTX[ctxId] = () => rpCopyText(b.dir, li>=0 ? labels[li] : '', sal.map(x=>({n:rpShort(x.name), fc:x.fc, last:li>=0?x.days[li]:null, dyn:li>=0?rpFcDyn(x.days, li, x.fc):null})), v=>f(v), (()=>{ if (li<0) return null; const pl = planDay[li], fa = perDay[li], pr = b.ci>=0 ? rpNum(b.days[li][b.ci]) : null; return {pct: pr!=null ? pr : (pl>0 && fa!=null ? fa/pl*100 : null), fact: fa, plan: pl}; })());
     return `<section class="card rp-dir fade" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cap||'Детали продаж')}</div><h2>${esc(b.dir)}</h2></div>
       <div class="rp-big num">${f(sumT)}<small>всего за месяц</small></div></div>
-      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:${col}"></i>Факт по дням (все салоны)</span>${planSum?'<span><i class="k pl"></i>План на день</span>':''}</div>
-        ${rpBars(perDay, labels, {color:col, line: planSum?planDay:null, f, extra:i=>sal.filter(x=>x.days[i]!=null).map(x=>rpShort(x.name)+': '+f(x.days[i]))})}</div>
+      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:${col}"></i>Факт по дням (все салоны)</span>${havePlan?'<span><i class="k pl"></i>План на день</span>':''}</div>
+        ${rpBars(perDay, labels, {color:col, line: havePlan?planDay:null, f, extra:i=>sal.filter(x=>x.days[i]!=null).map(x=>rpShort(x.name)+': '+f(x.days[i]))})}</div>
       <div class="rp-sal">${sal.map(s=>{ const gp = s.gap; const w = Math.max(2, Math.abs(s.total)/mxT*100);
         return `<div class="rp-s"><div class="rp-sn">${esc(rpShort(s.name))}</div>
           <div class="rp-sb" data-tip="${tipA(rpShort(s.name)+'\nВсего: '+f(s.total)+(s.gap!=null?'\nОтставание: '+fmt(s.gap):'')+(s.fcTxt?'\nПрогноз: '+s.fcTxt:''))}"><i style="width:0;background:${col}" data-w="${w.toFixed(1)}"></i></div>
@@ -6168,7 +6183,7 @@ function rpDaysCard(cd,i){
   const col = rpPal[(i+2)%rpPal.length], pct = cd.pct, f = v=>v==null?'—':(pct?fmt(v)+'%':fmt(v,1));
   const labels = cd.days.map(d=>d.slice(0,5));
   const perDay = cd.v.map(row=>{ const x=row.filter(v=>v!=null); return x.length ? (pct ? avgOf(x) : x.reduce((a,b)=>a+b,0)) : null; });
-  const plan = (!pct && cd.plan.some(v=>v>0)) ? cd.plan : null;
+  const plan = (!pct && cd.plan.some(Number.isFinite)) ? cd.plan : null;
   const tot = cd.tot||[], tv = tot.filter(v=>v!=null), grand = tv.length ? (pct ? avgOf(tv) : tv.reduce((a,b)=>a+b,0)) : null;
   const mxT = Math.max(1,...tot.map(v=>Math.abs(v||0))), mx = Math.max(1,...cd.v.flatMap(r=>r.map(v=>Math.abs(v||0))));
   const nsCard = /дней без продаж/i.test(cd.title||'');
@@ -6832,46 +6847,18 @@ addEventListener('resize', ()=>{ clearTimeout(_rt); _rt = setTimeout(()=>{ if (M
 
 
 
-/* =================== МЕНЮ: порядок кнопок, вертикальная панель на ПК, сворачивание (настройки — отдельно для каждого пользователя) =================== */
-let MENU_DRAG = false;
-const menuKey = () => 'menuPref:'+(store.get('login')||'guest');
-function menuPref(){ try{ return JSON.parse(store.get(menuKey())||'{}')||{}; }catch(e){ return {}; } }
-function menuSave(p){ store.set(menuKey(), JSON.stringify(Object.assign(menuPref(), p))); }
-function menuOrdered(T){
-  return T; const o = menuPref().order; if (!Array.isArray(o) || !o.length) return T;
-  const rank = id => { const i=o.indexOf(id); return i<0 ? 1e6 : i; };
-  return T.map((t,i)=>[t,i]).sort((a,b)=>rank(a[0][0])-rank(b[0][0]) || a[1]-b[1]).map(x=>x[0]);
-}
-const menuDesk = () => matchMedia('(min-width:901px) and (hover:hover) and (pointer:fine)').matches;
+/* Единственная закреплённая шапка: навигация управляется ролью, а не сохранённым состоянием панели. */
 function menuApply(){
-  const nav = $('#tabnav'); if (!nav) return;
-  if(ROLE==='seller'){
-    nav.classList.remove('menu-float','collapsed','menu-attached');nav.style.left=nav.style.top='';
-    document.body.classList.remove('menu-dock');return;
-  }
-  const desk = menuDesk(), p = menuPref();
-  nav.classList.toggle('menu-float', desk);
-  nav.classList.toggle('collapsed', desk && !!p.collapsed);
-  $('#tabseg').classList.toggle('reord', true);
-  if (!desk){ nav.style.left=nav.style.top=''; document.body.classList.remove('menu-dock'); return; }
-  const col = nav.classList.contains('collapsed'), dock = !col && innerWidth>1100, topEl = document.querySelector('#app .top');
-  document.body.classList.toggle('menu-dock', dock);
-  nav.classList.toggle('menu-attached', dock);
-  const tb = topEl && !$('#app').hidden ? Math.max(0, Math.round(topEl.getBoundingClientRect().bottom)) : 0;
-  if (dock){ nav.style.left = '0px'; nav.style.top = (tb||60)+'px'; return; }
-  const w = col ? 54 : 212, h = nav.offsetHeight || 400;
-  let x = 14, y = Math.max(96, tb + 12);
-  x = Math.max(4, Math.min(innerWidth-w-4, x)); y = Math.max(4, Math.min(innerHeight-Math.min(h,innerHeight-8)-4, y));
-  nav.style.left = x+'px'; nav.style.top = y+'px';
+  $('#tabnav').hidden=ROLE!=='manager';
 }
 function menuInit(){
-  const nav = $('#tabnav'), seg = $('#tabseg'); if (!nav || menuInit.done) return; menuInit.done = true;
-  /* меню закреплено: без перетаскивания панели и кнопок */
-  $('#mfab').onclick = ()=>{ menuSave({collapsed:false}); menuApply(); };
-  $('#mcol').onclick = ()=>{ menuSave({collapsed:true}); menuApply(); };
-  addEventListener('resize', menuApply);
-  addEventListener('scroll', () => { if (document.body.classList.contains('menu-dock')) menuApply(); }, {passive:true});
-  matchMedia('(min-width:901px) and (hover:hover) and (pointer:fine)').addEventListener?.('change', menuApply);
+  if(menuInit.done)return;
+  menuInit.done=true;
+  const header=$('#app .top');
+  const syncHeight=()=>WRAP.style.setProperty('--site-top-height',Math.ceil(header.getBoundingClientRect().height)+'px');
+  if('ResizeObserver' in window)new ResizeObserver(syncHeight).observe(header);
+  else addEventListener('resize',syncHeight);
+  syncHeight();
 }
 
 /* =================== АНАЛИТИКА: тепловая карта, темп по неделям, вклад сотрудников, SIM по тарифным группам =================== */
@@ -6903,13 +6890,16 @@ function anHeat(d){
 /* 2. темп по неделям: факт по неделям, накопление и «нужный темп» */
 function anWeeks(dim){ const w=[]; for (let a=1;a<=dim;a+=7) w.push([a, Math.min(dim,a+6)]); if (w.length>1 && w[w.length-1][1]-w[w.length-1][0]<2){ const l=w.pop(); w[w.length-1][1]=l[1]; } return w; }
 function anPace(d){
-  const sal = anSalons(d), dim = d.daysInMonth||30, ps = anPassed(d);
+  const sal = anSalons(d), dim = d.daysInMonth||30;
+  const cutoff=d.today>0&&d.today<=dim?d.today:dim;
+  const sourceDays=sal.flatMap(s=>s.dirs.flatMap(x=>x.days.filter(z=>Number.isFinite(z.v)).map(z=>Number(z.d.slice(0,2)))));
+  const ps = sourceDays.reduce((max,n)=>Number.isInteger(n)&&n>=1&&n<=cutoff?Math.max(max,n):max,anPassed(d));
   const dirs = AN_DIRS.filter(k=>sal.some(s=>s.dirs.some(x=>x.key===k && x.plan>0)));
   if (!dirs.length || !ps) return '<div class="card empty">Пока нет данных для темпа.</div>';
   const allD = sal.flatMap(s=>s.dirs), rubK = dirs.filter(x=>(allD.find(z=>z.key===x)||{}).unit!=='шт'), keys = (rubK.length>1?['turn']:[]).concat(dirs);
   if (keys.indexOf(ANPACE)<0) ANPACE = keys[0];
   const k = ANPACE, meta = k==='turn' ? {label:'Весь товарооборот', unit:'₽'} : (allD.find(x=>x.key===k)||{}), byDay = {}; let plan = 0;
-  sal.forEach(s=>s.dirs.forEach(x=>{ if (k==='turn' ? rubK.indexOf(x.key)<0 : x.key!==k) return; plan += x.plan||0; x.days.forEach(z=>{ const n=Number(z.d.slice(0,2)); byDay[n]=(byDay[n]||0)+(z.v||0); }); }));
+  sal.forEach(s=>s.dirs.forEach(x=>{ if (k==='turn' ? rubK.indexOf(x.key)<0 : x.key!==k) return; plan += x.plan||0; x.days.forEach(z=>{ const n=Number(z.d.slice(0,2)); if(Number.isFinite(z.v)) byDay[n]=(byDay[n]||0)+z.v; }); }));
   const W = anWeeks(dim); let cum = 0;
   const rows = W.map((w,i)=>{ let f=0; for (let n=w[0];n<=Math.min(w[1],ps);n++) f+=byDay[n]||0; cum+=f; const need = plan*(w[1]-w[0]+1)/dim, needCum = plan*w[1]/dim, started = w[0]<=ps, done = w[1]<=ps; return {i, a:w[0], b:w[1], f, need, cum, needCum, started, done}; });
   const max = Math.max(plan, ...rows.map(r=>r.cum), 1), Wd=window.innerWidth<560?340:640, H=230, L=44, R=12, T=14, B=34, iw=Wd-L-R, ih=H-T-B, X=i=>L+iw*(i+.5)/rows.length, Y=v=>T+ih-ih*v/max;
@@ -6917,15 +6907,18 @@ function anPace(d){
   const grid = [0,.25,.5,.75,1].map(t=>`<line x1="${L}" x2="${Wd-R}" y1="${Y(max*t)}" y2="${Y(max*t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${Y(max*t)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${meta.unit==='шт'?fmt(max*t):fmt(max*t/1000)+'к'}</text>`).join('');
   const bars = rows.map(r=>`<rect x="${X(r.i)-bw/2}" y="${Y(r.f)}" width="${bw}" height="${Math.max(0,Y(0)-Y(r.f))}" rx="5" fill="${COLORS[k]||'var(--blue)'}" opacity=".35"/>`).join('');
   const done = rows.filter(r=>r.started);
-  const lineF = done.map((r,j)=>`${j?'L':'M'}${X(r.i)},${Y(r.cum)}`).join(' '), lineN = `M${L},${Y(0)} `+rows.map(r=>`L${X(r.i)},${Y(r.needCum)}`).join(' ');
+  const lineF = done.map((r,j)=>`${j?'L':'M'}${X(r.i)},${Y(r.cum)}`).join(' '), lineN = rpPlanCurve([0,...rows.map(r=>r.needCum)],i=>i===0?L:X(i-1),Y,'stroke:var(--muted);stroke-dasharray:6 5');
   const dots = done.map(r=>`<circle cx="${X(r.i)}" cy="${Y(r.cum)}" r="4.5" fill="${COLORS[k]||'var(--blue)'}"/>`).join('');
   const xl = rows.map(r=>`<text x="${X(r.i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--muted)">${r.a}–${r.b}</text>`).join('');
-  const svg = `<svg viewBox="0 0 ${Wd} ${H}" class="an-svg" role="img" aria-label="Темп по неделям">${grid}${bars}<path d="${lineN}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 5"/><path d="${lineF}" fill="none" stroke="${COLORS[k]||'var(--blue)'}" stroke-width="3" stroke-linejoin="round"/>${dots}${xl}</svg>`;
+  const svg = `<svg viewBox="0 0 ${Wd} ${H}" class="an-svg" role="img" aria-label="Темп по неделям">${grid}${bars}${lineN}<path d="${lineF}" fill="none" stroke="${COLORS[k]||'var(--blue)'}" stroke-width="3" stroke-linejoin="round"/>${dots}${xl}</svg>`;
+  const last = Object.keys(byDay).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=Math.min(ps,dim)).sort((a,b)=>b-a)[0];
+  const dayFmt=v=>fmt(v,meta.unit==='шт'?1:0)+(meta.unit==='шт'?' шт':' ₽');
+  const recent = last ? rpRecent([last+'-е число'],[byDay[last]],plan/dim,dayFmt) : rpRecentSummary(null,[]);
   const chips = `<div class="chips" role="group" aria-label="Направление">${keys.map(x=>`<button class="chipb" data-anp="${x}" aria-pressed="${x===k}">${x==='turn'?'Весь товарооборот':esc((allD.find(z=>z.key===x)||{}).label)}</button>`).join('')}</div>`;
   const tr = rows.map(r=>{ const p = r.started && r.needCum>0 ? r.cum/(plan*Math.min(r.b,ps)/dim)*100 : null; return `<tr><th class="l">${r.a}–${r.b}${!r.done&&r.started?' · идёт':''}</th>${r.started?`<td>${fmtU(r.f,meta.unit)}</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td>${fmtU(r.cum,meta.unit)}</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="pc">${fcChip(p)}</td>`:`<td class="z">—</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td class="z">—</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="z">—</td>`}</tr>`; }).join('');
   return `<div class="card fade"><div class="eyebrow">Темп по неделям</div><h2>Факт, накопление и нужный темп</h2>${chips}
     <div class="an-legend"><span><i style="background:${COLORS[k]||'var(--blue)'};opacity:.35"></i>факт за неделю</span><span><i style="background:${COLORS[k]||'var(--blue)'}"></i>факт накопленным</span><span><i class="dash"></i>нужный темп (план ${fmtU(plan,meta.unit)})</span></div>
-    ${svg}
+    ${recent}${svg}
     <div class="tbl mtable dr-wide"><table class="dr-t2"><thead><tr><th class="l">Дни</th><th>Факт</th><th>Нужно</th><th>Накоплено</th><th>Нужно накоплением</th><th>К плану</th></tr></thead><tbody>${tr}</tbody></table></div>
     <div class="note-s" style="margin-top:10px">Нужный темп — план месяца, равномерно распределённый по дням. «К плану» — накопленный факт к накопленному плану на конец недели (для идущей недели — на сегодня).</div></div>`;
 }
@@ -7124,32 +7117,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigat
   new MutationObserver(sched).observe(document.body,{childList:true,subtree:true});
   sched();
 })();
-/* iOS 27: линза активной вкладки */
-(function(){
-  const seg=document.getElementById('tabseg'); if(!seg) return;
-  const lens=document.createElement('i'); lens.className='seg-lens'; seg.appendChild(lens);
-  let first=true;
-  function upd(anim){
-    try{
-      const on=seg.querySelector(':scope>button.on'); if(!on||!on.offsetWidth){ lens.classList.remove('on'); return; }
-      lens.style.width=on.offsetWidth+'px'; lens.style.height=on.offsetHeight+'px';
-      lens.style.transform=`translate(${on.offsetLeft}px,${on.offsetTop}px)`;
-      if(first){ lens.style.transition='none'; lens.classList.add('on'); void lens.offsetWidth; lens.style.transition=''; first=false; }
-      else{ lens.classList.add('on'); if(anim){ lens.classList.remove('mv'); void lens.offsetWidth; lens.classList.add('mv'); } }
-    }catch(_){}
-  }
-  new MutationObserver(m=>{
-    m=m.filter(x=>x.target!==lens); if(!m.length) return;
-    if(m.some(x=>x.target===seg&&x.type==='childList'&&[...x.addedNodes].some(n=>n!==lens&&n.nodeType===1))){
-      if(!lens.parentNode) seg.appendChild(lens);
-      [...seg.children].forEach((b,i)=>b.style&&b.style.setProperty('--k',i)); seg.classList.add('seg-in'); setTimeout(()=>seg.classList.remove('seg-in'),1100); first=true;
-    }
-    requestAnimationFrame(()=>upd(m.some(x=>x.type==='attributes')));
-  }).observe(seg,{childList:true,attributes:true,subtree:true,attributeFilter:['class']});
-  if('ResizeObserver' in window){ const ro=new ResizeObserver(()=>upd(false)); ro.observe(seg); ro.observe(document.getElementById('tabnav')||seg); }
-  addEventListener('resize',()=>upd(false)); seg.addEventListener('scroll',()=>{},{passive:true});
-  upd(false);
-})();
+
 
 /* Сохранённые срезы: адрес меняет лишь вид уже разрешённых данных. */
 let SLICE_VMR_NEXT=null, SLICE_RECEIPTS={}, SLICE_SEEN='';
@@ -10139,7 +10107,10 @@ function diagPane(d, A, structured=false){
     const by = [0,1,2,3,4,5,6].map(w=>{ const ds = dates.filter(dt=>wdOf(dt)===w); return {w, n:ds.length, v: ds.length ? ds.reduce((t,dt)=>t+sc(dt),0)/ds.length : null}; });
     const have = by.filter(z=>z.v!=null), hi = have.slice().sort((a,b)=>b.v-a.v)[0], lo = have.slice().sort((a,b)=>a.v-b.v)[0], mxv = Math.max(100, ...have.map(z=>z.v));
     const order = [1,2,3,4,5,6,0];
+    const lastDate=[...observedChartDates(A.list,new Set(A.dirs.filter(a=>a.planDay>0).map(a=>a.key)))]
+      .filter(dt=>Number(dt.slice(0,2))<(d.today>0&&d.today<99?d.today:99)).sort(byDate).at(-1);
     wdCard = `<div class="card fade"><h2>Дни недели</h2>
+      ${lastDate?rpRecent([lastDate.slice(0,5)],[sc(lastDate)],100,v=>fmt(v)+'%'):''}
       <div class="dg-wd">${order.map(w=>{ const z = by[w]; const col = z.v==null ? 'var(--fill2)' : stCol(z.v); const mark = z===hi && have.length>1 ? ' 🔝' : z===lo && have.length>1 ? ' ⚠️' : '';
         return `<div class="dg-wc"><div class="dg-wv num">${z.v==null?'—':fmt(z.v)+'%'}</div><div class="dg-wb"><i style="height:${z.v==null?0:z.v/mxv*100}%;background:${col}"></i><u style="bottom:${100/mxv*100}%"></u></div><div class="dg-wl">${WD_N[w]}${mark}</div><small>${z.n} дн.</small></div>`; }).join('')}</div>
       <div class="note-s" style="margin-top:10px">Среднее выполнение плана дня по направлениям в каждый день недели. Линия — 100% плана дня. ${hi&&lo&&hi!==lo?`Сильный день — <b>${WD_N[hi.w]}</b> (${fmt(hi.v)}%), слабый — <b>${WD_N[lo.w]}</b> (${fmt(lo.v)}%): планируйте акции и график под слабые дни.`:''}</div></div>`;

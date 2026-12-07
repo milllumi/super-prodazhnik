@@ -20,3 +20,17 @@ html:root[data-pre] #calc .rp :is(.rk>div,.rtip,thead th){background:var(--chart
 html:root[data-pre] #calc .rp :is(.rh,.rf,table,td,th){border-color:var(--chart-grid)!important}
 html:root[data-pre] #calc .rp :is(.rf,small){color:var(--chart-muted)!important}
 html:root[data-pre="comic"] svg[data-app-chart]{stroke-width:2}
+
+/* Unabbreviated plan and fact on the same last data date. */
+.chart-last{margin:8px 0 10px;padding:8px 10px;display:grid;gap:6px;border:1px solid var(--line);border-radius:var(--ct-chip-r,10px);background:var(--track);color:var(--text);min-width:0}
+.chart-last-date,.chart-last-empty{font-size:12px;color:var(--muted)}
+.chart-last-date b{color:var(--text)}
+.chart-last dl{margin:0;display:grid;gap:5px}
+.chart-last-pair{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.chart-last-pair dt{font-size:12px;font-weight:650}
+.chart-last-pair dd{margin:0;display:flex;flex-wrap:wrap;gap:3px 12px;min-width:0}
+.chart-last-pair span{font-size:12px;color:var(--muted)}
+.chart-last-pair b{font-size:14px;color:var(--text);white-space:nowrap}
+.chart-last-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.rp-pl.chart-plan-curve{stroke-linecap:round;stroke-linejoin:round}
+.rp-pl.chart-plan-dot{fill:var(--card);stroke-dasharray:none}

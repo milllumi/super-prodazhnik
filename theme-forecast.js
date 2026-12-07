@@ -33,7 +33,7 @@
     if (!finite(v)) return '—';
     return v>0&&Math.round(v)===0?'меньше 1 '+(unit==='шт'?'шт':'₽'):fmtU(v,unit);
   }
-  function direction(d,m,fmt,fmtU) {
+  function direction(d,m,fmt,fmtU,recent) {
     const [state,label]=status(d,m), name=id(d.key), max=Math.max(d.fact??0,d.plan??0,d.forecast??0,1)*1.08;
     const w=v=>Math.max(0,Math.min(100,(v??0)/max*100)).toFixed(2)+'%';
     const values=[['Факт',d.fact],['Прогноз на месяц',d.forecast],['План на месяц',d.plan]];
@@ -41,12 +41,13 @@
     const src=d.forecast==null?'Недостаточно данных для прогноза.':('Источник прогноза: '+(d.fcSrc==='таблица'?'таблица.':'расчёт по темпу завершённых дней.'));
     return `<article id="${name}" class="fc2-dir" data-fc2-risk="${d.pct!=null&&d.pct<m.ok}" data-fc2-pct="${d.pct??''}" aria-labelledby="${name}-heading"><header><div><h3 id="${name}-heading" tabindex="-1">${esc(d.label)}</h3><span>${d.unit==='шт'?'Количество':'Выручка'}</span></div><b class="fc2-pill" data-state="${state}">${label}${d.pct==null?'':' · '+displayPct(d.pct,m,fmt)}</b></header>
       ${d.fact!=null||d.plan!=null||d.forecast!=null?`<div class="fbar fc2-chart" aria-hidden="true">${d.forecast!=null?`<i style="width:${w(d.forecast)}"></i>`:''}${d.fact!=null?`<b style="width:${w(d.fact)}"></b>`:''}${d.plan!=null?`<u style="left:${w(d.plan)}"></u>`:''}</div><div class="fc2-legend" aria-hidden="true"><span>Факт</span><span>Прогноз</span><span>План</span></div>`:''}
+      ${d.plan!=null?(recent?.get(d.key)||''):''}
       <dl class="fc2-values">${values.map(([k,v])=>`<div><dt>${k}</dt><dd>${amount(v,d.unit,fmtU)}</dd></div>`).join('')}</dl>
       <dl class="fc2-kv">${cells.map(([k,v])=>`<dt>${k}</dt><dd>${amount(v,d.unit,fmtU)}</dd>`).join('')}</dl><p class="fc2-source">${src}</p>
     </article>`;
   }
   const sections=[['main','Главное'],['gaps','Где отстаём'],['reach','Достижимость'],['action','Что делать'],['days','Дни недели'],['traffic','Трафик']];
-  function render(m,{fmt,fmtU,month,role,left,salons,selected,diagnostic=[],error=''}) {
+  function render(m,{fmt,fmtU,month,role,left,salons,selected,diagnostic=[],error='',recent}) {
     const existing=new Map(Array.isArray(diagnostic)?diagnostic:[]);
     const jump=[['overview','Сводка и риски'],['directions','Направления'],...sections.filter(([k])=>Boolean(existing.get(k)))];
     const riskRows=m.risks.map(d=>{
@@ -66,7 +67,7 @@
       <section id="${ns}overview" class="card fc2-overview" aria-label="Сводка и риски"><div class="fc2-summary"><div class="fc2-summary-main"><div><h2 tabindex="-1">Средний прогноз</h2><p>${summaryHelp}</p></div><strong data-fc2-mean>${displayPct(m.mean,m,fmt)}</strong></div><div class="fc2-meta">${finite(left)?`<span>До конца месяца: ${fmt(left)} дн.</span>`:''}<span${m.risks.length?' data-attention':''}>${riskCount}</span></div></div>
       <div class="fc2-risk"><header><div><h2>Ниже плана</h2><p>Прогноз к концу месяца</p></div>${m.risks.length?'<span>К расчёту</span>':''}</header><div class="fc2-risk-rows">${riskRows||`<p>${riskSummary}.</p>`}</div></div></section>
       <section id="${ns}directions" class="card fc2-directions" aria-labelledby="${ns}directions-title"><header><div><h2 id="${ns}directions-title" tabindex="-1">По направлениям</h2><p data-fc2-count role="status">Все направления · ${m.dirs.length}</p></div><div class="fc2-filters" role="group" aria-label="Направления"><button type="button" data-fc2-filter="all" aria-pressed="true">Все</button><button type="button" data-fc2-filter="risk" aria-pressed="false">Ниже плана</button></div></header>
-      <div class="fc2-dirs">${m.dirs.map(d=>direction(d,m,fmt,fmtU)).join('')}</div>${exportTable}
+      <div class="fc2-dirs">${m.dirs.map(d=>direction(d,m,fmt,fmtU,recent)).join('')}</div>${exportTable}
       <p class="fc2-empty" data-fc2-empty${m.dirs.length?' hidden':''}>Нет направлений с прогнозом для сравнения.</p></section>
       ${diagnosticHtml||`<div class="card empty">${esc(error||'Диагностика появится, когда будут план и данные для прогноза.')}</div>`}
     </div>`;
