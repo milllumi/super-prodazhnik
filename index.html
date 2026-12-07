@@ -2533,17 +2533,19 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       <section class="pane" data-pane="links" id="m-links" hidden></section>
       <section class="pane" data-pane="tmbonus" id="m-tmbonus" hidden>
         <div id="tmb">
-          <div class="tmb-head">
-            <div class="vtog" id="tmTabs"><button data-v="overview" class="on">Выполнение</button><button data-v="insights">Аналитика</button></div>
-            <span class="sp"></span>
-            <select id="tmSel" hidden aria-hidden="true"></select>
-            <span class="pill tot" id="tmTot" title="К выплате">—</span>
-            <span class="stat" id="tmStat"><i class="dot"></i><span class="t" id="tmStatT">…</span></span>
-            <button class="ib" id="tmXls" aria-label="Выгрузить в Excel" title="Выгрузить в Excel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg></button>
-            <button class="ib" id="tmRef" aria-label="Обновить данные" title="Обновить данные"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+          <header class="tmb-page-head">
+            <div><p class="tmb-kicker">Команда и бонус</p><h1>Бонус ТМ</h1><p id="tmPeriod" class="tmb-period"></p></div>
+            <div class="tmb-controls">
+              <select id="tmSel" hidden aria-hidden="true"></select>
+              <button type="button" class="ib tmb-export" id="tmXls" aria-label="Выгрузить Excel" title="Выгрузить в Excel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg><span>Выгрузить Excel</span></button>
+              <button type="button" class="ib tmb-refresh" id="tmRef" aria-label="Обновить данные" title="Обновить данные"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+            </div>
+          </header>
+          <div class="tmb-nav">
+            <div class="vtog" id="tmTabs" role="tablist" aria-label="Бонус ТМ"><button type="button" data-v="overview" id="tmTabOverview" role="tab" aria-selected="true" aria-controls="tmApp" class="on">Выполнение</button><button type="button" data-v="insights" id="tmTabInsights" role="tab" aria-selected="false" aria-controls="tmApp" tabindex="-1">Аналитика</button></div>
+            <span class="stat" id="tmStat" role="status"><i class="dot" aria-hidden="true"></i><span class="t" id="tmStatT">Загрузка…</span></span>
           </div>
-          <div id="tmPeriod" class="small"></div>
-          <div id="tmApp"></div>
+          <div id="tmApp" role="tabpanel" aria-labelledby="tmTabOverview"></div>
           <div class="toast" id="tmToast" hidden></div>
         </div>
       </section>
@@ -3580,11 +3582,13 @@ function buildXlsx(M) {
   R.adm.rows.forEach(x => row(s1, r++, x.name, x.v == null ? '' : x.v, x.k==='vmr' && x.v==null ? '' : x.m, x.k==='vmr' && x.v==null ? '' : x.pay, { nfC: PCT, nfD: '0%' }));
   if(M.vmrCoverage){
     const v=M.vmrCoverage;
+    row(s1,r++,'ВМР: только официальные проверки ММБ',null,null,null,{dim:1});
+    if(v.lastCheck)row(s1,r++,'ВМР: последняя проверка',v.lastCheck.split('-').reverse().join('.'),null,null,{dim:1});
     if(v.ratio!=null){
       row(s1,r++,'ВМР: точек от 80% включительно',v.passed,null,null,{nfC:'0',dim:1});
       row(s1,r++,'ВМР: точек с оценкой',v.measured,null,null,{nfC:'0',dim:1});
       row(s1,r++,'ВМР: всего точек ТМ',v.total,null,null,{nfC:'0',dim:1});
-    }else row(s1,r++,'ВМР: нет данных за период',null,null,null,{dim:1});
+    }else row(s1,r++,'ВМР: нет данных, не учтён в сумме',null,null,null,{dim:1});
   }
   totalRow(s1, r++, 'Админ блок итого', R.adm.sum); gap(s1, r++);
 
@@ -3679,6 +3683,8 @@ async function refresh(silent){
   const vmr=await vmrReq;
   if(!live())return;
   $('#tmRef').classList.remove('spin');
+  // Official VMR availability is independent of the economic sheets.
+  D.vmr=vmr;
   if(!r||r.error||!r.tables){
     D.state=D.main?'stale':'err';
     D.err=r&&r.error==='forbidden'?'Эта страница доступна только ТМ.':r&&r.error==='no_kpi'?'Не найдена таблица KPI ОСС: проверьте ссылку на вкладке «Ссылки».':'Не удалось прочитать таблицу KPI ОСС.';
@@ -3691,7 +3697,6 @@ async function refresh(silent){
   for(const t of r.tables)ingest(t,D.src);
   if(!D.main&&old.main){Object.assign(D,old);D.state='stale';D.err='Не удалось обновить «Экономические KPI».';renderAll();return}
   if(!D.main){D.state='err';D.err='В таблице не найден лист «Экономические KPI» с колонками «ТМ» и «Наименование ТТ».';renderAll();return}
-  D.vmr=vmr;
   finishLoad();
 }
 function pickTm(){
@@ -3717,13 +3722,19 @@ function tmbVmrDate(value){
   const d=new Date(Date.UTC(+year,+month-1,+day));
   return d.getUTCFullYear()===+year&&d.getUTCMonth()===+month-1&&d.getUTCDate()===+day?d.toISOString().slice(0,10):'';
 }
-function tmbVmrStoreRatio(stores,network,asOf,source){
+function tmbVmrToday(){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const get=key=>parts.find(p=>p.type===key)?.value||'';
+  return get('year')+'-'+get('month')+'-'+get('day');
+}
+function tmbVmrStoreRatio(stores,network,asOf,source,today=tmbVmrToday()){
   const codeKey=code=>String(code||'').trim().toLowerCase();
   const codes=new Set(stores.map(s=>codeKey(s.code)).filter(Boolean));
-  const result={total:codes.size,passed:0,measured:0,ratio:null,state:'unavailable'};
-  const date=tmbVmrDate(asOf);
+  // KPI dates only identify the payout month; their day never cuts off the VMR report.
+  const period=tmbVmrDate(asOf).slice(0,7);
+  const result={total:codes.size,passed:0,measured:0,ratio:null,state:'unavailable',period,lastCheck:''};
   if(!codes.size){result.state='no-stores';return result;}
-  if(!date){result.state='no-date';return result;}
+  if(!period){result.state='no-date';return result;}
   if(!source || !source.complete || !Array.isArray(source.rows))return result;
   const brand=s=>String(s||'').toLowerCase().replace(/ё/g,'е').replace(/t2|теле2|тд/g,'т2').replace(/билайн/g,'блн').replace(/мегафон/g,'мф');
   const label=s=>brand(s).normalize('NFC').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -3744,8 +3755,9 @@ function tmbVmrStoreRatio(stores,network,asOf,source){
   }
   const scores=new Map(), identity=new Map();
   for(const row of source.rows){
+    if(row?.source!=='official')continue;
     const day=tmbVmrDate(row.d), score=row.s;
-    if(!day||day.slice(0,7)!==date.slice(0,7)||day>date||typeof score!=='number'||!Number.isFinite(score))continue;
+    if(!day||day.slice(0,7)!==period||day>today||typeof score!=='number'||!Number.isFinite(score))continue;
     let code=identity.get(row.tt);
     if(code===undefined){
       const n=shop(row.tt);
@@ -3758,6 +3770,7 @@ function tmbVmrStoreRatio(stores,network,asOf,source){
     if(!code||!codes.has(code))continue;
     const stat=scores.get(code)||{sum:0,count:0};
     stat.sum+=score; stat.count++; scores.set(code,stat);
+    if(day>result.lastCheck)result.lastCheck=day;
   }
   result.measured=scores.size;
   if(!result.measured){result.state='no-checks';return result;}
@@ -3769,18 +3782,19 @@ function tmbVmrStoreRatio(stores,network,asOf,source){
 let tmbVmrMemo=null;
 function tmbVmrCoverage(T){
   const old=tmbVmrMemo;
-  if(old&&old.main===D.main&&old.source===D.vmr&&old.tm===ST.tm)return old.value;
-  const value=tmbVmrStoreRatio(T.stores,D.main.stores,D.main.asOf,D.vmr);
-  tmbVmrMemo={main:D.main,source:D.vmr,tm:ST.tm,value};
+  const today=tmbVmrToday();
+  if(old&&old.main===D.main&&old.source===D.vmr&&old.tm===ST.tm&&old.today===today)return old.value;
+  const value=tmbVmrStoreRatio(T.stores,D.main.stores,D.main.asOf,D.vmr,today);
+  tmbVmrMemo={main:D.main,source:D.vmr,tm:ST.tm,today,value};
   return value;
 }
 function tmbVmrCoverageText(v){
   if(!v)return 'Нет данных ВМР за период';
-  if(v.state==='no-stores')return 'Нет торговых точек в KPI ОСС';
-  if(v.state==='no-date')return 'В KPI ОСС нет даты расчёта';
-  if(v.state==='unavailable')return 'Не удалось получить оба полных источника ВМР';
-  if(v.state==='no-checks')return 'Нет проверок ВМР за период · точек всего: '+v.total;
-  return v.passed+' из '+v.total+' точек с ВМР ≥80% · с оценкой: '+v.measured+' из '+v.total;
+  if(v.state==='no-stores')return 'Нет закреплённых торговых точек';
+  if(v.state==='no-date')return 'Не удалось определить месяц бонуса';
+  if(v.state==='unavailable')return 'Официальный отчёт ВМР не загрузился полностью';
+  if(v.state==='no-checks')return 'Нет официальных проверок ВМР за период · точек всего: '+v.total;
+  return v.passed+' из '+v.total+' точек с ВМР ≥80% · с оценкой: '+v.measured+' из '+v.total+' · только официальные проверки';
 }
 /* ---------- state -> V ---------- */
 function td(){return D.main?tmData({main:D.main,opByCode:D.opByCode,rdo:D.rdo},ST.tm):null}
@@ -3828,6 +3842,32 @@ function ring(cx,cy,r,p,color,w=11){const c=2*Math.PI*r,pp=Math.max(0,Math.min(1
 const monthName=()=>{const m=/(\d+)\.(\d+)\.(\d{4})/.exec(D.main?.asOf||'');const d=m?new Date(+m[3],+m[2]-1,1):new Date();return d.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(' г.','')};
 const card=(order,html,cls='')=>`<section class="card ${cls}" style="order:${order}">${html}</section>`;
 
+/* ---------- presentation: coverage clues already computed by the model ---------- */
+function tmbCoveragePanel(T){
+  const v=T.vmrCoverage;
+  const measured=!!v&&v.state==='ok'&&Number.isFinite(v.ratio);
+  const c=T.opCounts?.mnp;
+  const opKnown=!!D.rdo&&c?.total>0&&Number.isFinite(T.op?.mnp);
+  const placeCount=n=>fN(n,0);
+  const vmrSummary=measured?`${placeCount(v.passed)} из ${placeCount(v.total)} ТТ <span>· ${fP(v.ratio)}</span>`:v?.state==='no-checks'?'Нет проверок за период':'Нет данных';
+  const opSummary=opKnown?`${placeCount(c.passed)} из ${placeCount(c.total)} ТТ <span>· ${fP(T.op.mnp)}</span>`:c?.total===0?'Нет закреплённых ТТ':'Нет данных';
+  const vmrStatus=measured?`Есть оценка у ${placeCount(v.measured)} из ${placeCount(v.total)} ТТ`:esc(tmbVmrCoverageText(v));
+  const missing=c?Math.max(0,c.applicable-c.known):0;
+  const opStatus=!D.rdo?'Лист с прогнозами не найден':!c?.total?'Нет закреплённых ТТ':!opKnown?'Нет прогноза MNP':missing?`ТТ без прогноза MNP: ${placeCount(missing)}`:'Прогноз MNP есть по всем применимым ТТ';
+  const stamp=iso=>typeof iso==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(iso)?iso.split('-').reverse().join('.'):'';
+  const vmrDate=stamp(v?.lastCheck);
+  return `<section class="tmb-surface"><div class="tmb-panel-title"><h2>Проверка расчёта</h2></div><div class="tmb-source-list">
+    <div class="tmb-source" data-coverage-vmr><header><b>ВМР · административный блок</b><span class="tmb-tag">Раздел ВМР</span></header>
+      <p class="tmb-source-value num">${vmrSummary}</p><p>Средний балл салона за расчётный месяц должен быть не ниже <strong>80%</strong>. В знаменателе все закреплённые за ТМ ТТ, в том числе без проверок.</p>
+      <p>Только официальные проверки ММБ. Ручные замеры не входят в бонус.</p>
+      ${vmrDate?`<p>Последняя проверка ВМР: <time datetime="${v.lastCheck}">${vmrDate}</time></p>`:''}
+      <span class="tmb-tag ${measured?'tmb-tag-ok':'tmb-tag-warn'}">${vmrStatus}</span></div>
+    <div class="tmb-source" data-coverage-operator><header><b>MNP · операторский блок</b><span class="tmb-tag">Операторские РДО ММБ</span></header>
+      <p class="tmb-source-value num">${opSummary}</p><p>ТТ с прогнозом <strong>от 100%</strong> делятся на все закреплённые за ТМ ТТ, независимо от оператора.</p>
+      <span class="tmb-tag ${opKnown&&!missing?'tmb-tag-ok':'tmb-tag-warn'}">${opStatus}</span></div></div>
+    <p class="tmb-source-foot">База расчёта: все закреплённые за ТМ торговые точки.</p></section>`;
+}
+
 /* ---------- page 1 ---------- */
 function pageOverview(T,V,R){
   let notes='';
@@ -3837,31 +3877,25 @@ function pageOverview(T,V,R){
   if(T&&!D.rdo)miss.push('лист «Операторские РДО ММБ» не найден. Показатели операторского блока недоступны');
   else if(T&&Object.values(T.opCounts).some(c=>c.applicable>c.known))miss.push('в операторских прогнозах есть пропуски: проверьте покрытие перед сверкой выплаты');
   if(miss.length)notes+=`<div class="banner">${miss.map(esc).join('. ')}.</div>`;
-  const pe=R.econ.sum/R.econ.max,pa=R.adm.sum/R.adm.max,po=R.op.sum/R.op.max;
-  const bl=[['Оклад',R.sal.sum,1,'var(--fg3)'],['Эконом',R.econ.sum,pe,'var(--ring1)'],['Админ',R.adm.sum,pa,'var(--ring2)'],['Оператор',R.op.sum,po,'var(--ring3)']];
-  const hero=`<div><div class="lab">${esc(ST.tm)} · ${esc(monthName())}</div><div class="big num">${fR(R.grand)}</div><div class="lab">К выплате · данные на ${esc(D.main?.asOf||'—')}</div></div>
-    <svg viewBox="0 0 128 128" role="img" aria-label="Выполнение блоков">${ring(64,64,56,pe,'var(--ring1)',9)}${ring(64,64,42,pa,'var(--ring2)',9)}${ring(64,64,28,po,'var(--ring3)',9)}</svg>
-    <div class="brk4">${bl.map(b=>`<div><span>${b[0]}</span><b class="num">${fR(b[1])}</b><i style="--w:${Math.round(Math.min(1,b[2])*100)}%;--c:${b[3]}"></i></div>`).join('')}</div>`;
+  if(!T)return notes || '<div class="tmb-surface tmb-empty">Загружаем данные для расчёта…</div>';
   const zo=!!ST.zoneOpen;
-  const zone=`<div class="ch" data-act="zoneToggle" role="button" tabindex="0" aria-expanded="${zo}" style="cursor:pointer;margin-bottom:${zo?6:0}px"><h2>Моя зона <span class="chip">${zo?'скрыть':'детали'}</span></h2><span class="chip">${R.total} салонов</span></div>
-   ${zo?`<div class="grid">${fld('n.t2','Теле2',T)}${fld('n.mts','МТС',T)}${fld('n.mf','Мегафон',T)}${fld('n.bln','Билайн',T)}${fld('cities','Городов',T)}</div>
-   <p class="hint">Салоны по колонке «ТМ». Города по названиям салонов (около ${T?T.citiesAuto:'—'}), от 3 городов +3 000 ₽ к окладу.</p>`:''}`;
+  const zone=`<section class="tmb-surface tmb-zone" aria-label="Моя зона">
+    <button type="button" class="tmb-zone-toggle" data-act="zoneToggle" aria-expanded="${zo}"><span class="tmb-entry">Моя зона</span><span class="tmb-tag">${T.stores.length} ТТ · ${T.citiesAuto ?? '—'} гор.</span></button>
+    <div class="tmb-zone-summary"><b>Т2</b> ${T.n.t2} · <b>МТС</b> ${T.n.mts} · <b>Мегафон</b> ${T.n.mf} · <b>Билайн</b> ${T.n.bln}</div>
+    ${zo?`<div class="tmb-details"><div class="grid">${fld('n.t2','Теле2',T)}${fld('n.mts','МТС',T)}${fld('n.mf','Мегафон',T)}${fld('n.bln','Билайн',T)}${fld('cities','Городов',T)}</div>
+    <p class="hint">Салоны по колонке «ТМ». Города по названиям салонов (около ${T.citiesAuto ?? '—'}), от 3 городов +3 000 ₽ к окладу.</p></div>`:''}</section>`;
   const so=!!ST.salOpen;
-  const sal=`<div class="ch" data-act="salToggle" role="button" tabindex="0" aria-expanded="${so}" style="cursor:pointer;margin-bottom:${so?6:0}px"><h2>Оклад <span class="chip">${so?'скрыть':'детали'}</span></h2><span class="tot num">${fR(R.sal.sum)}</span></div>
-    ${so?rowH('Безусловный оклад','до 5 салонов','',fR(R.sal.base))+rowH('Сложная география',`${V.cities} гор., нужно от 3`,'',fR(R.sal.geo))+rowH('Салоны свыше 5',`${Math.max(0,R.total-5)} × 1 500 ₽`,'',fR(R.sal.extra)):''}`;
+  const sal=`${so?rowH('Безусловный оклад','до 5 салонов','',fR(R.sal.base))+rowH('Сложная география',`${V.cities} гор., нужно от 3`,'',fR(R.sal.geo))+rowH('Салоны свыше 5',`${Math.max(0,R.total-5)} × 1 500 ₽`,'',fR(R.sal.extra)):''}`;
   const A=R.adm;
   const ao=!!ST.admOpen;
-  const adm=`<div class="ch" data-act="admToggle" role="button" tabindex="0" aria-expanded="${ao}" style="cursor:pointer;margin-bottom:${ao?6:0}px"><h2>Административный блок <span class="chip">${ao?'скрыть':'детали'}</span></h2><span class="tot num">${fR(A.sum)} <small>из ${fR(A.max)}</small></span></div>
-   ${!ao?'':A.rows.map(r=>r.k==='vmr'
+  const adm=`${!ao?'':A.rows.map(r=>r.k==='vmr'
       ? rowH(esc(r.name),esc(tmbVmrCoverageText(T?.vmrCoverage)), '<output class="num" data-tmb-vmr>'+fP(r.v)+'</output>',r.v==null?'—':fR(r.pay),r.v==null?'нет оценки':r.m===1?'полный':r.m>0?'частично':'без бонуса')
       : rowH(esc(r.name),esc(r.hint),fld('adm.'+r.k,r.name,T,{nl:1}),fR(r.pay),r.v==null?'не заполнено':r.m===1?'полный':r.m>0?'частично':'без бонуса')).join('')}`;
-  const ex=`<div class="ch"><h2>Итого</h2><span class="tot num">${fR(R.grand)}</span></div>
-   <div class="grid">${fld('ex.reserve','Резерв ТМ от КД',T)}${fld('ex.minTop','До несгор. минимума',T)}${fld('ex.bonus','Доп. бонус',T)}${fld('ex.year','Годовой бонус (отдельно)',T)}${fld('ex.corr','Корр. с прошлого мес.',T)}</div>
-   ${rowH('Расчёт ЗП','оклад + эконом + админ + операторский','',fR(R.calcSum))}${rowH('Доплаты','вводятся вручную; годовой бонус выплачивается отдельно','',fR(R.ex))}${rowH('Итого к выплате','','',fR(R.grand),'','sum')}`;
+  const ex=ST.exOpen?`<div class="grid">${fld('ex.reserve','Резерв ТМ от КД',T)}${fld('ex.minTop','До несгор. минимума',T)}${fld('ex.bonus','Доп. бонус',T)}${fld('ex.year','Годовой бонус (отдельно)',T)}${fld('ex.corr','Корр. с прошлого мес.',T)}</div>
+   ${rowH('Расчёт ЗП','оклад + эконом + админ + операторский','',fR(R.calcSum))}${rowH('Доплаты','вводятся вручную; годовой бонус выплачивается отдельно','',fR(R.ex))}${rowH('Итого к выплате','','',fR(R.grand),'','sum')}`:'';
   const E=R.econ;
   const eo=!!ST.econOpen;
-  const econ=`<div class="ch" data-act="econToggle" role="button" tabindex="0" aria-expanded="${eo}" style="cursor:pointer;margin-bottom:${eo?6:0}px"><h2>Эконом блок <span class="chip">${eo?'скрыть':'детали'}</span></h2><span class="tot num">${fR(E.sum)} <small>из ${fR(E.max)}</small></span></div>
-   ${eo?`<div class="sec">Выполнение плана · прогноз на конец месяца</div>
+  const econ=`${eo?`<div class="sec">Выполнение плана · прогноз на конец месяца</div>
    <div class="grid">${fld('telRub','Телефоны, руб',T)}${fld('req','Заявки на кредит',T)}${fld('acc','Акс. + услуги',T)}${fld('ins','Страховки',T)}</div>
    <div class="sec" style="margin-top:8px">Показатель 2 и множители</div>
    <div class="grid">${fld('credit','Доля кредитов',T)}${fld('attach','Допы (аттачмент)',T,{unit:'шт'})}${fld('sim','План по SIM',T)}${fld('hello','Салоны Hello',T)}</div>
@@ -3874,8 +3908,7 @@ function pageOverview(T,V,R){
     const c=T?.opCounts?.[key];
     return !c?.total?'нет торговых точек':`${c.passed} из ${c.total} ТТ${!c.applicable?' · нет ТТ этого оператора':c.known===c.applicable?'':c.known?' · без прогноза: '+(c.applicable-c.known):' · нет прогноза'}`;
   };
-  const op=`<div class="ch" data-act="opToggle" role="button" tabindex="0" aria-expanded="${oo}" style="cursor:pointer;margin-bottom:${oo?6:0}px"><h2>Операторский блок <span class="chip">${oo?'скрыть':'детали'}</span></h2><span class="tot num">${fR(O.sum)} <small>из ${fR(O.max)}</small></span></div>
-   ${oo?`<p class="hint" style="margin:0 0 2px">Источник: «Операторские РДО ММБ». По каждому KPI: ТТ с прогнозом от 100% / все привязанные к ТМ ТТ, независимо от оператора. ТТ без прогноза не засчитываются. Бюджет блока ${fR(O.budget)}.</p>
+  const op=`${oo?`<p class="hint" style="margin:0 0 2px">Источник: «Операторские РДО ММБ». По каждому KPI: ТТ с прогнозом от 100% / все привязанные к ТМ ТТ, независимо от оператора. ТТ без прогноза не засчитываются. Бюджет блока ${fR(O.budget)}.</p>
    ${rowH('MNP 100%',`${opCoverage('mnp')} · ${R.total} × ${O.mnpRate} ₽ = ${fR(O.mnp.budget)}`,fld('op.mnp','MNP: % салонов в цели',T,{nl:1}),fR(O.mnp.pay),O.mnp.p==null?'нет данных':O.mnp.m?fK(O.mnp.m):'без бонуса')}
    ${O.ops.map(o=>`<div class="row grp"><div class="l"><b>${esc(o.name)} <span class="chip">${o.n} салон.</span> <span class="chip acc">пул ${fR(o.pool)}</span></b></div><span></span><span></span></div>
      ${o.kpis.map(k=>rowH(esc(k.name),`${opCoverage(k.key)} · доля ${Math.round(k.share*100)}% · ${fR(k.budget)}`,
@@ -3884,7 +3917,24 @@ function pageOverview(T,V,R){
      <div class="seg" id="qmSeg">${[[1.1,'1,1'],[1,'1,0'],[.9,'0,9'],[.8,'0,8']].map(x=>`<button data-qm="${x[0]}" aria-pressed="${ST.qm===x[0]}">${x[1]}</button>`).join('')}</div>
      <span class="small">1,1: 100% по 2М + Экстра без фрода · 1,0: 100% · 0,9: 80% · 0,8: менее 80%</span></div></div>
    ${rowH('Операторский блок итого',`${fR(O.raw)} × ${fN(O.qm,2)} × ${fN(O.cs,2)}`,'',fR(O.sum),'','sum')}`:''}`;
-  return `${notes}<div class="cols"><div class="col">${card(1,hero,'tmhero')}${card(2,zone)}${card(6,sal)}${card(4,adm)}${card(7,ex)}</div><div class="col">${card(3,econ)}${card(5,op)}</div></div>`;
+  const row=(action,label,open,value,max,content,foot='')=>{
+    const share=Number.isFinite(max)&&max>0?value/max:null;
+    const middle=share===null?`<span class="tmb-row-note">${foot||'—'}</span>`:`<span class="tmb-budget"><span class="tmb-meter" aria-hidden="true"><i style="inline-size:${Math.max(0,Math.min(100,share*100))}%"></i></span><span>${fP(share)}</span></span>`;
+    return `<div class="tmb-ledger-row"><button type="button" class="tmb-ledger-button" data-act="${action}" aria-expanded="${open}"><span class="tmb-entry">${label}</span>${middle}<b class="tmb-value num">${action==='exToggle'&&value>0?'+':''}${fR(value)}</b></button>${open?`<div class="tmb-details">${content}</div>`:''}</div>`;
+  };
+  return `${notes}<div class="tmb-overview">
+    <section class="tmb-pay" aria-label="Расчёт выплаты"><div><h2>К выплате</h2><p class="tmb-pay-value num" id="tmTot">${fR(R.grand)}</p><p class="tmb-caption">${esc(ST.tm)}</p>${T.vmrCoverage?.ratio==null?`<p class="tmb-pay-warning">ВМР ещё не учтён</p>`:''}</div>
+    <div class="tmb-pay-detail"><div><span>По блокам</span><b class="num">${fR(R.calcSum)}</b></div><div><span>Ручная доплата</span><b class="num">${R.ex>0?'+':''}${fR(R.ex)}</b></div></div></section>
+    <aside class="tmb-verification" aria-label="Проверка расчёта">${tmbCoveragePanel(T)}</aside>
+    <section class="tmb-surface tmb-ledger" aria-labelledby="tmbLedgerTitle"><div class="tmb-panel-title"><h2 id="tmbLedgerTitle">Состав выплаты</h2><span class="tmb-caption">Раскройте строку для деталей</span></div>
+      <div class="tmb-ledger-head" aria-hidden="true"><span>Блок</span><span>От бюджета</span><span>Начислено</span></div>
+      ${row('salToggle','Оклад',so,R.sal.sum,null,sal,'По зоне')}
+      ${row('econToggle','Эконом блок',eo,E.sum,E.max,econ)}
+      ${row('admToggle','Административный блок',ao,A.sum,A.max,adm)}
+      ${row('opToggle','Операторский блок',oo,O.sum,O.max,op)}
+      ${row('exToggle','Итого и ручные доплаты',!!ST.exOpen,R.ex,null,ex,'Ручной ввод')}</section>
+    ${zone}</div>`;
+
 }
 
 /* ---------- what-if engine (improvements only) ---------- */
@@ -3950,8 +4000,7 @@ function pageInsights(T,V,R){
     const body=im.map(wiImp).join('')+extra.map(wiSimple).join('');
     return `<section class="card"><div class="ch"><h2>${title}</h2><span class="tot num">${fR(now)} <small>из ${fR(max)}</small></span></div><div class="sec">Можно вытянуть</div>${body||'<div class="empty">Все показатели блока на максимуме ближайших порогов.</div>'}</section>`};
   const salCard=`<section class="card"><div class="ch"><h2>Оклад</h2><span class="tot num">${fR(R.sal.sum)}</span></div><div class="sec">Можно вытянуть</div>${A.salary.length?A.salary.map(wiSimple).join(''):'<div class="empty">Оклад на максимуме для текущей зоны.</div>'}</section>`;
-  return `<div style="margin-bottom:10px"><h1>Аналитика</h1><p class="sub">Сколько можно добавить к бонусу при росте показателей. Суммы посчитаны по методике на текущих данных.</p></div>
-   <div class="stack"><section class="card">${prio}</section>
+  return `<div class="tmb-insights stack"><section class="card" aria-label="Что может увеличить выплату"><div class="tmb-insights-note">Оценка на текущих данных. Не входит в текущую выплату.</div>${prio}</section>
    <div class="cols"><div class="col">${block('Эконом блок','econ',R.econ.sum,R.econ.max)}${salCard}</div><div class="col">${block('Административный блок','adm',R.adm.sum,R.adm.max)}${block('Операторский блок','op',R.op.sum,R.op.max,A.qm)}</div></div></div>`;
 }
 
@@ -3989,18 +4038,23 @@ async function exportXls(){
   const dot=$('#tmStat .dot');dot.className='dot '+({ok:'ok',load:'load',err:'err',stale:'err'}[D.state]||'');
   const t=D.state==='load'?'Обновляю…':D.state==='ok'?`Данные на ${D.main.asOf||'—'} · ${D.at.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`:D.state==='err'||D.state==='stale'?'Нет связи с таблицей':'Загрузка';
   $('#tmStatT').textContent=t;$('#tmStat').title=D.src?'Источник: '+D.src:'';
-  $('#tmPeriod').textContent=T?monthName():' ';
-  if(R)$('#tmTot').textContent=fR(R.grand);
-  $$('#tmTabs button').forEach(a=>a.classList.toggle('on',a.dataset.v===VIEW));
+  $('#tmPeriod').textContent=T?monthName()+' · расчёт на '+(D.main.asOf||'—'):'Расчётный период ещё не загружен';
+  $('#tmApp').setAttribute('aria-labelledby',VIEW==='insights'?'tmTabInsights':'tmTabOverview');
+  $$('#tmTabs button').forEach(a=>{
+    const active=a.dataset.v===VIEW;
+    a.classList.toggle('on',active);
+    a.setAttribute('aria-selected',String(active));a.tabIndex=active?0:-1;
+  });
 }
 function renderAll(){
-  const ae=document.activeElement,ak=ae&&ae.dataset&&ae.dataset.k,ss=ae&&ae.selectionStart,se=ae&&ae.selectionEnd;
+  const ae=document.activeElement,ak=ae?.dataset?.k,act=ae?.dataset?.act,ss=ae?.selectionStart,se=ae?.selectionEnd;
   const T=td();
   if(T)T.vmrCoverage=tmbVmrCoverage(T);
   const V=buildV(T),R=calc(V);
   $('#tmApp').innerHTML=VIEW==='insights'?pageInsights(T,V,R):pageOverview(T,V,R);
   renderBar(R);
-  if(ak){const n=ROOT.querySelector(`[data-k="${ak}"]`);if(n){n.focus();try{n.setSelectionRange(ss,se)}catch(e){}}}
+  if(ak){const n=ROOT.querySelector(`[data-k="${ak}"]`);if(n){n.focus({preventScroll:true});try{n.setSelectionRange(ss,se)}catch(e){}}}
+  else if(act)ROOT.querySelector(`[data-act="${act}"]`)?.focus({preventScroll:true});
 }
 document.addEventListener('visibilitychange',()=>{});
 ROOT.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;ST.ov[k]=e.target.value;save();renderAll()});
@@ -4014,6 +4068,13 @@ ROOT.addEventListener('click',e=>{
   else if(t.dataset.act==='econToggle'){ST.econOpen=!ST.econOpen;save();renderAll()}
   else if(t.dataset.act==='opToggle'){ST.opOpen=!ST.opOpen;save();renderAll()}
   else if(t.dataset.act==='salToggle'){ST.salOpen=!ST.salOpen;save();renderAll()}
+  else if(t.dataset.act==='exToggle'){ST.exOpen=!ST.exOpen;save();renderAll()}
+});
+$('#tmTabs').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  const next=e.key==='Home'?'overview':e.key==='End'?'insights':VIEW==='overview'?'insights':'overview';
+  VIEW=next;renderAll();$('#tmTabs [data-v="'+next+'"]')?.focus();
 });
 ROOT.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fail){ST.fail1[e.target.dataset.fail]=e.target.checked;save();renderAll()}});
 $('#tmRef').addEventListener('click',()=>refresh());
@@ -4060,6 +4121,7 @@ window.TMBonus={
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=compact1">
+<link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -5061,10 +5123,10 @@ function ensureTmb(){
     const isLive=()=>token===store.get('token')&&login===store.get('login')&&DATA?.canLinks&&!$('#app').hidden;
     window.TMBonus.init({key:DATA.name.toLowerCase(), me:DATA.name, isLive, api:b=>api(Object.assign({token},b)), vmr:async force=>{
       if(!isLive()||vmrRole()!=='tm')return null;
-      const pair=await vmrSources('tm', token, force);
-      if(!isLive())return null;
-      const joined=vmrSourceRows(pair,'tm');
-      return {rows:joined.rows,complete:!!(joined.a&&joined.b&&joined.b.tm===true&&!pair.official?.truncated)};
+      const official=await api({action:'tm_report',name:'vmr',token,fresh:!!force});
+      if(!isLive()||!official||official.error||official.missing||official.truncated||!Array.isArray(official.grid))return null;
+      const rows=official.grid.length?vmrParse(official.grid):[];
+      return {rows:rows.map(r=>({...r,source:'official'})),complete:true};
     }});
   } else window.TMBonus.show();
 }

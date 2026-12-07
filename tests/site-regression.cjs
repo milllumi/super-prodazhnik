@@ -66,7 +66,7 @@ const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert.doesNotMatch(sw, /signal\.css|cyberpunk\.css|RobotoCondensed/);
 const shell = [...sw.match(/^const SHELL = \[(.*)\];$/m)[1].matchAll(/'([^']+)'/g)].map(([,asset])=>asset);
 for (const asset of shell) assert.ok(fs.existsSync(path.join(root, asset.split('?')[0])), 'Missing cached asset: ' + asset);
-for (const [, asset] of html.matchAll(/(?:href|src)="((?:button-theme\.css|seller-desktop\.css|report-density\.css|chart-theme\.css|chart-daily\.js|theme-forecast\.js|profile-avatars\.(?:js|css))[^"]*)"/g)) assert.ok(shell.includes(asset), 'Versioned UI asset is not cached: ' + asset);
+for (const [, asset] of html.matchAll(/(?:href|src)="((?:button-theme\.css|seller-desktop\.css|report-density\.css|tm-bonus-overview\.css|chart-theme\.css|chart-daily\.js|theme-forecast\.js|profile-avatars\.(?:js|css))[^"]*)"/g)) assert.ok(shell.includes(asset), 'Versioned UI asset is not cached: ' + asset);
 for (const theme of ['classic', 'pixel', 'style', 'comic']) assert.ok(html.includes("id:'" + theme + "'"));
 
 function testThemeMigration() {
