@@ -21,6 +21,9 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   if(mode==='clipboard')await c.grantPermissions(['clipboard-read','clipboard-write']);
   await c.addInitScript(mode=>{
     localStorage.setItem('ny','0');
+    window.__pngWords=[];
+    const fill=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){__pngWords.push(String(text));return fill.call(this,text,...args);};
     if(mode==='unsupported')Object.defineProperty(window,'ClipboardItem',{value:undefined,configurable:true});
     if(mode==='denied')Object.defineProperty(navigator,'clipboard',{value:{write(){return Promise.reject(new DOMException('Denied','NotAllowedError'));}},configurable:true});
   },mode);
@@ -33,7 +36,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   else await p.locator('#tabseg [data-tab="analytics"]').click();
   const pace=p.locator('#anPace [data-copy-chart-graphic]');
   await pace.waitFor();
-  const copyFor=target=>target.locator('xpath=preceding-sibling::*[1]').locator('.chart-copy-btn');
+  const copyFor=target=>target.locator('xpath=preceding-sibling::*[1][@data-chart-copy-control]').locator('.chart-copy-btn');
   const checkBlob=async(target)=>{
     const button=copyFor(target);
     await button.waitFor();
@@ -59,8 +62,12 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   };
   const image=await checkBlob(pace);
   const height=await pace.evaluate(e=>Math.max(Math.ceil(e.getBoundingClientRect().height),e.scrollHeight));
-  assert.equal(image.h,2*(height+12),'only graph wrapper, not report card or table');
+  assert.equal(image.h,2*(height+16+21+16+8),'only chart with labelled header, not report card or table');
   assert.ok(image.size>500);
+  assert.equal(await copyFor(pace).innerText(),'График');
+  assert.ok(await p.evaluate(()=>__pngWords.includes('Темп по неделям')));
+  assert.ok(await p.evaluate(()=>__pngWords.some(t=>t.includes('ноября')||t.includes('ноябрь')||t.includes('по 9-е число'))));
+  assert.equal(await p.locator('#anPace [data-chart-last]').count(),0,'no last-day banner on cumulative sales');
   // Rerender via existing filters; verify old actions are discarded and the new surface has exactly one.
   const select=p.locator('#anPace select[data-anp]');
   if(await select.count())await select.selectOption(await select.locator('option').last().getAttribute('value'));
@@ -89,9 +96,33 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       });
       const canvas=p.locator('#fixtureChart');
       const chart=await checkBlob(canvas.locator('xpath=..'));
-      assert.ok(chart.w<420&&chart.h<220,'the PNG is the canvas, not the surrounding report');
+      assert.ok(chart.w<420&&chart.h<256,'the PNG is the canvas with title, not the surrounding report');
       assert.equal(await canvas.locator('xpath=..').locator('[data-chart-copy-control]').count(),0,'no button added inside the Chart.js sizing node');
     }
+  }
+  if(width<900){await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="reports"]').click();}
+  else await p.locator('#tabseg [data-tab="reports"]').click();
+  const report=p.locator('#m-reports .rp-dir').first();
+  const cardCopy=report.locator(':scope > .xt [data-x=img]'),textCopy=report.locator(':scope > .xt [data-x=txt]');
+  await cardCopy.getByText('Карточка',{exact:true}).waitFor();
+  await textCopy.getByText('Текст',{exact:true}).waitFor();
+  assert.match(await cardCopy.getAttribute('aria-label'),/целиком/);
+  assert.match(await textCopy.getAttribute('aria-label'),/текст/);
+  const graph=report.locator('svg.rp-svg').first();
+  await p.evaluate(()=>{window.__pngWords.length=0;});
+  const reportShot=await checkBlob(graph);
+  assert.ok(reportShot.size>500);
+  assert.ok(await p.evaluate(()=>__pngWords.includes('Последний день: '+document.querySelector('#m-reports [data-chart-last] b').textContent.trim())));
+  assert.ok(await p.evaluate(()=>__pngWords.some(t=>t.includes('План:'))&&__pngWords.some(t=>t.includes('Факт:'))));
+  if(mode==='clipboard'){
+   await textCopy.click();
+   await p.getByText('Текст скопирован — вставляйте в чат',{exact:true}).waitFor();
+   assert.ok((await p.evaluate(()=>navigator.clipboard.readText())).length>15);
+   await cardCopy.click();await p.waitForFunction(()=>!document.querySelector('.xt [data-x=img].busy'));
+   const total=await p.evaluate(async()=>{
+    const [item]=await navigator.clipboard.read(),blob=await item.getType('image/png'),bmp=await createImageBitmap(blob);return {h:bmp.height};
+   });
+   assert.ok(total.h>reportShot.h,'whole-card PNG retains additional content');
   }
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(error,[]);

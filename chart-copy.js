@@ -33,6 +33,27 @@
     const direct=normalText(el.getAttribute('aria-label')||el.dataset.copyChartGraphic||el.querySelector(':scope > title')?.textContent);
     return direct||plots.find(([selector])=>el.matches(selector))?.[1]||normalText(el.closest('section,.card,.rp-mc')?.querySelector('h2,h3,.rp-mh')?.textContent)||'Диаграмма';
   }
+  const toolLabels={img:['Карточка','Копировать карточку целиком как картинку'],txt:['Текст','Копировать текст карточки'],xl:['Excel','Скачать таблицу в Excel']};
+  function styleCardTools(el){
+    const card=el.closest('.hx');
+    const tools=card?.querySelector(':scope > .xt');
+    if(!tools)return;
+    card.classList.add('copy-card-ready');
+    tools.classList.add('copy-card-toolbar');
+    tools.setAttribute('role','group');
+    tools.setAttribute('aria-label','Действия с карточкой');
+    [...tools.querySelectorAll('button[data-x]')].forEach(button=>{
+      const text=toolLabels[button.dataset.x]; if(!text)return;
+      if(!button.classList.contains('copy-card-action')){
+        button.classList.add('copy-card-action');
+        button.title=text[1];button.setAttribute('aria-label',text[1]);
+        const caption=document.createElement('span');
+        caption.className='copy-card-label';caption.textContent=text[0];caption.setAttribute('aria-hidden','true');
+        button.append(caption);
+        button.querySelector('svg')?.setAttribute('aria-hidden','true');
+      }
+    });
+  }
   function anchor(el){
     // Chart.js resizes against its canvas parent; the copy control must not enter that parent.
     return el instanceof HTMLCanvasElement&&el.parentElement.classList.contains('cv')?el.parentElement:el;
@@ -42,13 +63,14 @@
       if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]'))return;
       if(el.parentElement.closest(plots.map(row=>row[0]).join(',')))return;
       if(!isolated(el)&&!el.querySelector('i,svg,canvas,.fb-fact,[data-day]'))return;
+      styleCardTools(el);
       const prev=buttons.get(el);
       if(prev?.bar.isConnected)return;
       const bar=document.createElement('div'),button=document.createElement('button');
       bar.className='chart-copy-actions';bar.setAttribute('data-chart-copy-control','');bar.setAttribute('data-nocap','');
       button.type='button';button.className='chart-copy-btn';button.setAttribute('aria-label','Скопировать диаграмму как PNG: '+label(el));
-      button.title='Скопировать только диаграмму как PNG';
-      button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M17 7V5a1 1 0 0 0-1-1H6a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h2m4-1 2-2 2 2 1-1 2 2"/></svg><span>График как PNG</span>';
+      button.title='Скопировать график, не всю карточку';
+      button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
       button.addEventListener('click',()=>share(el,button));bar.append(button);
       anchor(el).before(bar);buttons.set(el,{bar,button});
       controlVisibility(el,bar);
@@ -230,17 +252,74 @@
       g.fillStyle=ink;g.textAlign='right';g.fillText(v.text,w-4,mid,qty-4);g.textAlign='left';
     });
   }
+  function graphContext(el){
+    const group=el.closest('.card,.rp-mc,.fc2-dir,section,#workMain');
+    const explicit=normalText(el.getAttribute('aria-label')||el.dataset.copyChartGraphic||el.querySelector(':scope > title')?.textContent);
+    const heading=normalText(group?.querySelector('h2,h3,.rp-mh')?.textContent);
+    const title=explicit||heading||label(el);
+    const period=normalText(el.closest('[data-copy-chart-period]')?.dataset.copyChartPeriod);
+    let recent=el.querySelector('[data-chart-last]:not(.chart-last-empty)');
+    // The summary belongs to the graph only if it is directly before that plot,
+    // with an optional legend or the copy control between them.
+    for(let n=el;!recent&&n&&n!==group&&n!==document.body;n=n.parentElement){
+      let prev=n.previousElementSibling;
+      while(prev?.matches('.chart-copy-actions,.an-legend,.rp-cl,.legend,.chart-last-empty'))prev=prev.previousElementSibling;
+      if(prev?.matches('[data-chart-last]:not(.chart-last-empty)'))recent=prev;
+    }
+    const rows=[];
+    if(recent&&seen(recent)){
+      const date=normalText(recent.querySelector('.chart-last-date b')?.textContent);
+      if(date)rows.push('Последний день: '+date);
+      for(const row of recent.querySelectorAll('.chart-last-pair')){
+        const name=row.querySelector('dt:not(.chart-last-sr)');
+        const plan=normalText(row.querySelector('.chart-last-plan b')?.textContent);
+        const fact=normalText(row.querySelector('.chart-last-fact b')?.textContent);
+        if(plan||fact)rows.push((name?normalText(name.textContent)+' · ':'')+'План: '+(plan||'—')+' · Факт: '+(fact||'—'));
+      }
+    }else if(period)rows.push(period);
+    return {title,rows};
+  }
+  function contextLines(g,context,font,width){
+    const out=[];
+    const wrap=(text,style,step)=>{
+      g.font=style;
+      let part='';
+      for(const word of text.split(' ')){
+        if(!word)continue;
+        if(part&&g.measureText(part+' '+word).width>width){
+          out.push({text:part,style,step});part='';
+        }
+        part=part?part+' '+word:word;
+      }
+      if(part)out.push({text:part,style,step});
+    };
+    wrap(context.title,'700 16px '+font,21);
+    context.rows.forEach(text=>wrap(text,'500 12px '+font,16));
+    return out;
+  }
   async function png(el){
     if(!seen(el))throw new Error('hidden');
     const native=dimensions(el),staff=staffRows(el);
     const w=staff?Math.max(420,native.w):native.w,h=staff?44+staff.length*26:native.h,origin=native.rect;
-    const pad=6,tw=w+pad*2,th=h+pad*2;
+    const pad=8,tw=w+pad*2, style=getComputedStyle(el);
+    // Keep typography at natural plot scale before setting pixel dimensions.
+    const measure=document.createElement('canvas').getContext('2d');
+    if(!measure)throw new Error('canvas');
+    const lines=contextLines(measure,graphContext(el),style.fontFamily,w);
+    const contextHeight=lines.reduce((n,line)=>n+line.step,0)+8;
+    const th=h+pad*2+contextHeight;
     const scale=Math.min(2,Math.sqrt(maxArea/(tw*th)),maxSide/Math.max(tw,th));
     const cv=document.createElement('canvas');
     cv.width=Math.max(1,Math.floor(tw*scale));cv.height=Math.max(1,Math.floor(th*scale));
     const g=cv.getContext('2d');if(!g)throw new Error('canvas');
     g.scale(cv.width/tw,cv.height/th);
     backingColor(el,g,tw,th);g.translate(pad,pad);
+    g.textBaseline='top';
+    let lineY=0;
+    for(const line of lines){
+      g.font=line.style;fill(style.color,g);g.fillText(line.text,0,lineY,w);lineY+=line.step;
+    }
+    g.translate(0,contextHeight);
     if(staff)paintStaff(el,staff,g,w,h);
     else if(el instanceof SVGSVGElement)g.drawImage(await vectorImage(el,w,h),0,0,w,h);
     else if(el instanceof HTMLCanvasElement)g.drawImage(el,0,0,w,h);

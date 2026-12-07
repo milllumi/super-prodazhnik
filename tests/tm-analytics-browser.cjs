@@ -39,14 +39,14 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
    continue;
   }
   assert.match(clean(await summary.innerText()),/25 ₽.*20 ₽.*125%/);
-  assert.match(clean(await pace.locator('[data-chart-last]').innerText()),/02\.12.*План 10 ₽.*Факт 0 ₽/);
+  assert.equal(await pace.locator('[data-chart-last]').count(),0,'no last-day banner on cumulative sales');
   assert.match(await pace.locator('path.chart-plan-curve').getAttribute('d'),/^M.* C/);
   const weekly=pace.locator('details[data-an-weekly]');
   assert.equal(await weekly.evaluate(e=>e.open),false);
   await weekly.locator('summary').click();assert.ok(await weekly.locator('table').isVisible());
   await pace.locator('select[data-anp]').selectOption('sim');
   assert.match(clean(await summary.innerText()),/1 шт.*4 шт.*25%/);
-  assert.match(clean(await pace.locator('[data-chart-last]').innerText()),/02\.12.*План 2 шт.*Факт 0 шт/);
+  assert.equal(await pace.locator('[data-chart-last]').count(),0);
   assert.ok(await weekly.locator('table').isVisible());
   if(role==='tm'){
    assert.equal(await view.getByRole('tab').count(),3);

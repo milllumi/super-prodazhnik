@@ -10,3 +10,40 @@
 #app .chart-copy-btn:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
 #app .chart-copy-btn:disabled{opacity:.62;cursor:progress}
 @media (pointer:coarse),(max-width:600px){#app .chart-copy-btn{min-height:44px}}
+
+/* Each export names its payload. The report's Excel and text handlers stay in place. */
+#app .chart-copy-btn svg{width:15px;height:15px}
+#app :is(.chart-copy-btn,.copy-card-toolbar .copy-card-action){
+  border-radius:min(8px,var(--ct-chip-r,8px));
+}
+#app .chart-copy-btn{
+  color:var(--ct-selected-ink,var(--text));
+  background:var(--ct-selected,var(--track));border-color:var(--ct-selected-stroke,var(--line))
+}
+#app .copy-card-ready{--copy-card-inset:88px}
+#app .copy-card-ready:has(.copy-card-action[data-x=xl]){--copy-card-inset:146px}
+#app .copy-card-ready:has(.copy-card-action[data-x=txt]){--copy-card-inset:144px}
+#app .copy-card-ready:has(.copy-card-action[data-x=xl]):has(.copy-card-action[data-x=txt]){--copy-card-inset:196px}
+#app .copy-card-toolbar{gap:4px;align-items:center}
+#app .copy-card-toolbar .copy-card-action{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:32px;height:auto;width:auto;padding:5px 7px;
+  color:var(--ct-neutral-ink,var(--text));background:var(--ct-menu-surface,var(--card));border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));box-shadow:none;
+  font-family:var(--ct-family,inherit);font-size:11px;font-weight:var(--ct-weight,680);line-height:1.15;white-space:nowrap;cursor:pointer
+}
+#app .copy-card-toolbar .copy-card-action svg{width:14px;height:14px;flex:none}
+#app .copy-card-toolbar .copy-card-action:hover{color:var(--ct-selected-ink,var(--text));background:var(--ct-selected,var(--track))}
+#app .copy-card-toolbar .copy-card-action:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
+#app .copy-card-ready:not(.rd-with-toolbar)>:is(h2:first-of-type,h3:first-of-type,.rp-dh,.rp-h,.rp-mh,.eyebrow:first-of-type,.an4-cardhead,header){
+  padding-inline-end:var(--copy-card-inset)
+}
+#app .copy-card-ready.rd-with-toolbar>.copy-card-toolbar .copy-card-action{width:auto;min-width:0}
+@media (pointer:coarse),(max-width:600px){
+  #app .copy-card-toolbar .copy-card-action{min-height:44px;min-width:44px}
+}
+@media(max-width:600px){
+  #app .copy-card-ready:not(.rd-with-toolbar)>.copy-card-toolbar{position:static;inset:auto;justify-content:flex-end;flex-wrap:wrap;margin:0 0 5px}
+  #app .copy-card-ready:not(.rd-with-toolbar)>:is(h2:first-of-type,h3:first-of-type,.rp-dh,.rp-h,.rp-mh,.eyebrow:first-of-type,.an4-cardhead,header){padding-inline-end:0}
+  #app .copy-card-ready.rd-with-toolbar>.copy-card-toolbar .copy-card-action{min-width:44px;padding:4px}
+  #app .copy-card-ready.rd-with-toolbar>.copy-card-toolbar .copy-card-action svg{display:none}
+}

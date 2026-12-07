@@ -4123,7 +4123,7 @@ window.TMBonus={
 <link rel="stylesheet" href="report-density.css?v=compact1">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
 <link rel="stylesheet" href="tm-analytics.css?v=analytics1">
-<link rel="stylesheet" href="chart-copy.css?v=chart-png1">
+<link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -7088,7 +7088,7 @@ function anPace(d,view){
   const bucket=weekHasFact?current.f:null;
   const status=bucket==null?'Нет данных':bucket>=weekPlan?'В плане к дате':'Ниже плана к дате';
   return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>Темп по неделям</h2><p class="an4-muted">Продажи и накопление к календарному плану</p></div>${chips}</header>
-    ${recent}<div class="an4-chart" data-copy-chart-graphic="Темп по неделям">${graph}</div><details class="an4-details" data-an-weekly${view.weekly?' open':''}><summary>Значения по неделям</summary>${table}</details></section>
+    <div class="an4-chart" data-copy-chart-graphic="Темп по неделям" data-copy-chart-period="${esc([d.month,endDay?'по '+endDay+'-е число':''].filter(Boolean).join(' · '))}">${graph}</div><details class="an4-details" data-an-weekly${view.weekly?' open':''}><summary>Значения по неделям</summary>${table}</details></section>
     <aside class="an4-aside"><section class="card an4-surface"><h3>${current?.done?'Последняя неделя с данными':'Текущая неделя'}</h3>
       <p class="an4-muted">${current?`${current.a}–${endDay}-е число${current.done?'':' · неделя ещё идёт'}`:'Нет среза'}</p>
       <div class="an4-week"><span>Факт за прошедшие дни</span><strong class="num">${fmtU(bucket,meta.unit)}</strong><small>План к дате за неделю: ${fmtU(weekPlan,meta.unit)}</small></div>
@@ -10419,7 +10419,7 @@ document.addEventListener('app-chart-theme-ready',()=>{try{themeApply(true);}cat
 document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}catch(e){}});
 </script>
 <script src="chart-theme.js"></script>
-<script src="chart-copy.js?v=chart-png1" defer></script>
+<script src="chart-copy.js?v=chart-actions1" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js"></script>
 </body>
