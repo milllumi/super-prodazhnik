@@ -72,3 +72,11 @@
  #m-cards [data-cpg],#m-cards .cc-readout select{min-height:44px;min-width:44px}
  #m-cards .rp-leg{grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr))}
 }
+/* Status/forecast remarks are siblings in a dedicated column to the right
+   of the salon label, not a second row under the entire salon card. */
+#m-cards .rp-s-ident{min-width:0;align-self:start;grid-column:1;grid-row:1}
+#m-cards .rp-s-ident-noted{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 7px;align-items:start}
+#m-cards .rp-s-ident .rp-sx{grid-column:auto;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:3px}
+#m-cards .rp-s-ident .rp-sn{margin:0;line-height:1.28}
+#m-cards .rp-s-ident .rp-ns{margin:0;font-size:10px;padding:2px 4px;line-height:1.28;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#m-cards .rp-s-ident .rp-sx :is(.rp-chip,.fcp,.rp-gap){margin:0;font-size:10px;padding:2px 4px;line-height:1.25;max-width:100%;overflow-wrap:anywhere;white-space:normal}

@@ -1,0 +1,121 @@
+/* Approved report controls: mode, field and export are visually distinct.
+   Deliberately excludes site navigation, section jump links and data tables. */
+:is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) {
+  --rb-line:var(--line);
+  --rb-well:var(--track);
+  --rb-surface:var(--card);
+  --rb-ink:var(--text);
+  --rb-selected:color-mix(in srgb,var(--accent) 18%,var(--card));
+  --rb-selected-line:color-mix(in srgb,var(--accent) 56%,var(--line));
+  --rb-focus:var(--ct-focus,var(--accent));
+  --rb-stroke:1px;
+  --rb-seg-r:12px;--rb-mode-r:8px;--rb-action-r:10px;--rb-field-r:10px;
+  --rb-mode-h:40px;--rb-field-h:40px;--rb-action-h:34px;
+  --rb-shadow:none;
+  --rb-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html[data-pre="pixel"] :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) {
+  --rb-well:var(--sch,var(--track));--rb-selected:var(--sec,var(--track));
+  --rb-selected-ink:var(--osec,var(--text));--rb-selected-line:var(--outline,var(--line));
+  --rb-seg-r:23px;--rb-mode-r:17px;--rb-action-r:22px;--rb-field-r:13px 13px 6px 6px;
+}
+html[data-pre="style"] :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) {
+  --rb-seg-r:11px;--rb-mode-r:7px;--rb-action-r:9px;--rb-field-r:8px;
+  --rb-selected:color-mix(in srgb,var(--bk-c,#5b3df5) 18%,var(--card));
+  --rb-selected-line:color-mix(in srgb,var(--bk-c,#5b3df5) 65%,var(--line));
+}
+html[data-pre="comic"] :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) {
+  --rb-line:var(--cm-ink,var(--line));--rb-stroke:2px;--rb-shadow:2px 2px 0 var(--rb-line);
+  --rb-selected:var(--cm-sun,#ffd21f);--rb-selected-line:var(--rb-line);--rb-selected-ink:var(--cm-ink,#0d0d12);
+  --rb-seg-r:6px;--rb-mode-r:4px;--rb-action-r:5px;--rb-field-r:5px;
+}
+html[data-pre="comic"][data-theme="dark"] :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) {
+  --rb-line:color-mix(in srgb,var(--text) 58%,var(--card));
+}
+
+:is(#m-dl .rp-top .rp-chips,#m-cards .cp-seg,#m-analytics .an4-tabs,#m-reports .rp-top .rp-chips) {
+  display:flex!important;align-items:stretch;flex-wrap:wrap;gap:3px!important;
+  width:max-content!important;max-width:100%;min-width:0;
+  padding:3px!important;border:var(--rb-stroke) solid var(--rb-line)!important;
+  border-radius:var(--rb-seg-r)!important;background:var(--rb-well)!important;box-shadow:none!important;
+}
+html[data-pre]:root :is(#m-dl button[data-dlv],#m-cards button[data-cpg],#m-analytics button[data-an-tab],#m-reports button[data-rp]) {
+  display:inline-flex;justify-content:center;align-items:center;gap:5px;
+  flex:1 1 auto;min-height:var(--rb-mode-h)!important;min-width:0;max-width:100%;
+  border:var(--rb-stroke) solid transparent!important;border-radius:var(--rb-mode-r)!important;
+  padding:4px 8px!important;background:transparent!important;color:var(--muted)!important;
+  box-shadow:none!important;filter:none!important;backdrop-filter:none!important;
+  transform:none!important;text-shadow:none!important;
+  font:700 13px/1.2 var(--rb-family)!important;text-align:center;white-space:normal;
+}
+html[data-pre]:root :is(#m-dl button[data-dlv],#m-cards button[data-cpg],#m-analytics button[data-an-tab],#m-reports button[data-rp]):is([aria-pressed=true],[aria-selected=true]) {
+  background:var(--rb-selected)!important;border-color:var(--rb-selected-line)!important;
+  color:var(--rb-selected-ink,var(--rb-ink))!important;
+}
+@media (hover:hover) {
+  html[data-pre]:root :is(#m-dl button[data-dlv],#m-cards button[data-cpg],#m-analytics button[data-an-tab],#m-reports button[data-rp]):not([aria-pressed=true],[aria-selected=true]):hover {
+    background:var(--rb-surface)!important;color:var(--rb-ink)!important;
+  }
+}
+
+:is(#m-dl,#m-cards,#m-analytics) button:is([data-dlv],[data-cpg],[data-an-tab])>svg {
+  width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.55;
+}
+html[data-pre]:root :is(#m-dl #rdl-column,#m-dl #rdl-bonus-jump,#m-cards select[data-cc-select],#m-analytics .an4 select,#m-forecast .fc2 select,#m-results .tp select,#m-days .tp select,#m-dayres .dy select) {
+  min-height:var(--rb-field-h);min-width:0;max-width:100%;
+  padding:4px 9px;border:var(--rb-stroke) solid var(--rb-line);
+  border-radius:var(--rb-field-r);color:var(--rb-ink);background:var(--rb-surface);
+  font:600 14px/1.2 var(--rb-family);box-shadow:none;
+}
+:is(#m-dl .rdl-column-nav,#m-dl .rdl-quick,#m-analytics .an4-filter,#m-forecast .fc2-salon,#m-forecast .fc2-jump-select,#m-cards .cc-readout) :is(label,span):not([aria-hidden=true]){
+  font-weight:700;
+}
+
+/* Export handlers and visibility are owned by the originating report. */
+html[data-pre]:root :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn) {
+  display:inline-flex;justify-content:center;align-items:center;gap:4px;
+  width:auto;height:auto;min-width:var(--rb-action-h);min-height:var(--rb-action-h);max-width:100%;
+  padding:3px 6px!important;margin:0;
+  border:var(--rb-stroke) solid var(--rb-line)!important;border-radius:var(--rb-action-r)!important;
+  color:var(--rb-ink)!important;background:var(--rb-surface)!important;
+  box-shadow:var(--rb-shadow)!important;transform:none!important;filter:none!important;
+  text-shadow:none!important;backdrop-filter:none!important;white-space:nowrap;
+  font:680 11.5px/1.2 var(--rb-family)!important;
+}
+:is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn) svg {
+  display:block!important;width:14px;height:14px;flex:none;
+}
+@media(hover:hover) {
+  html[data-pre]:root :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn):hover {
+    background:var(--rb-selected)!important;color:var(--rb-selected-ink,var(--rb-ink))!important;
+  }
+}
+html[data-pre]:root :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres)
+:is(button[data-dlv],button[data-cpg],button[data-an-tab],button[data-rp],.xt[data-rb-tools] button[data-x],button.chart-copy-btn,
+#rdl-column,#rdl-bonus-jump,select[data-cc-select],.an4 select,.fc2 select,.tp select,.dy select):focus-visible {
+  outline:2px solid var(--rb-focus)!important;outline-offset:1px!important;
+}
+:is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) .xt[data-rb-tools] {
+  gap:4px;max-width:100%;
+}
+#m-cards .rp-emp.rd-with-toolbar:has(>.xt [data-x=xl]) {grid-template-columns:minmax(0,1fr) 146px}
+/* Keep the existing Cards slot reserved before chart controls mount. */
+@media(max-width:680px),(pointer:coarse) {
+  :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) {
+    --rb-mode-h:44px;--rb-field-h:44px;--rb-action-h:44px;
+  }
+  :is(#m-dl .rp-top .rp-chips,#m-cards .cp-seg,#m-analytics .an4-tabs) {width:100%!important}
+  :is(#m-dl .rp-top .rp-chips,#m-cards .cp-seg,#m-analytics .an4-tabs)>button {flex:1 1 0}
+  :is(#m-reports,#m-cards) .rd-with-toolbar>.xt { flex-wrap:wrap; }
+}
+@media(max-width:365px) {
+  :is(#m-dl,#m-cards,#m-analytics) button:is([data-dlv],[data-cpg],[data-an-tab])>svg{display:none}
+  #m-cards .rp-emp.rd-with-toolbar{grid-template-columns:minmax(0,1fr)!important}
+  #m-cards .rp-emp.rd-with-toolbar>[data-rd-title]{grid-column:1/-1;grid-row:1}
+  #m-cards .rp-emp.rd-with-toolbar>.xt{grid-column:1/-1;grid-row:2;justify-self:start}
+}
+@media(forced-colors:active) {
+  :is(#m-dl button[data-dlv],#m-cards button[data-cpg],#m-analytics button[data-an-tab],#m-reports button[data-rp]):is([aria-selected=true],[aria-pressed=true]) {
+    outline:2px solid Highlight;outline-offset:-3px;
+  }
+}

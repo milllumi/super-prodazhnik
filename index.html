@@ -2499,39 +2499,39 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 
     <!-- продавец -->
     <div class="grid" id="content" hidden>
-      <div class="stack mainc" id="mainc"></div>
-      <div class="stack pointc" id="pointc"></div>
-      <div class="stack bonusc" id="bonusc"></div>
-      <div class="stack vmrc" id="vmrc"></div>
-      <div class="stack attc" id="attc"></div>
+      <div class="stack mainc" id="mainc" data-report-motion></div>
+      <div class="stack pointc" id="pointc" data-report-motion></div>
+      <div class="stack bonusc" id="bonusc" data-report-motion></div>
+      <div class="stack vmrc" id="vmrc" data-report-motion></div>
+      <div class="stack attc" id="attc" data-report-motion></div>
       <aside class="side" id="sellerRating"><div class="card" id="ratingCard"></div></aside>
     </div>
 
     <!-- руководитель -->
     <div class="stack" id="mgrView" hidden>
       <div class="stack" id="mgrHead"></div>
-      <section class="pane" data-pane="results" id="m-results"></section>
-      <section class="pane" data-pane="dayres" id="m-dayres" hidden></section>
-      <section class="pane" data-pane="days" id="m-days" hidden></section>
-      <section class="pane" data-pane="forecast" id="m-forecast" hidden></section>
-      <section class="pane" data-pane="summary" id="m-summary" hidden></section>
-      <section class="pane" data-pane="reports" id="m-reports" hidden></section>
-      <section class="pane" data-pane="diag" id="m-diag" hidden></section>
-      <section class="pane" data-pane="attach" id="m-attach" hidden></section>
-      <section class="pane" data-pane="pulse" id="m-pulse" hidden></section>
-      <section class="pane" data-pane="analytics" id="m-analytics" hidden></section>
-      <section class="pane" data-pane="dl" id="m-dl" hidden></section>
-      <section class="pane" data-pane="teambonus" id="m-teambonus" hidden></section>
+      <section class="pane" data-pane="results" id="m-results" data-report-motion></section>
+      <section class="pane" data-pane="dayres" id="m-dayres" data-report-motion hidden></section>
+      <section class="pane" data-pane="days" id="m-days" data-report-motion hidden></section>
+      <section class="pane" data-pane="forecast" id="m-forecast" data-report-motion hidden></section>
+      <section class="pane" data-pane="summary" id="m-summary" data-report-motion hidden></section>
+      <section class="pane" data-pane="reports" id="m-reports" data-report-motion hidden></section>
+      <section class="pane" data-pane="diag" id="m-diag" data-report-motion hidden></section>
+      <section class="pane" data-pane="attach" id="m-attach" data-report-motion hidden></section>
+      <section class="pane" data-pane="pulse" id="m-pulse" data-report-motion hidden></section>
+      <section class="pane" data-pane="analytics" id="m-analytics" data-report-motion hidden></section>
+      <section class="pane" data-pane="dl" id="m-dl" data-report-motion hidden></section>
+      <section class="pane" data-pane="teambonus" id="m-teambonus" data-report-motion hidden></section>
       <section class="pane" data-pane="auth" id="m-auth" hidden></section>
       <section class="pane" data-pane="access" id="m-access" hidden></section>
-      <section class="pane" data-pane="vmr" id="m-vmr" hidden></section>
-      <section class="pane" data-pane="pivot" id="m-pivot" hidden></section>
-      <section class="pane" data-pane="tariffs" id="m-tariffs" hidden></section>
-      <section class="pane" data-pane="cards" id="m-cards" hidden></section>
-      <section class="pane" data-pane="recon" id="m-recon" hidden></section>
-      <section class="pane" data-pane="receiptquality" id="m-receiptquality" hidden></section>
+      <section class="pane" data-pane="vmr" id="m-vmr" data-report-motion hidden></section>
+      <section class="pane" data-pane="pivot" id="m-pivot" data-report-motion hidden></section>
+      <section class="pane" data-pane="tariffs" id="m-tariffs" data-report-motion hidden></section>
+      <section class="pane" data-pane="cards" id="m-cards" data-report-motion hidden></section>
+      <section class="pane" data-pane="recon" id="m-recon" data-report-motion hidden></section>
+      <section class="pane" data-pane="receiptquality" id="m-receiptquality" data-report-motion hidden></section>
       <section class="pane" data-pane="links" id="m-links" hidden></section>
-      <section class="pane" data-pane="tmbonus" id="m-tmbonus" hidden>
+      <section class="pane" data-pane="tmbonus" id="m-tmbonus" data-report-motion hidden>
         <div id="tmb">
           <header class="tmb-page-head">
             <div><p class="tmb-kicker">Команда и бонус</p><h1>Бонус ТМ</h1><p id="tmPeriod" class="tmb-period"></p></div>
@@ -2549,7 +2549,7 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
           <div class="toast" id="tmToast" hidden></div>
         </div>
       </section>
-      <section class="pane" data-pane="bonus" id="m-bonus" hidden>
+      <section class="pane" data-pane="bonus" id="m-bonus" data-report-motion hidden>
         <div id="calc">
           <div id="calc-body">
             <div class="calc-top">
@@ -4097,8 +4097,8 @@ window.TMBonus={
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
-<link rel="stylesheet" href="theme-forecast.css" media="not all" data-renewed-style>
-<script src="theme-forecast.js?v=daily-plan1"></script>
+<link rel="stylesheet" href="theme-forecast.css?v=forecast-salon1" media="not all" data-renewed-style>
+<script src="theme-forecast.js?v=forecast-salon1"></script>
 <link rel="stylesheet" href="theme-attach.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="seller-salon.css" media="not all" data-renewed-style>
 <script src="seller-salon.js"></script>
@@ -4124,7 +4124,7 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=cards-stable1">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
-<link rel="stylesheet" href="tm-analytics.css?v=analytics1">
+<link rel="stylesheet" href="tm-analytics.css?v=analytics-v5">
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <link rel="stylesheet" href="cards-charts.css?v=cards-chart1">
 <script src="cards-charts.js?v=cards-chart1"></script>
@@ -4134,7 +4134,13 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-access.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-auth.css?v=tm-control1">
 <link rel="stylesheet" href="site-spacing.css">
-<link rel="stylesheet" href="cards-compact.css?v=cards-compact1">
+<link rel="stylesheet" href="site-loader.css?v=boot-theme1">
+<script src="site-loader.js?v=boot-theme1"></script>
+<link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
+<link rel="stylesheet" href="report-motion.css?v=report-motion2">
+<script src="report-motion.js?v=report-motion2"></script>
+<link rel="stylesheet" href="report-buttons.css?v=report-buttons1">
+<script src="report-buttons.js?v=report-buttons1"></script>
 <script src="tm-control-links.js?v=tm-control1"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=tm-control1"></script>
@@ -4243,6 +4249,7 @@ async function api(body, opts){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
+  globalThis.SiteBootLoader?.finish();
   try{tmControlReset();}catch(_){}
   queueMicrotask(pushLogout);
   globalThis.ThemeAvatars?.reset();
@@ -4477,6 +4484,7 @@ sellerDesktop.addEventListener('change',()=>{
   }
 });
 function setTab(t){
+  const previousReportRoute=WRAP.dataset.tab;
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
   WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
@@ -4523,6 +4531,7 @@ function setTab(t){
   if (t==='news'){ applyView(); loadNews(); }
   else if ($('#newsView') && !$('#newsView').hidden){ $('#newsView').hidden = true; if (DATA){ if (ROLE==='manager') $('#mgrView').hidden=false; else $('#content').hidden=false; } }
   if(ROLE==='seller')globalThis.ThemeAvatars?.refresh($('#ratingCard'),true);
+  globalThis.ReportMotion?.show(previousReportRoute,t,ROLE);
 }
 
 document.querySelectorAll('[data-vmr-app-action]').forEach(b=>b.onclick=()=>{
@@ -4558,6 +4567,11 @@ $('#btnNews').onclick = ()=>{
 let timer;
 function start(){
   $('#login').hidden = true; $('#app').hidden = false; $('#demoTag').hidden = !DEMO; applyDemoUI(); try{ menuApply(); }catch(e){}
+  if(!DATA){
+    const loading=$('#loading');
+    loading.hidden=false;loading.textContent='Загружаем данные…';
+    globalThis.SiteBootLoader?.begin($('#app'),store.get);
+  }
   mvmBanner(); mvmFlush();
   load(); clearInterval(timer); timer = setInterval(()=>load(true), 30*60*1000);
 }
@@ -4604,9 +4618,12 @@ async function load(silent, fresh){
     else if (!$('#newsGate')) globalThis.ThemeAvatars?.offerAfterNews();
     if (!load.once){ load.once=1; setTimeout(checkNewsDot, 2500); setTimeout(notifPoll, 3500); setTimeout(()=>{ lib('chart').catch(()=>{}); lib('h2c').catch(()=>{}); lib('pdf').catch(()=>{}); }, 6000); }
   }catch(e){
-    if(!silent) $('#loading').textContent='Не удалось загрузить данные. Нажмите «Обновить».';
+    if(!silent||!DATA) $('#loading').textContent='Не удалось загрузить данные. Нажмите «Обновить».';
     else if (fresh) { try{ toast('Не удалось обновить данные — сервер занят. Повторите через минуту'); }catch(_){} }
-  }finally{ clearTimeout(slowT); btn.classList.remove('spin'); }
+  }finally{
+    clearTimeout(slowT);btn.classList.remove('spin');
+    if(load.sequence===sequence)globalThis.SiteBootLoader?.finish();
+  }
 }
 function switchRole(role,d){
   const want = role+':'+tabsFor(role,d).map(x=>x[0]).join();
@@ -5812,7 +5829,7 @@ function dlGuard(el, view, guest){
 function loadDL(force){
   const el = $('#m-dl'); if (!el) return;
   if (!$('#dlBody')){
-    el.innerHTML = `<div class="rp-top"><div class="chips rp-chips" role="group" aria-label="Раздел"><button class="chipb" data-dlv="rate">🏆 Рейтинг и планы</button><button class="chipb" data-dlv="bonus">💰 Бонус</button></div></div><div id="dlBody" class="stack"></div>`;
+    el.innerHTML = `<div class="rp-top"><div class="chips rp-chips" role="group" aria-label="Раздел"><button class="chipb" data-dlv="rate">${globalThis.ReportButtons?.icon('table')||''}Показатели</button><button class="chipb" data-dlv="bonus">${globalThis.ReportButtons?.icon('bonus')||''}Бонус</button></div></div><div id="dlBody" class="stack"></div>`;
     el.querySelectorAll('[data-dlv]').forEach(b=>b.onclick=()=>{ DLV = b.dataset.dlv; loadDL(); scrollTo({top:0,behavior:'smooth'}); });
   }
   el.querySelectorAll('[data-dlv]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.dlv===DLV)));
@@ -6430,7 +6447,7 @@ function rpDaysCard(cd,i){
   return `<section class="card rp-dir${skin?' cc-card':''}" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
     <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
     ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3>':'<div class="rp-chart">'+chart+'</div>'}
-    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=chips(j);return `<div class="rp-s"><div class="rp-sn">${esc(rpShort(n))}${noSale(j)}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${Math.max(2,Math.abs(tot[j]||0)/mxT*100).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
+    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${Math.max(2,Math.abs(tot[j]||0)/mxT*100).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div></div>`;}).join('')}</div>${skin?'</section></div>':''}
     <div hidden data-card-export-data><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl">${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div></div></section>`;
 }
@@ -6440,7 +6457,7 @@ async function cardsLoad(el, force){
   const token=store.get('token'), who=store.get('login'), sequence=cardsLoad.sequence=(cardsLoad.sequence||0)+1;
   const current=()=>el.isConnected&&DATA?.role==='manager'&&store.get('token')===token&&store.get('login')===who&&
     cardsLoad.sequence===sequence&&emp===(CPG==='emp')&&own===!(GV&&gHas(DATA,'cards'));
-  const seg = `<div class="chips rt-tabs cp-seg" role="group" aria-label="Карточки по">${[['salons','Салоны'],['emp','Сотрудники']].map(x=>`<button class="chipb" data-cpg="${x[0]}" aria-pressed="${CPG===x[0]}">${x[1]}</button>`).join('')}</div>`;
+  const seg = `<div class="chips rt-tabs cp-seg" role="group" aria-label="Карточки по">${[['salons','Салоны'],['emp','Сотрудники']].map(x=>`<button class="chipb" data-cpg="${x[0]}" aria-pressed="${CPG===x[0]}">${globalThis.ReportButtons?.icon(x[0]==='salons'?'shops':'people')||''}${x[1]}</button>`).join('')}</div>`;
   const bind = () => el.querySelectorAll('[data-cpg]').forEach(b=>b.onclick=()=>{ if (CPG===b.dataset.cpg) return; CPG=b.dataset.cpg; cardsLoad(el); });
   const draw = r => {
     const focused=el.contains(document.activeElement)?document.activeElement:null;
@@ -6915,7 +6932,7 @@ function decorate(root=document){
     }
     el.insertBefore(xt, el.firstChild);
   });
-  root.querySelectorAll('.hx > .xt').forEach(x=>{ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); });
+  root.querySelectorAll('.hx > .xt').forEach(x=>{ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); globalThis.ReportButtons?.exportTools(x); });
 }
 let _dq=0; new MutationObserver(()=>{ clearTimeout(_dq); _dq=setTimeout(decorate,70); }).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('click', e=>{
@@ -7062,7 +7079,7 @@ function tableGrid(t){
 }
 function cardSheets(card){
   const base = xName(card), out = [];
-  card.querySelectorAll('table:not([data-xl="skip"])').forEach(t=>{ const rows=tableGrid(t); const section=card.hasAttribute('data-vmr-report')?t.closest('.card')?.querySelector('h2,h3')?.textContent.trim():''; if (rows.length>1) out.push({name:section||base,rows}); });
+  card.querySelectorAll('table:not([data-xl="skip"])').forEach(t=>{ const rows=t.matches('#m-analytics .an4-people')?analyticsContributionGrid(t):tableGrid(t); const section=card.hasAttribute('data-vmr-report')?t.closest('.card')?.querySelector('h2,h3')?.textContent.trim():''; if (rows.length>1) out.push({name:section||base,rows}); });
   const tl = [...card.querySelectorAll('.dr-tiles .dr-t')];
   if (tl.length) out.push({name:'Все салоны', rows:[['Направление','Факт','План на день','Закрытие, %']].concat(tl.map(t=>[t.querySelector('span')?.textContent.trim()||'', xlVal(t.querySelector('b')?.textContent||''), xlVal((t.querySelector('small')?.textContent||'').replace('план','')), (t.querySelector('.fcp')?.textContent||'').trim()]))});
   const sal = [...card.querySelectorAll('.rp-sal .rp-s')];
@@ -7154,27 +7171,37 @@ function anPace(d,view){
   const sal = anSalons(d), dim = d.daysInMonth||30;
   const cutoff=d.today>0&&d.today<=dim?d.today:dim;
   const sourceDays=sal.flatMap(s=>s.dirs.flatMap(x=>x.days.filter(z=>Number.isFinite(z.v)).map(z=>Number(z.d.slice(0,2)))));
-  const ps = sourceDays.reduce((max,n)=>Number.isInteger(n)&&n>=1&&n<=cutoff?Math.max(max,n):max,anPassed(d));
+  const ps = sourceDays.reduce((max,n)=>Number.isInteger(n)&&n>=1&&n<=cutoff?Math.max(max,n):max,view?Math.max(0,Math.min(d.daysPassed||0,cutoff)):anPassed(d));
   const dirs = AN_DIRS.filter(k=>sal.some(s=>s.dirs.some(x=>x.key===k && x.plan>0)));
-  if (!dirs.length || !ps) return '<div class="card empty">Пока нет данных для темпа.</div>';
+  if (!dirs.length || (!ps&&!view)) return '<div class="card empty">Пока нет данных для темпа.</div>';
   const allD = sal.flatMap(s=>s.dirs), rubK = dirs.filter(x=>(allD.find(z=>z.key===x)||{}).unit!=='шт'), keys = (rubK.length>1?['turn']:[]).concat(dirs);
   if (keys.indexOf(ANPACE)<0) ANPACE = keys[0];
   const k = ANPACE, meta = k==='turn' ? {label:'Весь товарооборот', unit:'₽'} : (allD.find(x=>x.key===k)||{}), byDay = {}, dayLabels={}; let plan = 0;
   sal.forEach(s=>s.dirs.forEach(x=>{ if (k==='turn' ? rubK.indexOf(x.key)<0 : x.key!==k) return; plan += x.plan||0; x.days.forEach(z=>{ const n=Number(z.d.slice(0,2)); if(Number.isFinite(z.v)){byDay[n]=(byDay[n]||0)+z.v;dayLabels[n]=z.d;} }); }));
-  const W = anWeeks(dim); let cum = 0;
-  const rows = W.map((w,i)=>{ let f=0; for (let n=w[0];n<=Math.min(w[1],ps);n++) f+=byDay[n]||0; cum+=f; const need = plan*(w[1]-w[0]+1)/dim, needCum = plan*w[1]/dim, started = w[0]<=ps, done = w[1]<=ps; return {i, a:w[0], b:w[1], f, need, cum, needCum, started, done}; });
+  const W = anWeeks(dim); let cum = 0, anyFact=false;
+  const rows = W.map((w,i)=>{
+    let f=0,fact=false;
+    for(let n=w[0];n<=Math.min(w[1],ps);n++)if(Object.hasOwn(byDay,n)){f+=byDay[n];fact=true;}
+    anyFact=anyFact||fact;cum+=f;
+    const need=plan*(w[1]-w[0]+1)/dim,needCum=plan*w[1]/dim,started=w[0]<=ps,done=w[1]<=ps;
+    return {i,a:w[0],b:w[1],f,need,cum,needCum,started,done,fact,anyFact};
+  });
   const endDay=Math.min(ps,dim);
   const target=plan*endDay/dim;
   const hasFact=Object.keys(byDay).some(n=>Number(n)>=1&&Number(n)<=endDay);
   const current=rows.find(w=>w.a<=endDay&&endDay<=w.b);
-  if(view)view.summary={label:meta.label,unit:meta.unit,day:endDay,fact:hasFact?cum:null,target};
+  if(view)view.summary={label:meta.label,unit:meta.unit,day:endDay,fact:hasFact?cum:null,target:endDay?target:null};
+  const selection=rows[view?.weekChoice]||current||rows[0];
+  const weekLabel=r=>d.month?('Дни '+r.a+'–'+r.b+' · '+d.month):('Дни '+r.a+'–'+r.b);
+  const xActual=r=>view&&r.started&&!r.done
+    ? (r.i?X(r.i-1):L)+(X(r.i)-(r.i?X(r.i-1):L))*((endDay-r.a+1)/(r.b-r.a+1)) : X(r.i);
   const max = Math.max(plan, ...rows.map(r=>r.cum), 1), Wd=window.innerWidth<560?340:640, H=230, L=44, R=12, T=14, B=34, iw=Wd-L-R, ih=H-T-B, X=i=>L+iw*(i+.5)/rows.length, Y=v=>T+ih-ih*v/max;
   const bw = Math.min(54, iw/rows.length*.5);
   const grid = [0,.25,.5,.75,1].map(t=>`<line x1="${L}" x2="${Wd-R}" y1="${Y(max*t)}" y2="${Y(max*t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${Y(max*t)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${meta.unit==='шт'?fmt(max*t):fmt(max*t/1000)+'к'}</text>`).join('');
-  const bars = rows.map(r=>`<rect x="${X(r.i)-bw/2}" y="${Y(r.f)}" width="${bw}" height="${Math.max(0,Y(0)-Y(r.f))}" rx="5" fill="${COLORS[k]||'var(--blue)'}" opacity=".35"/>`).join('');
-  const done = rows.filter(r=>r.started);
-  const lineF = done.map((r,j)=>`${j?'L':'M'}${X(r.i)},${Y(r.cum)}`).join(' '), lineN = rpPlanCurve([0,...rows.map(r=>r.needCum)],i=>i===0?L:X(i-1),Y,'stroke:var(--muted);stroke-dasharray:6 5');
-  const dots = done.map(r=>`<circle cx="${X(r.i)}" cy="${Y(r.cum)}" r="4.5" fill="${COLORS[k]||'var(--blue)'}"/>`).join('');
+  const bars = rows.filter(r=>!view||r.fact).map(r=>`<rect x="${X(r.i)-bw/2}" y="${Y(r.f)}" width="${bw}" height="${Math.max(0,Y(0)-Y(r.f))}" rx="5" fill="${COLORS[k]||'var(--blue)'}" opacity="${view&&selection===r?'.85':'.35'}"/>`).join('');
+  const done = rows.filter(r=>r.started&&(!view||r.anyFact));
+  const lineF = done.map((r,j)=>`${j?'L':'M'}${xActual(r)},${Y(r.cum)}`).join(' '), lineN = rpPlanCurve([0,...rows.map(r=>r.needCum)],i=>i===0?L:X(i-1),Y,'stroke:var(--muted);stroke-dasharray:6 5');
+  const dots = done.map(r=>`<circle cx="${xActual(r)}" cy="${Y(r.cum)}" r="4.5" fill="${COLORS[k]||'var(--blue)'}"/>`).join('');
   const xl = rows.map(r=>`<text x="${X(r.i)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--muted)">${r.a}–${r.b}</text>`).join('');
   const svg = `<svg viewBox="0 0 ${Wd} ${H}" class="an-svg" role="img" aria-label="Темп по неделям">${grid}${bars}${lineN}<path d="${lineF}" fill="none" stroke="${COLORS[k]||'var(--blue)'}" stroke-width="3" stroke-linejoin="round"/>${dots}${xl}</svg>`;
   const last = Object.keys(byDay).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=Math.min(ps,dim)).sort((a,b)=>b-a)[0];
@@ -7183,23 +7210,26 @@ function anPace(d,view){
   const names=x=>x==='turn'?'Весь товарооборот':esc((allD.find(z=>z.key===x)||{}).label);
   const chips = view?`<label class="an4-filter"><span>Направление</span><select data-anp aria-label="Направление продаж">${keys.map(x=>`<option value="${x}"${x===k?' selected':''}>${names(x)}</option>`).join('')}</select></label>`
     : `<div class="chips" role="group" aria-label="Направление">${keys.map(x=>`<button class="chipb" data-anp="${x}" aria-pressed="${x===k}">${names(x)}</button>`).join('')}</div>`;
-  const tr = rows.map(r=>{ const p = r.started && r.needCum>0 ? r.cum/(plan*Math.min(r.b,ps)/dim)*100 : null; return `<tr><th class="l">${r.a}–${r.b}${!r.done&&r.started?' · идёт':''}</th>${r.started?`<td>${fmtU(r.f,meta.unit)}</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td>${fmtU(r.cum,meta.unit)}</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="pc">${fcChip(p)}</td>`:`<td class="z">—</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td class="z">—</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="z">—</td>`}</tr>`; }).join('');
+  const tr = rows.map(r=>{ const p = r.started && (!view||r.anyFact) && r.needCum>0 ? r.cum/(plan*Math.min(r.b,ps)/dim)*100 : null; return `<tr><th class="l">${r.a}–${r.b}${!r.done&&r.started?' · идёт':''}</th>${r.started?`<td>${fmtU(view&&!r.fact?null:r.f,meta.unit)}</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td>${fmtU(view&&!r.anyFact?null:r.cum,meta.unit)}</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="pc">${fcChip(p)}</td>`:`<td class="z">—</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td class="z">—</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="z">—</td>`}</tr>`; }).join('');
   const graph=`<div class="an-legend"><span><i style="background:${COLORS[k]||'var(--blue)'};opacity:.35"></i>Факт за неделю</span><span><i style="background:${COLORS[k]||'var(--blue)'}"></i>Факт накоплением</span><span><i class="dash"></i>План накоплением</span></div>${svg}`;
   const table=`<div class="tbl mtable dr-wide"${view?' tabindex="0" role="region" aria-label="Таблица темпа по неделям"':''}><table class="dr-t2"><thead><tr><th class="l">Дни</th><th>Факт</th><th>Нужно</th><th>Накоплено</th><th>Нужно накоплением</th><th>К плану</th></tr></thead><tbody>${tr}</tbody></table></div>`;
   const rules='Нужный темп — план месяца, равномерно распределённый по дням. «К плану» — накопленный факт к накопленному плану на конец недели (для идущей недели — по текущую дату отчёта).';
   if(!view)return `<div class="card fade"><div class="eyebrow">Темп по неделям</div><h2>Факт, накопление и нужный темп</h2>${chips}${recent}${graph}${table}<div class="note-s" style="margin-top:10px">${rules}</div></div>`;
-  const weekPlan=current?plan*(endDay-current.a+1)/dim:null;
-  const weekHasFact=current&&Object.keys(byDay).some(n=>Number(n)>=current.a&&Number(n)<=endDay);
-  const bucket=weekHasFact?current.f:null;
-  const status=bucket==null?'Нет данных':bucket>=weekPlan?'В плане к дате':'Ниже плана к дате';
+  const weekEnd=Math.min(selection.b,endDay);
+  const weekPlan=selection.started?plan*(weekEnd-selection.a+1)/dim:null;
+  const bucket=selection.fact?selection.f:null;
+  const change=bucket==null?null:bucket-weekPlan;
+  const status=change==null?'Нет факта':change>=0?'В плане к дате':'Ниже плана к дате';
+  const signed=v=>v==null?'—':(v>0?'+':'')+fmtU(v,meta.unit);
+  const weekFilter=`<label class="an4-filter"><span>Неделя</span><select data-an-week aria-label="Неделя">${rows.map(r=>`<option value="${r.i}"${r===selection?' selected':''}>${esc(weekLabel(r))}</option>`).join('')}</select></label>`;
   return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>Темп по неделям</h2><p class="an4-muted">Продажи и накопление к календарному плану</p></div>${chips}</header>
-    <div class="an4-chart" data-copy-chart-graphic="Темп по неделям" data-copy-chart-period="${esc([d.month,endDay?'по '+endDay+'-е число':''].filter(Boolean).join(' · '))}">${graph}</div><details class="an4-details" data-an-weekly${view.weekly?' open':''}><summary>Значения по неделям</summary>${table}</details></section>
-    <aside class="an4-aside"><section class="card an4-surface"><h3>${current?.done?'Последняя неделя с данными':'Текущая неделя'}</h3>
-      <p class="an4-muted">${current?`${current.a}–${endDay}-е число${current.done?'':' · неделя ещё идёт'}`:'Нет среза'}</p>
-      <div class="an4-week"><span>Факт за прошедшие дни</span><strong class="num">${fmtU(bucket,meta.unit)}</strong><small>План к дате за неделю: ${fmtU(weekPlan,meta.unit)}</small></div>
-      <span class="an4-state" data-state="${bucket==null?'none':bucket>=weekPlan?'ready':'below'}">${status}</span>
-      <p class="an4-muted an4-note">Будущие дни влияют на линию плана, но не на факт и выполнение к дате.</p></section>
-      <section class="card an4-surface"><details class="an4-details" data-an-rules${view.rules?' open':''}><summary>Как считается темп</summary><p class="an4-muted">${rules}</p></details></section></aside></div>`;
+    <div class="an4-chart" data-copy-chart-graphic="Темп по неделям" data-copy-chart-period="${esc([d.month,endDay?'по '+endDay+'-е число':''].filter(Boolean).join(' · '))}">${graph}</div><details class="an4-details" data-an-weekly${view.weekly?' open':''}><summary>Значения по неделям</summary>${table}<p class="an4-muted an4-note">${rules}</p></details></section>
+    <aside class="an4-aside"><section class="card an4-surface"><h3>Срез недели</h3><div class="an4-weekfilter">${weekFilter}</div>
+      <div class="an4-week" aria-live="polite"><span>${!selection.started?(d.today>0&&selection.a>d.today?'Неделя ещё не началась':'Неделя вне среза данных'):`Факт за ${selection.a}–${weekEnd}-е число`}</span><strong class="num">${fmtU(bucket,meta.unit)}</strong></div>
+      <dl class="an4-kv"><div><dt>План недели к дате</dt><dd>${fmtU(weekPlan,meta.unit)}</dd></div><div><dt>Отклонение</dt><dd>${signed(change)}</dd></div></dl>
+      <span class="an4-state" data-state="${change==null?'none':change>=0?'ready':'below'}">${status}</span></section>
+      <section class="card an4-surface"><h3>До плана месяца</h3><strong class="an4-monthnum">${fmtU(hasFact?Math.max(0,plan-cum):null,meta.unit)}</strong>
+      <dl class="an4-kv"><div><dt>План месяца</dt><dd>${fmtU(plan,meta.unit)}</dd></div><div><dt>Дней после даты отчёта</dt><dd>${endDay?fmt(dim-endDay):'—'}</dd></div></dl></section></aside></div>`;
 }
 /* 3. вклад сотрудников в салон (отчёт «Сотрудники ДЛ») */
 function anParseDL(g){
@@ -7221,16 +7251,21 @@ function anContrib(rows,compact){
   const flat = []; salons.forEach(s=>s.l.forEach((x,i)=>{ const many=s.l.length>1; flat.push({x, t:s.t, ev:100/s.l.length, tag: many && i===0 ? '<em class="up">лучший</em>' : many && i===s.l.length-1 ? '<em class="dn">подтянуть</em>' : ''}); }));
   flat.sort((a,b)=>b.x.f[k]-a.x.f[k]);
   if(compact){
-    const table=flat.length?`<div class="tbl mtable an-sal" data-copy-chart-graphic="График вклада сотрудников" tabindex="0" role="region" aria-label="Таблица вклада сотрудников"><table class="an4-people"><thead><tr><th scope="col">Сотрудник</th><th scope="col">Салон</th><th scope="col">Факт</th><th scope="col">Доля салона</th></tr></thead><tbody>${flat.map(o=>{
+    const table=flat.length?`<div class="tbl an-sal an4-staff-rows" data-copy-chart-graphic="График вклада сотрудников" tabindex="0" role="region" aria-label="Таблица вклада сотрудников"><table class="an4-people"><thead><tr><th scope="col">Сотрудник и салон</th><th scope="col">Факт</th><th scope="col">Доля</th></tr></thead><tbody>${flat.map(o=>{
       const sh=o.x.f[k]/o.t*100;
-      return `<tr><th scope="row">${esc(short2(o.x.name))}${o.tag}${leadTags(o.x.name)}</th><td>${esc(rpShort(o.x.tt))}</td><td class="num">${fmtU(o.x.f[k],unit)}</td><td class="an4-share"><b class="num">${fmt(sh)}%</b><span title="Равная доля: ${fmt(o.ev,1)}%"><i style="width:${Math.max(0,Math.min(100,sh))}%"></i><u style="left:${Math.min(100,o.ev)}%"></u></span></td></tr>`;
+      return `<tr><th scope="row">${esc(short2(o.x.name))}<span class="an4-person-salon"><span>${esc(rpShort(o.x.tt))}</span><span class="an4-person-tags">${o.tag}${leadTags(o.x.name)}</span></span></th><td class="num">${fmtU(o.x.f[k],unit)}</td><td class="an4-share"><b class="num">${fmt(sh)}%</b><span title="Равная доля: ${fmt(o.ev,1)}%"><i style="width:${Math.max(0,Math.min(100,sh))}%"></i><u style="left:${Math.min(100,o.ev)}%"></u></span></td></tr>`;
     }).join('')}</tbody></table></div>`:'<div class="empty">Продаж по направлению пока нет.</div>';
-    return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>Вклад сотрудников</h2><p class="an4-muted">Доля сотрудника в факте своего салона</p></div>${chips}</header>${table}</section>
-      <aside class="card an4-surface"><h3>Как читать долю</h3><p class="an4-muted">Сотрудников сравниваем внутри их салона, а не всей территории. Метки «лучший» и «подтянуть» показывают наибольший и наименьший вклад в своём салоне. Отметка на полосе — равная доля (100% ÷ число сотрудников салона).</p></aside></div>`;
+    return `<section class="card an4-surface an4-staff-wide"><header class="an4-cardhead"><div><h2>Вклад сотрудников</h2><p class="an4-muted">Доля сотрудника в факте своего салона${flat.length?` · Сотрудников: ${flat.length} · Салонов: ${salons.length}`:''}</p></div>${chips}</header>${table}${flat.length?`<dl class="an4-kv an4-staff-total"><div><dt>Всего по направлению</dt><dd>${fmtU(salons.reduce((a,s)=>a+s.t,0),unit)}</dd></div></dl>`:''}</section>`;
   }
   const body = flat.length ? `<div class="an-sal">${flat.map(o=>{ const sh=o.x.f[k]/o.t*100; return `<div class="an-emp"><span class="n">${esc(short2(o.x.name))}${o.tag}${leadTags(o.x.name)}</span><div class="bar"><i style="width:${Math.max(2,sh)}%;background:${COLORS[k]||'var(--blue)'}"></i><u style="left:${Math.min(100,o.ev)}%" title="равная доля"></u></div><b>${fmtU(o.x.f[k],unit)}</b><small>${fmt(sh)}%</small></div>`; }).join('')}</div>` : '';
-  return `<div class="card fade"><div class="eyebrow">Вклад сотрудников</div><h2>Доля сотрудника в факте своего салона</h2>${chips}<div class="an-sals">${body||'<div class="empty">Продаж по направлению пока нет.</div>'}</div>
-    <div class="note-s" style="margin-top:10px">«Лучший» и «подтянуть» — наибольший и наименьший вклад среди сотрудников своего салона (ТТ — где у сотрудника больше всего часов). Тонкая отметка на полосе — «равная доля» (100% ÷ число сотрудников салона).</div></div>`;
+  return `<div class="card fade"><div class="eyebrow">Вклад сотрудников</div><h2>Доля сотрудника в факте своего салона</h2>${chips}<div class="an-sals">${body||'<div class="empty">Продаж по направлению пока нет.</div>'}</div></div>`;
+}
+function analyticsContributionGrid(t){
+  const clean=node=>node?.textContent.trim()||'';
+  return [['Сотрудник','Салон','Факт','Доля салона','Отметки']].concat([...t.tBodies[0].rows].map(tr=>{
+    const person=tr.cells[0],salon=person.querySelector('.an4-person-salon'),marks=salon?.querySelector('.an4-person-tags');
+    return [clean(person.firstChild),clean(salon?.firstElementChild),xlVal(clean(tr.cells[1])),clean(tr.cells[2].querySelector('b')),[...(marks?.children||[])].map(clean).join(' · ')];
+  }));
 }
 const short2 = n => String(n).trim().split(/\s+/).slice(0,2).join(' ');
 /* 4. SIM по тарифным группам (отчёт «Детализация СИМ») */
@@ -7265,8 +7300,13 @@ function anSim(m,selected){
   if(selected!==undefined){
     const filter=m.salons.length?`<label class="an4-filter"><span>Салон</span><select aria-label="Салон для структуры SIM" data-an-sim><option value="-1">Все салоны</option>${m.salons.map((s,i)=>`<option value="${i}"${i===selected?' selected':''}>${esc(rpShort(s.n))}</option>`).join('')}</select></label>`:'';
     const total=values.reduce((a,v)=>a+v,0);
+    let x=0;
+    const mix=total>0?`<svg class="an4-mix" viewBox="0 0 1000 16" preserveAspectRatio="none" role="img" aria-label="Доли SIM по тарифам">${order.filter(i=>values[i]>0).map(i=>{
+      const w=values[i]/total*1000,b=x;x+=w;
+      return `<rect x="${b}" width="${w}" height="16" fill="${col(i)}"><title>${esc(m.gl[i].n==='#N/A'?'Без группы':m.gl[i].n)}: ${fmtU(values[i],'шт')}</title></rect>`;
+    }).join('')}</svg>`:'';
     return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>SIM по группам тарифов</h2><p class="an4-muted">Структура продаж ${local?'по выбранному салону':'по доступным салонам'}</p></div>${filter}</header>
-      ${local?'<p class="an4-muted">Динамика по дням доступна для всех салонов вместе.</p>':''}<div class="an-sims">${cards}</div>
+      ${local?'<p class="an4-muted">Динамика по дням доступна для всех салонов вместе.</p>':''}<div data-copy-chart-graphic="SIM по группам тарифов">${mix}<div class="an-sims">${cards}</div></div>
       <details class="an4-details"><summary>Структура по салонам</summary><div class="an-legend">${leg}</div><div class="an-sbs">${bars}</div><p class="an4-muted">Без исключённых SIM. Динамика: последние 7 дней против предыдущих 7.</p></details></section>
       <aside class="card an4-surface"><h3>Тарифные KPI</h3><p class="an4-muted">Всего ${fmtU(total,'шт')} · ${local?esc(rpShort(local.n)):'все салоны'}</p><div class="an4-simkpi" data-copy-chart-graphic="Тарифные KPI">${kpiT(local?rpShort(local.n):'Все салоны',values,'tot')}</div>${kpiMiss?`<p class="an4-muted">В отчёте нет группы: ${kpiMiss}.</p>`:''}
       ${local?'':`<details class="an4-details"><summary>KPI по всем салонам</summary><div class="an-kpis">${kpiAll}</div></details>`}</aside></div>`;
@@ -7284,12 +7324,12 @@ function analyticsHeadline(view){
   if(!host)return;
   const v=view.summary, label=v?.label||'Нет данных по направлению';
   const day=view.el.querySelector('[data-an-date]');
-  if(day)day.textContent=v?' · данные по '+fmt(v.day)+'-е число':'';
+  if(day)day.textContent=v?.day?' · данные по '+fmt(v.day)+'-е число':'';
   const p=v?.fact!=null&&v.target>0?v.fact/v.target*100:null;
   const gap=v?.fact!=null&&v.target>0?v.target-v.fact:null;
   const progress=p==null?'Нет факта к дате':gap>0?'Не хватает '+fmtU(gap,v.unit):'План к дате выполнен';
   host.innerHTML=`<div><dt>Факт накоплением</dt><dd class="num">${fmtU(v?.fact,v?.unit)}</dd><small>${esc(label)}</small></div>
-    <div><dt>План к дате</dt><dd class="num">${fmtU(v?.target,v?.unit)}</dd><small>${v?'За '+fmt(v.day)+' дн. месяца':'Нет данных по периоду'}</small></div>
+    <div><dt>План к дате</dt><dd class="num">${fmtU(v?.target,v?.unit)}</dd><small>${v?.day?'За '+fmt(v.day)+' дн. месяца':'Нет данных по периоду'}</small></div>
     <div data-state="${p==null?'none':p<100?'below':'ready'}"><dt>Выполнение к дате</dt><dd class="num">${p==null?'—':fmt(p)+'%'}</dd><small>${progress}</small></div>`;
 }
 function analyticsSelect(view,k,focus=false){
@@ -7310,7 +7350,6 @@ function analyticsPaceRender(view,preserve=false){
   if(!target)return;
   if(preserve){
     view.weekly=!!target.querySelector('[data-an-weekly]')?.open;
-    view.rules=!!target.querySelector('[data-an-rules]')?.open;
   }
   view.summary=null; target.innerHTML=anPace(view.d,view);
   analyticsHeadline(view);
@@ -7324,7 +7363,7 @@ function loadAnalytics(){
   const cache=ANCACHE, chapters=tm?AN_CHAPTERS:AN_CHAPTERS.slice(0,1);
   const focused=el.contains(document.activeElement)?document.activeElement:null;
   const wasFocused=focused?.getAttribute('data-an-tab')||'';
-  const view={el,d,scope,chapters,cache,active:same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,rules:same&&!!el.querySelector('[data-an-rules]')?.open};
+  const view={el,d,scope,chapters,cache,active:same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,weekChoice:same&&old.d.month===d.month?old.weekChoice:null};
   analyticsView=view;
   if(!tm){
     const showPace=()=>{el.innerHTML=`<div class="stack"><div id="anPace">${anPace(d)}</div></div>`;};
@@ -7342,7 +7381,7 @@ function loadAnalytics(){
   el.innerHTML=`<div class="an4"><header class="an4-intro"><p class="an4-kicker">Диагностика продаж</p><h1>${tm?'Аналитика ТМ':'Аналитика'}</h1>
     <p class="an4-muted">${esc(d.month||'')}<span data-an-date></span> · все доступные салоны</p></header>
     <dl class="an4-headline" data-an-headline aria-label="Сводка по темпу" aria-live="polite"></dl>
-    ${tm?`<div class="an4-tabs" role="tablist" aria-label="Разделы аналитики">${chapters.map(([key,label,id],i)=>`<button type="button" class="an4-tab" id="an4-tab-${key}" data-an-tab="${key}" role="tab" aria-controls="${id}" aria-selected="false" tabindex="-1"><span aria-hidden="true">0${i+1}</span> ${label}</button>`).join('')}</div>`:''}
+    ${tm?`<div class="an4-tabs" role="tablist" aria-label="Разделы аналитики">${chapters.map(([key,label,id])=>`<button type="button" class="an4-tab" id="an4-tab-${key}" data-an-tab="${key}" role="tab" aria-controls="${id}" aria-selected="false" tabindex="-1">${globalThis.ReportButtons?.icon(key==='pace'?'chart':key==='staff'?'people':'sim')||''}${label}</button>`).join('')}</div>`:''}
     ${chapters.map(([key,,id])=>`<section class="an4-panel" id="${id}"${tm?` role="tabpanel" aria-labelledby="an4-tab-${key}" tabindex="0"`:''}${key==='pace'?'':' hidden'}></section>`).join('')}</div>`;
   analyticsPaceRender(view);
   analyticsSelect(view,view.active,!!wasFocused);
@@ -7362,6 +7401,7 @@ function loadAnalytics(){
     if(analyticsView!==view)return;
     const c=e.target;
     if(c.matches('select[data-anp]')){ANPACE=c.value;analyticsPaceRender(view,true);analyticsTableFocus(view,'select[data-anp]');}
+    else if(c.matches('select[data-an-week]')){view.weekChoice=Number(c.value);analyticsPaceRender(view,true);analyticsTableFocus(view,'select[data-an-week]');}
     else if(c.matches('select[data-anc]')&&view.dlRows){ANCONT=c.value;$('#anContrib').innerHTML=anContrib(view.dlRows,true);analyticsTableFocus(view,'select[data-anc]');}
     else if(c.matches('select[data-an-sim]')&&view.simModel){view.simChoice=Number(c.value);$('#anSim').innerHTML=anSim(view.simModel,view.simChoice);analyticsTableFocus(view,'select[data-an-sim]');}
   };
@@ -7497,7 +7537,7 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigat
   function scan(){
     let n=0;
     document.querySelectorAll(SEL).forEach(el=>{
-      if(el.__rv||el.closest('#calc,#tmb')||(el.parentElement&&el.parentElement.closest('.rv')))return;
+      if(el.__rv||el.closest('#calc,#tmb,[data-report-motion]')||(el.parentElement&&el.parentElement.closest('.rv')))return;
       el.__rv=1; el.style.setProperty('--i',Math.min(n++,6)); el.classList.add('rv'); io.observe(el);
     });
     setTimeout(()=>document.querySelectorAll('.rv:not(.in)').forEach(el=>{ if(el.offsetParent!==null){ const r=el.getBoundingClientRect(); if(r.height>0&&r.top<innerHeight&&r.bottom>0) el.classList.add('in'); } }),1600);

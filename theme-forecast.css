@@ -101,3 +101,33 @@ html[data-design="renewed"] .fc2-diag .dg-v{padding-right:62px}
   html[data-design="renewed"] .fc2-values div{padding:4px 3px}
   html[data-design="renewed"] .fc2-dir dl dt{font-size:10px}
 }
+
+/* Forecast's existing salon input leads the same sticky navigation row. */
+html[data-design="renewed"] .fc2-scroll-nav{
+  display:flex;align-items:center;gap:6px;min-width:0;padding:4px;
+  border:1px solid var(--line);border-radius:11px;background:var(--card);
+}
+html[data-design="renewed"] .fc2-scroll-nav nav{
+  flex:1 1 auto;min-width:0;border:0;padding:0;background:transparent;border-radius:7px;
+}
+html[data-design="renewed"] .fc2-scroll-nav .fc2-salon{
+  display:flex;align-items:center;gap:6px;flex:0 1 clamp(185px,24%,260px);
+  width:auto;min-width:142px;padding-inline-start:5px;color:var(--muted);font-size:12px;font-weight:700;
+}
+html[data-design="renewed"] .fc2-scroll-nav select{min-width:0;min-height:44px;font-size:13px;text-overflow:ellipsis}
+html[data-design="renewed"] .fc2-scroll-nav a{min-height:44px}
+html[data-design="renewed"] .fc2-scroll-nav :is(a,select):focus-visible{outline:2px solid var(--fc2-action);outline-offset:-2px}
+@media(max-width:670px){
+ html[data-design="renewed"] .fc2-scroll-nav{gap:4px}
+ html[data-design="renewed"] .fc2-scroll-nav .fc2-salon{flex:1 1 50%;min-width:0;padding-inline-start:0}
+ html[data-design="renewed"] .fc2-scroll-nav .fc2-jump-select{flex:1 1 50%;min-width:0;border:0;padding:0;background:transparent}
+ html[data-design="renewed"] .fc2-scroll-nav :is(.fc2-salon,.fc2-jump-select)>span{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+ }
+ html[data-design="renewed"] .fc2-scroll-nav .fc2-jump-select{display:block}
+}
+/* Shared button layers can inherit 17px on some themes. Keep this single
+   report navigation row compact without changing its theme colors or shapes. */
+html[data-design="renewed"] #m-forecast .fc2-scroll-nav nav a[data-fc2-target]{
+ font-size:clamp(11px,.94vw,13px);line-height:1.15;padding-inline:8px;flex:none;
+}

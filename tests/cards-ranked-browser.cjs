@@ -42,6 +42,13 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.equal(await day.locator('.xt [data-x="xl"]').count(),1);
   assert.deepEqual(await day.locator('.rp-sn').allTextContents(),['Астра','Бриз','Долина','Ритм','Факел','Баланс','Кварц']);
   assert.deepEqual(await day.locator('.rp-sv').allTextContents(),['11 шт','11 шт','4 шт','0 шт','-6 шт','—','—']);
+  const notes=day.locator('.rp-s-ident-noted');
+  assert.ok(await notes.count()>0);
+  assert.ok(await notes.evaluateAll(items=>items.every(row=>{
+    const a=row.querySelector('.rp-sn').getBoundingClientRect(),b=row.querySelector('.rp-sx').getBoundingClientRect();
+    return b.left>=a.right-1&&Math.abs(b.top-a.top)<2&&b.right<=row.getBoundingClientRect().right+1;
+  })),'status notes remain to the right of the salon at each viewport');
+
   const sig=()=>day.evaluate(e=>{
     const nodes=[e,e.querySelector('.rp-dh h2'),e.querySelector('.rp-big'),e.querySelector('.rp-sn')];
     return nodes.map(x=>{const s=getComputedStyle(x),v=x.getBoundingClientRect();return [s.fontFamily,s.fontSize,s.transform,v.width];});

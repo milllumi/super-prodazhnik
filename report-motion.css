@@ -1,0 +1,47 @@
+/* Report data should never wait for viewport observers or generic theme entrances. */
+html .pane[data-report-motion][data-pane]:not([hidden]),
+:is(.pane[data-report-motion],#content>[data-report-motion]) :is(.rv,.rv.in,.fade,.ncard,.dlc,.bnc,.bnc-body,.m,.vm-k,.dr-t,.at-ck) {
+  animation:none!important;
+  opacity:1!important;
+}
+:is(.pane[data-report-motion],#content>[data-report-motion]) :is(.card,.fade,.rv,.dlc,.bnc,.m,.vm-k,.dr-t,.at-ck) {
+  transform:none!important;
+}
+:is(.pane[data-report-motion],#content>[data-report-motion]) :is(.card,.dlc,.bnc,.m,.vm-k,.dr-t,.at-ck) {
+  transition-property:background-color,border-color,box-shadow,color!important;
+}
+
+/* Static comparison fills should show their true magnitude on first paint. */
+:is(.pane[data-report-motion],#content>[data-report-motion]) :is(.dlc-hb,.dld-b,.bnc-bar,.bnc-gb,.bnc-wc,.wkcol)>u {
+  animation:none!important;
+}
+
+/* This marker is outside report content and never participates in layout or hit testing. */
+.report-route-cue {
+  position:fixed; z-index:12; pointer-events:none; height:var(--rrc-height,2px);
+  opacity:0; transform-origin:left center; border-radius:var(--rrc-radius,999px);
+  background:var(--rrc-paint,linear-gradient(90deg,var(--blue,#0a84ff),transparent));
+  animation:reportRouteCue var(--rrc-time,180ms) var(--rrc-ease,ease-out) both;
+}
+html[data-ios="px"] .report-route-cue {
+  --rrc-height:3px; --rrc-time:160ms; --rrc-ease:cubic-bezier(.2,0,0,1);
+  --rrc-paint:linear-gradient(90deg,var(--blue,#0a84ff) 78%,transparent);
+}
+html[data-ios="bk"] .report-route-cue {
+  --rrc-height:2px; --rrc-time:190ms; --rrc-radius:0px;
+  --rrc-paint:linear-gradient(90deg,var(--bk-c,#5b3df5) 55%,transparent);
+}
+html[data-ios="cm"] .report-route-cue {
+  --rrc-height:3px; --rrc-time:145ms; --rrc-radius:0px;
+  --rrc-paint:var(--blue,#0a84ff); box-shadow:2px 2px 0 var(--text,#111);
+}
+@keyframes reportRouteCue {
+  0% { opacity:0; transform:scaleX(.45); }
+  24% { opacity:.9; }
+  76% { opacity:.65; }
+  100% { opacity:0; transform:scaleX(1); }
+}
+html[data-theme-wipe] .report-route-cue { display:none!important; animation:none!important; }
+@media(prefers-reduced-motion:reduce) {
+  .report-route-cue { display:none!important; animation:none!important; }
+}

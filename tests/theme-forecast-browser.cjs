@@ -60,7 +60,7 @@ const shell=process.env.CHROMIUM;
    };
    const host=p.locator('#m-forecast');
    await pick('renewed');
-   assert.equal(await p.locator('link[href="theme-forecast.css"]').evaluate(el=>el.media),'all');
+   assert.equal(await p.locator('link[href^="theme-forecast.css"]').evaluate(el=>el.media),'all');
    if(width<900){await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="forecast"]').click();}
    else await p.locator('#tabseg [data-tab="forecast"]').click();
    await host.getByRole('heading',{name:'Прогноз',exact:true}).waitFor();
@@ -101,6 +101,13 @@ const shell=process.env.CHROMIUM;
    }
    assert.equal(await host.locator('#fc2-reach h2').evaluate(el=>document.activeElement===el),true);
    const shop=host.locator('[data-fc2-salon]');
+   assert.equal(await host.locator('.fc2-title [data-fc2-salon]').count(),0);
+   assert.equal(await host.locator('.fc2-scroll-nav > :first-child [data-fc2-salon]').count(),1);
+   if(width>=1400)assert.ok(await host.locator('.fc2-scroll-nav nav').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'All desktop block buttons fit in the row');
+   const other=(width<670?jump:host.locator('.fc2-scroll-nav nav a').first());
+   const [fbox,otherBox]=await Promise.all([shop.boundingBox(),other.boundingBox()]);
+   assert.ok(fbox&&otherBox&&fbox.x<otherBox.x&&Math.abs((fbox.y+fbox.height/2)-(otherBox.y+otherBox.height/2))<4,'salon first and in the same row');
+
    assert.ok((await shop.locator('option').allTextContents()).length>1);
    await shop.selectOption('0');
    assert.deepEqual(await p.evaluate(()=>aggregate(DATA).list.map(d=>d.name)),[await shop.locator('option[value="0"]').textContent()]);
@@ -137,12 +144,12 @@ const shell=process.env.CHROMIUM;
    assert.match(await host.locator('.fc2-risk').innerText(),/Нет прогноза для сравнения/);
    await p.evaluate(()=>renderForecastReport(DATA,aggregate(DATA)));
    await pick('classic');
-   assert.equal(await p.locator('link[href="theme-forecast.css"]').evaluate(el=>el.media),'not all');
+   assert.equal(await p.locator('link[href^="theme-forecast.css"]').evaluate(el=>el.media),'not all');
    assert.equal(await host.locator('.fc2').count(),0);
    await host.locator('.fc-list').waitFor();
    assert.equal(await p.locator('#mgrHead').isVisible(),true);
    assert.deepEqual(errors,[]);
-   assert.ok(requested.some(u=>u===origin+'/theme-forecast.js?v=daily-plan1'));
+   assert.ok(requested.some(u=>u===origin+'/theme-forecast.js?v=forecast-salon1'));
    console.log(`PASS ${role} ${width} ${scheme}: actual menu, selection, ratios and units, keyboard jumps, export, diagnostic parity, classic`);
    await ctx.close();
   }

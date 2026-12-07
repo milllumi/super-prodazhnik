@@ -52,6 +52,15 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
    assert.equal(await view.getByRole('tab').count(),3);
    await tab('pace').focus();await p.keyboard.press('ArrowRight');assert.equal(await tab('staff').getAttribute('aria-selected'),'true');
    await view.locator('#anContrib table').waitFor();
+   const contribution=view.locator('#anContrib');
+   assert.equal(await contribution.getByText('Как читать долю',{exact:true}).count(),0);
+   assert.equal(await contribution.locator('aside').count(),0);
+   const reportWidth=await contribution.evaluate(el=>{
+     const outer=el.getBoundingClientRect(), main=el.querySelector('.an4-staff-wide').getBoundingClientRect();
+     return Math.abs(main.left-outer.left)<2&&Math.abs(main.right-outer.right)<2;
+   });
+   assert.ok(reportWidth,'The contribution card occupies the whole report area');
+   if(process.env.AN_STAFF_SHOTS&&[1440,390].includes(width))await p.screenshot({path:require('node:path').join(process.env.AN_STAFF_SHOTS,'Вклад-рабочая-версия-'+width+'.png')});
    await view.locator('select[data-anc]').selectOption('sim');
    assert.ok((await view.locator('#anContrib tbody tr').count())>0);
    await tab('staff').focus();await p.keyboard.press('End');
