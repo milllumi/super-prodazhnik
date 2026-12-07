@@ -4144,6 +4144,7 @@ window.TMBonus={
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=sl-report-all1">
+<link rel="stylesheet" href="recon-design.css?v=recon-design1">
 <script src="site-loader.js?v=sl-report-all1"></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
@@ -6051,7 +6052,7 @@ function loadReports(force){
   rpLoad(RPT, force);
 }
 function rpBindDensity(root){
-  const scoped=!!root.closest('#m-reports,#m-cards');
+  const scoped=!!root.closest('#m-reports,#m-cards,#m-recon');
   root.querySelectorAll('[data-tg]').forEach(button=>{
     const content=button.nextElementSibling;
     if(!content)return;
@@ -6101,10 +6102,12 @@ let RECSEL = 'all';
 
 
 /* ---------- «Сопоставления»: две сводные диаграммы вместо шести ---------- */
-function rcPrep(ctx){ const W=ctx.w||CW(), H=ctx.h||Math.round(Math.max(150,Math.min(230,W*.44))); return {W,H,pl:6,pr:6,pb:19,pt:16}; }
+const rcPlotWidth=(width,days)=>Math.max(220,Math.ceil(width||0),width<520?Math.min(640,96+days*16):0);
 function rcAxis(labels, n, W, xAt, H){
-  const fit=Math.max(1,Math.floor((W-60)/46)), step=Math.max(1,Math.ceil(n/fit)); let out='';
-  for(let i=0;i<n;i+=step){ const xx=xAt(i), an=xx<24?'start':(xx>W-24?'end':'middle'); out+=`<text class="rp-ax" x="${an==='start'?2:(an==='end'?W-2:xx).toFixed?xx.toFixed(1):xx}" y="${H-5}" text-anchor="${an}">${esc(String(labels[i]).slice(0,5))}</text>`; }
+  const fit=Math.max(1,Math.floor((W-94)/46)), step=Math.max(1,Math.ceil(n/fit)); let out='';
+  const indexes=[];for(let i=0;i<n;i+=step)indexes.push(i);
+  if(indexes.at(-1)!==n-1){ if(indexes.length>1&&xAt(n-1)-xAt(indexes.at(-1))<40)indexes.pop(); indexes.push(n-1); }
+  for(const i of indexes)out+=`<text class="rp-ax" x="${xAt(i).toFixed(1)}" y="${H-5}" text-anchor="middle">${esc(String(labels[i]).slice(0,5))}</text>`;
   return out;
 }
 /* подписи значений на графиках «Сопоставления»: размер и поворот подбираются под ширину столбца; цвет и шрифт — через классы (их красит тема) */
@@ -6113,9 +6116,9 @@ const rcStep = (bw, fs) => bw>=fs+1 ? 1 : Math.ceil((fs+1)/bw);
 function rcLbl(x, base, txt, bw, fs, cls, step, i){      // base — нижняя точка подписи; вернёт {s: svg, h: занятая высота}
   if (i%step) return {s:'',h:0};
   txt = String(txt); const w = txt.length*fs*.6;
-  if (w+2 <= bw*1.15) return {s:`<text class="rp-vl ${cls}" style="font-size:${fs}px" x="${x.toFixed(1)}" y="${Math.max(fs+1,base-1).toFixed(1)}" text-anchor="middle">${txt}</text>`, h:fs+2};
+  if (w+2 <= bw*1.15) return {s:`<text class="rp-vl ${cls}" style="--rc-label-size:${fs}px;font-size:${fs}px" x="${x.toFixed(1)}" y="${Math.max(fs+1,base-1).toFixed(1)}" text-anchor="middle">${txt}</text>`, h:fs+2};
   const b = Math.max(base, w+4);
-  return {s:`<text class="rp-vl ${cls}" style="font-size:${fs}px" transform="translate(${x.toFixed(1)},${b.toFixed(1)}) rotate(-90)" text-anchor="start" dy=".34em">${txt}</text>`, h:w+3};
+  return {s:`<text class="rp-vl ${cls}" style="--rc-label-size:${fs}px;font-size:${fs}px" transform="translate(${x.toFixed(1)},${b.toFixed(1)}) rotate(-90)" text-anchor="start" dy=".34em">${txt}</text>`, h:w+3};
 }
 function rpRecentSummary(date, entries){
   if(!date) return '<div class="chart-last chart-last-empty" data-chart-last>Нет факта по дням</div>';
@@ -6136,10 +6139,10 @@ function rpPlanCurve(values,x,y,style=''){
   return (d?`<path class="rp-pl chart-plan-curve" d="${d}" fill="none" style="${style}"/>`:'')+
     dots.map(([px,py])=>`<circle class="rp-pl chart-plan-dot" cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="2" style="${style}"/>`).join('');
 }
-function rpCombo(days, s, conv, pT){
+function rpCombo(days, s, conv, pT, W){
   // как в примере из таблицы: серые столбцы — трафик, узкие столбцы — сим 1с (общая левая шкала «Сим»),
   // плавная линия — конверсия (правая шкала, %), пунктиры — плановая конверсия и план сим
-  const n=days.length, W=Math.max(340,Math.min(900,Math.round((($('#app')||document.body).clientWidth||innerWidth)-72))); let H=Math.round(Math.max(200,Math.min(340,W*.46))); const pl=42, pr=46, pb=24, labels=days.map(d=>d.slice(0,5));
+  const n=days.length; let H=Math.round(Math.max(190,Math.min(285,W*.35))); const pl=47, pr=49, pb=25, labels=days.map(d=>d.slice(0,5));
   const bw=(W-pl-pr)/n, xc=i=>pl+i*bw+bw/2, fs=rcFs(bw), step=rcStep(bw,fs), tMax=Math.max(1,...s.traffic.filter(v=>v!=null)), tLen=String(fmt(tMax)).length*fs*.6;
   const pt = tLen+2>bw*1.15 ? Math.round(tLen+16) : 26; H += pt-20;                     // место под повёрнутые подписи сверху
   const nice=(m)=>{ const p=Math.pow(10,Math.floor(Math.log10(m||1))), f=m/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p; };
@@ -6156,33 +6159,36 @@ function rpCombo(days, s, conv, pT){
       const inside = inH >= (rot?tw+(fs+22)+6:fs+22+fs+6);
       const l=rcLbl(xc(i), inside?base:Math.min(yL(vT), top)-2, fmt(vT), bw, fs, 'vt', step, i); o+=l.s; }
     return o; }).join('');
-  const smooth=(pts)=>{ if(pts.length<2) return pts.length?`M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`:''; let d=`M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`; for(let i=0;i<pts.length-1;i++){ const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2,t=.18;
-      d+=` C${(p1[0]+(p2[0]-p0[0])*t).toFixed(1)},${(p1[1]+(p2[1]-p0[1])*t).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])*t).toFixed(1)},${(p2[1]-(p3[1]-p1[1])*t).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`; } return d; };
-  const cp=conv.map((v,i)=>v==null?null:[xc(i),yR(v)]).filter(Boolean);
-  const cvL = cp.length ? `<path d="${smooth(cp)}" fill="none" class="rp-ln" style="stroke:var(--orange)"/>`+cp.map(p=>`<circle class="rp-dot" style="fill:var(--orange)" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2"/>`).join('') : '';
+  const fCurve=DailyChart.curve(conv,xc,yR);
+  const cvL=(fCurve.d?`<path d="${fCurve.d}" fill="none" class="rp-ln" style="stroke:var(--orange)"/>`:'')+
+    conv.map((v,i)=>Number.isFinite(v)?`<circle class="rp-dot" style="fill:var(--orange)" cx="${xc(i).toFixed(1)}" cy="${yR(v).toFixed(1)}" r="2.2"/>`:'').join('');
   const cNums = conv.map((v,i)=>v==null?'':rcLbl(xc(i), yR(v)-5, f1(v), bw, fs, 'vc', step, i).s).join('');
   const pcL = s.planConv!=null ? `<line x1="${xc(0).toFixed(1)}" x2="${xc(n-1).toFixed(1)}" y1="${yR(s.planConv).toFixed(1)}" y2="${yR(s.planConv).toFixed(1)}" stroke="var(--orange)" stroke-width="1.8" stroke-dasharray="5 4"/><text class="rp-vl" style="fill:var(--orange)" x="${(W-pr-2).toFixed(1)}" y="${(yR(s.planConv)-4).toFixed(1)}" text-anchor="end">план ${f1(s.planConv)}</text>` : '';
   const psL = rpPlanCurve(s.plan||[],xc,yL,'stroke:var(--pink)');
+  const hits=days.map((_,i)=>{ const t=[labels[i],'Трафик: '+(s.traffic[i]==null?'—':fmt(s.traffic[i]))+(Number.isFinite(pT[i])?' · план '+fmt(pT[i]):''),'Сим 1с: '+(s.sim1c[i]==null?'—':s.sim1c[i])+(Number.isFinite(s.plan?.[i])?' · план '+s.plan[i]:''),'Конверсия: '+(conv[i]==null?'—':f1(conv[i]))+(s.planConv!=null?' · план '+f1(s.planConv):'')].join('\n');
+    return `<rect class="rp-hit" x="${(pl+i*bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-tip="${tipA(t)}"/>`; }).join('');
+  return `<svg class="rp-svg rc-big" style="--rc-svg-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Сим 1С, трафик и конверсия по дням">${grid}${tr}${sm}${psL}${pcL}${cvL}${nums}${cNums}${rcAxis(labels,n,W,i=>xc(i),H)}${hits}</svg>`;
+}
+function rcRecent(days,s,conv,pT){
+  const labels=days.map(d=>d.slice(0,5)),f1=v=>(Math.round(v*10)/10+'%').replace('.',',');
   const latest = DailyChart.lastFact(labels,labels.map((_,i)=>[s.sim1c[i],s.traffic[i],conv[i]].find(Number.isFinite)),null);
-  const recent = latest ? (()=>{ const i=labels.lastIndexOf(latest.label);
+  return latest ? (()=>{ const i=labels.lastIndexOf(latest.label);
     return rpRecentSummary(latest.label,[
       {name:'Сим 1С',plan:s.plan?.[i],fact:s.sim1c[i],f:v=>fmt(v)+' шт'},
       {name:'Трафик',plan:pT[i],fact:s.traffic[i],f:v=>fmt(v)+' чел.'},
       {name:'Конверсия',plan:s.planConv,fact:conv[i],f:f1}
     ]); })() : rpRecentSummary(null,[]);
-  const hits=days.map((_,i)=>{ const t=[labels[i],'Трафик: '+(s.traffic[i]==null?'—':fmt(s.traffic[i]))+(Number.isFinite(pT[i])?' · план '+fmt(pT[i]):''),'Сим 1с: '+(s.sim1c[i]==null?'—':s.sim1c[i])+(Number.isFinite(s.plan?.[i])?' · план '+s.plan[i]:''),'Конверсия: '+(conv[i]==null?'—':f1(conv[i]))+(s.planConv!=null?' · план '+f1(s.planConv):'')].join('\n');
-    return `<rect class="rp-hit" x="${(pl+i*bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-tip="${tipA(t)}"/>`; }).join('');
-  return `${recent}<svg class="rp-svg rc-big" style="max-height:none" viewBox="0 0 ${W} ${H}" role="img">${grid}${tr}${sm}${psL}${pcL}${cvL}${nums}${cNums}${rcAxis(labels,n,W,i=>xc(i),H)}${hits}</svg>`;
 }
-function rpStackDays(days, a, b, tot){   // a — не актив (снизу), b — актив (сверху)
-  const n=days.length, g=rcPrep({}), {W,H,pl,pr,pb,pt}=g, labels=days.map(d=>d.slice(0,5));
+function rpStackDays(days, a, b, tot, W){   // a — не актив (снизу), b — актив (сверху)
+  const n=days.length, H=Math.round(Math.max(148,Math.min(220,W*.28))), pl=24, pr=18, pb=25, pt=24, labels=days.map(d=>d.slice(0,5));
   const bw=(W-pl-pr)/n, xc=i=>pl+i*bw+bw/2, mx=Math.max(1,...tot.filter(v=>v!=null)), y=v=>pt+(H-pt-pb)*(1-v/mx), fs2=rcFs(bw), st2=rcStep(bw,fs2);
   const seg=(i,v,base,col)=>{ if(!v) return ''; const x=pl+i*bw+bw*.18,w=bw*.64,y1=y(base+v),y0=y(base); return `<rect style="fill:${col}" x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1,y0-y1).toFixed(1)}" rx="2"/>`; };
   const bars=days.map((_,i)=>{ const A=a[i]||0,B=b[i]||0; return seg(i,B,0,'var(--green)')+seg(i,A,B,'var(--orange)')+(tot[i]>0?rcLbl(xc(i), y(tot[i])-3, tot[i], bw, fs2, 'vt vtot', st2, i).s:''); }).join('');
   const hits=days.map((_,i)=>`<rect class="rp-hit" x="${(pl+i*bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" data-tip="${tipA([labels[i],'Сим у оператора: '+(tot[i]==null?'—':tot[i]),'Актив: '+(b[i]==null?'—':b[i]),'Не актив: '+(a[i]==null?'—':a[i])].join('\n'))}"/>`).join('');
-  return `<svg class="rp-svg rc-big" viewBox="0 0 ${W} ${H}" role="img">${bars}${rcAxis(labels,n,W,xc,H)}${hits}</svg>`;
+  return `<svg class="rp-svg rc-big" style="--rc-svg-width:${W}px" viewBox="0 0 ${W} ${H}" role="img" aria-label="Регистрации у оператора по дням">${bars}${rcAxis(labels,n,W,xc,H)}${hits}</svg>`;
 }
-function reconBody(r, o){
+function reconBody(r, o, plots){
+  const responsive=!!plots;plots=plots||Object.create(null);
   const s=o.series, days=r.days, n=days.length, sum=a=>a.reduce((t,v)=>t+(v||0),0), has=a=>(a||[]).some(v=>v!=null);
   const pf = v => v==null?'—':(Math.round(v*10)/10+'%').replace('.',',');
   const conv = days.map((_,i)=> s.traffic[i]>0 && s.sim1c[i]!=null ? s.sim1c[i]/s.traffic[i]*100 : null);
@@ -6192,15 +6198,15 @@ function reconBody(r, o){
   const tP = pT.reduce((a,v,i)=>a+(v!=null&&s.traffic[i]!=null?v:0),0), tTc = s.traffic.reduce((a,v,i)=>a+(v!=null&&pT[i]!=null?v:0),0);
   const tPct = tP>0 ? tTc/tP*100 : null, tDev = tP>0 ? tTc-tP : null, tCol = tPct==null ? '' : stCol(tPct);
   const sg = v => (v>0?'+':v<0?'−':'')+fmt(Math.abs(v));
-  const trafKp = `<div><span>Трафик</span><b${tCol?` style="color:${tCol}"`:''}>${fmt(tT)}</b>${tP>0?`<small>план ${fmt(tP)}</small><small style="color:${tCol};font-weight:700">${sg(tDev)} к плану</small>${fcChip(tPct, (tDev>=0?'+':'−')+fmt(Math.abs(tPct-100),1).replace('.',',')+'%')}`:''}</div>`;
-  const dt = (cols, rows) => `<button class="rp-tg on" data-tg type="button">Таблица по датам <span>▾</span></button><div><div class="tbl mtable"><table class="rc-t"><thead><tr><th class="l">Дата</th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr><th class="l">${x[0]}</th>${x.slice(1).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+  const trafKp = `<div><span>Трафик</span><b${tCol?` style="color:${tCol}"`:''}>${fmt(tT)}</b>${tP>0?`<small>план ${fmt(tP)}</small><div class="rc-kpi-status"><small style="color:${tCol};font-weight:700">${sg(tDev)} к плану</small>${fcChip(tPct, (tDev>=0?'+':'−')+fmt(Math.abs(tPct-100),1).replace('.',',')+'%')}</div>`:''}</div>`;
+  const dt = (cols, rows) => `<button class="rp-tg on" data-tg type="button">Таблица по датам <span>▾</span></button><div><div class="tbl mtable rc-table"><table class="rc-t"><thead><tr><th class="l">Дата</th>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr><th class="l">${x[0]}</th>${x.slice(1).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
   let out='';
   if (has(s.sim1c)||has(s.traffic)){
     const cp = (cAvg!=null && s.planConv>0) ? fcChip(cAvg/s.planConv*100) : '';
-    out += `<section class="card rp-dir fade"><div class="rp-dh"><div><div class="eyebrow">${esc(o.key==='all'?o.label:rpShort(o.label))}</div><h2>Сим 1с · трафик · конверсия</h2></div>
-      <div class="rp-big num">${fmt(tS)}<small>сим 1с за месяц${planSum?' · план '+fmt(planSum):''}</small></div></div>
-      <div class="rc-kp num"><div><span>Сим 1с</span><b>${fmt(tS)}</b>${planSum?`<small>план ${fmt(planSum)}</small>`:''}</div>${trafKp}<div><span>Конверсия</span><b>${pf(cAvg)}</b><small>${s.planConv!=null?'план '+pf(s.planConv):''}</small>${cp}</div></div>
-      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:var(--muted);opacity:.5"></i>Трафик</span><span><i class="k" style="background:var(--blue)"></i>Сим 1с</span><span><i class="k" style="background:var(--orange)"></i>Конверсия, %</span><span><i class="k pl"></i>План конв.</span>${has(s.plan)?'<span><i class="k pl" style="background:var(--pink)"></i>План сим</span>':''}</div>${rpCombo(days,s,conv,pT)}</div>
+    plots.main=W=>rpCombo(days,s,conv,pT,W);
+    out += `<section class="card rp-dir rc-panel fade"><div class="rp-dh"><div><div class="eyebrow">${esc(o.key==='all'?o.label:rpShort(o.label))} · месяц</div><h2>Сим 1С, трафик и конверсия</h2></div></div>
+      <div class="rc-kp num"><div><span>Сим 1С</span><b>${fmt(tS)}</b>${planSum?`<small>План ${fmt(planSum)}</small>`:''}</div>${trafKp}<div><span>Конверсия</span><b>${pf(cAvg)}</b>${s.planConv!=null?`<small>План ${pf(s.planConv)}</small>`:''}${cp}</div></div>
+      <div class="rp-chart"><div class="rp-cl rc-legend"><span><i class="rc-key k-traffic"></i>Трафик</span><span><i class="rc-key k-sim"></i>Сим 1С</span><span><i class="rc-key k-conv"></i>Конверсия, %</span><span><i class="rc-key k-pconv"></i>План конверсии</span>${has(s.plan)?'<span><i class="rc-key k-psim"></i>План SIM</span>':''}</div>${rcRecent(days,s,conv,pT)}<div class="rc-plot" data-rc-plot="main">${responsive?'':plots.main(rcPlotWidth(CW(),n))}</div></div>
       <div class="rp-note">План трафика — расчётный: план сим на день ÷ плановая конверсия; цвет — выполнение этого плана. Серые столбцы — трафик, синие — сим 1с (левая шкала). Оранжевая линия — конверсия, пунктир — плановая конверсия (правая шкала, %). Розовый пунктир — план сим.</div>
       ${dt(['Сим 1с','План','Трафик','План траф.','Конв.','План конв.'], days.map((d,i)=>{ const dv = pT[i]>0&&s.traffic[i]!=null ? s.traffic[i]/pT[i]*100 : null; return [d.slice(0,5), s.sim1c[i]==null?'':s.sim1c[i], s.plan?.[i]??'', s.traffic[i]==null?'':(dv==null?fmt(s.traffic[i]):`<span style="color:${stCol(dv)};font-weight:700">${fmt(s.traffic[i])}</span>`), pT[i]==null?'':fmt(pT[i]), conv[i]==null?'':pf(conv[i]), s.planConv!=null?pf(s.planConv):'']; }))}</section>`;
   }
@@ -6208,10 +6214,11 @@ function reconBody(r, o){
   if (has(A)||has(B)||has(O)){
     const tot = days.map((_,i)=> (A[i]!=null||B[i]!=null) ? (A[i]||0)+(B[i]||0) : (O[i]==null?null:O[i]));
     const tA=sum(A), tB=sum(B), tO=sum(tot);
-    out += `<section class="card rp-dir fade"><div class="rp-dh"><div><div class="eyebrow">${esc(o.key==='all'?o.label:rpShort(o.label))}</div><h2>Сим у оператора</h2></div>
+    plots.operator=W=>rpStackDays(days,A,B,tot,W);
+    out += `<section class="card rp-dir rc-panel fade"><div class="rp-dh"><div><div class="eyebrow">${esc(o.key==='all'?o.label:rpShort(o.label))}</div><h2>Сим у оператора</h2></div>
       <div class="rp-big num">${fmt(tO)}<small>регистраций за месяц</small></div></div>
       <div class="rc-kp num"><div><span>Актив</span><b>${fmt(tB)}</b></div><div><span>Не актив</span><b>${fmt(tA)}</b></div><div><span>Сим 1с</span><b>${fmt(tS)}</b><small>${tS>0?'у оператора '+fmt(tO/tS*100)+'% от 1с':''}</small></div></div>
-      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:var(--green)"></i>Сим актив</span><span><i class="k" style="background:var(--orange)"></i>Сим не актив</span></div>${rpStackDays(days,A,B,tot)}</div>
+      <div class="rp-chart"><div class="rp-cl"><span><i class="k" style="background:var(--green)"></i>Сим актив</span><span><i class="k" style="background:var(--orange)"></i>Сим не актив</span></div><div class="rc-plot" data-rc-plot="operator">${responsive?'':plots.operator(rcPlotWidth(CW(),n))}</div></div>
       <div class="rp-note">Высота столбца — всего сим у оператора = актив + не актив.</div>
       ${dt(['Актив','Не актив','У оператора','Сим 1с'], days.map((d,i)=>[d.slice(0,5), B[i]==null?'':B[i], A[i]==null?'':A[i], tot[i]==null?'':tot[i], s.sim1c[i]==null?'':s.sim1c[i]]))}</section>`;
   }
@@ -6224,17 +6231,39 @@ function reconAlert(r){
     const s=o.series||{}, tr=s.traffic||[], sm=s.sim1c||[], vals=tr.filter(v=>v>0), mean = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0, min = Math.max(5, mean*0.5);
     for (let i=from;i<days.length;i++) if (tr[i]>=min && sm[i]===0) hits.push({n:rpShort(o.label), d:days[i], t:tr[i]});
   });
-  if (!hits.length) return '<div class="card fade"><h2>Трафик есть — продаж нет</h2><p class="note-s" style="margin:6px 0 0">✅ За последние 7 дней нет салонов с нормальным трафиком и нулём продаж SIM.</p></div>';
-  return `<div class="card fade"><h2>⚠️ Трафик есть — продаж нет</h2><p class="note-s" style="margin:6px 0 8px">Дни за неделю, когда трафик был не ниже половины обычного, а SIM по 1С — ноль.</p>${hits.slice(0,14).map(h=>`<div class="rc-al"><b>${esc(h.n)}</b><span>${esc(String(h.d))}</span><span class="mu">трафик ${fmt(h.t)}</span></div>`).join('')}${hits.length>14?`<p class="note-s">…и ещё ${hits.length-14}</p>`:''}</div>`;
+  if (!hits.length) return '<section class="card rc-alert fade"><h2>Трафик есть — продаж нет</h2><p class="rc-alert-copy"><span class="rc-okay" aria-hidden="true">✓</span> По сети за последние 7 дней таких салонов нет.</p></section>';
+  return `<section class="card rc-alert fade"><h2>⚠️ Трафик есть — продаж нет</h2><p class="rc-alert-copy">По сети · последние 7 дней. Трафик не ниже половины обычного, а SIM по 1С — ноль.</p>${hits.slice(0,14).map(h=>`<div class="rc-al"><b>${esc(h.n)}</b><span>${esc(String(h.d))}</span><span class="mu">трафик ${fmt(h.t)}</span></div>`).join('')}${hits.length>14?`<p class="rc-alert-copy">…и ещё ${hits.length-14}</p>`:''}</section>`;
 }
+const reconPlots=new WeakMap();
 function reconDraw(el, r){
-  const o = r.options.find(x=>x.key===RECSEL) || r.options[0]; RECSEL = o.key;
-  const own = r.options.filter(x=>!x.near), nearO = r.options.filter(x=>x.near), btn = x=>`<button class="chipb" data-rc="${esc(x.key)}" aria-pressed="${x.key===o.key}" title="${esc(x.near?x.label+' · рядом с '+x.nearTo:x.label)}">${esc(x.key==='all'?x.label:rpShort(x.label))}</button>`;
-  const chips = (own.length>1||nearO.length) ? `<div class="chips" role="group" aria-label="Салон">${own.map(btn).join('')}</div>${nearO.length?`<div class="note-s" style="margin:8px 4px 4px">Смежные салоны — тот же адрес, другой бренд</div><div class="chips" role="group" aria-label="Смежные салоны">${nearO.map(btn).join('')}</div>`:''}` : '';
-  const t = r.updated ? new Date(r.updated).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '';
-  let body; try{ body = r.days.length ? reconAlert(r)+reconBody(r,o) : '<div class="card empty">Данных за текущий месяц пока нет.</div>'; }catch(e){ console.error(e); body='<div class="card empty">Не удалось построить страницу.</div>'; }
-  el.innerHTML = `<div class="rp-meta"><b>Сопоставления 1С и рег.</b>${t?' · обновлено '+t:''}</div>${chips}${body}${r.opStale?'<div class="rp-note">Выгрузка регистраций оператора ещё за прошлый месяц — блок «Сим у оператора» появится, когда она обновится.</div>':''}`;
-  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{ RECSEL=b.dataset.rc; reconDraw(el,r); });
+  const o = r.options?.find(x=>x.key===RECSEL) || r.options?.[0];
+  const old=reconPlots.get(el);old?.disconnect();reconPlots.delete(el);
+  const own=r.options?.filter(x=>!x.near)||[], nearby=r.options?.filter(x=>x.near)||[];
+  const opt=x=>`<option value="${esc(x.key)}" title="${esc(x.near&&x.nearTo?x.label+' · рядом с '+x.nearTo:x.label)}"${x.key===o?.key?' selected':''}>${esc(x.key==='all'?x.label:rpShort(x.label))}</option>`;
+  const filter=(own.length>1||nearby.length)?`<label class="rc-salon"><span>Салон</span><select data-rc-select aria-label="Салон">
+    <optgroup label="Закреплённые салоны">${own.map(opt).join('')}</optgroup>${nearby.length?`<optgroup label="Смежные салоны · тот же адрес, другой бренд">${nearby.map(opt).join('')}</optgroup>`:''}</select>${o?.near&&o.nearTo?`<small class="rc-near-tip">Рядом: ${esc(o.nearTo)}</small>`:''}</label>`:'';
+  const focus=el.contains(document.activeElement)&&document.activeElement?.matches('[data-rc-select]');
+  const t=r.updated?new Date(r.updated).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
+  const plots=Object.create(null);let body;
+  try{if(o)RECSEL=o.key;body=o&&r.days.length?reconAlert(r)+reconBody(r,o,plots):'<div class="card empty">Данных за текущий месяц пока нет.</div>';}
+  catch(e){console.error(e);body='<div class="card empty">Не удалось построить страницу.</div>';}
+  el.innerHTML=`<div class="recon-view"><header class="rc-head"><div><h1>Сопоставления 1С и рег.</h1>${t?`<p>Обновлено в ${esc(t)}</p>`:''}</div>${filter}</header>${body}
+  ${r.opStale?'<div class="rp-note">Выгрузка регистраций оператора ещё за прошлый месяц — блок «Сим у оператора» появится, когда она обновится.</div>':''}</div>`;
+  const select=el.querySelector('[data-rc-select]');
+  if(select){select.onchange=()=>{RECSEL=select.value;reconDraw(el,r);};if(focus)select.focus({preventScroll:true});}
+  const widths=new WeakMap();let observer;
+  const draw=box=>{
+    if(!box.isConnected){observer?.unobserve(box);return;}
+    if(!box.clientWidth)return;const w=rcPlotWidth(box.clientWidth,r.days.length);
+    if(w===widths.get(box))return;widths.set(box,w);
+    if(w>box.clientWidth+1){box.tabIndex=0;box.setAttribute('role','region');box.setAttribute('aria-label','Прокрутка графика по датам');}
+    else{box.removeAttribute('tabindex');box.removeAttribute('role');box.removeAttribute('aria-label');}
+    const svg=box.querySelector('svg.rc-big');
+    if(svg){box.querySelector('[data-chart-copy-control]')?.remove();svg.remove();}
+    box.insertAdjacentHTML('beforeend',plots[box.dataset.rcPlot](w));
+  };
+  if(typeof ResizeObserver==='function'){observer=new ResizeObserver(entries=>entries.forEach(x=>draw(x.target)));reconPlots.set(el,observer);}
+  el.querySelectorAll('[data-rc-plot]').forEach(box=>{draw(box);observer?.observe(box);});
   rpBindDensity(el);
   animate();
 }
@@ -7083,11 +7112,12 @@ function inlineStyles(o, c){
 async function cardToBlob(card){
   const bodyBg = getComputedStyle(document.body).backgroundColor, bg = (bodyBg && bodyBg!=='rgba(0, 0, 0, 0)') ? bodyBg : '#f5f5f7';
   const r = card.getBoundingClientRect(), PAD = 0, FT = 0, RAD = parseFloat(getComputedStyle(card).borderTopLeftRadius)||0;
-  const wideO = [...card.querySelectorAll('.mtable,.rp-gridw,.dr-wide')];
+  const wideSelector='.mtable,.rp-gridw,.dr-wide,.rc-plot';
+  const wideO = [...card.querySelectorAll(wideSelector)];
   const extra = Math.max(0, ...wideO.map(e=>e.scrollWidth-e.clientWidth));
   const W = Math.ceil(r.width)+extra, H = Math.ceil(r.height);
   const clone = card.cloneNode(true); inlineStyles(card, clone); clone.classList.remove('rv','in'); clone.style.animation='none'; clone.style.opacity='1'; clone.style.filter='none'; clone.style.transform='none';
-  [...clone.querySelectorAll('.mtable,.rp-gridw,.dr-wide')].forEach((e,i)=>{ const o=wideO[i]; e.style.overflow='visible'; e.style.width=o.scrollWidth+'px'; e.style.maxWidth='none'; });
+  [...clone.querySelectorAll(wideSelector)].forEach((e,i)=>{ const o=wideO[i]; e.style.overflow='visible'; e.style.width=o.scrollWidth+'px'; e.style.maxWidth='none'; });
   clone.querySelectorAll('.xt,[data-chart-copy-control]').forEach(n=>n.remove());
   clone.style.position='static'; clone.style.left='auto'; clone.style.top='auto'; clone.style.margin='0'; clone.style.width=W+'px'; clone.style.height=H+'px'; clone.style.boxSizing='border-box';
   const wrap = document.createElement('div'); wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
@@ -7201,7 +7231,7 @@ function tableGrid(t){
   let rows = g.map(r=>Array.from(r,v=>v===undefined?'':v));
   const hh = t.tHead ? t.tHead.rows.length : 0;
   if (hh===2){ const a=rows[0], b=rows[1]; const head=a.map((x,i)=>{ x=String(x).trim(); const y=String(b[i]||'').trim(); return x && y && x!==y ? x+' · '+y : (y||x); }); rows = [head].concat(rows.slice(2)); }
-  return rows.map((r,i)=>r.map(v=>i===0&&hh>0?String(v).replace(/\s+/g,' ').trim():xlVal(v)));
+  return rows.map((r,i)=>r.map((v,j)=>i===0&&hh>0||j===0&&t.matches('.rc-t')?String(v).replace(/\s+/g,' ').trim():xlVal(v)));
 }
 function cardSheets(card){
   if(card.bonusProtectionSheets)return card.bonusProtectionSheets;

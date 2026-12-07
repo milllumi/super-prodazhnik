@@ -1,0 +1,80 @@
+/* Сопоставления: shared theme materials, hierarchy and axes without oversized pill surfaces. */
+#app .recon-view { display:grid; gap:12px; min-width:0; --rc-radius:min(var(--r,14px),14px); }
+#app .recon-view :is(.rc-head,.rc-panel,.rc-alert,.rp-chart,.rc-plot) { min-width:0; }
+#app .recon-view .rc-head {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 18px;padding:2px 0 0}
+#app .recon-view .rc-head h1{font-size:clamp(23px,3vw,34px);line-height:1.13;margin:0;color:var(--text);overflow-wrap:anywhere}
+#app .recon-view .rc-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+#app .recon-view .rc-salon{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;margin:0;width:min(34%,355px);min-width:min(100%,240px);color:var(--muted);font-size:12px;font-weight:700}
+#app .recon-view .rc-salon select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:6px 9px;border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-field-r,10px);background:var(--ct-field,var(--card));box-shadow:var(--ct-field-shadow,none);color:var(--ct-neutral-ink,var(--text));font:inherit;font-size:16px}
+#app .recon-view .rc-near-tip{grid-column:1/-1;color:var(--muted);font-size:11px;font-weight:650}
+#app .recon-view :is(.rc-salon select,[data-tg],.rc-plot):focus-visible{outline:2px solid var(--ct-focus,var(--blue));outline-offset:2px}
+#app .recon-view :is(.rc-panel,.rc-alert){margin:0;padding:clamp(11px,1.3vw,16px)}
+#app .recon-view .rc-panel>.rp-dh{padding:0;margin:0;min-width:0;align-items:start}
+#app .recon-view :is(.rc-panel,.rc-alert) h2{padding:0;margin:0;font-size:clamp(17px,2.1vw,22px);line-height:1.24;overflow-wrap:anywhere}
+#app .recon-view .rc-panel .eyebrow{padding:0;margin:0 0 3px;font-size:11px}
+#app .recon-view .rc-panel .rp-big{font-size:clamp(18px,2vw,22px);line-height:1.15;flex:none}
+#app .recon-view .rc-panel .rp-big small{font-size:11px;margin:2px 0 0}
+#app .recon-view .rc-alert{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px}
+#app .recon-view .rc-alert h2{font-size:clamp(16px,1.6vw,19px);grid-row:1;align-self:center}
+#app .recon-view .rc-alert .rc-alert-copy{grid-column:1/-1;margin:2px 0;line-height:1.4;font-size:12px;color:var(--muted)}
+#app .recon-view .rc-alert .rc-al{grid-column:1/-1}
+#app .recon-view .rc-alert .rc-okay{color:var(--green);font-weight:850;margin-inline-end:3px}
+#app .recon-view :is(.rc-panel,.rc-alert)>.xt{position:static;inset:auto;margin:0;padding:0;justify-self:end;align-self:start;display:flex;justify-content:flex-end;flex-wrap:wrap;z-index:auto}
+#app .recon-view .rc-alert>.xt{grid-column:2;grid-row:1}
+#app .recon-view .rc-panel{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:9px 10px}
+#app .recon-view .rc-panel>*{grid-column:1/-1}
+#app .recon-view .rc-panel>.xt{grid-column:2;grid-row:1}
+#app .recon-view .rc-panel>.rp-dh{grid-column:1;grid-row:1}
+#app .recon-view .rc-kp{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0}
+#app .recon-view .rc-kp>div{box-sizing:border-box;min-width:0;padding:8px 10px;display:grid;align-content:start;gap:3px;background:color-mix(in srgb,var(--card) 77%,var(--track));border:1px solid var(--ct-neutral-stroke,var(--line));border-radius:var(--rc-radius);box-shadow:none}
+#app .recon-view .rc-kp>div>b{font-size:clamp(18px,2vw,25px);line-height:1.15;overflow-wrap:anywhere}
+#app .recon-view .rc-kp>div>span,#app .recon-view .rc-kp small{font-size:12px;line-height:1.24}
+#app .recon-view .rc-kp .fcp{justify-self:start;margin:1px 0 0}
+#app .recon-view .rc-kpi-status{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px}
+#app .recon-view .rp-chart{padding:7px 8px 6px;margin:0;background:color-mix(in srgb,var(--card) 89%,var(--track));border:1px solid var(--line);border-radius:var(--rc-radius)}
+#app .recon-view .rp-cl{gap:4px 12px;margin:0 0 7px;font-size:12px}
+#app .recon-view .rc-legend .rc-key{display:inline-block;width:11px;height:7px;margin-inline-end:4px;border-radius:2px;background:currentColor}
+#app .recon-view .k-traffic{color:var(--muted);opacity:.66}
+#app .recon-view .k-sim{color:var(--blue)}
+#app .recon-view :is(.k-conv,.k-pconv){color:var(--orange)}
+#app .recon-view .k-psim{color:var(--pink)}
+#app .recon-view .rc-legend :is(.k-conv,.k-pconv,.k-psim){width:14px;height:0;border-top:2px solid currentColor}
+#app .recon-view .rc-legend :is(.k-pconv,.k-psim){border-top-style:dashed}
+#app .recon-view .chart-last{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 12px;align-items:start;margin:3px 0;padding:6px 0;background:none;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0}
+#app .recon-view .chart-last-empty{display:block}
+#app .recon-view .chart-last dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
+#app .recon-view .chart-last-pair{display:grid;gap:3px;align-content:start}
+#app .recon-view .chart-last-pair dt{font-size:12px;font-weight:700;line-height:1.2}
+#app .recon-view .chart-last-pair dd{gap:2px 6px}
+#app .recon-view .chart-last b{font-size:12px;white-space:nowrap}
+#app .recon-view .rc-plot{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+#app .recon-view .rc-plot>.rc-big{display:block;width:var(--rc-svg-width,100%);height:auto;max-height:none!important;margin:0;overflow:visible;touch-action:pan-x pan-y}
+#app .recon-view .rc-big .rp-ax{font-size:11px!important;fill:var(--muted)}
+#app .recon-view .rc-big .rp-vl{font-size:var(--rc-label-size,11px)!important}
+#app .recon-view .chart-copy-actions{margin:2px 0;justify-content:flex-end}
+#app .recon-view .rp-note{margin:0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#app .recon-view [data-tg]{min-height:44px;margin:0;justify-self:start}
+#app .recon-view .rc-table{min-width:0;overflow:auto;max-width:100%}
+#app .recon-view .rc-table th,#app .recon-view .rc-table td{white-space:nowrap}
+#app .recon-view .rc-table th[scope=row],#app .recon-view .rc-table th.l{min-width:auto}
+html[data-ny] #app :is(#m-recon:has(>.recon-view),#m-reports:has(#rpBody>.recon-view)){padding-block-start:26px}
+html[data-ny] #app .recon-view :is(.rc-panel,.rc-alert).card::after{opacity:.23;z-index:-1}
+html[data-ny]:has(#app:not([hidden]) :is(#m-recon:not([hidden]),#m-reports:not([hidden])) .recon-view) #nyCv{opacity:.16}
+@media(pointer:fine){html[data-ny] #app .recon-view button{cursor:pointer!important}html[data-ny] #app .recon-view select{cursor:auto!important}}
+@media(max-width:620px){
+ #app .recon-view .rc-head{display:grid}
+ #app .recon-view .rc-salon{width:100%;grid-template-columns:minmax(0,1fr);gap:4px}
+ #app .recon-view .rc-panel>.rp-dh{grid-column:1/-1;grid-row:1}
+ #app .recon-view .rc-panel>.xt{grid-column:1/-1;grid-row:2;margin-block:-2px 0}
+ #app .recon-view .rc-panel>.rp-dh .rp-big{flex:none}
+ #app .recon-view .rc-kp{gap:4px}
+ #app .recon-view .rc-kp>div{padding:6px}
+ #app .recon-view .rc-kp>div>span,#app .recon-view .rc-kp small{font-size:11px}
+ #app .recon-view .rc-kp>div>b{font-size:17px}
+ #app .recon-view .chart-last{display:block}
+ #app .recon-view .chart-last dl{display:grid;grid-template-columns:minmax(0,1fr);margin-block-start:5px}
+ #app .recon-view .chart-last-pair{display:grid;grid-template-columns:minmax(64px,.85fr) minmax(0,2fr);gap:4px}
+ #app .recon-view .chart-last-pair dd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px}
+ #app .recon-view .chart-last-pair b{white-space:normal}
+ #app .recon-view .chart-copy-btn,#app .recon-view .xt button{min-height:44px}
+}
