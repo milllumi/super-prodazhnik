@@ -4248,7 +4248,15 @@ function mvmFlush(){
 }
 $('#mvmOfflineBanner').querySelector('[data-mvm-open]').onclick=()=>manualOpenForm(true);
 $('#mvmOfflineBanner').querySelector('[data-mvm-dismiss]').onclick=()=>{ MVM_STATUS=''; mvmBanner(); };
-window.addEventListener('online',()=>{ MVM_FAILS=0; mvmFlush(); if (!DATA && store.get('token') && !$('#app').hidden) load(true); });
+window.addEventListener('online',()=>{
+  MVM_FAILS=0;mvmFlush();
+  if(!DATA&&store.get('token')&&!$('#app').hidden)load(true);
+  else if(DATA&&!$('#app').hidden&&WRAP.dataset.tab==='reports'&&RPT==='details'){
+    // Retry once on an actual offline → online transition, and only in the open report.
+    const note=$('#rpBody [data-rp-network][data-rp-offline]');
+    if(note){note.removeAttribute('data-rp-offline');note.querySelector('button')?.click();}
+  }
+});
 window.addEventListener('offline',()=>{ MVM_FORM?.sync(); mvmBanner(); });
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && document.querySelector('#app')?.hidden===false) mvmFlush(); });
 window.addEventListener('storage',e=>{
@@ -6079,6 +6087,7 @@ const rpKey = k => 'rp:'+k;
 const reportRequests=new WeakMap();
 // Only already-authorized payloads in the current live session; never persisted to disk.
 const reportReadCache=new Map(), REPORT_SNAPSHOT_MS=120000;
+let detailsRendered_=new WeakMap();
 function reportReadKey(name,guest=false){
   if(!DATA)return '';
   const token=store.get('token'),user=store.get('login');
@@ -6233,7 +6242,7 @@ async function loadScopedReport({el,force,scope,id,kind,action,valid,draw,pendin
     el.querySelector('[data-scoped-report-feedback]')?.remove();
   }catch(e){failed();}finally{done?.();}
 }
-function rpClear(){ reportReadCache.clear(); scopedReportCache.clear(); scopedReportDenials.clear(); scopedReportView=new WeakMap(); scopedReportEpoch++; try{ Object.keys(localStorage).filter(k=>k.indexOf('rp:')===0||k==='dc').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+function rpClear(){ reportReadCache.clear(); detailsRendered_=new WeakMap(); scopedReportCache.clear(); scopedReportDenials.clear(); scopedReportView=new WeakMap(); scopedReportEpoch++; try{ Object.keys(localStorage).filter(k=>k.indexOf('rp:')===0||k==='dc').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 window.addEventListener('storage',e=>{
   if(e.storageArea!==localStorage||(e.key!==null&&e.key!=='token'&&e.key!=='login')||e.oldValue===e.newValue&&e.key!==null)return;
   rpClear();
@@ -6243,19 +6252,50 @@ window.addEventListener('storage',e=>{
 async function rpLoad(key, force, host, guest){
   const el = $(host||'#rpBody'); if (!el) return;
   const live=reportRequest(el,()=>$(host||'#rpBody')===el&&(host||RPT===key));
-  if (!host && RP_MAN[key]){ rpDraw(key, RP_MAN[key]); return; }          // вручную загруженный Excel (только в этой сессии)
+  const details=!host&&key==='details';
+  if(!details)detailsRendered_.delete(el);
+  if (!host && RP_MAN[key]){ detailsRendered_.delete(el);rpDraw(key, RP_MAN[key]); return; }          // вручную загруженный Excel (только в этой сессии)
   if (key==='cards') return cardsLoad(el, force);
   if (key==='recon') return reconLoad(el, force);
   const dl = key==='dl' && host==='#dlBody' ? dlGuard(el,'rate',!!guest) : null;
   const sk = rpKey(guest ? key+':g' : key);
   const scope=reportReadKey(key,guest),cached=reportReadSnapshot(scope);
   const isLive=()=>live()&&(!dl||dl.valid())&&reportReadKey(key,guest)===scope;
+  const canRetryDetails=()=>details&&isLive()&&WRAP.dataset.tab==='reports';
+  const draw=r=>{
+    rpDraw(key,r,host);
+    if(details)detailsRendered_.set(el,{scope,payload:r});
+  };
   if(cached){
-    rpDraw(key,cached,host);
-    // Keep the already visible report in use, including its filters and export controls.
-  }else el.innerHTML=reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
+    const rendered=detailsRendered_.get(el);
+    if(!details||rendered?.scope!==scope||rendered.payload!==cached||!el.querySelector('.rp-meta'))draw(cached);
+  }else{
+    detailsRendered_.delete(el);
+    el.innerHTML=reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
+  }
   const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,dl?'dl':key,'Обновляем отчёт…'):null;
   const transientNote=()=>{
+    if(details){
+      const liveCache=reportReadSnapshot(scope)===cached&&!!cached;
+      const at=liveCache?reportReadCache.get(scope)?.at:0;
+      if(!liveCache){el.replaceChildren();detailsRendered_.delete(el);}
+      let note=el.querySelector('[data-rp-network]');
+      if(!note){
+        note=document.createElement('div');note.className='rp-note';
+        note.dataset.rpNetwork='';note.dataset.nocap='';el.prepend(note);
+      }
+      note.toggleAttribute('data-rp-offline',!navigator.onLine);
+      const status=document.createElement('span');status.setAttribute('role','status');
+      if(at){
+        const date=new Date(at), time=document.createElement('time');time.dateTime=date.toISOString();
+        time.textContent=date.toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+        status.append('Не удалось обновить, показаны последние загруженные данные: ',time,'. ');
+      }else status.textContent='Не удалось загрузить отчёт. ';
+      const retry=document.createElement('button');retry.type='button';retry.className='chipb';
+      retry.textContent='Повторить';retry.onclick=()=>{if(canRetryDetails()&&!retry.disabled){retry.disabled=true;void rpLoad(key,false,host,guest);}};
+      note.replaceChildren(status,retry);
+      return;
+    }
     if(!cached){el.innerHTML='<div class="card empty">Нет связи. Нажмите «Обновить».</div>';return;}
     let note=el.querySelector('[data-rp-network]');
     if(!note){note=document.createElement('span');note.dataset.rpNetwork='';note.setAttribute('role','status');el.querySelector('.rp-meta')?.append(note);}
@@ -6267,13 +6307,18 @@ async function rpLoad(key, force, host, guest){
     if(r?.error){
       store.del(sk);
       if(r.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
-      if(r.error==='forbidden'||!cached){el.innerHTML='<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;}
+      if(r.error==='forbidden'||details&&r.error==='report_rejected'||!details&&!cached){
+        detailsRendered_.delete(el);
+        el.innerHTML='<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;
+      }
       transientNote();return;
     }
     if(!r)throw new Error('network');
     store.del(sk);
-    if(cached&&reportGridUnchanged(cached,r))el.querySelector('[data-rp-network]')?.remove();
-    else if(host||RPT===key)rpDraw(key,r,host);
+    if(cached&&reportGridUnchanged(cached,r)){
+      if(details)detailsRendered_.set(el,{scope,payload:r});
+      el.querySelector('[data-rp-network]')?.remove();
+    }else if(host||RPT===key)draw(r);
   }catch(e){if(isLive())transientNote();}finally{done?.();}
 }
 function loadDayPlan(){ if (DATA) dayComboDraw(DATA); }
