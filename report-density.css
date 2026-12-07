@@ -1,0 +1,116 @@
+/* Compact report rhythm. Shared RP components in other sections keep their original density. */
+:is(#m-reports,#m-cards){
+  --rp-gap:10px;--rp-pad:12px;--rp-name:clamp(112px,28%,218px);--rp-val:84px;
+  --rd-gap:8px;--rd-control:36px;--rd-row:32px;
+  display:grid;gap:var(--rp-gap);min-width:0;
+}
+:is(#m-reports,#m-cards)[hidden]{display:none!important}
+#m-reports #rpBody,#m-cards>.rp-cardblk{min-width:0}
+#m-reports #rpBody.stack{gap:var(--rp-gap)}
+#m-reports .rp-top{gap:6px 8px;margin:0}
+#m-reports .rp-top .rp-up{margin-block:0;gap:6px}
+:is(#m-reports,#m-cards) .chips{gap:5px;margin-block:0}
+:is(#m-reports,#m-cards) :is(.rp-top .chipb,[data-cpg],[data-rc]){min-height:var(--rd-control);padding-block:5px}
+:is(#m-reports,#m-cards) :is(.rp-meta,.rp-cap){font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+:is(#m-reports,#m-cards) :is(.card,.rp-c,.rp-mc){min-width:0;padding:var(--rp-pad)}
+:is(#m-reports,#m-cards) :is(.rp-c,.rp-mc,.rp-ser){box-shadow:var(--ct-neutral-shadow,none)}
+:is(#m-reports,#m-cards) :is(.rp-c,.rp-mc){border:1px solid var(--line);border-radius:var(--r,12px)}
+:is(#m-reports,#m-cards) :is(.rp-cardblk,.rp-mx){display:grid;gap:var(--rd-gap);min-width:0}
+:is(#m-reports,#m-cards) :is(.card h2,.rp-h){margin-block:0 6px;font-size:clamp(17px,1.55vw,20px);line-height:1.2}
+:is(#m-reports,#m-cards) .rp-dh{gap:4px 10px;margin-block:0 6px;min-width:0}
+:is(#m-reports,#m-cards) .rp-dh>div:first-child{min-width:0}
+:is(#m-reports,#m-cards) .rp-dh h2{margin:2px 0 0;overflow-wrap:anywhere}
+:is(#m-reports,#m-cards) .rp-dh .eyebrow{font-size:11px;line-height:1.25}
+:is(#m-reports,#m-cards) :is(.rp-big,.rp-bigv,.rp-mv){font-size:clamp(20px,2.1vw,25px);line-height:1.15}
+:is(#m-reports,#m-cards) .rp-big small{font-size:12px;margin:2px 0 0}
+:is(#m-reports,#m-cards) .rp-c h3{margin-block-end:5px;line-height:1.2}
+:is(#m-reports,#m-cards) .rp-cards,
+#m-reports .rp-ser .rp-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:var(--rd-gap);align-items:start}
+:is(#m-reports,#m-cards) .rp-cards.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+:is(#m-reports,#m-cards) .rp-mh{gap:6px;flex-wrap:wrap;font-size:13px}
+:is(#m-reports,#m-cards) .rp-mf{flex-wrap:wrap;gap:3px 8px;line-height:1.3}
+:is(#m-reports,#m-cards) .rp-chart{padding:6px 8px 4px;margin-block:0 var(--rd-gap);border-radius:var(--ct-menu-r,12px)}
+:is(#m-reports,#m-cards) .rp-cl{gap:3px 10px;font-size:12px;line-height:1.35}
+:is(#m-reports,#m-cards) .rp-svg{max-height:clamp(160px,24vw,240px)!important}
+:is(#m-reports,#m-cards) .rp-svg.rc-big{max-height:clamp(188px,35vw,315px)!important}
+:is(#m-reports,#m-cards) .rp-sbars{height:clamp(118px,20vw,146px);margin-block-end:6px}
+:is(#m-reports,#m-cards) .chart-last{margin-block:4px 6px;padding:5px 8px;gap:4px 12px}
+:is(#m-reports,#m-cards) .chart-last:has(dl){display:flex;align-items:baseline;flex-wrap:wrap}
+:is(#m-reports,#m-cards) .chart-last dl{gap:4px 12px}
+:is(#m-reports,#m-cards) .rp-sal{gap:0}
+:is(#m-reports,#m-cards) .rp-s{
+  grid-template-columns:var(--rp-name) minmax(12px,1fr) max-content;gap:3px 7px;
+  min-height:var(--rd-row);padding:4px 0
+}
+:is(#m-reports,#m-cards) .rp-sn{font-size:13px;overflow-wrap:anywhere}
+:is(#m-reports,#m-cards) .rp-sv{font-size:13px;white-space:nowrap;line-height:1.25}
+:is(#m-reports,#m-cards) .rp-sb{height:6px}
+:is(#m-reports,#m-cards) :is(.rp-sx,.rp-meta2,.rp-chips2){gap:4px}
+:is(#m-reports,#m-cards) :is(.rp-sx,.rp-meta2):empty{display:none}
+:is(#m-reports,#m-cards) .rp-ns{white-space:normal;line-height:1.2}
+:is(#m-reports,#m-cards) .rp-stack{height:9px;margin-block:5px}
+:is(#m-reports,#m-cards) .rp-gs{gap:5px}
+:is(#m-reports,#m-cards) .rp-g{padding-block-start:5px}
+:is(#m-reports,#m-cards) .rp-g h4{margin-block-end:3px}
+:is(#m-reports,#m-cards) .rp-gp{gap:4px 8px}
+:is(#m-reports,#m-cards) .rp-pb{margin-block-end:4px}
+:is(#m-reports,#m-cards) :is(.rp-leg,.rp-legend){gap:4px 8px;margin-block-start:5px}
+:is(#m-reports,#m-cards) .rp-li{font-size:13px;gap:6px}
+:is(#m-reports,#m-cards) .rp-note{margin-block-start:6px;padding-inline-start:6px}
+:is(#m-reports,#m-cards) :is(.rc-kp,.dr-tiles){gap:6px;margin-block:0 6px}
+:is(#m-reports,#m-cards) :is(.rc-kp>div,.dr-t,.dr-s){padding:6px 8px;border-radius:var(--ct-chip-r,10px)}
+:is(#m-reports,#m-cards) :is(.rc-kp,.dr-t) b{font-size:18px}
+:is(#m-reports,#m-cards) .rp-tg{
+  min-height:var(--rd-control);width:auto;max-width:100%;
+  margin-block-start:6px;padding:4px 12px;border:1px solid var(--line);
+  border-radius:var(--ct-chip-r,10px);font-size:13px;justify-self:start
+}
+
+/* Actions and title sit in flow. The report body keeps the whole card width. */
+:is(#m-reports,#m-cards) .rd-with-toolbar{
+  display:grid;grid-template-columns:minmax(0,1fr) max-content;
+  gap:4px 8px;align-content:start
+}
+:is(#m-reports,#m-cards) .rd-with-toolbar>*{grid-column:1/-1;min-width:0}
+:is(#m-reports,#m-cards) .rd-with-toolbar>[data-rd-title]{
+  grid-column:1;grid-row:1;align-self:center;min-height:0;
+  padding:0;margin-block:0;min-width:0;overflow-wrap:anywhere
+}
+:is(#m-reports,#m-cards) .rd-with-toolbar>[data-rd-title] .eyebrow{padding-inline-end:0}
+:is(#m-reports,#m-cards) .rd-with-toolbar>.xt{
+  position:static;inset:auto;grid-column:2;grid-row:1;
+  justify-self:end;align-self:start;gap:3px;max-width:100%
+}
+:is(#m-reports,#m-cards) .rd-with-toolbar>.xt button{
+  width:var(--rd-control);height:var(--rd-control);min-width:var(--rd-control);min-height:var(--rd-control)
+}
+
+/* Dense tables still wrap or scroll locally; no tiny or clipped figures. */
+:is(#m-reports,#m-cards) :is(.tbl,.dr-wide,.rp-gridw)[data-rd-scroll]{max-width:100%;min-width:0;overflow-x:auto;margin-block-start:4px}
+:is(#m-reports,#m-cards) :is(.tbl,.dr-wide,.rp-gridw)[data-rd-scroll]:focus-visible,
+:is(#m-reports,#m-cards) :is(.xt button,.rp-tg):focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
+:is(#m-reports,#m-cards) :is(.rp-et,.rc-t,.dr-t2,.dr-mt,.rp-t) :is(th,td){
+  height:var(--rd-row);padding:4px 7px;font-size:13px;line-height:1.25;font-variant-numeric:tabular-nums
+}
+:is(#m-reports,#m-cards) :is(.rp-tb,.rp-dir,.rp-ser,.rp-mx) :is(.rp-grid,.rp-t){
+  min-width:var(--rd-grid-min,100%);font-size:12px;line-height:1.25
+}
+:is(#m-reports,#m-cards) .rp-grid :is(th,td){min-width:0;height:var(--rd-row);padding:3px 6px;font-size:12px}
+:is(#m-reports,#m-cards) .rp-grid td{overflow:visible}
+:is(#m-reports,#m-cards) .rp-grid th:first-child{width:auto}
+:is(#m-reports,#m-cards) .rp-grid:not(.rp-dt) th:nth-child(2),:is(#m-reports,#m-cards) .rp-grid td.pl{width:auto}
+
+@media(max-width:680px),(pointer:coarse){
+  :is(#m-reports,#m-cards){--rp-pad:10px;--rp-name:44%;--rd-control:44px}
+  :is(#m-reports,#m-cards) .rp-dh{flex-direction:column;align-items:flex-start}
+  :is(#m-reports,#m-cards) .rp-dh .rp-big{text-align:start}
+  :is(#m-reports,#m-cards) :is(.rp-cards,.rp-cards.wide),#m-reports .rp-ser .rp-cards{grid-template-columns:minmax(0,1fr)}
+  #m-reports .rp-top .rp-up{margin-inline-start:0}
+  :is(#m-reports,#m-cards) .rp-ns{margin-inline-start:0;display:block}
+}
+/* Supersedes the older three-button reservation in report headers. */
+:is(#m-reports,#m-cards) .rd-with-toolbar.hx>[data-rd-title]{
+  padding:0!important;min-height:0;margin-block:0
+}
+/* Small repeatable metric tiles have a slightly tighter inset than full-width report cards. */
+:is(#m-reports,#m-cards) :is(.rp-c,.rp-mc){padding:8px 10px}

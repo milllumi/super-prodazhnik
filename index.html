@@ -4059,6 +4059,7 @@ window.TMBonus={
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
+<link rel="stylesheet" href="report-density.css?v=compact1">
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -5779,6 +5780,39 @@ function loadReports(force){
   el.querySelectorAll('[data-rp]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.rp===RPT)));
   rpLoad(RPT, force);
 }
+function rpBindDensity(root){
+  const scoped=!!root.closest('#m-reports,#m-cards');
+  root.querySelectorAll('[data-tg]').forEach(button=>{
+    const content=button.nextElementSibling;
+    if(!content)return;
+    const sync=()=>{
+      button.classList.toggle('on',!content.hidden);
+      if(scoped)button.setAttribute('aria-expanded',String(!content.hidden));
+    };
+    sync();
+    button.onclick=()=>{content.hidden=!content.hidden;sync();};
+  });
+  if(!scoped)return;
+  root.querySelectorAll('table.tbl').forEach(table=>{
+    if(table.parentElement?.matches('.tbl,.dr-wide,.rp-gridw'))return;
+    const container=document.createElement('div');
+    container.className='tbl';
+    table.before(container);container.append(table);
+  });
+  root.querySelectorAll('.tbl:not(table),.dr-wide,.rp-gridw').forEach(box=>{
+    const table=box.querySelector('table');
+    if(!table||table.hidden||table.classList.contains('xl-only'))return;
+    box.tabIndex=0;
+    box.setAttribute('role','region');
+    const heading=box.closest('.card,.rp-ser,.rp-mx')?.querySelector('h2,h3')?.textContent.trim();
+    box.setAttribute('aria-label','Таблица'+(heading?' · '+heading:''));
+    box.setAttribute('data-rd-scroll','');
+    if(table.matches('.rp-grid,.rp-t')){
+      const colCount=Math.max(1,...Array.from(table.rows,row=>Array.from(row.cells).reduce((n,c)=>n+c.colSpan,0)));
+      table.style.setProperty('--rd-grid-min',colCount*(table.matches('.rp-dt,.rp-t')?94:60)+'px');
+    }
+  });
+}
 function rpDraw(key, r, host){
   const el = $(host||'#rpBody'); if (!el) return;
   if (r.missing){ el.innerHTML = `<div class="card empty">Лист «${esc(r.name)}» не найден в таблице. Как только он появится, страница заполнится автоматически.</div>`; return; }
@@ -5787,7 +5821,7 @@ function rpDraw(key, r, host){
   catch(e){ console.error(e); html = `<div class="card empty">Не удалось разобрать лист «${esc(r.name)}».</div>`; }
   const t = r.at ? new Date(r.at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}) : '';
   el.innerHTML = `<div class="rp-meta"><b>${esc(r.name)}</b>${t?' · обновлено '+t:''}</div>`+html;
-  el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ const t=b.nextElementSibling; t.hidden=!t.hidden; b.classList.toggle('on',!t.hidden); });
+  rpBindDensity(el);
   if (key==='dl'){ try{ dlBind(el); }catch(e){ console.error(e); } }
   animate();
 }
@@ -5931,7 +5965,7 @@ function reconDraw(el, r){
   let body; try{ body = r.days.length ? reconAlert(r)+reconBody(r,o) : '<div class="card empty">Данных за текущий месяц пока нет.</div>'; }catch(e){ console.error(e); body='<div class="card empty">Не удалось построить страницу.</div>'; }
   el.innerHTML = `<div class="rp-meta"><b>Сопоставления 1С и рег.</b>${t?' · обновлено '+t:''}</div>${chips}${body}${r.opStale?'<div class="rp-note">Выгрузка регистраций оператора ещё за прошлый месяц — блок «Сим у оператора» появится, когда она обновится.</div>':''}`;
   el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{ RECSEL=b.dataset.rc; reconDraw(el,r); });
-  el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ const q=b.nextElementSibling; q.hidden=!q.hidden; b.classList.toggle('on',!q.hidden); });
+  rpBindDensity(el);
   animate();
 }
 async function reconLoad(el, force){
@@ -6250,7 +6284,7 @@ async function cardsLoad(el, force){
   const own = !(GV && gHas(DATA,'cards')), emp = CPG==='emp', ck = (own ? 'rp:cards' : 'rp:cards:g') + (emp ? ':emp' : ''); let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
   const seg = `<div class="chips rt-tabs cp-seg" role="group" aria-label="Карточки по">${[['salons','Салоны'],['emp','Сотрудники']].map(x=>`<button class="chipb" data-cpg="${x[0]}" aria-pressed="${CPG===x[0]}">${x[1]}</button>`).join('')}</div>`;
   const bind = () => el.querySelectorAll('[data-cpg]').forEach(b=>b.onclick=()=>{ if (CPG===b.dataset.cpg) return; CPG=b.dataset.cpg; cardsLoad(el); });
-  const draw = r => { el.innerHTML = seg + rpCardsHTML(r); bind(); el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{ const t=b.nextElementSibling; t.hidden=!t.hidden; b.classList.toggle('on',!t.hidden); }); animate(); };
+  const draw = r => { el.innerHTML = seg + rpCardsHTML(r); bind(); rpBindDensity(el); animate(); };
   if (cached && !force) draw(cached); else if (!cached){ el.innerHTML = seg + '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем карточки…</div>'; bind(); }
   try{
     const r = await api({action:'cards_get', token:store.get('token'), fresh:!!force, own:own, by:emp?'emp':'salons'});
@@ -6677,7 +6711,11 @@ document.addEventListener('pointermove', e=>{ if (e.pointerType==='touch') retur
 document.addEventListener('pointerdown', e=>tipAt(e.clientX,e.clientY,e.target));
 document.addEventListener('touchmove', e=>{ const p=e.touches[0]; if (p) tipAt(p.clientX,p.clientY); }, {passive:true});
 document.addEventListener('scroll', tipHide, {passive:true});
-document.addEventListener('pointerleave', tipHide);
+document.addEventListener('pointerleave', e=>{
+  // A tap ends with pointerleave; let the existing touch timer dismiss the report chart tooltip.
+  if(e.pointerType==='touch'&&TIPEL?.closest('#m-reports,#m-cards'))return;
+  tipHide();
+});
 document.addEventListener('pointerup', e=>{ if (e.pointerType==='touch') setTimeout(tipHide, 1800); });
 
 /* =================== КНОПКИ НА КАЖДОМ ДАШБОРДЕ: копировать картинкой и скачать Excel (Excel — ТМ / УТТ / РТТ) =================== */
@@ -6699,6 +6737,13 @@ function decorate(){
     xt.innerHTML = `<button type="button" data-x="img" title="Копировать как картинку" aria-label="Копировать как картинку">${ICO_IMG}</button>` +
       (el.dataset.ctx ? `<button type="button" data-x="txt" title="Копировать текстом: ТТ — прогноз — день — динамика" aria-label="Копировать текстом">${ICO_TXT}</button>` : '') +
       (canXl() && hasT ? `<button type="button" data-x="xl" title="Скачать в Excel" aria-label="Скачать в Excel">${ICO_XL}</button>` : '');
+    if(el.closest('#m-reports,#m-cards')){
+      const heading=el.querySelector(':scope > :is(.rp-dh,.rp-h,.rp-mh,h2,h3,.eyebrow)');
+      if(heading){
+        heading.setAttribute('data-rd-title','');
+        el.classList.add('rd-with-toolbar');
+      }
+    }
     el.insertBefore(xt, el.firstChild);
   });
   document.querySelectorAll('.hx > .xt').forEach(x=>{ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); });
