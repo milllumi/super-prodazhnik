@@ -44,3 +44,15 @@
 #m-pivot .pv-save label{grid-column:1/-1}
 @media(max-width:1050px){#m-pivot .pv-layout{grid-template-columns:230px minmax(0,1fr)}}
 @media(max-width:700px){#m-pivot .pv-layout{grid-template-columns:1fr}#m-pivot .pv-app,#m-tariffs .pv-app{padding:14px}#m-pivot .pv-title,#m-tariffs .pv-title{flex-direction:column}#m-pivot .pv-title h1,#m-tariffs .pv-title h1{font-size:28px!important}#m-pivot .pv-save{grid-template-columns:1fr}#m-pivot .pv-actions button{flex:1}}
+
+/* Keep row labels in view while the quantitative columns swipe independently. */
+@media(max-width:700px){
+ #m-pivot .pv-scroll-hint{margin:0 0 6px;color:var(--muted);font-size:12px;line-height:1.35}
+ #m-pivot .pv-table-wrap:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+ #m-pivot .pv-table-wrap table{border-collapse:separate;border-spacing:0}
+ #m-pivot .pv-table-wrap tr>th:first-child{
+  position:sticky;inset-inline-start:0;z-index:1;max-inline-size:clamp(76px,25vw,120px);
+  white-space:normal;overflow-wrap:anywhere;text-align:start;padding-inline:8px;
+ }
+ #m-pivot .pv-table-wrap tfoot th:first-child{background:var(--track)!important}
+}

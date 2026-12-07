@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="PROдажник">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>SUPER PROдажник</title>
-<link rel="stylesheet" href="tm-tools.css">
+<link rel="stylesheet" href="tm-tools.css?v=mobile-controls1">
 <link rel="stylesheet" href="chart-theme.css?v=daily-plan1">
 <script>
 (function(){
@@ -4154,7 +4154,7 @@ window.TMBonus={
 <script src="tm-period.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-access.css?v=access-controls1">
-<link rel="stylesheet" href="tm-control-auth.css?v=chart-pointer1">
+<link rel="stylesheet" href="tm-control-auth.css?v=mobile-controls1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=sl-report-all1">
@@ -10852,8 +10852,14 @@ function mnavSync(t){
 function msOpen(){
   const sh = $('#msheet'); if(!sh||!MN_ALL.length||shellModalState||$('#app').hidden)return;
   clearTimeout(mnCloseTimer);MN_OPEN=true;sh.inert=false;
-  const cur = WRAP.dataset.tab, all = MN_ALL.filter(x=>x.id!=='__tasks'), grp = ROLE==='manager' ? TAB_GROUPS.map(g=>[g[0], all.filter(x=>tabGroup(x.id)===g[0])]) : [['', all]];
-  const rest = ROLE==='manager' ? all.filter(x=>!tabGroup(x.id)) : []; if (rest.length) grp.push(['Другое', rest]);
+  const cur = WRAP.dataset.tab, all = MN_ALL.filter(x=>x.id!=='__tasks');
+  const quick = ROLE==='manager'&&DATA?.canLinks&&DATA?.roleTitle==='ТМ'
+    ? ['analytics','cards','reports'].map(id=>all.find(x=>x.id===id)).filter(Boolean) : [];
+  const remaining=all.filter(x=>!quick.includes(x));
+  const grp=ROLE==='manager'?TAB_GROUPS.map(g=>[g[0],remaining.filter(x=>tabGroup(x.id)===g[0])]):[['',all]];
+  if(quick.length)grp.unshift(['Быстрые отчёты',quick]);
+  const rest=ROLE==='manager'?remaining.filter(x=>!tabGroup(x.id)):[];
+  if(rest.length)grp.push(['Другое',rest]);
   const tile = x => `<button type="button" class="ms-t${x.id===cur?' on':''}" data-mt="${x.id}"${x.id===cur?' aria-current="page"':''}><span class="ms-ic">${mnIco(x.id)}</span><span class="ms-n">${esc(x.t)}</span></button>`;
   sh.innerHTML = `<div class="ms-bg"></div><div class="ms-p" role="dialog" aria-modal="true" aria-label="Все разделы"><div class="ms-h"><span class="ms-grab"></span><div class="ms-ttl">Все разделы</div><button type="button" class="icon-btn ms-close" data-ms-close aria-label="Закрыть разделы"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="ms-b">${grp.filter(g=>g[1].length).map(g=>`<section>${g[0]?`<h3>${esc(g[0])}</h3>`:''}<div class="ms-g">${g[1].map(tile).join('')}</div></section>`).join('')}</div></div>`;
   sh.hidden = false; document.body.classList.add('ms-lock');
@@ -11367,6 +11373,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
 <script src="chart-copy.js?v=chart-pointer1" defer></script>
 <script src="pivot-core.js"></script>
-<script src="tm-tools.js?v=tariff-catalog1"></script>
+<script src="tm-tools.js?v=mobile-controls1"></script>
 </body>
 </html>

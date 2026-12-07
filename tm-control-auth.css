@@ -67,3 +67,7 @@
 @container (min-width:890px){#m-auth .tma-layout{grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr)}}
 @container (max-width:525px){#m-auth .tma-stats{grid-template-columns:repeat(2,minmax(0,1fr))}#m-auth .tma-axes,#m-auth .tma-plot{height:100px}#m-auth .tma-columns{gap:2px}#m-auth .tma-field{min-height:44px}}
 @container (max-width:320px){#m-auth .tma-tools{grid-template-columns:minmax(0,1fr)}#m-auth .tma-card{padding-inline:8px}#m-auth .tma-dates span{font-size:9px}}
+
+@media(max-width:700px){
+ #m-auth .tma :is(.tma-segment button,.tma-person){min-height:44px;min-width:44px}
+}

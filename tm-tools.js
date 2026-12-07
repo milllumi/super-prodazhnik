@@ -104,7 +104,7 @@
         <button type="submit" class="pv-primary">Собрать сводную</button><button type="button" id="pvReset">Сбросить поля</button>
       </form><section class="pv-result" aria-label="Результат сводной">
         <div class="pv-actions"><button type="button" id="pvCsv">Скачать CSV</button><button type="button" id="pvCopy">Копировать таблицу</button></div>
-        <p class="pv-note">${E(d.note)}</p><div id="pvSummary" class="pv-summary"></div><div id="pvError" role="alert"></div><div id="pvTable" class="pv-table-wrap"></div>
+        <p class="pv-note">${E(d.note)}</p><div id="pvSummary" class="pv-summary"></div><div id="pvError" role="alert"></div><p id="pvScrollHint" class="pv-scroll-hint" hidden>Листайте вправо, чтобы увидеть остальные столбцы</p><div id="pvTable" class="pv-table-wrap"></div>
         <div class="pv-save"><label for="pvName">Имя вида</label><input id="pvName" maxlength="60" placeholder="Например, продажи по салонам"><button type="button" id="pvSave">Сохранить вид</button><label for="pvViews">Мои виды</label><select id="pvViews">${options([['', 'Выберите сохранённый вид']].concat(savedViews().map((v, i) => [String(i), v.name])), '')}</select><button type="button" id="pvOpenView">Открыть вид</button></div>
         <p class="pv-note">Виды сохраняются только в этом браузере для вашего логина. В рабочую Google Таблицу ничего не записывается. Среднее и уникальные итоги считаются по исходным строкам, не как сумма или среднее видимых итогов.</p><div id="pvMessage" role="status"></div>
       </section></div></div>`;
@@ -126,6 +126,40 @@
     $tool('pvOpenView').onclick = () => { const value = $tool('pvViews').value; if (value === '') return; const view = savedViews()[Number(value)]; if (view && view.version === 1) loadPivot(false, view.config); };
     buildPivot();
   }
+  let pivotScrollObserver=null;
+  function fitPivotScroll_(){
+    pivotScrollObserver?.disconnect();
+    const box=$tool('pvTable'), hint=$tool('pvScrollHint'), table=box?.querySelector('table');
+    if(!box||!hint)return;
+    const narrow=matchMedia('(max-width:700px)');
+    const sync=()=>{
+      const scrollable=!!(narrow.matches&&table&&box.scrollWidth>box.clientWidth+2);
+      hint.hidden=!scrollable;
+      if(scrollable){
+        const atEnd=box.scrollLeft+box.clientWidth>=box.scrollWidth-2;
+        const text=atEnd?'Листайте влево ←':'Листайте вправо →';
+        if(hint.textContent!==text)hint.textContent=text;
+      }
+      if(scrollable){
+        box.tabIndex=0;
+        box.setAttribute('role','region');
+        box.setAttribute('aria-label','Прокрутка сводной таблицы');
+      }else{
+        box.removeAttribute('tabindex');
+        box.removeAttribute('role');
+        box.removeAttribute('aria-label');
+      }
+      if(!hint.hidden)box.setAttribute('aria-describedby',hint.id);
+      else box.removeAttribute('aria-describedby');
+    };
+    box.onscroll=sync;
+    if(table&&typeof ResizeObserver==='function'){
+      pivotScrollObserver=new ResizeObserver(sync);
+      pivotScrollObserver.observe(box);
+      pivotScrollObserver.observe(table);
+    }
+    sync();
+  }
   function buildPivot() {
     try {
       const r = P.build(state.dataset, state.config); state.result = r;
@@ -141,6 +175,7 @@
       state.result = null; $tool('pvTable').innerHTML = ''; $tool('pvSummary').innerHTML = '';
       $tool('pvError').textContent = e.message; $tool('pvCsv').disabled = $tool('pvCopy').disabled = true;
     }
+    fitPivotScroll_();
   }
   function matrix() {
     const r = state.result; if (!r) return [];
