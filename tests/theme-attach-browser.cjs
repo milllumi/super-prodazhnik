@@ -37,7 +37,8 @@ const shell=process.env.CHROMIUM;
    assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'attach');
    assert.equal(await host.getByRole('heading',{name:'Аттачмент',exact:true}).count(),1);
    if(role==='seller'){
-    for(const id of ['#mainc','#pointc','#vmrc','#bonusc','.side'])assert.equal(await p.locator(id).first().isVisible(),false,id);
+    for(const id of ['#mainc','#pointc','#vmrc','#bonusc'])assert.equal(await p.locator(id).first().isVisible(),false,id);
+    assert.ok(await p.locator('#sellerRail #ratingCard').isVisible());
     assert.equal(await p.locator('#attachSellerNav [data-attach-nav="attach"]').getAttribute('aria-current'),'page');
    }
    for(const selector of ['[data-att-metric="pieces"]','[data-att-metric="share"]','[data-att-jump]']){
@@ -79,7 +80,8 @@ const shell=process.env.CHROMIUM;
    }
    await host.locator('[data-att-tasks]').click();
    await p.getByRole('heading',{name:'Только телефон в чеке'}).waitFor();
-   assert.equal(await p.locator('#tasksModal [data-tk="att"]').getAttribute('aria-pressed'),'true');
+   if(role==='seller')assert.equal(await p.locator('#tasksModal [data-tk]').count(),0);
+   else assert.equal(await p.locator('#tasksModal [data-tk="att"]').getAttribute('aria-pressed'),'true');
    assert.ok(await p.evaluate(()=>TASK_RECEIPTS.taskChecks.every(c=>!c.it.length)));
    await p.keyboard.press('Escape');
    if(role!=='seller'){
@@ -105,7 +107,7 @@ const shell=process.env.CHROMIUM;
    assert.equal(await p.locator('link[href="theme-attach.css"]').evaluate(el=>el.media),'not all');
    assert.equal(await host.locator('.att-renewed').count(),0);
    await host.locator('.at-hero').waitFor();
-   assert.equal(await p.locator('#attachSellerNav').isVisible(),false);
+   assert.equal(await p.locator('#attachSellerNav').isVisible(),role==='seller'&&width>=1024);
    assert.equal(await host.locator('.at-flt #atPer').isVisible(),true);
    assert.equal(await host.locator('.at-hero .hero-row>div').count(),4);
    assert.equal(await p.locator('#tabseg [data-tab="attach"]').getAttribute('aria-label'),'Attachment');

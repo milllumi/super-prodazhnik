@@ -28,26 +28,57 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.equal(await p.locator('#btnTasks').isVisible(),false);
   assert.equal(await p.locator('#mnav [data-mt=__tasks]').count(),0);
   assert.equal(await p.locator('[data-home-task-open]').count(),0);
-  const routes={main:'#mainc',point:'#pointc',bonus:'#bonusc',attach:'#attc',vmr:'#vmrc',rating:'.side'};
+  const routes={main:'#mainc',point:'#pointc',bonus:'#bonusc',attach:'#attc',vmr:'#vmrc',...(!desk?{rating:'.side'}:{})};
   const ensure=async id=>{
    await p.waitForFunction(id=>document.querySelector('#wrap').dataset.tab===id,id);
    for(const [route,sel] of Object.entries(routes))assert.equal(await p.locator('#content '+sel).isVisible(),route===id,route+' visible on '+id);
-   if(desk)assert.equal(await panel.locator('[aria-current=page]').getAttribute('data-attach-nav'),id);
+   if(desk){
+    assert.equal(await panel.locator('[aria-current=page]').getAttribute('data-attach-nav'),id);
+    assert.ok(await p.locator('#sellerRail #ratingCard').isVisible());
+    assert.ok(await p.locator('#sellerRail .rr-winner').isVisible());
+   }
   };
   if(desk){
-   assert.equal(await panel.getByRole('link').count(),6);
-   assert.equal(await panel.evaluate(n=>getComputedStyle(n).position),'sticky');
+   assert.equal(await panel.getByRole('link').count(),5);
+   assert.equal(await panel.locator('[data-attach-nav=rating]').count(),0);
+   assert.equal(await p.locator('#sellerRail').evaluate(n=>getComputedStyle(n).position),'sticky');
    await ensure('main');
-   for(const route of ['point','bonus','attach','vmr','rating']){
+   const left=await p.locator('#ratingCard').boundingBox(), main=await p.locator('#mainc').boundingBox();
+   assert.ok(left.x+left.width<=main.x);
+   const navBox=await panel.boundingBox();
+   assert.ok(left.y>=navBox.y+navBox.height-1 && Math.abs(left.x-navBox.x)<2);
+   if(width===1440){
+    const pinned=await p.evaluate(async()=>{
+     scrollTo(0,350);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+     const top=document.querySelector('#sellerRail').getBoundingClientRect().top,y=scrollY;
+     scrollTo(0,0);return {top,y};
+    });
+    assert.ok(pinned.y>100 && Math.abs(pinned.top-78)<2,JSON.stringify(pinned));
+   }
+   const portrait=await p.locator('#ratingCard .rr-portrait .rating-avatar').boundingBox();
+   assert.ok(portrait.width>=80&&portrait.y+portrait.height<=860);
+   assert.equal(await p.locator('#ratingCard .rr-leaders li').count(),5);
+   assert.ok(await p.evaluate(()=>{const rail=document.querySelector('#sellerRail');return rail.scrollWidth<=rail.clientWidth+1;}));
+   for(const route of ['point','bonus','attach','vmr']){
     await panel.locator('[data-attach-nav='+route+']').click();await ensure(route);
     assert.ok(p.url().endsWith('#section='+route));
     if(route==='vmr'){await p.locator('#vmrHistory').click();await p.getByRole('dialog',{name:'История ручных замеров'}).waitFor();await p.keyboard.press('Escape');}
    }
-   await p.goBack();await ensure('vmr');
-   await p.goForward();await ensure('rating');
-   await p.reload({waitUntil:'domcontentloaded'});await gate();try{await ensure('rating');}catch(e){console.error('reload debug',p.url(),await p.evaluate(()=>({section:sellerSectionInUrl(),role:ROLE,route:WRAP.dataset.tab,tabset:TABSET,children:document.querySelector('#tabseg').children.length})),error);throw e;}
-   await p.locator('#btnNews').click();await p.locator('#newsView').waitFor();
+   await p.goBack();await ensure('attach');
+   await p.goForward();await ensure('vmr');
+   await p.reload({waitUntil:'domcontentloaded'});await gate();await ensure('vmr');
+   if(await p.locator('#btnNews').isVisible())await p.locator('#btnNews').click();
+   else {await p.locator('#vmrUtility summary').click();await p.locator('#vmrUtility [data-vmr-app-action=btnNews]').click();}
+   await p.locator('#newsView').waitFor();
    assert.ok(await panel.isVisible());
+   assert.equal(await p.locator('#ratingCard').isVisible(),false);
+   await p.evaluate(()=>location.hash='section=rating');await ensure('main');
+   if(width===1440){
+    await p.setViewportSize({width:390,height:860});
+    await p.locator('#mnav [data-mt=rating][aria-current=page]').waitFor();
+    assert.ok(await p.locator('#content #ratingCard').isVisible());
+    await p.setViewportSize({width:1440,height:860});await ensure('main');
+   }
   }else{
    const rating=p.locator('#mnav [data-mt=rating]');
    await rating.click();await ensure('rating');assert.equal(await rating.getAttribute('aria-current'),'page');

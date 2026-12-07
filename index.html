@@ -2509,7 +2509,9 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 
   <nav class="tabbar" id="tabnav" aria-label="Разделы отчётов"><div id="vmrDeskBrand" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>SUPER PROдажник</span></div><div class="mbar"><div class="mgrip" id="mgrip" title="Меню">Меню</div><button class="mcol" id="mcol" type="button" title="Свернуть" aria-label="Свернуть меню">—</button></div><button class="mfab" id="mfab" type="button" title="Открыть меню" aria-label="Открыть меню">☰</button><button type="button" class="cp-nav-scroll" id="cpNavPrev" aria-label="Прокрутить меню влево">‹</button><div class="seg" id="tabseg"></div><button type="button" class="cp-nav-scroll" id="cpNavNext" aria-label="Прокрутить меню вправо">›</button><button type="button" id="vmrDeskTasks" class="chipb" data-vmr-app-action="btnTasks" hidden>Задания <span data-vmr-task-count hidden></span></button></nav>
   <div class="seller-workspace">
-  <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"></nav>
+  <div id="sellerRail" hidden>
+    <nav class="attach-seller-nav" id="attachSellerNav" hidden aria-label="Разделы продавца"></nav>
+  </div>
   <main id="workMain" tabindex="-1">
     <div id="mvmOfflineBanner" class="card" hidden style="margin-bottom:12px">
       <strong class="sub" data-mvm-status role="status"></strong>
@@ -2528,7 +2530,7 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       <div class="stack bonusc" id="bonusc"></div>
       <div class="stack vmrc" id="vmrc"></div>
       <div class="stack attc" id="attc"></div>
-      <aside class="side"><div class="card" id="ratingCard"></div></aside>
+      <aside class="side" id="sellerRating"><div class="card" id="ratingCard"></div></aside>
     </div>
 
     <!-- руководитель -->
@@ -4068,7 +4070,7 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-bonus.css" media="not all" data-renewed-style>
 <script src="seller-bonus.js"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
-<link rel="stylesheet" href="seller-rating.css" media="not all" data-renewed-style>
+<link rel="stylesheet" href="seller-rating.css">
 <script src="profile-avatars.js?v=menu-photo1"></script>
 <script src="theme-attach.js"></script>
 <link rel="stylesheet" href="theme-dl.css">
@@ -4082,7 +4084,7 @@ window.TMBonus={
 <script src="vmr-workflow.js"></script>
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
-<link rel="stylesheet" href="seller-desktop.css?v=seller-nav1">
+<link rel="stylesheet" href="seller-desktop.css?v=seller-rail1">
 <script>
 /* ================== НАСТРОЙКА ==================
    Вставьте сюда URL веб-приложения Apps Script (см. README).
@@ -4335,8 +4337,10 @@ function updLine(d){ const el=$('#updLine'); if (!el) return; if (WRAP.dataset.t
 function renewedDesign(){ return document.documentElement.dataset.design==='renewed'; }
 const SELLER_NAV_GROUPS = [
   ['Рабочие разделы',[['main','Результаты'],['point','Мой салон'],['attach','Аттачмент'],['vmr','ВМР']]],
-  ['Мои показатели',[['bonus','Мой бонус'],['rating','Рейтинг']]]
+  ['Мои показатели',[['bonus','Мой бонус']]]
 ];
+const sellerDesktop = matchMedia('(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine)');
+const ratingShowcase = () => renewedDesign() || (ROLE==='seller' && sellerDesktop.matches);
 const sellerSection = id => TABS.seller.some(([key])=>key===id)||id==='news';
 const sellerSectionHash = id => '#section='+id;
 const sellerSectionInUrl = ()=>/^#section=([a-z]+)$/.exec(location.hash)?.[1]||'';
@@ -4354,6 +4358,12 @@ function syncDesignShell(t){
   const seller=WRAP.classList.contains('role-seller');
   ['vmrDeskBrand','vmrDeskTasks','vmrCrumb','vmrUtility'].forEach(id=>{const e=document.getElementById(id);if(e){ e.hidden=!renewedDesign()||!['vmr','dayres'].includes(t)||(seller&&id==='vmrDeskTasks'); if('open' in e)e.open=false; }});
   const action=$('.home-tasks-top');if(action)action.hidden=seller;
+  const rail=$('#sellerRail'), rating=$('#sellerRating');
+  const docked=seller&&sellerDesktop.matches;
+  const host=docked?rail:$('#content');
+  if(rating.parentNode!==host)host.append(rating);
+  rail.hidden=!docked;
+  rating.hidden=docked&&(t==='news'||!DATA);
   const attachNav=$('#attachSellerNav');
   if(attachNav){
     attachNav.hidden=!seller;
@@ -4374,7 +4384,20 @@ addEventListener('hashchange',()=>{
     setTab(t);scrollTo({top:0});
   }
 });
+sellerDesktop.addEventListener('change',()=>{
+  if(ROLE!=='seller'||!DATA||$('#app').hidden)return;
+  const t=WRAP.dataset.tab;
+  const isRatingRoute=t==='rating'||(t==='main'&&sellerSectionInUrl()==='rating');
+  if(isRatingRoute)setTab(sellerDesktop.matches?'main':'rating');
+  else syncDesignShell(t);
+  const card=$('#ratingCard');
+  if(Boolean(card.querySelector('.rr-title'))!==ratingShowcase()){
+    card.innerHTML=ratingHTML(DATA);
+    globalThis.ThemeAvatars?.refresh(card,true);
+  }
+});
 function setTab(t){
+  if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
   WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
   syncDesignShell(t);
@@ -9894,7 +9917,7 @@ function leadNotify(me){
 }
 function ratingList(d){
   const list=ratingRows(d);
-  if(renewedDesign())return renewedRatingList(list);
+  if(ratingShowcase())return renewedRatingList(list);
   const medal = p => p<=3 ? `<span class="medal g${p}">${p}</span>` : p;
   if (!list.length) return '<div class="empty">По этому направлению рейтинга пока нет.</div>';
   const li = r => `<li class="${r.me?'me':''}"><span class="pl num">${medal(r.place)}</span><span class="nm">${globalThis.ThemeAvatars?.mark(r,DEMO)||''}<span class="rating-display">${esc(r.name)}${r.me?' · вы':''}</span>${leadTags(r.name)}</span></li>`;
@@ -9902,7 +9925,7 @@ function ratingList(d){
   return `<div class="rtop"><span class="rtop-l">🏆 ${lab}</span><ul class="rlist">${top.map(li).join('')}</ul></div>${rest.length?`<ul class="rlist">${rest.map(li).join('')}</ul>`:''}`;
 }
 function ratingHTML(d){
-  if(renewedDesign())return renewedRatingHTML(d);
+  if(ratingShowcase())return renewedRatingHTML(d);
   return `<h2>Рейтинг команды</h2><div class="chips rt-tabs" role="group" aria-label="Рейтинг">${RT_TABS.map(x=>`<button class="chipb" data-rt="${x[0]}" aria-pressed="${RT===x[0]}">${x[1]}</button>`).join('')}</div><div id="ratingList">${ratingList(d)}</div>
     <div class="sub" style="font-size:13px">Топ-5 — «лидеры продаж»; все рейтинги — по обороту (Сим и защита экрана — по штукам), общий — по сумме оборота в рублях; первое место получает звание. Руководители салонов в рейтинг не входят.</div>`;
 }

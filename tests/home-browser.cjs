@@ -72,8 +72,8 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       if(spec.role==='seller'){
         assert.equal(await p.locator('#btnTasks').isVisible(),false);
         if(spec.width<900)await p.locator('#mnav [data-mt=rating]').click();
-        else await p.locator('#attachSellerNav [data-attach-nav=rating]').click();
-        assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'rating');
+        else assert.ok(await p.locator('#sellerRail #ratingCard').isVisible());
+        assert.equal(await p.locator('#wrap').getAttribute('data-tab'),spec.width<900?'rating':'main');
       }else if(spec.width<900){
         const nav=p.locator('#mnav [data-mt="__tasks"]');
         assert.match(await nav.innerText(),/Задания/);

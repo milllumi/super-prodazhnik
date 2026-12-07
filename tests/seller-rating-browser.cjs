@@ -19,12 +19,11 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
   await p.locator('#btnTheme').click(); await p.locator('#themePanel .th-pre [data-pre="'+theme+'"]').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
   assert.equal(await p.locator('html').getAttribute('data-pre'),theme);
-  if(width>=1024)await p.locator('#attachSellerNav [data-attach-nav=rating]').click();
-  else {await p.locator('#mnav [data-mt=rating]').click();}
+  if(width<1024)await p.locator('#mnav [data-mt=rating]').click();
   const card=p.locator('#ratingCard'), portrait=card.locator('.rr-winner .rating-avatar'), actualWinner=card.locator('.rr-winner h3');
   await portrait.waitFor();
   assert.equal(await card.locator(".rr-filters .dd").count(),0);
-  assert.equal(Math.round((await portrait.boundingBox()).width),width>710?108:88);
+  assert.equal(Math.round((await portrait.boundingBox()).width),88);
   assert.equal(await card.locator('.rr-winner .rr-first').innerText(),'1 место');
   assert.equal(await actualWinner.textContent(),await p.evaluate(()=>DATA.rating[0].name));
   assert.equal(await card.locator('.rr-winner .rr-award').innerText(),'👑 Звезда команды');
@@ -38,9 +37,9 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   assert.notEqual(await bg('li[data-rank="1"]'),await bg('li[data-rank="2"]'));
   assert.notEqual(await bg('li[data-rank="5"]'),await bg('li[data-rank="6"]'));
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
-  assert.equal(await card.locator('#rrType').isVisible(),width<=710);
-  assert.equal(await card.locator('[data-rt=all]').isVisible(),width>710);
-  const choose=async k=>width<=710?card.locator('#rrType').selectOption(k):card.locator('[data-rt='+k+']').click();
+  assert.equal(await card.locator('#rrType').isVisible(),true);
+  assert.equal(await card.locator('[data-rt=all]').isVisible(),false);
+  const choose=k=>card.locator('#rrType').selectOption(k);
   for(const key of ['smart','acc','screen','serv','ins','sim']){
    await choose(key);
    const names=await p.evaluate(k=>DATA.ratings[k].map(r=>r.name),key);
@@ -74,10 +73,15 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   if(!await p.locator('#themePanel').isVisible())await p.locator('#btnTheme').click();
   await p.locator('#themeLayout').uncheck();await p.locator('#thX').click();
   assert.equal(await p.locator('html').getAttribute('data-design'),null);
-  assert.equal(await card.locator('.rr-winner').count(),0);
-  assert.ok(await card.locator('.rtop li .rating-avatar').count()>0);
+  if(width>=1024){
+   assert.ok(await card.locator('.rr-winner').isVisible());
+   assert.equal(await card.locator('.rr-leaders li').count(),5);
+  }else{
+   assert.equal(await card.locator('.rr-winner').count(),0);
+   assert.ok(await card.locator('.rtop li .rating-avatar').count()>0);
+  }
   assert.deepEqual(error,[]);assert.deepEqual(bad,[]);
-  console.log('PASS',width,scheme,theme,'portrait, initials, rankings, jump to own row, scope and classic fallback');
+  console.log('PASS',width,scheme,theme,'portrait, initials, rankings, own row and per-device layout');
   await c.close();
  }
  }finally{await b.close();await new Promise(r=>server.close(r));}

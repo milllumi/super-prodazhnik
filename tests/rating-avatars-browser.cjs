@@ -69,7 +69,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   if(mode==='renewed'){
    await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
    await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt=rating]').click();
-  }else{assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'main');assert.equal(await p.locator('#ratingCard').isVisible(),false);await p.locator('#attachSellerNav [data-attach-nav=rating]').click();}
+  }else{assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'main');assert.equal(await p.locator('#sellerRail #ratingCard').isVisible(),true);}
   const card=p.locator('#ratingCard'), portrait=card.locator('.rlist li.me .rating-avatar img');
   await card.waitFor({state:'visible'});
   await portrait.waitFor({state:'visible'});

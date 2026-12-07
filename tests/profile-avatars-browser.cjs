@@ -19,11 +19,10 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
   await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
   if(role==='seller'){
-   if(width>=1024)await p.locator('#attachSellerNav [data-attach-nav=rating]').click();
-   else {await p.locator('#mnav [data-mt=rating]').click();}
-   assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'rating');
+   if(width<1024)await p.locator('#mnav [data-mt=rating]').click();
+   assert.equal(await p.locator('#wrap').getAttribute('data-tab'),width>=1024?'main':'rating');
    assert.ok(await p.locator('#ratingCard .rating-avatar').count()>0);
-   assert.equal(await p.locator('#mainc').isVisible(),false);
+   assert.equal(await p.locator('#mainc').isVisible(),width>=1024);
   }
   async function editor(){
    if(!await p.locator('#themePanel').isVisible())await p.locator('#btnTheme').click();
