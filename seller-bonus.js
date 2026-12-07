@@ -75,10 +75,10 @@ function draw(){
  $('#sb-plot').hidden=mode!=='chart'||!rows.length;
  $('#sb-list').hidden=mode!=='list'||!rows.length;
  $('#sb-no-days').hidden=!!rows.length;
- $('#sb-day-detail').hidden=mode!=='chart'||!rows.length;
+ $('#sb-day-detail').hidden=true;
  $('#sb-chart-days').innerHTML=rows.map(d=>{
    const top=d.v>0?y(d.v):y(0), h=d.v===0?3:Math.abs(y(0)-y(d.v));
-   return `<button class="chart-day" type="button" aria-pressed="false" aria-label="${esc(date(d.n))}: ${f(d.v)}" data-day="${d.n}" data-sign="${d.v<0?'negative':d.v===0?'zero':'positive'}" style="--bar-top:${d.v===0?top-3:top}px;--height:${h}px"><span class="chart-area" aria-hidden="true"><i></i></span><small aria-hidden="true">${esc(d.short)}</small></button>`;
+   return `<button class="chart-day" type="button" aria-pressed="false" aria-label="${esc(date(d.n))}: ${f(d.v)}" data-tip="${esc(date(d.n)+'\nБонус: '+f(d.v))}" data-chart-crosshair data-day="${d.n}" data-sign="${d.v<0?'negative':d.v===0?'zero':'positive'}" style="--bar-top:${d.v===0?top-3:top}px;--height:${h}px"><span class="chart-area" aria-hidden="true"><i></i></span><small aria-hidden="true">${esc(d.short)}</small></button>`;
  }).join('');
  $('#sb-date-rows').innerHTML=rows.map(d=>`<tr><th scope="row">${esc(date(d.n))}</th><td>${f(d.v)}</td></tr>`).join('');
  if(rows.length)select(rows.some(d=>d.n===selected)?selected:rows.at(-1).n);
@@ -89,7 +89,7 @@ $('#sb-chart-days').onkeydown=e=>{
   const rows=shown(), pos=rows.findIndex(x=>x.n===+b.dataset.day);
   const target=e.key==='Home'?0:e.key==='End'?rows.length-1:e.key==='ArrowRight'?Math.min(rows.length-1,pos+1):e.key==='ArrowLeft'?Math.max(0,pos-1):-1;
   if(target<0)return;
-  e.preventDefault();select(rows[target].n,true);
+  e.preventDefault();const choice=$('.chart-day[data-day="'+rows[target].n+'"]');if(choice)choice.focus({preventScroll:false});
 };
 $$('[data-mode]').forEach(b=>b.onclick=()=>{
   mode=b.dataset.mode;main.dataset.mode=mode;

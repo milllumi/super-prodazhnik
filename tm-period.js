@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const tipAttr = lines => lines.map(esc).join('&#10;');
   const fmt = (v, d=0) => Number.isFinite(v) ? new Intl.NumberFormat('ru-RU',{maximumFractionDigits:d}).format(v) : '—';
   const percent = v => Number.isFinite(v) ? fmt(v)+'%' : '—';
   const pos = n => Number.isFinite(n) ? Math.min(100,Math.max(0,n)) : 0;
@@ -16,11 +17,11 @@
 
   function ring(v) {
     const radius=50, C=2*Math.PI*radius;
-    return `<svg class="tp-ring" viewBox="0 0 132 132" width="132" height="132" role="img" aria-label="Выполнение плана месяца: ${esc(percent(v))}"><circle class="tp-ring-bg" cx="66" cy="66" r="${radius}"/>${v>0?`<circle class="tp-ring-fact" cx="66" cy="66" r="${radius}" stroke-dasharray="${C*pos(v)/100} ${C}" transform="rotate(-90 66 66)"/>`:''}<text x="66" y="71">${percent(v)}</text><text class="tp-ring-note" x="66" y="89">от плана</text></svg>`;
+    return `<svg class="tp-ring" viewBox="0 0 132 132" width="132" height="132" role="img" tabindex="0" data-tip="${tipAttr(['Выполнение плана месяца','Факт: '+percent(v),'Цель: 100%'])}" aria-label="Выполнение плана месяца: ${esc(percent(v))}; цель: 100%"><circle class="tp-ring-bg" cx="66" cy="66" r="${radius}"/>${v>0?`<circle class="tp-ring-fact" cx="66" cy="66" r="${radius}" stroke-dasharray="${C*pos(v)/100} ${C}" transform="rotate(-90 66 66)"/>`:''}<text x="66" y="71">${percent(v)}</text><text class="tp-ring-note" x="66" y="89">от плана</text></svg>`;
   }
   function bullet(row, max, attr, id, selected) {
     const p = Number.isFinite(row.pct), f = Number.isFinite(row.fcPct);
-    return `<button type="button" class="tp-bullet" ${attr}="${esc(id)}" aria-pressed="${selected}" aria-label="${esc(row.label)}, факт ${percent(row.pct)}, прогноз ${percent(row.fcPct)}"><span class="tp-label">${esc(row.label)}</span><span class="tp-track" style="--target:${10000/max}%"><i class="tp-forecast" style="width:${f?pos(row.fcPct/max*100):0}%"></i><i style="width:${p?pos(row.pct/max*100):0}%"></i><u aria-hidden="true"></u></span><b class="num" data-state="${markClass(row.fcPct)}">${percent(row.fcPct)}</b></button>`;
+    return `<button type="button" class="tp-bullet" ${attr}="${esc(id)}" data-tip="${tipAttr([row.label,'Факт: '+percent(row.pct),'Прогноз: '+percent(row.fcPct),'Цель: 100%'])}" aria-pressed="${selected}" aria-label="${esc(row.label)}, факт ${percent(row.pct)}, прогноз ${percent(row.fcPct)}"><span class="tp-label">${esc(row.label)}</span><span class="tp-track" style="--target:${10000/max}%"><i class="tp-forecast" style="width:${f?pos(row.fcPct/max*100):0}%"></i><i style="width:${p?pos(row.pct/max*100):0}%"></i><u aria-hidden="true"></u></span><b class="num" data-state="${markClass(row.fcPct)}">${percent(row.fcPct)}</b></button>`;
   }
   function month(d,A,total,totalFc,risk,warnings,near,salons,active) {
     if (!A.dirs.some(x=>x.plan>0)) return null;
@@ -32,18 +33,18 @@
     return `<div class="tp-month" data-copy-chart-period="${period}">${warnings}
       <div class="tp-grid tp-month-top">
         <section class="card tp-surface tp-month-ring">${header('План месяца','День '+A.passed+' из '+A.dim)}
-          <div class="tp-ring-area">${ring(total)}<dl><div><dt>Прогноз на месяц</dt><dd class="num">${percent(totalFc)}</dd></div><div><dt>Направления в плане</dt><dd class="num">${planned.filter(x=>x.pct>=100).length} из ${planned.length}</dd></div></dl></div>
+          <div class="tp-ring-area" data-chart-pointer>${ring(total)}<dl><div><dt>Прогноз на месяц</dt><dd class="num">${percent(totalFc)}</dd></div><div><dt>Направления в плане</dt><dd class="num">${planned.filter(x=>x.pct>=100).length} из ${planned.length}</dd></div></dl></div>
           <div class="tp-elapsed"><span>До конца месяца</span><strong class="num">${A.left} дн.</strong><div><i style="width:${pos(A.dim>0?A.passed/A.dim*100:0)}%"></i></div></div>
         </section>
         <section class="card tp-surface">${header('Выполнение по направлениям','Справа — прогноз в процентах от плана месяца')}
-          <div class="tp-bullets" data-copy-chart-graphic="Выполнение плана и прогноз по направлениям">${A.dirs.map(x=>bullet({...x,pct:x.plan>0?x.pct:null},max,'data-tp-metric',x.key,x===details)).join('')}${legend(true)}</div>
+          <div class="tp-bullets" data-chart-pointer data-copy-chart-graphic="Выполнение плана и прогноз по направлениям">${A.dirs.map(x=>bullet({...x,pct:x.plan>0?x.pct:null},max,'data-tp-metric',x.key,x===details)).join('')}${legend(true)}</div>
           <div class="tp-readout" data-tp-month-value aria-live="polite">${readMetric(details)}</div>
         </section>
       </div>
       <div class="tp-grid tp-month-bottom">
         ${risk || `<section class="card tp-surface">${header('Проверки на разбор','Анкеты ММБ и ручные замеры')}<button class="tp-action" type="button" data-home-task-open="rev">К разбору</button></section>`}
         <section class="card tp-surface">${header('Прогноз по салонам','Выберите салон, чтобы посмотреть его показатели')}
-          <div class="tp-bullets" data-copy-chart-graphic="Выполнение плана и прогноз по салонам">${salons.map(x=>bullet(x,max,'data-tp-salon',x.index,String(x.index)===active)).join('')}${legend(true)}</div>
+          <div class="tp-bullets" data-chart-pointer data-copy-chart-graphic="Выполнение плана и прогноз по салонам">${salons.map(x=>bullet(x,max,'data-tp-salon',x.index,String(x.index)===active)).join('')}${legend(true)}</div>
         </section>
       </div>
       <section class="card tp-surface tp-month-data"><details><summary>Детали плана по направлениям</summary>
@@ -90,10 +91,12 @@
     pendingDay=model;
     const title=model.all?'Выполнение плана по дням':'Продажи по дням';
     const name=model.all?'Все направления · к плану дня':model.name;
+    // Keep the existing last fact/date metadata for both PNG export modes.
+    // It is not a second numeric summary in the live chart.
+    const recent=String(model.recent||'').replace(/^<div(?=\s)/,'<div data-tp-export-summary aria-hidden="true"');
     return `<div class="tp-days">${model.stats?.length?`<div class="tp-statgrid">${model.stats.map(s=>stat(...s)).join('')}</div>`:''}
-      <div class="tp-grid tp-daygrid"><section class="card tp-surface tp-day-card" data-copy-chart-period="${esc(model.period)}">${header(title,name)}${model.recent}
+      <div class="tp-grid tp-daygrid"><section class="card tp-surface tp-day-card" data-copy-chart-period="${esc(model.period)}">${header(title,name)}${recent}
         <div class="tp-chart-host"></div>
-        <div class="tp-readout" data-tp-day-value aria-live="polite"></div>
         <div class="tp-chart-footer"><span>${model.all?'Среднее выполнение плана дня по направлениям.':'Продажи выбранного направления за день.'}</span><div class="tp-seg" role="group" aria-label="Период диаграммы">
           <button type="button" data-tp-period="7">7 дней</button><button type="button" data-tp-period="0">Месяц</button></div></div>
       </section>${calendar(expandDays(model.points,model.dim),model.plan,model.streak)}</div></div>`;
@@ -104,16 +107,18 @@
     const {plan,f}=model, points=expandDays(model.points,model.dim);
     const last=points.filter(p=>Number.isFinite(p.value)).at(-1)?.date;
     const lastAt=points.findIndex(p=>p.date===last);
-    const host=root.querySelector('.tp-chart-host'), value=root.querySelector('[data-tp-day-value]');
+    const host=root.querySelector('.tp-chart-host');
     const switches=[...root.querySelectorAll('[data-tp-period]')];
-    const summary=p=>p&&Number.isFinite(p.value)?f(p.value):'Нет факта';
+    const summary=p=>p&&Number.isFinite(p.value)?f(p.value):'—';
     const P=Number.isFinite(plan)&&plan>0?f(plan):'—';
+    const originalDates=new Set(model.points.map(p=>p.date));
+    const labels=p=>[p.date,'Факт: '+summary(p),'План: '+P];
     let visible=[];
     function render() {
       const end=lastAt>=0?lastAt+1:points.length;
       visible=span===7?points.slice(Math.max(0,end-7),end):points;
       switches.forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.tpPeriod===span)));
-      if(!visible.length){host.innerHTML='<div class="tp-empty">Нет данных для диаграммы</div>';value.textContent='';return;}
+      if(!visible.length){host.innerHTML='<div class="tp-empty">Нет данных для диаграммы</div>';return;}
       if(!visible.some(p=>p.date===dateKey))dateKey=visible.some(p=>p.date===last)?last:visible.at(-1).date;
       const values=visible.map(p=>Number.isFinite(p.value)?p.value:0);
       const high=Math.max(1,plan||0,...values), low=Math.min(0,...values);
@@ -122,11 +127,12 @@
       const ticks=Math.round((max-base)/step), y=v=>pos((v-base)/(max-base)*100||0);
       const axis=v=>model.all?fmt(v,1)+'%':Math.abs(v)>=1000?fmt(v/1000,1)+'к':fmt(v,2);
       host.innerHTML=`<div class="tp-figure" data-copy-chart-graphic="${esc(model.all?'Выполнение плана по дням':'Продажи по дням · '+model.name)}">
-        <div class="tp-plot"><div class="tp-lanes" aria-hidden="true">${Array.from({length:ticks+1},(_,i)=>`<div class="tp-gridline" style="bottom:${y(base+i*step)}%"><span>${axis(base+i*step)}</span></div>`).join('')}
+        <div class="tp-plot" data-chart-pointer><div class="tp-lanes" aria-hidden="true">${Array.from({length:ticks+1},(_,i)=>`<div class="tp-gridline" style="bottom:${y(base+i*step)}%"><span>${axis(base+i*step)}</span></div>`).join('')}
         ${plan>0?`<div class="tp-plan" style="bottom:${y(plan)}%"></div>`:''}</div>
         <div class="tp-points" role="group" aria-label="Выбор дня на диаграмме" style="grid-template-columns:repeat(${visible.length},minmax(0,1fr))">${visible.map((p,i)=>{
           const on=p.date===dateKey, has=Number.isFinite(p.value);
-          return `<button type="button" class="tp-point" data-tp-day="${i}" aria-label="${esc(p.date.slice(0,5))} · ${esc(summary(p))}" aria-pressed="${on}" tabindex="${on?0:-1}"><i class="${has?'':'tp-no-fact'}" style="bottom:${has?Math.min(y(0),y(p.value)):y(0)}%;height:${has?Math.abs(y(p.value)-y(0))+'%':'0'}"></i></button>`;
+          const lines=labels(p), tip=originalDates.has(p.date)?` data-tip="${tipAttr(lines)}"`:'';
+          return `<button type="button" class="tp-point" data-tp-day="${i}"${tip} aria-label="${esc(lines.join(' · '))}" aria-pressed="${on}" tabindex="${on?0:-1}"><i class="${has?'':'tp-no-fact'}" style="bottom:${has?Math.min(y(0),y(p.value)):y(0)}%;height:${has?Math.abs(y(p.value)-y(0))+'%':'0'}"></i></button>`;
         }).join('')}</div>
         <div class="tp-dates" aria-hidden="true">${visible.map((p,i)=>visible.length<=7||i===0||i===visible.length-1||(i+1)%5===0?`<span style="left:${(i+.5)*100/visible.length}%">${esc(p.date.slice(0,5))}</span>`:'').join('')}</div></div>
         ${legend(false)}</div>`;
@@ -139,7 +145,6 @@
         b.setAttribute('aria-pressed',String(i===j));b.tabIndex=i===j?0:-1;
         if(i===j&&focus)b.focus({preventScroll:true});
       });
-      value.innerHTML=`<b>${esc(p.date.slice(0,5))}</b> · Факт: ${esc(summary(p))} · План: ${esc(P)}`;
     }
     host.onclick=e=>{const b=e.target.closest('[data-tp-day]');if(b)select(+b.dataset.tpDay,false);};
     host.onkeydown=e=>{

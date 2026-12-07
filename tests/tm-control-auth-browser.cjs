@@ -56,17 +56,17 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   const spacing=await pane.evaluate(host=>{
     const rect=s=>host.querySelector(s).getBoundingClientRect();
     const [page,stats,layout,activity,table,history]=['.tma-page','.tma-stats','.tma-layout','.tma-main>.tma-card:first-child','.tma-main>.tma-card:last-child','.tma-history'].map(rect);
-    const [toolbar,plot,readout,footerDate,fields,tableWrap,historyFilter,events]=['.chart-copy-actions','.tma-plot','.tma-readout','.tma-dates .tma-last','.tma-tools','.tma-tablewrap','#tmaWho','.tma-events'].map(rect);
+    const [toolbar,plot,fields,tableWrap,historyFilter,events]=['.chart-copy-actions','.tma-plot','.tma-tools','.tma-tablewrap','#tmaWho','.tma-events'].map(rect);
     const minGap=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-section-gap'));
     return {minGap,headerKpi:stats.top-page.bottom,kpiCards:layout.top-stats.bottom,mainCards:table.top-activity.bottom,
       historyGap:history.top>=table.bottom?history.top-table.bottom:history.left-activity.right,
-      chartSpace:plot.top-toolbar.bottom,afterDates:readout.top-footerDate.bottom,
+      chartSpace:plot.top-toolbar.bottom,
       fieldsGap:tableWrap.top-fields.bottom,historyFieldGap:events.top-historyFilter.bottom};
   });
   assert.ok(spacing.minGap>=12);
   for(const key of ['headerKpi','kpiCards','mainCards','historyGap'])
     assert.ok(spacing[key]>=spacing.minGap-.5,theme+' '+width+' '+key+': '+JSON.stringify(spacing));
-  for(const [key,value] of [['chartSpace',8],['afterDates',4],['fieldsGap',8],['historyFieldGap',8]])
+  for(const [key,value] of [['chartSpace',8],['fieldsGap',8],['historyFieldGap',8]])
     assert.ok(spacing[key]>=value-.5,theme+' '+width+' '+key+': '+JSON.stringify(spacing));
   if(process.env.AUTH_SPACING_CAPTURE&&((theme==='style'&&width===1440)||(theme==='comic'&&width===390))){
     await p.evaluate(()=>scrollTo(0,0));
@@ -74,10 +74,27 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   }
   assert.equal(await pane.locator('.tma-stats dd').allTextContents().then(x=>x.join(',')),'3,2,1,1');
   assert.equal(await chart.locator('[data-tma-day]').count(),7);
-  assert.match(await chart.locator('[data-tma-readout]').innerText(),/07\.12\s*·\s*1 сотрудник/);
+  const announcement=chart.locator('[data-tma-readout]');
+  assert.equal(await announcement.textContent(),'');
+  assert.ok(await announcement.evaluate(el=>el.getBoundingClientRect().width<=1));
+  assert.equal(await chart.locator('[data-chart-pointer]').count(),1);
+  assert.equal(await chart.locator('[data-tma-day][title]').count(),0);
+  assert.equal(await chart.locator('[data-tma-day="2026-12-07"]').getAttribute('data-tip'),'07.12\n1 сотрудник');
+  assert.match(await chart.locator('[data-tma-day="2026-12-05"]').getAttribute('data-tip'),/05\.12\n0 сотрудников/);
+  if(width>=900){
+    const sample=chart.locator('[data-tma-day="2026-12-05"]');
+    await sample.hover();
+    await p.locator('#tip.on').waitFor();
+    assert.match(await p.locator('#tip.on').textContent(),/05\.12.*0 сотрудников/);
+    assert.equal(await chart.locator('.tma-day[aria-pressed=true]').getAttribute('data-tma-day'),'2026-12-07');
+    assert.equal(await announcement.textContent(),'');
+  }
   const day=chart.locator('[aria-pressed=true]');await day.focus();await p.keyboard.press('ArrowLeft');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.tmaDay),'2026-12-06');
-  assert.match(await chart.locator('[data-tma-readout]').innerText(),/06\.12\s*·\s*1 сотрудник/);
+  assert.equal(await chart.locator('.tma-day[aria-pressed=true]').getAttribute('data-tma-day'),'2026-12-07');
+  assert.equal(await announcement.textContent(),'');
+  await p.keyboard.press('Enter');
+  assert.match(await announcement.textContent(),/06\.12\s*·\s*1 сотрудник/);
   await pane.locator('[data-tma-period="30"]').click();
   assert.equal(await chart.locator('[data-tma-day]').count(),30);
   assert.equal(await chart.locator('.tma-day[aria-pressed=true]').getAttribute('data-tma-day'),'2026-12-06');

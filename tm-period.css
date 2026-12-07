@@ -55,6 +55,13 @@
 #app .tp-legend .tp-goal i{height:0;border-top:1px dashed var(--muted);border-radius:0;background:none}
 #app .tp-readout{font-size:12px;color:var(--muted);padding:7px 9px;background:var(--tp-track);border-radius:var(--ct-chip-r,9px);margin-top:7px;min-height:33px}
 #app .tp-readout b{color:var(--text)}
+/* Keep export metadata measurable for chart-copy.js, without reserving space or
+   painting a second set of figures. Existing full-card PNG capture sets html.xp. */
+html:not(.xp) #app .tp-day-card>[data-tp-export-summary]{
+ position:absolute;width:1px;height:1px;min-width:0;margin:0;padding:0;border:0;
+ overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none
+}
+#app .tp-ring[data-tip]:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
 #app .tp-month-data summary{cursor:pointer;min-height:44px;display:list-item;padding:9px 0;font-weight:730}
 #app .tp-month-data th[scope=row]{text-align:left}
 #app .tp-action,#app .tp-seg button{cursor:pointer;min-height:44px;padding:4px 10px;border-radius:var(--ct-chip-r,9px);font:inherit;font-weight:650;font-size:12px;border:1px solid var(--ct-neutral-stroke,var(--line));color:var(--ct-neutral-ink,var(--text));background:var(--ct-menu-surface,var(--card))}

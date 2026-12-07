@@ -47,12 +47,12 @@
     }).join('');
     const items=days.map(r=>{
       const on=r.id===ctx.day;
-      return `<button type="button" class="tma-day" data-tma-day="${r.id}" tabindex="${on?0:-1}" aria-pressed="${on}" aria-label="${shortDate(r.d)}: ${number(r.n)} ${employeeWord(r.n)}" title="${shortDate(r.d)}: ${number(r.n)}" style="--tma-pct:${(r.n/high*100).toFixed(2)}%"><i aria-hidden="true"></i></button>`;
+      return `<button type="button" class="tma-day" data-tma-day="${r.id}" tabindex="${on?0:-1}" aria-pressed="${on}" aria-label="${shortDate(r.d)}: ${number(r.n)} ${employeeWord(r.n)}" data-tip="${esc(shortDate(r.d))}&#10;${esc(number(r.n)+' '+employeeWord(r.n))}" style="--tma-pct:${(r.n/high*100).toFixed(2)}%"><i aria-hidden="true"></i></button>`;
     }).join('');
     return `<div class="tma-graphic" data-copy-chart-graphic="Активность сотрудников по дням">
       <div class="tma-axes" aria-hidden="true">${marks}</div><div class="tma-plot"><div class="tma-gridlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <div class="tma-columns" role="group" aria-label="Активность по датам" style="--tma-days:${days.length}">${items}</div><div class="tma-dates" aria-hidden="true">${lbls}</div></div></div>
-      <p class="tma-readout num" data-tma-readout role="status">${dailyReadout(days.find(x=>x.id===ctx.day))}</p>`;
+        <div class="tma-columns" data-chart-pointer role="group" aria-label="Активность по датам" style="--tma-days:${days.length}">${items}</div><div class="tma-dates" aria-hidden="true">${lbls}</div></div></div>
+      <p class="tma-readout tma-visually-hidden" data-tma-readout role="status"></p>`;
   }
   function displayRows(ctx){
     const {S}=ctx, now=S.now;
@@ -112,11 +112,10 @@
     if(!host||!ctx||!host.querySelector('.tma'))return;
     const valid=()=>active===ctx&&ctx.key===scope()&&host.querySelector('.tma');
     const paintStaff=()=>{host.querySelector('[data-tma-staff]').innerHTML=staffRows(ctx);};
-    const daySelect=(id,focus=false)=>{
+    const daySelect=id=>{
       ctx.day=id;
       host.querySelectorAll('[data-tma-day]').forEach(button=>{
         const on=button.dataset.tmaDay===id;button.setAttribute('aria-pressed',String(on));button.tabIndex=on?0:-1;
-        if(on&&focus)button.focus({preventScroll:true});
       });
       host.querySelector('[data-tma-readout]').innerHTML=dailyReadout(ctx.days.find(d=>d.id===id));
     };
@@ -151,7 +150,9 @@
       const curr=ctx.days.slice(-ctx.period),i=curr.findIndex(d=>d.id===button.dataset.tmaDay);
       if(i<0)return;
       const k=e.key==='Home'?0:e.key==='End'?curr.length-1:i+(e.key==='ArrowRight'?1:-1);
-      e.preventDefault();daySelect(curr[Math.max(0,Math.min(curr.length-1,k))].id,true);
+      e.preventDefault();
+      const target=host.querySelectorAll('[data-tma-day]')[Math.max(0,Math.min(curr.length-1,k))];
+      if(target){button.tabIndex=-1;target.tabIndex=0;target.focus({preventScroll:true});}
     };
     host.oninput=e=>{
       if(valid()&&e.target.id==='tmaSearch'){ctx.search=e.target.value;paintStaff();}

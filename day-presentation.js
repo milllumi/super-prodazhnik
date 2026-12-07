@@ -68,6 +68,16 @@
     const unplanned=rows.filter(r=>r.values[metric]?.rating.key==='no-plan').length;
     return {rows,dirs,metric,total,plan,month,missing,unplanned,unit:metric==='sim'?'шт.':'₽'};
   }
+  function spark(points,observed,format,color){
+    return `<div class="dy-spark" data-chart-pointer role="group" aria-label="Выполнение плана по дням">${points.map(({dt,s})=>{
+      const has=observed.has(dt)&&Number.isFinite(s);
+      const lines=[dt,'Факт: '+(has?format(s)+'%':'—'),'План: 100%'];
+      const size=has?Math.min(100,Math.max(0,s/1.5)):0;
+      const paint=`<i aria-hidden="true" style="height:${size}%;background:${has?esc(color(s)):'none'};pointer-events:none"></i>`;
+      // Full-height target: hover/touch can reach a confirmed zero or an empty source day.
+      return `<span tabindex="0" role="img" aria-label="${esc(lines.join(' · '))}" data-tip="${lines.map(esc).join('&#10;')}" style="display:flex;align-items:end;align-self:stretch;flex:1;min-width:4px">${paint}</span>`;
+    }).join('')}<u aria-hidden="true" style="bottom:${100/1.5}%;pointer-events:none"></u></div>`;
+  }
   function render(m,ui){
     const {plan,month,metric,total,rows,dirs,unit}=m;
     const text=labels[metric]||'—';
@@ -108,5 +118,5 @@
       ${foot}</section>`;
     return {content:`<div class="dy-content"><section class="dy-kpis" aria-label="Главные показатели">${kpis}</section>${note}${!plan&&!month&&ui.live?'<p class="dy-note">День ещё идёт: факт неполный.</p>':''}${focus}${list}</div>`,detail};
   }
-  return {grade,showPct,chip,options,build,render,keys,labels,esc};
+  return {grade,showPct,chip,options,build,spark,render,keys,labels,esc};
 });

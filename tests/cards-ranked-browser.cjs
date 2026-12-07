@@ -79,7 +79,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.equal(await zero.locator('[data-cc-shop-day]').innerText(),'—');
   const astra=day.locator('.rp-s').filter({hasText:'Астра'});
   assert.equal(await astra.locator('[data-cc-shop-day]').innerText(),'2\u00a0шт');
-  await day.locator('svg.cc-plot').focus();await p.keyboard.press('Home');
+  await day.locator('svg.cc-plot').focus();await p.keyboard.press('Home');await p.keyboard.press('Enter');
   assert.equal(await astra.locator('[data-cc-shop-day]').innerText(),'7\u00a0шт');
   assert.equal(await astra.locator('.rp-sv').innerText(),'11\u00a0шт');
   assert.equal(await day.locator('[data-cc-shop-date]').innerText(),'01.12');

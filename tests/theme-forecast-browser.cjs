@@ -149,7 +149,7 @@ const shell=process.env.CHROMIUM;
    await host.locator('.fc-list').waitFor();
    assert.equal(await p.locator('#mgrHead').isVisible(),true);
    assert.deepEqual(errors,[]);
-   assert.ok(requested.some(u=>u===origin+'/theme-forecast.js?v=forecast-salon1'));
+   assert.ok(requested.some(u=>u===origin+'/theme-forecast.js?v=chart-pointer1'));
    console.log(`PASS ${role} ${width} ${scheme}: actual menu, selection, ratios and units, keyboard jumps, export, diagnostic parity, classic`);
    await ctx.close();
   }

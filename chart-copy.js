@@ -266,7 +266,7 @@
     const group=el.closest('.card,.rp-mc,.fc2-dir,section,#workMain');
     const explicit=normalText(el.getAttribute('aria-label')||el.dataset.copyChartGraphic||el.querySelector(':scope > title')?.textContent);
     const heading=normalText(group?.querySelector('h2,h3,.rp-mh')?.textContent);
-    const title=explicit||heading||label(el);
+    const title=el.matches('#m-reports .sd-card .rp-sal')?'Разбивка по салонам':explicit||heading||label(el);
     const period=normalText(el.closest('[data-copy-chart-period]')?.dataset.copyChartPeriod);
     let recent=el.querySelector('[data-chart-last]:not(.chart-last-empty)');
     // The summary belongs to the graph only if it is directly before that plot,
@@ -277,7 +277,9 @@
       if(prev?.matches('[data-chart-last]:not(.chart-last-empty)'))recent=prev;
     }
     const rows=[];
-    if(el.matches('svg[data-card-chart-copy]')&&el.dataset.ccDate){
+    const pinned=globalThis.ChartPointer?.linesFor?.(el);
+    if(pinned?.length){rows.push('Период: '+normalText(pinned[0]),...pinned.slice(1).map(normalText));}
+    else if(el.matches('svg[data-card-chart-copy]')&&el.dataset.ccDate){
       rows.push('Дата: '+normalText(el.dataset.ccDate));
       rows.push((el.dataset.ccPlan?'План: '+normalText(el.dataset.ccPlan)+' · ':'')+'Факт: '+normalText(el.dataset.ccFact));
       if(el.querySelector('.cc-trend-line'))rows.push('Тренд: скользящее среднее до 3 известных дней');

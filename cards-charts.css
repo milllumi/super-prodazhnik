@@ -8,8 +8,11 @@
 :is(#m-cards,#m-reports) .cc-frame{position:relative;min-width:0}
 :is(#m-cards,#m-reports) svg.cc-plot{display:block;width:100%;height:240px;max-height:none!important;touch-action:pan-y;border-radius:4px;cursor:crosshair;font-family:var(--chart-font,inherit)}
 :is(#m-cards,#m-reports) .cc-plot:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}
-:is(#m-cards,#m-reports) .cc-tip{position:absolute;inset-block-start:5px;max-inline-size:min(100%,13rem);z-index:1;pointer-events:none;display:flex;flex-direction:column;gap:2px;padding:5px 8px;color:var(--cc-ink);background:var(--card);border:1px solid var(--cc-line);border-radius:var(--ct-chip-r,8px);box-shadow:0 2px 6px #0002;font-size:11px;line-height:1.15;font-variant-numeric:tabular-nums}
+:is(#m-cards,#m-reports) .cc-tip{position:absolute;inset:0 auto auto 0;max-inline-size:min(calc(100% - 8px),13rem);z-index:1;pointer-events:none;display:flex;flex-direction:column;gap:3px;padding:6px 9px;white-space:nowrap;color:var(--cc-ink);background:var(--card);border:1px solid var(--cc-line);border-radius:var(--ct-chip-r,8px);box-shadow:0 2px 6px #0002;font-size:11px;line-height:1.15;font-variant-numeric:tabular-nums}
 :is(#m-cards,#m-reports) .cc-tip[hidden]{display:none}
+:is(#m-cards,#m-reports) .cc-tip small{color:var(--cc-muted);font-size:10px}
+:is(#m-cards,#m-reports) .cc-crosshair{stroke:var(--cc-muted);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;pointer-events:none}
+:is(#m-cards,#m-reports) .cc-crosshair-pinned{stroke:var(--cc-ink);stroke-dasharray:none}
 :is(#m-cards,#m-reports) .cc-grid{stroke:var(--cc-line);stroke-width:1;vector-effect:non-scaling-stroke}
 :is(#m-cards,#m-reports) .cc-zero{stroke:color-mix(in srgb,var(--cc-muted) 24%,var(--cc-line))}
 :is(#m-cards,#m-reports) .cc-axis{fill:var(--cc-muted);font-size:11px;font-variant-numeric:tabular-nums}
@@ -43,7 +46,7 @@
 }
 @media(forced-colors:active){
  :is(#m-cards,#m-reports) .cc-bar.cc-current{fill:Highlight}:is(#m-cards,#m-reports) .cc-bar:not(.cc-current){fill:ButtonText;opacity:.5}
- :is(#m-cards,#m-reports) .cc-plan-line,:is(#m-cards,#m-reports) .cc-trend-line{stroke:CanvasText}
+ :is(#m-cards,#m-reports) .cc-plan-line,:is(#m-cards,#m-reports) .cc-trend-line,:is(#m-cards,#m-reports) .cc-crosshair{stroke:CanvasText}
  :is(#m-cards,#m-reports) .cc-key-trend::before{height:0;border-top:2px dashed CanvasText;background:none}
 }
 /* The global export toolbar gives unknown icons a fixed square; Graph has a caption. */

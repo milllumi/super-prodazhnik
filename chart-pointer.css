@@ -1,0 +1,19 @@
+/* Day context is available to export but never consumes on-screen chart space. */
+[data-chart-pointer-summary]{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:0!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+html.xp [data-chart-pointer-summary]{position:static!important;width:auto!important;height:auto!important;padding:8px 10px!important;margin:8px 0 10px!important;clip-path:none;white-space:normal}
+.chart-pointer-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#tip.chart-pointer-tooltip{position:fixed;z-index:2147482000;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:hidden;pointer-events:none;padding:9px 12px;color:var(--text);background:var(--card-solid,var(--bg));border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-field-r,12px);box-shadow:0 6px 22px #0005;font:500 12.5px/1.36 system-ui,sans-serif}
+html[data-pre=comic] #tip.chart-pointer-tooltip{border-width:2px;box-shadow:3px 3px 0 var(--text)}
+#tip.chart-pointer-tooltip b{font-weight:770;margin:0 0 2px;color:var(--text)}
+#tip.chart-pointer-tooltip span{color:var(--text);overflow-wrap:anywhere}
+#tip.chart-pointer-tooltip small{display:block;color:var(--muted);font-size:10px;font-weight:650;margin-top:5px}
+#tip.chart-pointer-tooltip small[hidden]{display:none}
+.chart-pointer-line{position:fixed;pointer-events:none;z-index:290;border-left:1px dashed var(--blue);opacity:.73}
+.chart-pointer-line.is-pinned{border-left-style:solid;border-left-width:2px}
+.chart-pointer-line[hidden],html.xp .chart-pointer-line,html.xp .chart-pointer-tooltip{display:none!important}
+[data-chart-pointer-keyboard]:focus-visible{outline:2px solid var(--ct-focus,var(--blue));outline-offset:3px}
+[data-tip].chart-pointer-pinned:not(.rp-hit){filter:brightness(1.13)}
+.rp-hit.chart-pointer-pinned{fill:color-mix(in srgb,var(--blue) 22%,transparent)}
+@media(prefers-reduced-motion:reduce){#tip.chart-pointer-tooltip{transition:none}}
+
+.chart-pointer-lock .rp-hit:hover:not(.chart-pointer-pinned){fill:transparent}

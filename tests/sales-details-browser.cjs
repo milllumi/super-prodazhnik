@@ -78,16 +78,29 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
     return {horizontal:b.x>=a.right,vertical:b.top>=a.bottom,wide:a.width>200};
   });
   assert.equal(positions.horizontal,!touch);assert.equal(positions.vertical,touch);assert.equal(positions.wide,true);
+  const tip=card.locator('[data-cc-tooltip]');
+  assert.equal(await card.locator('[data-chart-last],.sd-readout').count(),0);
   await plot.focus();await p.keyboard.press('End');
+  assert.equal(await card.locator('[data-cc-shop-date]').innerText(),'06.12');
+  assert.match(clean(await tip.innerText()),/07\.12.*Факт: —/);
+  await p.keyboard.press('Enter');
   assert.equal(await card.locator('[data-cc-shop-date]').innerText(),'07.12');
   assert.equal(await shop('Салон Север').locator('[data-cc-shop-day]').innerText(),'—');
-  assert.equal(await card.locator('[data-sd-fact]').innerText(),'—');
   await p.keyboard.press('Home');await p.keyboard.press('ArrowRight');
-  assert.match(clean(await card.locator('[data-chart-last]').innerText()),/Дата · 02.12.*Факт 86 000 ₽.*План 120 000 ₽.*71%/);
+  assert.equal(await card.locator('[data-cc-shop-date]').innerText(),'07.12');
+  await p.keyboard.press('Enter');
+  assert.match(clean(await tip.innerText()),/02\.12.*Факт: 86 000 ₽.*План: 120 000 ₽.*71%/);
   assert.match(clean(await shop('Салон Север').locator('[data-cc-shop-day]').innerText()),/55 000 ₽/);
   assert.match(clean(await shop('Салон Центр').locator('[data-cc-shop-day]').innerText()),/^0 ₽$/);
+  await p.keyboard.press('Escape');
   await plot.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const screen=await plot.evaluate(e=>{const b=e.querySelector('[data-cc-bar="3"]').getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];});
+  if(!touch){
+    await p.mouse.move(...screen);
+    assert.match(clean(await tip.innerText()),/04\.12.*Факт: 219 000 ₽.*План: 175 000 ₽/);
+    assert.equal(await card.locator('[data-cc-shop-date]').innerText(),'06.12');
+    assert.equal(await plot.getAttribute('data-cc-date'),'06.12','PNG date does not follow hover');
+  }
   if(touch)await p.touchscreen.tap(...screen);else await p.mouse.click(...screen);
   assert.equal(await card.locator('[data-cc-shop-date]').innerText(),'04.12');
   assert.match(clean(await shop('Салон Парк').locator('[data-cc-shop-day]').innerText()),/90 000 ₽/);
@@ -131,7 +144,7 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
    const daily=await image(graph),shopsOnly=await image(outlets);
    assert.ok(daily.width>shopsOnly.width&&daily.size>800&&shopsOnly.size>800);
    assert.ok(daily.captions.includes('Телефоны')&&daily.captions.includes('Дата: 04.12'));
-   assert.ok(shopsOnly.captions.includes('Разбивка по салонам')&&shopsOnly.captions.includes('Итог месяца · за 04.12')&&!shopsOnly.captions.includes('Дата: 04.12'));
+   assert.ok(shopsOnly.captions.includes('Разбивка по салонам')&&shopsOnly.captions.includes('Итог месяца · за 04.12')&&!shopsOnly.captions.includes('Дата: 04.12'), JSON.stringify(shopsOnly.captions));
   }
   if(width===390&&preset==='style'){
    const d=p.waitForEvent('download');await outlets.click();const saved=await d,b=await fs.readFile(await saved.path());

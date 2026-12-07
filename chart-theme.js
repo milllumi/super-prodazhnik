@@ -10,7 +10,83 @@
         font: body.fontFamily, fontSize: Number(body.fontSize.replace('px', '')) || 16
       });
     };
-    root.styleAppChart = config => api.styleConfig(config, root.getAppChartTheme());
+    // Keep legacy Chart.js formatting and scale data, but use the same pointer window
+    // and lock behavior as inline SVG/HTML reports.
+    const canvasState=new WeakMap();
+    function canvasPoint(chart,items,x,y,keyboard=false){
+      if(!items?.length)return null;
+      const first=items[0], canvas=chart.canvas, index=first.index;
+      const tip=chart.tooltip;
+      let value;
+      if(!keyboard&&tip?.dataPoints?.[0]?.dataIndex===index&&tip.body?.length){
+        value=[...(tip.title||[]),...tip.body.flatMap(p=>p.lines||[])].join('\n');
+      }else{
+        const head=String(chart.data.labels?.[index]??'');
+        const rows=items.map(p=>{
+          const ds=chart.data.datasets[p.datasetIndex],v=ds?.data?.[p.index];
+          const formatted=v==null?'—':typeof v==='object'?(Array.isArray(v)?v.join('–'):(v.y??v.x??'—')):v;
+          return (ds?.label?ds.label+': ':'')+formatted;
+        });
+        value=[head,...rows].filter(Boolean).join('\n');
+      }
+      const center=first.element.getCenterPoint?.()||first.element;
+      const rect=()=>{
+        const r=canvas.getBoundingClientRect(), sx=r.width/chart.width,sy=r.height/chart.height;
+        const px=r.left+(center.x||0)*sx,py=r.top+(center.y||0)*sy;
+        return {left:px,right:px,top:py,bottom:py,width:0,height:0};
+      };
+      return {element:canvas,group:canvas,rect,value:()=>value,key:items.map(e=>e.datasetIndex+':'+e.index).join(','),x,y};
+    }
+    const pointerPlugin={
+      id:'reportPointer',
+      afterInit(chart){
+        const canvas=chart.canvas;
+        let index=0;
+        canvas.tabIndex=0;
+        if(!canvas.hasAttribute('aria-label'))canvas.setAttribute('aria-label','Диаграмма');
+        canvas.setAttribute('aria-description','Стрелки для выбора. Enter закрепляет подсказку. Escape снимает фиксацию.');
+        const key=e=>{
+          if(!['ArrowLeft','ArrowRight','Home','End',' ','Enter'].includes(e.key))return;
+          const n=chart.data.labels?.length||chart.data.datasets[0]?.data?.length||0;
+          if(!n)return;
+          e.preventDefault();
+          index=e.key==='Home'?0:e.key==='End'?n-1:e.key==='ArrowRight'?Math.min(n-1,index+1):e.key==='ArrowLeft'?Math.max(0,index-1):index;
+          const items=chart.data.datasets.flatMap((ds,datasetIndex)=>{
+            const element=chart.getDatasetMeta(datasetIndex).data[index];
+            return element&&chart.isDatasetVisible(datasetIndex)&&ds.data[index]!=null?[{index,datasetIndex,element}]:[];
+          });
+          const point=canvasPoint(chart,items,0,0,true);
+          if(!point)return;
+          const rect=point.rect();point.x=rect.left;point.y=rect.top;
+          root.ChartPointer?.external(e.key===' '||e.key==='Enter'?'click':'hover',point);
+        };
+        canvas.addEventListener('keydown',key);canvasState.set(chart,{canvas,key});
+      },
+      afterEvent(chart,{event:e}){
+        if(!root.ChartPointer)return;
+        if(e.type==='mouseout'||e.type==='mousemove'&&!e.native)return root.ChartPointer.external('hover',null);
+        if(!['mousemove','click','touchstart','touchmove'].includes(e.type))return;
+        if(e.type!=='click'&&e.native?.type?.startsWith('touch'))return;
+        if(e.type!=='click'&&root.ChartPointer.pinnedFor(chart.canvas))return;
+        const items=chart.getElementsAtEventForMode(e.native,chart.options.interaction?.mode||'nearest',chart.options.interaction||{},false);
+        const box=chart.canvas.getBoundingClientRect();
+        const point=canvasPoint(chart,items,box.left+e.x*box.width/chart.width,box.top+e.y*box.height/chart.height);
+        root.ChartPointer.external(e.type==='click'?'click':'hover',point);
+      },
+      afterDestroy(chart){
+        const state=canvasState.get(chart);
+        if(state)state.canvas.removeEventListener('keydown',state.key);
+      }
+    };
+    root.styleAppChart = config => {
+      const result=api.styleConfig(config,root.getAppChartTheme());
+      if(root.ChartPointer&&result.options.plugins.tooltip!==false){
+        result.options.plugins.tooltip.enabled=false;
+        result.options.plugins.tooltip.external=()=>{};
+        result.plugins=[...(result.plugins||[]),pointerPlugin];
+      }
+      return result;
+    };
     let queued = false, previous = null, ready = false;
     const refresh = () => {
       queued = false;

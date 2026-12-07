@@ -27,11 +27,21 @@ const root=path.resolve(__dirname,'..');
   if(role==='manager'){
    assert.equal(await p.locator('.tp-month').count(),0);
    await tab('days');assert.equal(await p.locator('.tp-days').count(),0);assert.ok(await p.locator('#m-days .dy-spark').isVisible());
-   assert.deepEqual(error,[]);await c.close();console.log('PASS manager: legacy views');continue;
+   const legacyContract=await p.evaluate(()=>{
+     const host=document.createElement('template');
+     host.innerHTML=DayPresentation.spark([{dt:'01.12.2026',s:0},{dt:'02.12.2026',s:0},{dt:'03.12.2026',s:126}],new Set(['01.12.2026','03.12.2026']),String,()=> '#345');
+     return {group:!!host.content.querySelector('.dy-spark[data-chart-pointer]'),tips:[...host.content.querySelectorAll('[data-tip]')].map(e=>[e.dataset.tip,e.tabIndex]),native:host.content.querySelectorAll('[title]').length};
+   });
+   assert.deepEqual(legacyContract,{group:true,tips:[
+     ['01.12.2026\nФакт: 0%\nПлан: 100%',0],['02.12.2026\nФакт: —\nПлан: 100%',0],['03.12.2026\nФакт: 126%\nПлан: 100%',0]],native:0});
+   assert.deepEqual(error,[]);await c.close();console.log('PASS manager: legacy views and shared spark contract');continue;
   }
   const month=p.locator('#m-results .tp-month');
   await month.waitFor();
   assert.ok(await month.locator('.tp-ring').isVisible());
+  assert.match(await month.locator('.tp-ring').getAttribute('data-tip'),/Выполнение плана месяца\nФакт: /);
+  assert.match(await month.locator('[data-tp-salon]').first().getAttribute('data-tip'),/Прогноз: .*\nЦель: 100%/);
+  assert.equal(await month.locator('[data-tp-month-value]').count(),1);
   assert.equal(await month.locator('[data-tp-salon]').count(),await p.evaluate(()=>DATA.salons.length));
   assert.ok(await month.locator('[data-home-task-open=rev]').isVisible());
   await month.locator('.tp-month-data summary').first().click();assert.ok(await month.locator('.tp-month-data details[open] tbody').isVisible());
@@ -43,13 +53,24 @@ const root=path.resolve(__dirname,'..');
   const day=p.locator('#m-days .tp-day-card');
   await day.waitFor();
   const rows=await p.locator('#m-days table tbody tr').count(), full=await day.locator('[data-tp-day]').count();
-  assert.ok(full>=7);assert.ok(await day.locator('[data-chart-last]').isVisible());
+  assert.ok(full>=7);
+  const recentBox=day.locator('[data-chart-last][data-tp-export-summary]');
+  assert.equal(await recentBox.evaluate(e=>{const b=e.getBoundingClientRect();return b.width<=1&&b.height<=1&&getComputedStyle(e).clipPath==='inset(50%)';}),true);
+  assert.equal(await day.locator('[data-tp-day-value]').count(),0);
+  assert.equal(await day.locator('.tp-plot[data-chart-pointer]').count(),1);
+  assert.match(await day.locator('[data-tp-day][data-tip]').first().getAttribute('data-tip'),/^\d\d\.\d\d\.\d{4}\nФакт: .+\nПлан: 100%$/);
+  await p.evaluate(()=>document.documentElement.classList.add('xp'));
+  assert.ok(await recentBox.evaluate(e=>e.getBoundingClientRect().height>1),'Full-card capture restores the export context');
+  await p.evaluate(()=>document.documentElement.classList.remove('xp'));
   await day.locator('[data-tp-period="7"]').click();assert.equal(await day.locator('[data-tp-day]').count(),7);
   assert.equal(await p.locator('#m-days table tbody tr').count(),rows);
   const recent=await day.locator('[data-chart-last]').textContent();
   await day.locator('[data-tp-day]').first().click();
-  const first=await day.locator('[data-tp-day-value]').textContent();
-  await p.keyboard.press('ArrowRight');assert.notEqual(await day.locator('[data-tp-day-value]').textContent(),first);
+  const first=await day.locator('[data-tp-day][aria-pressed=true]').getAttribute('data-tp-day');
+  assert.equal(first,'0');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await day.locator('[data-tp-day][aria-pressed=true]').getAttribute('data-tp-day'),'1');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.tpDay),'1');
   assert.equal(await day.locator('[data-chart-last]').textContent(),recent);
   await day.locator('[data-tp-period="0"]').click();assert.equal(await day.locator('[data-tp-day]').count(),full);
   await p.evaluate(()=>{DIRSEL='phones';document.querySelector('#m-days').innerHTML=daysPane(DATA,aggregate(DATA));bindDays();animate();});
@@ -64,6 +85,12 @@ const root=path.resolve(__dirname,'..');
    assert.ok(await p.evaluate(()=>pngText.some(s=>s.includes('План:')&&s.includes('Факт:'))));
   }
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'width '+width);
+  const finiteMissing=await p.evaluate(()=>{
+    const model={all:false,name:'SIM',period:'Декабрь 2026',dim:31,plan:4,f:v=>v+' шт.',stats:[],recent:'',points:[{date:'01.12.2026',value:0},{date:'02.12.2026',value:null},{date:'04.12.2026',value:4}]};
+    const detached=document.createElement('div');detached.innerHTML=TMPeriod.daily(model);TMPeriod.bindDay(detached);
+    return [...detached.querySelectorAll('[data-tp-day]')].slice(0,4).map(n=>n.getAttribute('data-tip'));
+  });
+  assert.deepEqual(finiteMissing,['01.12.2026\nФакт: 0 шт.\nПлан: 4 шт.','02.12.2026\nФакт: —\nПлан: 4 шт.',null,'04.12.2026\nФакт: 4 шт.\nПлан: 4 шт.']);
   assert.deepEqual(error,[]);
   console.log('PASS',width,'TM: salon, month/days, detail table, period, keyboard, copy, no overflow');
   await c.close();

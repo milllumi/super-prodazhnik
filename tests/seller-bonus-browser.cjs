@@ -37,9 +37,13 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
   assert.equal(await p.locator('#sb-days').isVisible(),true);
   const zero=p.locator('#sb-chart-days [aria-label="3 ноября: 0"]');
   await zero.click();
-  assert.match(await p.locator('#sb-day-detail').innerText(),/3 ноября\s+0/);
+  await p.waitForFunction(()=>document.querySelector('#tip.on b')?.textContent==='3 ноября');
+  assert.match(await p.locator('#tip').innerText(),/Бонус: 0/);
   await zero.focus();await p.keyboard.press('ArrowRight');
-  assert.match(await p.locator('#sb-day-detail').innerText(),/4 ноября\s+2\s750/);
+  assert.equal(await zero.getAttribute('aria-pressed'),'true');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>document.querySelector('#tip.on b')?.textContent==='4 ноября');
+  assert.match(await p.locator('#tip').innerText(),/Бонус: 2\s750/);
   await p.locator('#sb-nonzero').check();
   assert.equal(await zero.count(),0);assert.deepEqual(await getStats(),reference);
   await p.locator('#sb-mode-list').click();

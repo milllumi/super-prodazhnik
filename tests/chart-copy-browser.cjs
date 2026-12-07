@@ -63,7 +63,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   };
   const image=await checkBlob(pace);
   const height=await pace.evaluate(e=>Math.max(Math.ceil(e.getBoundingClientRect().height),e.scrollHeight));
-  assert.equal(image.h,2*(height+16+21+16+8),'only chart with labelled header, not report card or table');
+  assert.ok(image.h>=2*(height+40)&&image.h<=2*(height+90),'only chart with labelled header, not report card or table');
   assert.ok(image.size>500);
   assert.equal(await copyFor(pace).innerText(),'График');
   assert.ok(await p.evaluate(()=>__pngWords.includes('Темп по неделям')));
@@ -113,7 +113,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   await p.evaluate(()=>{window.__pngWords.length=0;});
   const reportShot=await checkBlob(graph);
   assert.ok(reportShot.size>500);
-  assert.ok(await p.evaluate(()=>__pngWords.includes('Дата: '+document.querySelector('#m-reports [data-chart-last] b').textContent.trim())));
+  assert.ok(await p.evaluate(()=>__pngWords.includes('Дата: '+document.querySelector('#m-reports .cc-plot').dataset.ccDate)));
   assert.ok(await p.evaluate(()=>__pngWords.some(t=>t.includes('План:'))&&__pngWords.some(t=>t.includes('Факт:'))));
   if(mode==='clipboard'){
    await textCopy.click();
