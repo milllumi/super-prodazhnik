@@ -62,30 +62,36 @@
     const titleText=dom('div','',title);
     dom('div','Контроль · только для ТМ',titleText,'eyebrow'); const heading=dom('h2','Журнал расхождений',titleText);heading.tabIndex=-1;
     const message=dom('div','',titleText,'sub rq-message');message.setAttribute('role','status');
-    const refresh=btn('Обновить',title,()=>load(filter,page));
+    const refresh=btn('Обновить',title,()=>load(filter,page,null,true));
     const body=dom('div','',layout,'stack');
-    let filter='all',page=1,seq=0;
-    async function load(newFilter,newPage,focus){
-      const run=++seq; filter=newFilter;page=newPage;
+    let filter='all',page=1,seq=0,snapshotId='',lastData=null;
+    async function load(newFilter,newPage,focus,refreshSnapshot=false){
+      const run=++seq;
       refresh.disabled=true;
-      const note='Проверяем выгрузку и привязки…';
+      const usingSnapshot=!!snapshotId&&!refreshSnapshot;
+      const note=usingSnapshot?'Открываем страницу журнала…':'Проверяем выгрузку и привязки…';
       const loader=globalThis.SiteBootLoader;
       const wait=run===1?loader?.wait?.('receiptquality',note):null;
       const done=run>1?loader?.track?.(layout,'receiptquality',note):null;
       if(wait)body.innerHTML=wait;
       else if(!done)message.textContent=note;
       body.setAttribute('aria-busy','true');
-      let data;try{data=await request({action:'receipt_quality',filter,page});}catch(_){}finally{done?.();}
+      let data;try{data=await request({action:'receipt_quality',filter:newFilter,page:newPage,
+        ...(usingSnapshot?{snapshotId}:{ }),...(refreshSnapshot?{refreshSnapshot:true}:{})});}catch(_){}finally{done?.();}
       if(seq!==run||!body.isConnected||!valid())return;
       refresh.disabled=false;body.removeAttribute('aria-busy');
-      if(data?.error==='auth'){onAuth();return;}
+      if(data?.error==='auth'){body.replaceChildren();lastData=null;snapshotId='';onAuth();return;}
       if(!data||data.error||!Array.isArray(data.rows)){
-        body.replaceChildren();
-        message.textContent=errors[data?.error]||'Журнал не загрузился. Повторите проверку.';
+        const denied=data?.error==='forbidden';
+        if(!lastData||denied){body.replaceChildren();lastData=null;snapshotId='';}
+        else {const select=body.querySelector('[data-rq-reason]');if(select)select.value=filter;}
+        message.textContent=(errors[data?.error]||'Журнал не загрузился. Повторите проверку.')+
+          (lastData?' Показан снимок от '+stamp(lastData.at,lastData.tz)+'.':'');
         return;
       }
-      body.replaceChildren();page=data.page;
-      message.textContent=(data.sample?'Демонстрационные данные · ':'')+'Снимок проверен '+stamp(data.at,data.tz)+'.';
+      body.replaceChildren();filter=data.filter;page=data.page;lastData=data;snapshotId=data.snapshotId||'';
+      message.textContent=(data.sample?'Демонстрационные данные · ':'')+'Снимок от '+stamp(data.at,data.tz)+'.'+
+        (snapshotId?' Для проверки изменений нажмите «Обновить».':'');
       draw(data);
       if(focus)body.querySelector(focus)?.focus({preventScroll:true});
     }

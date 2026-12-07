@@ -4100,7 +4100,7 @@ window.TMBonus={
 
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
-<script src="receipt-quality.js?v=sl-report-all1"></script>
+<script src="receipt-quality.js?v=journal-pages1"></script>
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
@@ -4262,7 +4262,7 @@ function lib(k){
     document.head.appendChild(script);
   }));
 }
-const APP_READS=new Set(['data','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_quality','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
+const APP_READS=new Set(['data','data_warning','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_quality','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
 
 async function api(body, opts){
   if (DEMO) return demoApi(body);
@@ -4787,14 +4787,14 @@ async function load(silent, fresh){
   const identity=store.get('login'), sequence=load.sequence=(load.sequence||0)+1;
   const initial=!DATA||!$('#loading').hidden;
   if(initial&&fresh)$('#loading').innerHTML=reportWait('boot','Загружаем данные…',true);
-  if (!load.once) newsFetch().catch(()=>{});            // новости запрашиваем параллельно с данными, а не после них
+  if (!load.once) bootNewsFetch().catch(()=>{});            // новости запрашиваем параллельно с данными, а не после них
   const btn = $('#btnRefresh'); btn.classList.add('spin');
   const slowT = (!silent && !DATA) ? setTimeout(()=>{ if (!DATA && !$('#loading').hidden) ($('#loading .sl-status')||$('#loading')).textContent='Сервер собирает данные заново (так бывает, когда кэш устарел) — подождите до минуты…'; }, 7000) : 0;
   let startupName='';
   const startupAvatar=initial&&!DEMO?globalThis.ThemeAvatars?.prefetchStartup?.(token,identity):null;
   const current=()=>store.get('token')===token&&store.get('login')===identity&&load.sequence===sequence&&!$('#app').hidden;
   try{
-    const d = await api({action:'data', token, fresh:!!fresh});
+    const d = await api({action:'data', token, fresh:!!fresh, deferWarnings:initial&&!fresh||undefined});
     if(!current()) return;
     if (d.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
     if (d.error) throw new Error(d.error);
@@ -4802,13 +4802,14 @@ async function load(silent, fresh){
     const inlinePending=$('#loading [data-sl-report=boot]');if(inlinePending)inlinePending.remove();
     paint(d); store.del('dc');
     startupName=d.name;
+    if(d.warningDeferred===true&&d.roleTitle==='ТМ')void updateDeferredDataWarning(d,token,current);
     // Mandatory news and the avatar editor must not cover the initial welcome.
     (globalThis.SiteBootLoader?.revealed?.()||Promise.resolve()).then(()=>{
       if(!current())return;
       if(!GATE_DONE)return newsGate().finally(applySliceLink);
       if(!$('#newsGate'))return globalThis.ThemeAvatars?.offerAfterNews();
     }).catch(()=>{});
-    if (!load.once){ load.once=1; setTimeout(checkNewsDot, 2500); setTimeout(notifPoll, 3500); }
+    if (!load.once){ load.once=1; setTimeout(checkBootNewsDot, 2500); setTimeout(notifPoll, 3500); }
   }catch(e){
     if(!current())return;
     if(initial){
@@ -5098,6 +5099,24 @@ function fcBase(days, fact, dim, today, passed){
 
 
 /* Сторож данных (только ТМ): чеки, у которых в выгрузке нет группы товара */
+function dataWarnPlace(d) {
+  return d.warningDeferred===true&&d.roleTitle==='ТМ'?'<template data-deferred-warning></template>'+dataWarnHTML(d):dataWarnHTML(d);
+}
+async function updateDeferredDataWarning(d,token,current){
+  let r;try{r=await api({action:'data_warning',token});}catch(_){}
+  if(!current()||DATA!==d||d.roleTitle!=='ТМ')return;
+  const anchor=$('#m-results [data-deferred-warning]');
+  if(r?.ok){
+    d.warningDeferred=false;
+    if(r.warning)d.dataWarn=r.warning;else delete d.dataWarn;
+    if(anchor){if(anchor.nextElementSibling?.hasAttribute('data-warning-offline'))anchor.nextElementSibling.remove();anchor.insertAdjacentHTML('afterend',dataWarnHTML(d));anchor.remove();}
+  }else if(anchor&&r?.error!=='auth'&&r?.error!=='forbidden'){
+    if(anchor.nextElementSibling?.hasAttribute('data-warning-offline'))anchor.nextElementSibling.remove();
+    anchor.insertAdjacentHTML('afterend','<div class="card sub" data-warning-offline role="status">Не удалось проверить источники. <button type="button" class="chipb">Повторить</button></div>');
+    const retry=anchor.nextElementSibling.querySelector('button');
+    retry.onclick=()=>{retry.disabled=true;void updateDeferredDataWarning(d,token,current);};
+  }
+}
 function dataWarnHTML(d){
   const W = d && d.dataWarn, cw = W && W.credits;
   const cr = cw ? `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Кредиты не загружаются</b></div><p>${esc(cw)}. Пока так, кредиты (шт и ₽) у сотрудников считаются нулём. Проверьте строку «Кредиты» в листе «Ссылки» (ссылка, название вкладки месяца, доступ к таблице) и формулу IMPORTRANGE в листе «Кредиты текущий месяц».</p></div>` : '';
@@ -5134,19 +5153,19 @@ function renderManager(d){
 
   if (!A.dirs.length){
     const ks = (d.kpiShops||[]);
-    $('#m-results').innerHTML = (renewedDesign()?homeManagerPlan(d,A):'')+dataWarnHTML(d)+'<div class="card empty">'+(ks.length
+    $('#m-results').innerHTML = (renewedDesign()?homeManagerPlan(d,A):'')+dataWarnPlace(d)+'<div class="card empty">'+(ks.length
       ? 'В KPI ОСС за вами закреплено: <b>'+esc(ks.join('; '))+'</b>, но в таблице продаж салонов такого названия нет. Проверьте название салона в «Деталях продаж салоны».'
       : 'За вами не закреплен ни один салон в KPI ОСС (лист «закрепление»). Проверьте ФИО в этой таблице.')+'</div>';
   } else {
     const period=globalThis.TMPeriod;
     const tmMonth=d.roleTitle==='ТМ' && period?.month(d,A,total,totalFc,homeManagerPlan(d,A),
-      dataWarnHTML(d),nearGroups(d).length?salonCompare(d):'',
+      dataWarnPlace(d),nearGroups(d).length?salonCompare(d):'',
       dgSalons(Object.assign({},A,{list:d.salons})).map(({s,name,st,avg},index)=>({
         index,label:name,pct:st.length?st.reduce((n,x)=>n+x.fact/x.plan*100,0)/st.length:null,fcPct:avg
       })),SEL);
     $('#m-results').innerHTML = tmMonth || `
     ${renewedDesign()?homeManagerPlan(d,A):''}
-    ${dataWarnHTML(d)}
+    ${dataWarnPlace(d)}
     <div class="card hero fade">
       <div><div class="eyebrow">Выполнение плана ${A.list.length>1?'салонов':'салона'}</div>
         <div class="hero-big num" style="margin-top:8px">${fmt(total)}<small>%</small></div>
@@ -5423,6 +5442,34 @@ function newsFetch(force){
   NEWS_REQ = req;
   return NEWS_REQ;
 }
+let bootNewsJob=null;
+function bootNewsFetch(){
+  const token=store.get('token'), epoch=newsGateEpoch;
+  if(!token)return Promise.resolve({error:'auth'});
+  if(NEWS&&!NEWS.error&&Date.now()-NEWS_T<20000)return Promise.resolve(NEWS);
+  if(bootNewsJob?.token===token&&bootNewsJob.epoch===epoch)return bootNewsJob.promise;
+  const job={token,epoch};
+  job.promise=api({action:'news_list',token,gateOnly:true}).then(r=>{
+    if(bootNewsJob!==job||token!==store.get('token')||epoch!==newsGateEpoch)return {error:'session_changed'};
+    if(!r||r.error){bootNewsJob=null;return r;}
+    if(!r.gateOnly&&!NEWS){NEWS=r;NEWS_T=Date.now();} // old server fallback
+    return r;
+  },e=>{if(bootNewsJob===job)bootNewsJob=null;throw e;});
+  bootNewsJob=job;
+  return job.promise;
+}
+function newsPublished(r){
+  return r?.gateOnly&&Array.isArray(r.published)?r.published:r?.items?.filter(x=>x.status==='опубликовано').map(x=>x.id)||[];
+}
+function checkBootNewsDot(){
+  if(NEWS)return checkNewsDot();
+  bootNewsFetch().then(r=>{
+    if(!r||r.error)return;
+    const seen=(store.get(seenKey())||'').split(',');
+    const pending=r.gateOnly?r.pending:(r.canModerate&&r.items.some(x=>x.status==='на модерации'));
+    $('#newsDot').hidden=!(newsPublished(r).some(x=>!seen.includes(x))||pending)||WRAP.dataset.tab==='news';
+  }).catch(()=>{});
+}
 function checkNewsDot(){
   newsFetch().then(r=>{
     if (!r || r.error) return;
@@ -5448,7 +5495,7 @@ async function loadNews(){
     el.querySelector('button').onclick=()=>loadNews();return;
   }
   NEWS=r;renderNews();
-  store.set(seenKey(), r.items.filter(x=>x.status==='опубликовано').map(x=>x.id).join(',')); $('#newsDot').hidden = true;
+  store.set(seenKey(),newsPublished(r).join(',')); $('#newsDot').hidden = true;
 }
 /* вид новости: «фишка» (обновления сайта) — фиолетовая с обводкой; от ТМ — в стиле «Стиль» со шрифтом текущей темы */
 const newsKind = x => (x.role==='Обновление' || x.author==='SUPER PROдажник') ? 'feat' : (String(x.role||'').trim()==='ТМ' ? 'tm' : '');
@@ -5465,7 +5512,7 @@ function newsCardHtml(x, tm, o){
 /* Шлюз после входа: пока все свежие новости не прочитаны — дальше не пускаем */
 let GATE_DONE = false, newsGateEpoch = 0, newsGateRetry = 0, newsGateAttempts = 0;
 function resetNewsGate(){
-  newsGateEpoch++; GATE_DONE=false;clearTimeout(newsGateRetry);newsGateRetry=0;newsGateAttempts=0;
+  newsGateEpoch++; GATE_DONE=false;bootNewsJob=null;clearTimeout(newsGateRetry);newsGateRetry=0;newsGateAttempts=0;
   const gate=$('#newsGate');
   if(gate){shellModalRelease(gate);gate.remove();}
   document.documentElement.classList.remove('ngate-on');
@@ -5474,7 +5521,7 @@ async function newsGate(){
   if (GATE_DONE) return;
   const epoch=newsGateEpoch, token=store.get('token'), login=store.get('login');
   const current=()=>epoch===newsGateEpoch && token && token===store.get('token') && login===store.get('login') && !$('#app').hidden;
-  let r; try{ r = await newsFetch(); }catch(e){}
+  let r; try{ r = await bootNewsFetch(); }catch(e){}
   if (!current() || GATE_DONE) return;
   if (!r || r.error || !Array.isArray(r.items)){
     if(r?.error!=='auth'&&!newsGateRetry&&newsGateAttempts<2){
@@ -5484,7 +5531,7 @@ async function newsGate(){
     return;
   }
   clearTimeout(newsGateRetry);newsGateRetry=0;newsGateAttempts=0;
-  GATE_DONE = true; NEWS = r;
+  GATE_DONE = true; if(!r.gateOnly)NEWS=r;
   const need = r.items.filter(x=>x.status==='опубликовано' && x.must && !x.read);
   if (!need.length){ applySliceLink(); globalThis.ThemeAvatars?.offerAfterNews(); return; }
   const old = $('#newsGate'); if (old){shellModalRelease(old);old.remove();}
@@ -5526,7 +5573,7 @@ async function newsGate(){
     const go = $('#ngGo'); go.disabled = true; go.textContent = 'Сохраняем…';
     if (!(await flush())){ if(current() && g.isConnected){go.disabled=false;go.textContent='Продолжить';shellFocus(go);} return; }
     if(!current() || !g.isConnected)return;
-    NEWS_T = 0; shellModalRelease(g);g.remove(); document.documentElement.classList.remove('ngate-on'); const d=$('#newsDot'); if (d) d.hidden = true; store.set(seenKey(), r.items.filter(x=>x.status==='опубликовано').map(x=>x.id).join(',')); applySliceLink();shellFocusPage();
+    NEWS_T = 0; shellModalRelease(g);g.remove(); document.documentElement.classList.remove('ngate-on'); const d=$('#newsDot'); if (d) d.hidden = true; store.set(seenKey(),newsPublished(r).join(',')); applySliceLink();shellFocusPage();
     globalThis.ThemeAvatars?.offerAfterNews();
   };
 }
@@ -5666,13 +5713,16 @@ function demoTariffs(request){
     {row:-1,name:'Новый тариф из продаж',group:'',addon:'',effective:true,missing:true}
   ]};
   const data=demoTariffs.data;
+  const view=request.view, base='catalog:'+data.version, full='discovery:'+data.version;
+  if(view!=null&&!['catalog','discovery'].includes(view))return {error:'bad_request'};
+  if(view==='discovery'&&request.catalogRevision&&request.catalogRevision!==base)return {error:'conflict'};
   if(request.action==='tariffs_set'){
-    if(request.revision!==String(data.version)) return {error:'conflict'};
+    if(request.revision!==(view==='catalog'?base:view==='discovery'?full:String(data.version)))return {error:'conflict'};
     if(!Array.isArray(request.changes)||!request.changes.length||request.changes.length>50) return {error:'bad_request'};
     const seen=new Set();
     for(const c of request.changes){
       const current=data.rows.find(r=>r.row===c.row);
-      if(!current||seen.has(c.row)||current.name!==c.name||c.group&&!groups.includes(c.group)) return {error:'bad_request'};
+      if(!current||view==='catalog'&&c.row<0||seen.has(c.row)||current.name!==c.name||c.group&&!groups.includes(c.group)) return {error:'bad_request'};
       if(c.addon&&(c.group!==gold||c.group===c.addon||!groups.includes(c.addon))) return {error:'bad_addon'};
       seen.add(c.row);
     }
@@ -5683,7 +5733,10 @@ function demoTariffs(request){
     });
     data.version++;return {ok:true,applied:request.changes.map(c=>c.row),revision:String(data.version)};
   }
-  return JSON.parse(JSON.stringify({rows:data.rows,groups,revision:String(data.version),goldenGroup:gold,categories:[],rateGroups:{},demo:true}));
+  const rows=view==='catalog'?data.rows.filter(r=>r.row>0):data.rows;
+  const result={rows,groups,revision:view==='catalog'?base:view==='discovery'?full:String(data.version),goldenGroup:gold,categories:[],rateGroups:{},demo:true};
+  if(view){result.view=view;result.catalogRevision=base;}
+  return JSON.parse(JSON.stringify(result));
 }
 function demoApi(b){
   if(b.action==='tariffs_get'||b.action==='tariffs_set') return Promise.resolve(demoTariffs(b));
@@ -6307,6 +6360,15 @@ function loadReports(force){
   el.querySelector('#rpKind').value=RPT;
   rpLoad(RPT, force);
 }
+// A closed daily grid is inert text, not hundreds of live table cells.
+function rpLazyGrid(html){
+  return `<script type="application/json" data-rp-lazy-grid data-nocap>${JSON.stringify(html).replace(/<\/script/gi,m=>'\\u003c'+m.slice(1))}<\/script>`;
+}
+function rpLazyTemplate(marker){
+  const grid=document.createElement('template');
+  grid.innerHTML=JSON.parse(marker.textContent);
+  return grid;
+}
 function rpBindDensity(root){
   const scoped=!!root.closest('#m-reports,#m-cards,#m-recon');
   root.querySelectorAll('[data-tg]').forEach(button=>{
@@ -6317,7 +6379,13 @@ function rpBindDensity(root){
       if(scoped)button.setAttribute('aria-expanded',String(!content.hidden));
     };
     sync();
-    button.onclick=()=>{content.hidden=!content.hidden;sync();};
+    button.onclick=()=>{
+      if(content.hidden){
+        const marker=content.querySelector(':scope > [data-rp-lazy-grid]');
+        if(marker){marker.replaceWith(rpLazyTemplate(marker).content);rpBindDensity(content);}
+      }
+      content.hidden=!content.hidden;sync();
+    };
   });
   if(!scoped)return;
   root.querySelectorAll('table.tbl').forEach(table=>{
@@ -6796,7 +6864,7 @@ function rpDetails(g){
       <div class="rp-big num">${f(sumT)}<small>всего за месяц</small></div></div>
       <div class="cc-layout">${plot}${sdOutlets(sal,f,col)}</div>
       <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
-      <div hidden>${grid}<div class="rp-note">Значения в тысячах (к) и миллионах (М). Номера столбцов — салоны из списка ниже; «пл» — план на день${b.ci>=0?', «%» — закрытие плана дня':''}. День ${done} из ${b.days.length}.</div></div></section>`+rpSide(b, bi);
+      <div hidden>${rpLazyGrid(grid)}<div class="rp-note">Значения в тысячах (к) и миллионах (М). Номера столбцов — салоны из списка ниже; «пл» — план на день${b.ci>=0?', «%» — закрытие плана дня':''}. День ${done} из ${b.days.length}.</div></div></section>`+rpSide(b, bi);
   }).join('');
 }
 function rpSide(b, bi){
@@ -6816,8 +6884,8 @@ function rpSide(b, bi){
   return `<section class="card rp-dir cc-card sd-card fade"><div class="rp-dh"><div class="eyebrow">${esc(b.dir)}</div><h2>${esc(S.title)}</h2></div>
     <div class="cc-layout">${plot}${sdOutlets(outlets,f,col,false)}</div>
     <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
-    <div hidden><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th${rpXlDate(r.d)}>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
-    <ol class="rp-leg">${sal.map((s,i)=>`<li><b>${i+1}</b>${esc(rpShort(s.name))}</li>`).join('')}</ol></div></div></section>`;
+    <div hidden>${rpLazyGrid(`<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th${rpXlDate(r.d)}>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <ol class="rp-leg">${sal.map((s,i)=>`<li><b>${i+1}</b>${esc(rpShort(s.name))}</li>`).join('')}</ol></div>`)}</div></section>`;
 }
 /* ---------- «Остальные карточки» (защита экрана, ПЗУ, часы, наушники, БП, чистка, пакет, трафик…) только по салонам руководителя ---------- */
 function rpCardsHTML(r){
@@ -6880,8 +6948,8 @@ function rpDaysCard(cd,i){
     <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
     ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3><div class="cc-shop-caption">Итог месяца · за <span data-cc-shop-date></span></div>':'<div class="rp-chart">'+chart+'</div>'}
     <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${(Number.isFinite(tot[j])&&tot[j]!==0?Math.max(2,Math.abs(tot[j])/mxT*100):0).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${skin?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за выбранную дату">—</div>':''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
-    <div hidden data-card-export-data><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th${rpXlDate(cd.days[ri])}>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl"${rpXlNumber(plan[ri])}>${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
-    <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div></div></section>`;
+    <div hidden data-card-export-data>${rpLazyGrid(`<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th${rpXlDate(cd.days[ri])}>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl"${rpXlNumber(plan[ri])}>${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
+    <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div>`)}</div></section>`;
 }
 let CPG = 'salons';   // страница отчёта «Карточки»: salons — по салонам, emp — по сотрудникам
 async function cardsLoad(el, force){
@@ -7318,7 +7386,7 @@ const ICO_IMG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" str
 const ICO_TXT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M5 12h14M5 18h9"/></svg>';
 const ICO_XL  = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>';
 const XSEL = '.card, .rp-mc, section.rp-mx, section.rp-ser';
-const XHAS = 'svg.rp-svg,.bars,.rp-sal,.rp-sbars,.rp-stack,.fbar,table,.rp-cards,.dr-tiles';
+const XHAS = '[data-rp-lazy-grid],svg.rp-svg,.bars,.rp-sal,.rp-sbars,.rp-stack,.fbar,table,.rp-cards,.dr-tiles';
 function canXl(){ return !!(DATA && DATA.role==='manager'); }
 function decorate(root=document){
   root.querySelectorAll(XSEL).forEach(el=>{
@@ -7492,7 +7560,12 @@ function cardSheets(card){
   if(card.monthRiskSheets)return card.monthRiskSheets;
   if(card.bonusProtectionSheets)return card.bonusProtectionSheets;
   const base = xName(card), out = [];
-  card.querySelectorAll('table:not([data-xl="skip"])').forEach(t=>{ const rows=t.matches('#m-analytics .an4-people')?analyticsContributionGrid(t):tableGrid(t); const section=card.hasAttribute('data-vmr-report')?t.closest('.card')?.querySelector('h2,h3')?.textContent.trim():''; if (rows.length>1) out.push({name:section||base,rows}); });
+  // Read an unexpanded daily grid in a detached fragment. Once opened, use the live table once.
+  const appendTable = t=>{ const rows=t.matches('#m-analytics .an4-people')?analyticsContributionGrid(t):tableGrid(t); const section=card.hasAttribute('data-vmr-report')?t.closest('.card')?.querySelector('h2,h3')?.textContent.trim():''; if (rows.length>1) out.push({name:section||base,rows}); };
+  card.querySelectorAll('table:not([data-xl="skip"]),[data-rp-lazy-grid]').forEach(node=>{
+    if(node.hasAttribute('data-rp-lazy-grid'))rpLazyTemplate(node).content.querySelectorAll('table:not([data-xl="skip"])').forEach(appendTable);
+    else appendTable(node);
+  });
   const tl = [...card.querySelectorAll('.dr-tiles .dr-t')];
   if (tl.length) out.push({name:'Все салоны', rows:[['Направление','Факт','План на день','Закрытие, %']].concat(tl.map(t=>[t.querySelector('span')?.textContent.trim()||'', xlVal(t.querySelector('b')?.textContent||''), xlVal((t.querySelector('small')?.textContent||'').replace('план','')), (t.querySelector('.fcp')?.textContent||'').trim()]))});
   const sal = [...card.querySelectorAll('.rp-sal .rp-s')];
@@ -11251,6 +11324,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
 <script src="chart-copy.js?v=chart-pointer1" defer></script>
 <script src="pivot-core.js"></script>
-<script src="tm-tools.js?v=report-reuse1"></script>
+<script src="tm-tools.js?v=tariff-catalog1"></script>
 </body>
 </html>

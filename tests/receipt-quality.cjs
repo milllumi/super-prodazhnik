@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
+const zlib=require('node:zlib');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
@@ -9,6 +10,7 @@ const ctx=vm.createContext({console,ContentService:{MimeType:{JSON:'json'},creat
 vm.runInContext(fs.readFileSync(path.join(root,'Code.gs'),'utf8'),ctx);
 const users={
   tm:{key:'тар тест',name:'Тар Тест',manager:true,roleTitle:'ТМ'},
+  secondTm:{key:'другой тм',name:'Другой ТМ',manager:true,roleTitle:'ТМ'},
   rtt:{key:'рт тест',name:'Рт Тест',manager:true,roleTitle:'РТТ'},
   utt:{key:'ут тест',name:'Ут Тест',manager:true,roleTitle:'УТТ'},
   a:{key:'аан продавец первый',name:'Аан Продавец Первый',roleTitle:'ПТТ'},
@@ -18,9 +20,12 @@ const users={
 };
 const shop='Мира 30а', noBinding='Другой салон', date='06.12.2026 10:12:34';
 const row=(check,tt=shop,e='Аан Продавец',d=date,qty=1,sum=0,name='Модель')=>['Телефоны и планшеты',name,'','Демо',tt,e,check,d,'Карта',qty,sum];
-const noSheet={getSheetByName:()=>null,getSpreadsheetTimeZone:()=>testZone};
+const noSheet={getId:()=>sourceId,getSheetByName:()=>null,getSpreadsheetTimeZone:()=>testZone};
 const cache=new Map();
-let hits=0,cacheAvailable=true, shopBound=true, testZone='Europe/Moscow';
+let hits=0,cacheAvailable=true, shopBound=true, testZone='Europe/Moscow', sourceId='book1', bindReads=0;
+let now=Date.now();
+ctx.testNow=()=>now;
+vm.runInContext('Date.now=testNow',ctx);
 let reads=0,held=false,blocked=false,writes=0,warms=0,duplicate=false,sourceMissing=false,bindingsAvailable=true;
 let data=[Array(11).fill('header')];
 const core={getLastRow:()=>data.length,getMaxRows:()=>60001,
@@ -32,14 +37,14 @@ const core={getLastRow:()=>data.length,getMaxRows:()=>60001,
 };
 const ss={...noSheet,getSheetByName:()=>sourceMissing?null:core};
 Object.assign(ctx,{
-  CacheService:{getScriptCache:()=>({get(k){if(!cacheAvailable)throw Error('cache offline');if(cache.has(k))hits++;return cache.get(k);},put:(k,v)=>cache.set(k,v)})},
-  Utilities:{DigestAlgorithm:{SHA_256:'sha'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],formatDate:()=> '06.12.2026'},
+  CacheService:{getScriptCache:()=>({get(k){if(!cacheAvailable)throw Error('cache offline');if(cache.has(k))hits++;return cache.get(k);},put:(k,v)=>cache.set(k,v),getAll:keys=>Object.fromEntries(keys.filter(k=>cache.has(k)).map(k=>[k,cache.get(k)])),putAll:entries=>Object.entries(entries).forEach(([k,v])=>cache.set(k,v))})},
+  Utilities:{DigestAlgorithm:{SHA_256:'sha'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],formatDate:()=> '06.12.2026',getUuid:crypto.randomUUID,newBlob:v=>({bytes:Buffer.from(v)}),gzip:b=>({getBytes:()=>zlib.gzipSync(b.bytes)}),ungzip:b=>({getDataAsString:()=>zlib.gunzipSync(b.bytes).toString('utf8')}),base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64')},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>{assert.ok(held,'audit scope locked');props.set(k,v);}})},
   LockService:{getScriptLock:()=>({tryLock(){if(blocked||held)return false;held=true;return true;},waitLock(){assert.ok(!held);held=true;},releaseLock(){held=false;}})},
   SpreadsheetApp:{flush(){assert.ok(held);}},
   ss_:()=>ss, sheetByName_:()=>sourceMissing?null:core,sessionUser_:(_,token)=>users[token],
   readAccessRaw_:()=>Object.values(users).concat(duplicate?[users.tm]:[]),
-  receiptQualityBindings_:()=>bindingsAvailable?{tmOf:new Map(shopBound?[[shop.toLowerCase(),users.tm.key]]:[])}:null,
+  receiptQualityBindings_:()=>{bindReads++;return bindingsAvailable?{tmOf:new Map(shopBound?[[shop.toLowerCase(),users.tm.key]]:[])}:null;},
   scheduleWarm_:()=>warms++
 });
 const api=b=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify(b)}}));
@@ -119,4 +124,34 @@ const beforeReject=writes; assert.equal(imp([row('short')],0,5).error,'too_small
 assert.equal(report().history[0].status,'rejected'); assert.equal(report().history[0].oldRows,211);
 assert.equal(imp([row('new')],0,1,{force:true}).ok,true);
 assert.equal(report().importStatus.status,'complete');assert.equal(report().history[0].status,'complete');
+const badRows=Array.from({length:110},(_,i)=>row('page'+i,shop,'',date));
+assert.equal(imp(badRows,0,110,{force:true}).ok,true);
+const firstPage=report();
+assert.ok(firstPage.snapshotId);assert.equal(firstPage.pages,3);
+const zeroReads=reads,zeroBindings=bindReads;
+const warm=report('tm',{snapshotId:firstPage.snapshotId,filter:'employee_missing',page:3});
+assert.equal(warm.reusedSnapshot,true);assert.equal(warm.snapshotId,firstPage.snapshotId);
+assert.equal(warm.at,firstPage.at);assert.equal(warm.page,3);assert.equal(warm.rows.length,10);
+assert.equal(reads,zeroReads,'warm page/filter never reads raw Sheets');
+assert.equal(bindReads,zeroBindings,'warm page/filter never reads booking/binding Sheets');
+assert.deepEqual(report('secondTm',{snapshotId:firstPage.snapshotId}),{error:'forbidden'});
+assert.deepEqual(report('secondTm',{snapshotId:firstPage.snapshotId,refreshSnapshot:true}),{error:'forbidden'});
+assert.deepEqual(report('rtt',{snapshotId:firstPage.snapshotId}),{error:'forbidden'});
+sourceId='book2';
+assert.deepEqual(report('tm',{snapshotId:firstPage.snapshotId}),{error:'forbidden'});
+sourceId='book1';
+assert.equal(reads,zeroReads,'forbidden snapshots do not fall back to live raw reads');
+data[1][5]='Аан Продавец';
+assert.equal(report('tm',{snapshotId:firstPage.snapshotId,filter:'employee_missing'}).matched,110,'dated snapshot stays consistent after manual change');
+assert.equal(reads,zeroReads);
+const refreshed=report('tm',{snapshotId:firstPage.snapshotId,refreshSnapshot:true,filter:'employee_missing'});
+assert.equal(reads,zeroReads+1);assert.equal(refreshed.matched,109);assert.ok(refreshed.snapshotId);assert.notEqual(refreshed.snapshotId,firstPage.snapshotId);
+now+=61000;
+const expired=report('tm',{snapshotId:refreshed.snapshotId});
+assert.equal(reads,zeroReads+2);
+assert.notEqual(expired.snapshotId,refreshed.snapshotId);
+assert.equal(imp([row('partial')],0,5,{force:true}).ok,true);
+const afterImport=report('tm',{snapshotId:expired.snapshotId});
+assert.equal(afterImport.importStatus.status,'partial');assert.equal(afterImport.snapshotId,undefined);assert.equal(afterImport.rawCount,1);
+assert.deepEqual(report('tm',{snapshotId:'<not-a-real-id>'}),{error:'bad_request'});
 console.log('PASS receipt journal: access denial, honest diagnostics and pagination, import coverage gaps/duplicates, rejected attempt and read-only review');

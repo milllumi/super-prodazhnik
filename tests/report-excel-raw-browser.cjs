@@ -40,8 +40,14 @@ try {
   const firstSheet=await a.evaluate(el=>cardSheets(el)[0].rows);
   assert.deepEqual(firstSheet[1],['01.12.2026',1234567,'',0,'']);
   assert.deepEqual(firstSheet[15].slice(0,2),['15.12.2026','']);
-  assert.equal(await a.locator('[data-card-export-data] tbody tr').first().locator('td.pl').textContent(),'1,2М');
-  assert.equal(await a.locator('[data-card-export-data] tbody tr').first().locator('th').textContent(),'01');
+  assert.equal(await a.locator('[data-card-export-data] tbody tr').count(),0);
+  assert.equal(await a.locator('[data-card-export-data] [data-rp-lazy-grid]').count(),1);
+  assert.deepEqual(await a.evaluate(el=>cardSheets(el)[0].rows),firstSheet,'repeated exports are identical');
+  assert.equal(await a.locator('[data-card-export-data] tbody tr').count(),0,'export must never mount a Cards table');
+  assert.deepEqual(await a.evaluate(el=>{
+    const row=rpLazyTemplate(el.querySelector('[data-rp-lazy-grid]')).content.querySelector('tbody tr');
+    return [row.querySelector('th').textContent,row.querySelector('.pl').textContent];
+  }),['01','1,2М']);
   assert.deepEqual((await view.locator('.cc-card').nth(2).evaluate(el=>cardSheets(el)[0].rows))[1].slice(0,2),['01.12.2026','']);
   const detailed=await p.evaluate(()=>{
     const row=(base,side)=>Object.assign(Array(17).fill(''),base,side);
@@ -53,13 +59,28 @@ try {
       row({1:'',2:'01.02.2026',3:'0',4:'',6:'0%'},{15:'01.02.2026',16:'0'}),
       row({1:'-12345,678',2:'02.02.2026',3:'',4:'-2,34567',6:''},{15:'02.02.2026',16:''}),
     ];
-    const mount=document.createElement('div');mount.innerHTML=rpDetails(grid);
-    return [...mount.querySelectorAll('.sd-card')].map(el=>({
-      sheet:cardSheets(el)[0].rows,
-      visible:[...el.querySelector('tbody tr').children].map(td=>td.textContent)
-    }));
+    const mount=document.createElement('div');mount.id='m-reports';
+    mount.innerHTML=rpDetails(grid);document.body.append(mount);rpBindDensity(mount);
+    try{return [...mount.querySelectorAll('.sd-card')].map(el=>{
+      const before=el.querySelectorAll('table').length, sheet=cardSheets(el)[0].rows;
+      if(el.querySelectorAll('table').length!==0)throw Error('export mounted the table');
+      const toggle=el.querySelector('[data-tg]');toggle.focus();toggle.click();
+      const grid=el.querySelector('.rp-gridw'), visible=[...grid.querySelector('tbody tr').children].map(td=>td.textContent);
+      const expanded=toggle.getAttribute('aria-expanded'), after=cardSheets(el)[0].rows;
+      toggle.click();toggle.click();
+      return {sheet,visible,before,expanded,after,same:grid===el.querySelector('.rp-gridw'),tables:el.querySelectorAll('table').length,tab:grid.tabIndex,focus:document.activeElement===toggle};
+    });}finally{mount.remove();}
   });
   assert.equal(detailed.length,2);
+  for(const block of detailed){
+    assert.equal(block.before,0);
+    assert.equal(block.tables,1);
+    assert.equal(block.expanded,'true');
+    assert.equal(block.tab,0);
+    assert.equal(block.focus,true);
+    assert.equal(block.same,true);
+    assert.deepEqual(block.after,block.sheet);
+  }
   assert.deepEqual(detailed[0].sheet,[
     ['Дата','План на день','Салон А','Салон Б','Закрытие, %'],
     ['31.01.2026',1234567,98765.4321,0,7.1234],
@@ -72,6 +93,7 @@ try {
   await a.locator(':scope > .xt [data-x=xl]').click();
   const workbook=await pending, output=await fs.readFile(await workbook.path(),'utf8');
   assert.match(workbook.suggestedFilename(),/\.xls$/);
+  assert.equal(await a.locator('[data-card-export-data] table').count(),0);
   assert.match(output,/<td>01\.12\.2026<\/td><td>1234567<\/td><td><\/td><td>0<\/td>/);
   assert.deepEqual(error,[]);
   console.log('PASS workbook raw amounts, fractions, negatives, explicit zero, blank, full source dates; chart/layout preserved');

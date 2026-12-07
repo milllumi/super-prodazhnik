@@ -119,6 +119,7 @@ function doPost(e) {
     else if (req.action === 'setpin') out = setpin_(req);
     else if (req.action === 'login') out = login_(req);
     else if (req.action === 'data') out = data_(req);
+    else if (req.action === 'data_warning') out = dataWarningRequest_(req);
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
     else if (req.action === 'links_get') out = linksGet_(req);
     else if (req.action === 'tm_sheets') out = tmSheets_(req);
@@ -157,7 +158,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'performance-2026-12-07-v2'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'performance-2026-12-07-v3'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -271,6 +272,16 @@ function login_(req) {
   return newToken_(f.user);
 }
 
+function dataWarning_(ss) {
+  const sm=salesModel_(ss), ng=sm.noGroup, og=sm.otherGroups||[], cr=creditRows_(ss), cw=cr.src==='error'?cr.err:'';
+  return ((ng&&ng.n)||og.length||cw)?{noGroup:ng,other:og,credits:cw}:null;
+}
+function dataWarningRequest_(req) {
+  const ss=ss_(), user=sessionUser_(ss,req.token);
+  if(!user)return {error:'auth'};
+  if(user.roleTitle!=='ТМ'||!user.manager)return {error:'forbidden'};
+  return {ok:true,warning:dataWarning_(ss)};
+}
 function data_(req) {
   const raw = CacheService.getScriptCache().get('t:' + req.token);
   if (!raw) return { error: 'auth' };
@@ -289,7 +300,10 @@ function data_(req) {
     d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d;
   });
   const lead = leadersLive_(ss, access), out = Object.assign({}, out0, { leaders: lead, accessRevision: accessRevision, calcRevision: PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '' });
-  if (user.roleTitle === 'ТМ') { try { const sm = salesModel_(ss), ng = sm.noGroup, og = sm.otherGroups || []; const cr = creditRows_(ss), cw = cr.src === 'error' ? cr.err : ''; if ((ng && ng.n) || og.length || cw) out.dataWarn = { noGroup: ng, other: og, credits: cw }; } catch (e) {} }          // сторож: чеки без группы          // звания — всегда свежие, вне кэша личных данных
+  if(user.roleTitle==='ТМ'){
+    if(req.deferWarnings===true)out.warningDeferred=true;
+    else try{const warning=dataWarning_(ss);if(warning)out.dataWarn=warning;}catch(e){}
+  }          // сторож: чеки без группы          // звания — всегда свежие, вне кэша личных данных
   const g = user.manager && user.roleTitle !== 'ТМ' ? grantActive_(ss, user) : null;     // временный доступ к отчётам — вне кэша данных
   if (!g) return out;
   const res = Object.assign({}, out, { guest: { until: new Date(g.until).toISOString(), sections: g.secs } });
@@ -411,11 +425,30 @@ function newsReads_(ss) {                                  // { id: [ {k: клю
   });
 }
 function newsDrop_() { cacheDrop_('news:base'); cacheDrop_('news:reads'); }
+function newsGateView_(v,reads,u,tm,now) {
+  const items=[], published=[], limit=now-NEWS_MUST_DAYS_*86400000;
+  let visible=0,pending=false;
+  // Exactly the same 120 visible records consumed by the ordinary news list.
+  for(let i=v.length-1;i>=0&&visible<120;i--){
+    const r=v[i];if(!r[0])continue;
+    const id=r[0], status=norm_(r[6]),mine=norm_(r[2])===u.key;
+    if(status!==ST_PUB&&!tm&&!mine)continue;
+    visible++;
+    if(status!==ST_PUB){if(tm&&status==='на модерации')pending=true;continue;}
+    published.push(id);
+    const dt=newsDate_(r[1]);
+    if(!dt||dt.getTime()<limit||(reads[id]||[]).some(function (x){return x.k===u.key;}))continue;
+    let files=[];try{if(r[8])files=JSON.parse(r[8]);}catch(e){}
+    items.push({id:id,date:r[1],author:short_(r[2]),role:r[3],title:r[4],text:r[5],status:status,mine:mine,files:files,read:false,must:true});
+  }
+  return {gateOnly:true,items:items,published:published,pending:pending};
+}
 function newsList_(req) {
   const ss = ss_();
   const u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   const tm = u.roleTitle === 'ТМ';
+  if(req.gateOnly===true)return newsGateView_(newsBase_(ss),newsReads_(ss),u,tm,Date.now());
   const v = newsBase_(ss), items = [], reads = newsReads_(ss), mineRead = {}, readers = {};
   Object.keys(reads).forEach(function (id) {
     reads[id].forEach(function (x) { if (x.k === u.key) mineRead[id] = x.t; });
@@ -2152,7 +2185,7 @@ function ratesBook_(ss) {
 function tariffRevision_(rows) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(rows)).map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
-function tariffsSnapshot_(ss) {
+function tariffsSnapshot_(ss, view, expectedCatalog) {
   const sh = sheetByName_(ss, RAW_.TARIFFS), rates = sheetByName_(ss, RAW_.RATES);
   if (!sh) return { error: 'missing_tariffs' };
   const grid = sh.getDataRange().getDisplayValues(), groups = Object.create(null), valid = Object.create(null);
@@ -2176,43 +2209,60 @@ function tariffsSnapshot_(ss) {
     const effective = !names.has(lcase_(name)); names.add(lcase_(name));
     rows.push({ row: r + 1, name: name, group: group, addon: addon, effective: effective, groupError: !!group && !valid[group] });
   }
+  // Keep the original full-grid fingerprint for legacy callers. New callers
+  // also protect the exact rate choices, and can write catalog rows without scanning checks.
+  const catalogRevision = view ? tariffRevision_([grid, rateGrid]) : null;
+  const catalog = { rows: rows, groups: Object.keys(groups).sort(), rateGroups: valid, categories: categories,
+    diagnostics: [], goldenGroup: GOLD_, at: new Date().toISOString() };
+  if (view === 'catalog') return Object.assign(catalog, { view: 'catalog', revision: catalogRevision, catalogRevision: catalogRevision });
+  if (view === 'discovery' && expectedCatalog && expectedCatalog !== catalogRevision) return { error: 'conflict' };
   const missing = new Set(), diagnostics = [];
   try {
     const raw = sheetByName_(ss, RAW_.SHEET);
-    if (raw && raw.getLastRow() > 1) raw.getRange(2, 1, raw.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) {
+    if (!raw && view === 'discovery') throw new Error('sales_tariffs_unavailable');
+    const salesRows = raw ? raw.getLastRow() : 0;
+    if (salesRows > 1) raw.getRange(2, 1, salesRows - 1, 2).getDisplayValues().forEach(function (r) {
       const name = String(r[1] || '').trim();
       if (String(r[0] || '').trim() === 'Сим-карты' && name && !names.has(lcase_(name))) missing.add(name);
     });
   } catch (e) { diagnostics.push('sales_tariffs_unavailable'); }
+  if (diagnostics.length && view === 'discovery') return { error: 'sales_tariffs_unavailable' };
   const newNames = Array.from(missing).sort().filter(function (name) {
     const key = lcase_(name); if (names.has(key)) return false; names.add(key); return true;
   });
   newNames.forEach(function (name, i) {
     rows.push({ row: -i - 1, name: name, group: '', addon: '', effective: true, missing: true, groupError: false });
   });
-  return { rows: rows, groups: Object.keys(groups).sort(), rateGroups: valid, categories: categories, diagnostics: diagnostics,
-    revision: tariffRevision_(grid.concat(newNames.map(function (name) { return [name]; }))), goldenGroup: GOLD_, at: new Date().toISOString() };
+  catalog.diagnostics = diagnostics;
+  if (view === 'discovery') return Object.assign(catalog, { view: 'discovery', catalogRevision: catalogRevision,
+    revision: tariffRevision_([catalogRevision, newNames]) });
+  catalog.revision = tariffRevision_(grid.concat(newNames.map(function (name) { return [name]; })));
+  return catalog;
 }
 function tariffsGet_(req) {
   const ss = ss_(), user = sessionUser_(ss, req.token);
   if (!user) return { error: 'auth' };
   if (user.roleTitle !== 'ТМ') return { error: 'forbidden' };
-  return tariffsSnapshot_(ss);
+  if (req.view != null && !['catalog', 'discovery'].includes(req.view)) return { error: 'bad_request' };
+  return tariffsSnapshot_(ss, req.view, req.catalogRevision);
 }
 function tariffsSet_(req) {
   const ss = ss_(), user = sessionUser_(ss, req.token);
   if (!user) return { error: 'auth' };
   if (user.roleTitle !== 'ТМ') return { error: 'forbidden' };
   if (!Array.isArray(req.changes) || !req.changes.length || req.changes.length > 50) return { error: 'bad_request' };
+  if (req.view != null && !['catalog', 'discovery'].includes(req.view)) return { error: 'bad_request' };
+  if (req.view === 'catalog' && req.changes.some(function (c) { return !c || !(Number(c.row) >= 2); })) return { error: 'bad_request' };
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   const applied = [];
   try {
-    const before = tariffsSnapshot_(ss);
+    const before = tariffsSnapshot_(ss, req.view, req.catalogRevision);
     if (before.error) return before;
     if (before.revision !== req.revision) return { error: 'conflict' };
     const seen = Object.create(null), updates = [];
     for (let i = 0; i < req.changes.length; i++) {
-      const change = req.changes[i], row = Number(change.row), current = before.rows.filter(function (r) { return r.row === row; })[0];
+      const change = req.changes[i]; if (!change) return { error: 'bad_request' };
+      const row = Number(change.row), current = before.rows.filter(function (r) { return r.row === row; })[0];
       const group = String(change.group || '').trim(), addon = String(change.addon || '').trim();
       if (!current || current.effective === false || seen[row] || change.name !== current.name || group.length > 200 || addon.length > 200) return { error: 'bad_request' };
       if (group && (!before.groups.includes(group) || !before.rateGroups[group])) return { error: 'unknown_group' };
@@ -2234,7 +2284,11 @@ function tariffsSet_(req) {
       PropertiesService.getScriptProperties().setProperty('TARIFFS_REV', String(Date.now()));
       ['sales:rates', 'sales:income', 'sales:simgrid', 'dl:bonus', 'plan'].forEach(cacheDrop_);
     }
-    return { ok: applied.length === updates.length, partial: applied.length !== updates.length, applied: applied, revision: tariffsSnapshot_(ss).revision, refreshData: applied.length > 0 };
+    const current = tariffsSnapshot_(ss, req.view ? 'catalog' : undefined);
+    const result = { ok: applied.length === updates.length, partial: applied.length !== updates.length, applied: applied,
+      revision: current.revision, refreshData: applied.length > 0 };
+    if (req.view) { result.view = 'catalog'; result.catalogRevision = current.catalogRevision; }
+    return result;
   } finally { lock.releaseLock(); }
 }
 const GOLD_ = 'Золото / Комбо сим 3 мес (доп. к оплате за ТП Sim)';
@@ -3969,6 +4023,41 @@ function receiptQualityBindings_(ss,access) {
     return attTaskShopBindings_(access,grid,bind,staff,staff.slice(1).map(function(r){return r[1];}).filter(Boolean));
   } catch (e) { return null; }
 }
+const RECEIPT_SNAPSHOT_TTL_ = 60;
+const RECEIPT_SNAPSHOT_MAX_PARTS_ = 4;
+function receiptQualitySnapshotKey_(id) { return 'rq-page-v1:'+id; }
+function receiptQualitySnapshotOpen_(id, actor, source, roster, refresh) {
+  try {
+    const cache=CacheService.getScriptCache(), key=receiptQualitySnapshotKey_(id);
+    const head=JSON.parse(cache.get(key) || 'null');
+    if (!head) return null;
+    if (head.actor!==actor || head.source!==source) return {error:'forbidden'};
+    if (refresh || head.roster!==roster || head.until<=Date.now() || !Number.isInteger(head.parts) || head.parts<1 || head.parts>RECEIPT_SNAPSHOT_MAX_PARTS_) return null;
+    const keys=Array.from({length:head.parts},function(_,i){return key+':'+i;});
+    const pieces=cache.getAll(keys);
+    if (keys.some(function(k){return typeof pieces[k]!=='string';})) return null;
+    const packed=keys.map(function(k){return pieces[k];}).join('');
+    const body=Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(packed),'application/x-gzip')).getDataAsString();
+    return {head:head,payload:JSON.parse(body)};
+  } catch (e) { return null; }
+}
+function receiptQualitySnapshotSave_(actor,source,roster,auditRevision,model,meta,captured) {
+  try {
+    const now=Date.now(), until=captured+RECEIPT_SNAPSHOT_TTL_*1000;
+    const seconds=Math.floor((until-now)/1000);
+    if (seconds<1) return '';
+    const body=JSON.stringify({model:model,meta:meta});
+    if (body.length>2000000) return '';
+    const packed=Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(body,'text/plain','journal.json')).getBytes());
+    const pieces=Math.ceil(packed.length/90000);
+    if (!pieces || pieces>RECEIPT_SNAPSHOT_MAX_PARTS_) return '';
+    const id=Utilities.getUuid(), key=receiptQualitySnapshotKey_(id), cache=CacheService.getScriptCache(), entries={};
+    for (let i=0;i<pieces;i++) entries[key+':'+i]=packed.slice(i*90000,(i+1)*90000);
+    entries[key]=JSON.stringify({actor:actor,source:source,roster:roster,auditRevision:auditRevision,parts:pieces,until:until});
+    cache.putAll(entries,seconds);
+    return id;
+  } catch (e) { return ''; }
+}
 function receiptQualityReport_(req) {
   const ss=ss_(), u=sessionUser_(ss,req.token);
   if (!u) return {error:'auth'};
@@ -3977,17 +4066,34 @@ function receiptQualityReport_(req) {
   if (access.filter(function(a){return a.key===u.key;}).length!==1) return {error:'forbidden'};
   const filter=RECEIPT_QUALITY_ISSUES_.indexOf(req.filter)>=0?req.filter:'all';
   const page=Number.isInteger(req.page)&&req.page>0?req.page:1;
+  let source='', roster='';
+  try {
+    source=ss.getId();
+    roster=tariffRevision_(access.map(function(a){return [a.key,a.name,a.manager,a.roleTitle];}));
+  } catch (e) {}
+  const requested=typeof req.snapshotId==='string' && req.snapshotId;
+  if (requested && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested)) return {error:'bad_request'};
+  const cached=requested && source && roster ? receiptQualitySnapshotOpen_(requested,u.key,source,roster,req.refreshSnapshot===true) : null;
+  if (cached && cached.error) return cached;
   const lock=LockService.getScriptLock();
   if (!lock.tryLock(750)) return {error:'busy'};
-  let raw, tz, truncated, info, history, legacy=null;
+  let raw, tz, truncated, info, history, legacy=null, captured, auditRevision='';
   try {
-    const sh=sheetByName_(ss,RAW_.SHEET);
-    if (!sh) return {error:'source_missing'};
-    const n=Math.max(0,sh.getLastRow()-1);
-    raw=n?sh.getRange(2,1,Math.min(RECEIPT_QUALITY_MAX_,n),11).getValues():[];
-    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow'; truncated=n>RECEIPT_QUALITY_MAX_;
     const props=PropertiesService.getScriptProperties(), audit=receiptQualityAuditRead_(props);
     info=receiptQualityAuditSummary_(audit.active); history=audit.history;
+    if (info && info.status==='complete' && roster) {
+      try { auditRevision=tariffRevision_(audit); } catch (e) {}
+    }
+    const sh=sheetByName_(ss,RAW_.SHEET);
+    if (!sh) return {error:'source_missing'};
+    if (cached && auditRevision && cached.head.auditRevision===auditRevision && cached.head.until>Date.now()) {
+      return Object.assign(receiptQualityPage_(cached.payload.model,filter,page),cached.payload.meta,
+        {filter:filter,snapshotId:requested,reusedSnapshot:true});
+    }
+    const n=Math.max(0,sh.getLastRow()-1);
+    raw=n?sh.getRange(2,1,Math.min(RECEIPT_QUALITY_MAX_,n),11).getValues():[];
+    captured=Date.now();
+    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow'; truncated=n>RECEIPT_QUALITY_MAX_;
     if (!info) {
       try {
         const v=JSON.parse(props.getProperty('import_checks_last') || '{}');
@@ -3997,9 +4103,12 @@ function receiptQualityReport_(req) {
   } catch (e) { return {error:'source_unavailable'}; }
   finally {lock.releaseLock();}
   const binding=receiptQualityBindings_(ss,access);
-  const out=receiptQualityPage_(receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated),filter,page);
-  return Object.assign(out,{at:new Date().toISOString(),tz:tz,filter:filter,truncated:truncated,bindings:!!binding,
-    importStatus:info || legacy, history:history});
+  const model=receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated);
+  const meta={at:new Date(captured).toISOString(),tz:tz,truncated:truncated,bindings:!!binding,importStatus:info || legacy,history:history};
+  const snapshotId=source && roster && auditRevision && binding && !truncated && model.rawCount===info.total ?
+    receiptQualitySnapshotSave_(u.key,source,roster,auditRevision,model,meta,captured) : '';
+  return Object.assign(receiptQualityPage_(model,filter,page),meta,{filter:filter},snapshotId?{snapshotId:snapshotId}:{});
+
 }
 
 /* ---------- Аватары: частный Drive, фото возвращается только защищённым POST ---------- */
