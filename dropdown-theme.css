@@ -1,0 +1,98 @@
+/*
+ * One theme for the two platform families of dropdown:
+ * button-theme.css styles the app's .dd/.vm-pop; this stylesheet styles the
+ * picker of real <select>s. Keep the native DOM, options, form data and events.
+ */
+:root{--sp-select-scheme:only light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--sp-select-scheme:only dark}}
+:root[data-theme=dark]{--sp-select-scheme:only dark}
+:root[data-theme=light]{--sp-select-scheme:only light}
+html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel,#calc,#tmb) select{
+  color-scheme:var(--sp-select-scheme);
+}
+/* When a browser or assistive mode cannot style the popup, the native picker
+   remains functional. Never replace multiselects, native listboxes or hidden
+   compatibility controls. The calculator/tm legacy embeds own their UI. */
+@supports (appearance:base-select) and selector(select::picker(select)){
+ @media (forced-colors:none){
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select){
+    appearance:base-select;
+    min-inline-size:0;
+    max-inline-size:100%;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select)::picker(select){
+    appearance:base-select;
+    color-scheme:var(--sp-select-scheme);
+    box-sizing:border-box;
+    background:var(--ct-menu-surface,var(--card,Canvas));
+    color:var(--ct-neutral-ink,var(--text,CanvasText));
+    padding:5px;
+    margin-block:5px;
+    min-inline-size:min(anchor-size(width),calc(100dvw - 24px));
+    max-inline-size:min(34rem,calc(100dvw - 24px));
+    max-block-size:min(23rem,54dvh);
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line,currentColor));
+    border-radius:var(--ct-menu-r,12px);
+    box-shadow:var(--ct-menu-shadow,0 8px 24px #0003);
+    font-family:var(--ct-family,inherit);
+    font-size:14px;
+    line-height:1.28;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select)::picker-icon{
+    color:inherit;
+    flex:none;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select):open::picker-icon{
+    rotate:.5turn;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) option{
+    box-sizing:border-box;
+    min-block-size:44px;
+    padding:5px 9px;
+    margin-block:2px;
+    border:1px solid transparent;
+    border-radius:min(var(--ct-chip-r,8px),12px);
+    background:transparent;
+    color:var(--ct-neutral-ink,var(--text,CanvasText));
+    font-weight:var(--ct-weight,680);
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) option:checked{
+    background:var(--ct-selected,var(--track));
+    border-color:var(--ct-selected-stroke,var(--line));
+    color:var(--ct-selected-ink,var(--text));
+    box-shadow:var(--ct-selected-shadow,none);
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) option:enabled:hover:not(:checked){
+    background:color-mix(in srgb,var(--ct-focus,var(--blue)) 13%,var(--ct-menu-surface,var(--card)));
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) option:focus-visible{
+    outline:2px solid var(--ct-focus,var(--blue));
+    outline-offset:-2px;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) option:disabled{
+    opacity:.55;
+    cursor:not-allowed!important;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) :is(optgroup,option)[hidden]{
+    display:none!important;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) optgroup{
+    margin:3px 0;
+    color:var(--muted,var(--text));
+    background:transparent;
+    font-size:12px;
+    font-weight:720;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) optgroup>option{
+    font-size:14px;
+  }
+  html[data-ny][data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select) option:enabled{
+    cursor:pointer!important;
+  }
+ }
+}

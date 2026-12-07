@@ -4110,7 +4110,7 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-bonus.css" media="not all" data-renewed-style>
 <script src="seller-bonus.js"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
-<link rel="stylesheet" href="seller-rating.css">
+<link rel="stylesheet" href="seller-rating.css?v=leader-theme1">
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
@@ -4128,6 +4128,7 @@ window.TMBonus={
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
+<link rel="stylesheet" href="dropdown-theme.css?v=select-theme1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=reports-compact2">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
@@ -6265,7 +6266,15 @@ function reconDraw(el, r){
   el.innerHTML=`<div class="recon-view"><header class="rc-head"><div><h1>Сопоставления 1С и рег.</h1>${t?`<p>Обновлено в ${esc(t)}</p>`:''}</div>${filter}</header>${body}
   ${r.opStale?'<div class="rp-note">Выгрузка регистраций оператора ещё за прошлый месяц — блок «Сим у оператора» появится, когда она обновится.</div>':''}</div>`;
   const select=el.querySelector('[data-rc-select]');
-  if(select){select.onchange=()=>{RECSEL=select.value;reconDraw(el,r);};if(focus)select.focus({preventScroll:true});}
+  if(select){
+    select.onchange=e=>{
+      // In an in-document native picker the option can hold focus when change fires.
+      const restore=e.isTrusted||select.contains(document.activeElement);
+      RECSEL=select.value;reconDraw(el,r);
+      if(restore)el.querySelector('[data-rc-select]')?.focus({preventScroll:true});
+    };
+    if(focus)select.focus({preventScroll:true});
+  }
   const widths=new WeakMap();let observer;
   const draw=box=>{
     if(!box.isConnected){observer?.unobserve(box);return;}
@@ -10605,7 +10614,7 @@ function ratingList(d){
   if(ratingShowcase())return renewedRatingList(list);
   const medal = p => p<=3 ? `<span class="medal g${p}">${p}</span>` : p;
   if (!list.length) return '<div class="empty">По этому направлению рейтинга пока нет.</div>';
-  const li = r => `<li class="${r.me?'me':''}"><span class="pl num">${medal(r.place)}</span><span class="nm">${globalThis.ThemeAvatars?.mark(r,DEMO)||''}<span class="rating-display">${esc(r.name)}${r.me?' · вы':''}</span>${leadTags(r.name)}</span></li>`;
+  const li = r => `<li class="${r.me?'me':''}" data-rank="${esc(r.place)}"><span class="pl num">${medal(r.place)}</span><span class="nm">${globalThis.ThemeAvatars?.mark(r,DEMO)||''}<span class="rating-display">${esc(r.name)}${r.me?' · вы':''}</span>${leadTags(r.name)}</span></li>`;
   const top = list.filter(r=>r.place<=5), rest = list.filter(r=>r.place>5), lab = RT==='all' ? 'Лидеры продаж' : 'Лидеры · '+RT_TABS.find(x=>x[0]===RT)[1];
   return `<div class="rtop"><span class="rtop-l">🏆 ${lab}</span><ul class="rlist">${top.map(li).join('')}</ul></div>${rest.length?`<ul class="rlist">${rest.map(li).join('')}</ul>`:''}`;
 }

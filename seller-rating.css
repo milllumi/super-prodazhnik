@@ -1,22 +1,59 @@
+/* Leader-only materials. Page theme surfaces (including Comic's paper) remain authoritative. */
 #ratingCard{
- --rr-lead:#fff9e9;--rr-line:#d1ab62;--rr-seam:#ebd5a5;--rr-first:#ffedc4;
- --rr-next:#fff4da;--rr-row:#fffbef;--rr-ink:#664010;--rr-chip:#f6e5bb;
- --rr-gold:#e4ad55;--rr-winner:#fff1ce;--rr-rank-bg:#7d4a0b;--rr-rank-fg:#fff4d9;
- --rr-silver:#e8eef5;--rr-silver-ink:#425575;--rr-bronze:#fae3d5;--rr-bronze-ink:#85451f;
+ --rr-prize:#ad5c0b;--rr-prize-ink:#301c04;--rr-prize-fill:#ffd983;
+ --rr-accent:var(--blue);--rr-medal:#6f7f9d;--rr-copper:#bd734f;
+ --rr-ink:var(--text);--rr-note:color-mix(in srgb,var(--text) 76%,var(--card));
+ --rr-lead:color-mix(in srgb,var(--rr-accent) 6%,var(--card));
+ --rr-line:color-mix(in srgb,var(--rr-accent) 40%,var(--card));
+ --rr-seam:color-mix(in srgb,var(--rr-accent) 17%,var(--card));
+ --rr-row:color-mix(in srgb,var(--rr-accent) 9%,var(--card));
+ --rr-next:color-mix(in srgb,var(--rr-accent) 14%,var(--card));
+ --rr-first:color-mix(in srgb,var(--rr-prize) 19%,var(--card));
+ --rr-winner:color-mix(in srgb,var(--rr-prize) 16%,var(--card));
+ --rr-chip:color-mix(in srgb,var(--rr-prize) 16%,var(--card));
+ --rr-gold:color-mix(in srgb,var(--rr-prize) 78%,var(--text));
+ --rr-rank-bg:var(--rr-prize-fill);--rr-rank-fg:var(--rr-prize-ink);
+ --rr-silver:color-mix(in srgb,var(--rr-medal) 26%,var(--card));--rr-silver-ink:var(--rr-ink);
+ --rr-bronze:color-mix(in srgb,var(--rr-copper) 25%,var(--card));--rr-bronze-ink:var(--rr-ink);
+ --rr-board-r:14px;--rr-row-r:8px;--rr-badge-r:6px;--rr-edge:1px;
+ --rr-frame:none;--rr-hero:linear-gradient(112deg,var(--rr-winner),var(--card) 86%);
 }
-:root[data-theme=dark] #ratingCard{
- --rr-lead:#2e281f;--rr-line:#b18d4e;--rr-seam:#6b5638;--rr-first:#493719;
- --rr-next:#3e3122;--rr-row:#342d24;--rr-ink:#ffe0a6;--rr-chip:#4d3d27;
- --rr-gold:#e8bc69;--rr-winner:#3b2c26;--rr-rank-bg:#f5ce85;--rr-rank-fg:#37230a;
- --rr-silver:#37435a;--rr-silver-ink:#dbe6f8;--rr-bronze:#513632;--rr-bronze-ink:#ffcba9;
+html[data-ios="px"] #ratingCard{
+ --rr-accent:var(--pc);--rr-prize:#a16a08;
+ --rr-lead:color-mix(in srgb,var(--pc) 36%,var(--card));
+ --rr-line:color-mix(in srgb,var(--outline) 56%,var(--pc));
+ --rr-seam:color-mix(in srgb,var(--outline) 25%,var(--card));
+ --rr-row:color-mix(in srgb,var(--pc) 20%,var(--card));
+ --rr-next:color-mix(in srgb,var(--pc) 45%,var(--card));
+ --rr-first:color-mix(in srgb,var(--pc) 67%,var(--card));
+ --rr-chip:color-mix(in srgb,var(--sec) 71%,var(--card));
+ --rr-winner:color-mix(in srgb,var(--pc) 73%,var(--card));
+ --rr-board-r:22px;--rr-row-r:14px;--rr-badge-r:9px;--rr-hero:var(--rr-winner);
 }
-@media(prefers-color-scheme:dark){
- :root:not([data-theme=light]) #ratingCard{
- --rr-lead:#2e281f;--rr-line:#b18d4e;--rr-seam:#6b5638;--rr-first:#493719;
- --rr-next:#3e3122;--rr-row:#342d24;--rr-ink:#ffe0a6;--rr-chip:#4d3d27;
- --rr-gold:#e8bc69;--rr-winner:#3b2c26;--rr-rank-bg:#f5ce85;--rr-rank-fg:#37230a;
- --rr-silver:#37435a;--rr-silver-ink:#dbe6f8;--rr-bronze:#513632;--rr-bronze-ink:#ffcba9;
- }
+html[data-ios="bk"] #ratingCard{
+ --rr-prize:#82a900;--rr-prize-ink:#1d2800;--rr-prize-fill:#d4f67b;
+ --rr-ink:var(--text);--rr-medal:#897ccc;--rr-copper:#bf6880;
+ --rr-line:color-mix(in srgb,var(--blue) 65%,var(--card));
+ --rr-lead:color-mix(in srgb,var(--blue) 13%,var(--card));
+ --rr-row:color-mix(in srgb,var(--blue) 9%,var(--card));
+ --rr-next:color-mix(in srgb,var(--blue) 20%,var(--card));
+ --rr-first:color-mix(in srgb,var(--blue) 24%,var(--card));
+ --rr-winner:color-mix(in srgb,var(--blue) 25%,var(--card));
+ --rr-chip:color-mix(in srgb,var(--blue) 17%,var(--card));
+ --rr-board-r:12px;--rr-row-r:8px;--rr-badge-r:4px;
+ --rr-frame:inset 3px 0 var(--rr-line);
+ --rr-hero:linear-gradient(135deg,var(--rr-winner),var(--rr-lead));
+}
+html[data-ios="cm"] #ratingCard{
+ /* Comic uses paper and black ink in the whole site, including under system dark. */
+ --rr-ink:var(--cm-ink);--rr-note:var(--muted);
+ --rr-prize:#bc6e02;--rr-prize-fill:var(--cm-sun);--rr-prize-ink:var(--cm-ink);
+ --rr-lead:var(--cm-paper);--rr-line:var(--cm-ink);--rr-seam:#675a46;
+ --rr-first:#fff0af;--rr-next:#e5efff;--rr-row:#fffdf6;
+ --rr-winner:#fff5cb;--rr-chip:#ffeb91;--rr-gold:var(--cm-ink);
+ --rr-silver:#d8e8ff;--rr-bronze:#ffe0cd;
+ --rr-board-r:6px;--rr-row-r:4px;--rr-badge-r:3px;--rr-edge:2px;
+ --rr-frame:2px 3px 0 var(--cm-ink);--rr-hero:var(--rr-winner);
 }
 #ratingCard .rr-title{font-size:clamp(23px,3vw,34px);line-height:1.13}
 #ratingCard :is(.rr-content,.rr-winner,.rr-self,.rr-board,.rr-winner-copy,.rr-filters){min-width:0}
@@ -82,3 +119,36 @@
  #ratingCard .rr-winner h3{font-size:23px}
  #ratingCard .rr-board{padding:8px}
 }
+
+/* Apply materials only to winners and the first-five group in either layout. */
+html #ratingCard :is(.rr-winner,.rr-leaders,.rtop){
+ color:var(--rr-ink);border:var(--rr-edge) solid var(--rr-line);
+ border-radius:var(--rr-board-r);box-shadow:var(--rr-frame)
+}
+html #ratingCard .rr-winner{background:var(--rr-hero)}
+html #ratingCard :is(.rr-leaders,.rtop){background:var(--rr-lead);border-top-width:3px}
+#ratingCard .rr-winner .rr-eyebrow{color:var(--rr-note)}
+#ratingCard :is(.rr-winner,.rr-leaders,.rtop) :is(.rating-display,h3,.rr-board-head>span){color:inherit}
+#ratingCard .rr-winner .rr-portrait .rating-avatar{color:var(--rr-ink);background:var(--rr-chip);border-color:var(--rr-gold)}
+#ratingCard :is(.rr-first,.rr-award,.rr-leaders .pl,.rr-leaders .rr-board-head>span,.rtop-l){
+ border-radius:var(--rr-badge-r)
+}
+#ratingCard .rtop-l{
+ color:var(--rr-rank-fg);background:var(--rr-rank-bg);box-shadow:none;
+ max-inline-size:calc(100% - 25px);overflow-wrap:anywhere
+}
+#ratingCard .rr-leaders li{color:var(--rr-ink);border-radius:var(--rr-row-r)}
+html #ratingCard .rr-leaders li[data-rank="1"]{box-shadow:inset 3px 0 var(--rr-gold)}
+/* The old mobile rail explicitly disabled backgrounds with !important. Override it only in .rtop. */
+html #ratingCard .rtop .rlist li{
+ color:var(--rr-ink);background:var(--rr-row)!important;
+ border:1px solid var(--rr-seam);border-radius:var(--rr-row-r);
+ padding-inline:5px;margin-block:3px
+}
+html #ratingCard .rtop .rlist li:is([data-rank="2"],[data-rank="3"]){background:var(--rr-next)!important}
+html #ratingCard .rtop .rlist li[data-rank="1"]{background:var(--rr-first)!important;box-shadow:inset 3px 0 var(--rr-gold)!important}
+#ratingCard .rtop .medal.g1{background:var(--rr-rank-bg);color:var(--rr-rank-fg)}
+#ratingCard .rtop .medal.g2{background:var(--rr-silver);color:var(--rr-silver-ink)}
+#ratingCard .rtop .medal.g3{background:var(--rr-bronze);color:var(--rr-bronze-ink)}
+html[data-ios="cm"] #ratingCard .rr-winner .rr-portrait .rating-avatar{border-radius:7px;box-shadow:2px 2px 0 var(--cm-ink)}
+html[data-ios="cm"] #ratingCard :is(.rr-first,.rr-award,.rtop-l){outline:1px solid var(--cm-ink);outline-offset:-1px}
