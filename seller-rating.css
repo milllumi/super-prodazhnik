@@ -152,3 +152,6 @@ html #ratingCard .rtop .rlist li[data-rank="1"]{background:var(--rr-first)!impor
 #ratingCard .rtop .medal.g3{background:var(--rr-bronze);color:var(--rr-bronze-ink)}
 html[data-ios="cm"] #ratingCard .rr-winner .rr-portrait .rating-avatar{border-radius:7px;box-shadow:2px 2px 0 var(--cm-ink)}
 html[data-ios="cm"] #ratingCard :is(.rr-first,.rr-award,.rtop-l){outline:1px solid var(--cm-ink);outline-offset:-1px}
+
+/* Keep the winner prominent in the original phone layout as well. */
+#ratingCard #ratingList>.rr-winner{margin-block:0 12px}

@@ -86,6 +86,16 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   await p.locator('#m-results [data-deferred-warning]').waitFor({state:'attached'});
   assert.equal(await p.getByText('Кредиты не загружаются',{exact:false}).count(),0);
   releaseWarn();await p.locator('#m-results .dw-c').getByText(/Кредиты не загружаются/).waitFor();
+  const warning=p.locator('#m-results .dw-explain').first();
+  const summary=warning.locator('summary');
+  assert.equal(await warning.evaluate(e=>e.open),false,'phone starts with a compact warning');
+  assert.equal(await warning.locator('p').isVisible(),false);
+  assert.ok((await summary.boundingBox()).height>=44);
+  await summary.click();
+  assert.ok(await warning.getByText('Тест: источник кредитов недоступен',{exact:false}).isVisible());
+  await summary.click();
+  assert.equal(await warning.evaluate(e=>e.open),false);
+
   await p.evaluate(()=>{setTab('news');});
   await p.waitForFunction(()=>document.querySelector('#newsView h1'));
   assert.ok(startupCalls.some(x=>x[0]==='news_list'&&!x[1]));

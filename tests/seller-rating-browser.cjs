@@ -97,7 +97,8 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
    assert.equal(await basis.innerText(),explanations.sim);
    assert.equal(await card.locator('.rr-leaders li').count(),5);
   }else{
-   assert.equal(await card.locator('.rr-winner').count(),0);
+   assert.ok(await card.locator('.rr-winner').isVisible());
+   assert.equal(Math.round((await portrait.boundingBox()).width),88);
    assert.ok(await card.locator('.rtop li .rating-avatar').count()>0);
   }
   assert.deepEqual(error,[]);assert.deepEqual(bad,[]);

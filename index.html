@@ -2022,6 +2022,14 @@ html[data-ios="px"] .lead{background:var(--pc)!important;color:var(--opc)!import
 html[data-ios="cm"] .dw-c{border:3px solid var(--cm-ink);border-radius:4px;box-shadow:4px 4px 0 var(--cm-red);background:var(--cm-paper)}
 html[data-ios="bk"] .dw-c{border-left:4px solid #5B3DF5}
 .dw-h{padding-right:44px}
+.dw-explain>summary{min-height:44px;align-content:center}
+@media(max-width:900px){
+ .dw-c .dw-h{padding-right:0}
+ .dw-explain>summary{padding-block:8px;line-height:1.35}
+}
+@media(min-width:901px){
+ .dw-explain[open]>summary{display:none}
+}
 
 /* ===== СТАНДАРТ ИТОГОВЫХ СТРОК (агент report-design): без заливки — только жирность и линия сверху ===== */
 html:not(#_) :is(.tbl,.mtable,.rp-gridw,.dr-wide,.vm-mb,.dr-t2,.dr-mt,.rp-t,.rc-t,.pt-t,.vm-mt) tr.tot :is(td,th){background:var(--tbl-bg,var(--card))!important;box-shadow:none!important;font-size:inherit;font-weight:800;border-top:2px solid var(--text);border-bottom:0}
@@ -4114,7 +4122,7 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-bonus.css" media="not all" data-renewed-style>
 <script src="seller-bonus.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
-<link rel="stylesheet" href="seller-rating.css?v=leader-theme1">
+<link rel="stylesheet" href="seller-rating.css?v=mobile-parity1">
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
@@ -5142,19 +5150,23 @@ async function updateDeferredDataWarning(d,token,current){
     retry.onclick=()=>{retry.disabled=true;void updateDeferredDataWarning(d,token,current);};
   }
 }
+function dataWarnDetails_(body){
+  const narrow=matchMedia('(max-width:900px)').matches;
+  return `<details class="dw-explain"${narrow?'':' open'}><summary>Подробности</summary>${body}</details>`;
+}
 function dataWarnHTML(d){
   const W = d && d.dataWarn, cw = W && W.credits;
-  const cr = cw ? `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Кредиты не загружаются</b></div><p>${esc(cw)}. Пока так, кредиты (шт и ₽) у сотрудников считаются нулём. Проверьте строку «Кредиты» в листе «Ссылки» (ссылка, название вкладки месяца, доступ к таблице) и формулу IMPORTRANGE в листе «Кредиты текущий месяц».</p></div>` : '';
+  const cr = cw ? `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Кредиты не загружаются</b></div>${dataWarnDetails_(`<p>${esc(cw)}. Пока так, кредиты (шт и ₽) у сотрудников считаются нулём. Проверьте строку «Кредиты» в листе «Ссылки» (ссылка, название вкладки месяца, доступ к таблице) и формулу IMPORTRANGE в листе «Кредиты текущий месяц».</p>`)}</div>` : '';
   return cr + dataWarnMain_(d);
 }
 function dataWarnMain_(d){
   const W = d && d.dataWarn, g = W && W.noGroup, og = (W && W.other) || []; if (!W || (!(g && g.n) && !og.length)) return '';
-  if (!(g && g.n)) return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Не учтены группы товаров</b></div><p>${og.map(x=>esc(x.g)+': '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Нет ни карточки, ни ставки бонуса — проверьте группу в каталоге 1С.</p></div>`;
+  if (!(g && g.n)) return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Не учтены группы товаров</b></div>${dataWarnDetails_(`<p>${og.map(x=>esc(x.g)+': '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Нет ни карточки, ни ставки бонуса — проверьте группу в каталоге 1С.</p>`)}</div>`;
   const rub = v => fmt(Math.round(v||0))+' ₽', rest = g.unfixedN==null?g.n-g.fixN:g.unfixedN;
   const top = (g.top||[]).slice(0,5).map(x=>`<li><span>${esc(String(x.n).replace(/\s*НЕМАРКИРУЕМЫЙ ТОВАР/i,''))}</span><b>${rub(x.sum)}</b></li>`).join('');
   return `<div class="card dw-c fade" role="status"><div class="dw-h"><b>⚠️ Чеков без группы товара: ${g.n} на ${rub(g.sum)}</b><span>${g.models||''} поз.</span></div>
-    <p>В выгрузке из 1С у этих товаров группа «нет». ${g.fixN?`Как телефоны учтены ${g.fixN} чеков на ${rub(g.fixSum)} (по названию «Смартфон», «Мобильный телефон», «Планшет»). `:''}${rest>0?`<b>Не учтены: ${rest} чеков на ${rub(g.sum-g.fixSum)}.</b> `:''}Чтобы цифры в таблице и на сайте совпали, поставьте этим позициям группу в каталоге 1С.</p>
-    ${og.length?`<p><b>Ещё не учтены:</b> ${og.map(x=>esc(x.g)+' — '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Для них нет ни карточки, ни ставки бонуса.</p>`:''}<details><summary>Самые крупные позиции</summary><ul class="dw-l">${top}</ul></details></div>`;
+    ${dataWarnDetails_(`<p>В выгрузке из 1С у этих товаров группа «нет». ${g.fixN?`Как телефоны учтены ${g.fixN} чеков на ${rub(g.fixSum)} (по названию «Смартфон», «Мобильный телефон», «Планшет»). `:''}${rest>0?`<b>Не учтены: ${rest} чеков на ${rub(g.sum-g.fixSum)}.</b> `:''}Чтобы цифры в таблице и на сайте совпали, поставьте этим позициям группу в каталоге 1С.</p>
+    ${og.length?`<p><b>Ещё не учтены:</b> ${og.map(x=>esc(x.g)+' — '+x.n+' чеков на '+fmt(Math.round(x.sum))+' ₽').join('; ')}. Для них нет ни карточки, ни ставки бонуса.</p>`:''}<details><summary>Самые крупные позиции</summary><ul class="dw-l">${top}</ul></details>`)}</div>`;
 }
 function renderManager(d){
   switchRole('manager',d);
@@ -11105,7 +11117,7 @@ function ratingList(d){
   if (!list.length) return '<div class="empty">По этому направлению рейтинга пока нет.</div>';
   const li = r => `<li class="${r.me?'me':''}" data-rank="${esc(r.place)}"><span class="pl num">${medal(r.place)}</span><span class="nm">${globalThis.ThemeAvatars?.mark(r,DEMO)||''}<span class="rating-display">${esc(r.name)}${r.me?' · вы':''}</span>${leadTags(r.name)}</span></li>`;
   const top = list.filter(r=>r.place<=5), rest = list.filter(r=>r.place>5), lab = RT==='all' ? 'Лидеры продаж' : 'Лидеры · '+RT_TABS.find(x=>x[0]===RT)[1];
-  return `<div class="rtop"><span class="rtop-l">🏆 ${lab}</span><ul class="rlist">${top.map(li).join('')}</ul></div>${rest.length?`<ul class="rlist">${rest.map(li).join('')}</ul>`:''}`;
+  return `${ROLE==='seller'?ratingWinner_(list.find(r=>r.place===1)):''}<div class="rtop"><span class="rtop-l">🏆 ${lab}</span><ul class="rlist">${top.map(li).join('')}</ul></div>${rest.length?`<ul class="rlist">${rest.map(li).join('')}</ul>`:''}`;
 }
 function ratingHTML(d){
   if(ratingShowcase())return renewedRatingHTML(d);
@@ -11115,6 +11127,13 @@ function ratingHTML(d){
 function ratingRows(d){
   const rows=RT==='all' ? d?.rating : d?.ratings?.[RT];
   return Array.isArray(rows)?rows:[];
+}
+function ratingWinner_(winner){
+  if(!winner)return '';
+  const label=RT_TABS.find(([key])=>key===RT)?.[1]||'Общий';
+  const award=LEAD_T[RT]?'<span class="rr-award"><i aria-hidden="true">'+LEAD_T[RT][0]+'</i> '+esc(LEAD_T[RT][1])+'</span>':'';
+  return `<section class="rr-winner" aria-label="Победитель · ${esc(label)}"><div class="rr-portrait">${globalThis.ThemeAvatars?.mark(winner,DEMO)||''}</div>
+    <div class="rr-winner-copy"><span class="rr-first">1 место</span><p class="rr-eyebrow">Победитель · ${esc(label)}</p><h3>${esc(winner.name)}</h3>${award}</div></section>`;
 }
 function renewedRatingList(list){
   const label=RT_TABS.find(([key])=>key===RT)?.[1]||'Общий';
@@ -11129,8 +11148,7 @@ function renewedRatingList(list){
     <span>${rows.length===1?'Место ':'Места '}${esc(rows[0].place)}${rows.length>1?'–'+esc(rows.at(-1).place):''}</span></div>
     <ol class="rlist" role="list" start="${esc(rows[0].place)}">${rows.map(row).join('')}</ol></section>`;
   return `<div class="rr-content"><div class="rr-overview${winner?' rr-has-winner':''}">
-    ${winner?`<section class="rr-winner" aria-label="Победитель · ${esc(label)}"><div class="rr-portrait">${avatar(winner)}</div>
-      <div class="rr-winner-copy"><span class="rr-first">1 место</span><p class="rr-eyebrow">Победитель · ${esc(label)}</p><h3>${esc(winner.name)}</h3>${award(1)}</div></section>`:''}
+    ${ratingWinner_(winner)}
     <section class="rr-self" aria-label="Моё место"><div><p class="rr-eyebrow">Моё место · ${esc(label)}</p>
       ${mine?`<div class="rr-rank"><strong class="num">${esc(mine.place)}</strong><span>место из ${list.length}</span></div>${award(mine.place)}`:'<strong class="rr-no-rank">Пока нет места</strong>'}
       </div>${mine?'<button class="chipb" type="button" data-rating-own>К моей строке <span aria-hidden="true">↓</span></button>':''}</section></div>
