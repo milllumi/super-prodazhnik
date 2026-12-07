@@ -4376,7 +4376,9 @@ function shellClosePopovers(){
 
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
+let tmMobileHistory_=null;
 function showLogin(msg){
+  tmMobileHistory_=null;
   vmrReadReset();
   globalThis.SiteBootLoader?.finish();
   msClose(true);shellClosePopovers();
@@ -7639,7 +7641,21 @@ async function xlCard(card, btn){
 
 /* --- масштабирование: при смене ширины экрана графики перерисовываются под новый размер --- */
 let _rw = innerWidth, _rt = 0;
-addEventListener('resize', ()=>{ clearTimeout(_rt); _rt = setTimeout(()=>{ if (Math.abs(innerWidth-_rw)<40) return; _rw = innerWidth; if (DATA && !$('#app').hidden){ paint(DATA); if (WRAP.dataset.tab==='reports') loadReports(); if (WRAP.dataset.tab==='dl') loadDL(); if (WRAP.dataset.tab==='dayres') loadDayPlan(); if (WRAP.dataset.tab==='cards') cardsLoad($('#m-cards')); } }, 300); });
+addEventListener('resize', ()=>{
+  clearTimeout(_rt);_rt=setTimeout(()=>{
+    if(Math.abs(innerWidth-_rw)<40)return;
+    _rw=innerWidth;
+    if(!DATA||$('#app').hidden)return;
+    paint(DATA);
+    const tab=WRAP.dataset.tab;
+    // The Details cards use CSS layout and an observed plot. Replacing the report
+    // on a resize discards the anchored day and the expanded daily table.
+    if(tab==='reports'&&!(RPT==='details'&&globalThis.CardsCharts&&$('#rpBody .sd-card [data-cards-chart]')))loadReports();
+    if(tab==='dl')loadDL();
+    if(tab==='dayres')loadDayPlan();
+    if(tab==='cards')cardsLoad($('#m-cards'));
+  },300);
+});
 
 
 
@@ -10839,10 +10855,37 @@ function mnavBuild(T, role){
   if(wasOpen&&!shellFocus(nav.querySelector('[data-mt="__more"]')))shellFocusPage();
   tasksRefresh();
 }
+function tmMobileRouteAllowed_(route){
+  return ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&DATA.canLinks&&!$('#app').hidden &&
+    tabsFor(ROLE,DATA).some(([id])=>id===route);
+}
+function tmTrackMobileRoute_(route){
+  const current=WRAP.dataset.tab, token=store.get('token'), login=store.get('login');
+  if(!token||!login||current===route||!tmMobileRouteAllowed_(route)||!tmMobileRouteAllowed_(current)||!shellVisible($('#mnav')))return;
+  try{
+    if(tmMobileHistory_?.token!==token||tmMobileHistory_?.login!==login){
+      tmMobileHistory_={token,login,id:crypto.randomUUID()};
+    }
+    const id=tmMobileHistory_.id, state=history.state, prev=state?.spTmNav;
+    if(prev?.id!==id||prev.route!==current)
+      history.replaceState({...state,spTmNav:{id,route:current}},'');
+    history.pushState({...history.state,spTmNav:{id,route}},'');
+  }catch(_){}
+}
+addEventListener('popstate',e=>{
+  const target=e.state?.spTmNav, session=tmMobileHistory_;
+  if(!session||target?.id!==session.id||session.token!==store.get('token')||
+     session.login!==store.get('login')||!tmMobileRouteAllowed_(target.route)||WRAP.dataset.tab===target.route)return;
+  msClose(true);
+  shellClosePopovers();
+  setTab(target.route);
+  scrollTo({top:0,behavior:'instant'});
+  shellFocusPage();
+});
 function mnGo(id,fromSheet=false){ try{ if (navigator.vibrate) navigator.vibrate(6); }catch(e){} msClose(true);
   if (id==='__tasks'){ tasksOpen(); return; }
   if(ROLE==='seller')sellerNavigate(id);
-  else {setTab(id);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+  else {tmTrackMobileRoute_(id);setTab(id);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
   if(fromSheet)shellFocusPage();
 }
 function mnavSync(t){
