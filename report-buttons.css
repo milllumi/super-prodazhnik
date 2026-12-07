@@ -72,9 +72,9 @@ html[data-pre]:root :is(#m-dl #rdl-column,#m-dl #rdl-bonus-jump,#m-cards select[
 }
 
 /* Export handlers and visibility are owned by the originating report. */
-html[data-pre]:root :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn) {
+html[data-pre]:root #app :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn) {
   display:inline-flex;justify-content:center;align-items:center;gap:4px;
-  width:auto;height:auto;min-width:var(--rb-action-h);min-height:var(--rb-action-h);max-width:100%;
+  width:auto;height:auto;min-width:var(--rb-action-h);min-height:var(--rb-action-h)!important;max-width:100%;
   padding:3px 6px!important;margin:0;
   border:var(--rb-stroke) solid var(--rb-line)!important;border-radius:var(--rb-action-r)!important;
   color:var(--rb-ink)!important;background:var(--rb-surface)!important;
@@ -141,7 +141,7 @@ html[data-pre]:root :is(#m-cards select[data-cc-select],#m-reports .rp-top .dd-b
 html[data-pre]:root :is(#m-reports .rp-tg,#m-reports .rp-top .dd-b,#m-reports .rp-top .dd-o):focus-visible{
   outline:2px solid var(--rb-focus)!important;outline-offset:1px!important;
 }
-html[data-pre]:root :is(#m-cards,#m-reports) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn):is(:disabled,.busy,[aria-busy=true]){
+html[data-pre]:root :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) :is(.xt[data-rb-tools] button[data-x],button.chart-copy-btn):is(:disabled,.busy,[aria-busy=true]){
   color:var(--muted)!important;background:var(--rb-surface)!important;cursor:progress;
 }
 @media (hover:hover){
@@ -171,3 +171,42 @@ html[data-pre]:root :is(#m-cards,#m-reports) :is(.xt[data-rb-tools] button[data-
 @media (forced-colors:active){
   html[data-pre]:root #m-reports .rp-tg[aria-expanded=true]{outline:2px solid Highlight;outline-offset:-3px}
 }
+
+/* A captioned toolbar belongs in its own grid track, never over the report title.
+   DL protection already has this layout for its independent card; Days keeps the
+   chart-only action adjacent to the chart, separate from the whole-card action. */
+#app :is(#m-dl #dlBody>.hx:not(.dl-prot):has(>h2),#m-days .tp-day-card,#m-analytics .an4-surface:has(>.an4-cardhead),#m-forecast .fc2-directions:has(>header)):has(>.xt[data-rb-tools]){
+  display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:8px;
+}
+#app :is(#m-dl #dlBody>.hx:not(.dl-prot):has(>h2),#m-days .tp-day-card,#m-analytics .an4-surface:has(>.an4-cardhead),#m-forecast .fc2-directions:has(>header)):has(>.xt[data-rb-tools])>:not(.xt,h2,.eyebrow,.tp-head,.an4-cardhead,header){
+  grid-column:1/-1;min-width:0;
+}
+#app :is(#m-dl #dlBody>.hx:not(.dl-prot)>h2,#m-days .tp-day-card.copy-card-ready>.tp-head,#m-analytics .an4-surface.copy-card-ready>.an4-cardhead,#m-forecast .fc2-directions.copy-card-ready>header){
+  grid-column:1;grid-row:1;align-self:center;padding-inline-end:0;min-width:0;
+}
+#app #m-dl #dlBody>.hx:not(.dl-prot):has(>.eyebrow)>h2{grid-row:2}
+#app #m-dl #dlBody>.hx:not(.dl-prot)>.eyebrow{grid-column:1;grid-row:1;padding-inline-end:0}
+#app :is(#m-dl #dlBody>.hx:not(.dl-prot):has(>h2),#m-days .tp-day-card,#m-analytics .an4-surface:has(>.an4-cardhead),#m-forecast .fc2-directions:has(>header))>.xt[data-rb-tools]{
+  position:static;inset:auto;grid-column:2;grid-row:1;justify-self:end;align-self:start;
+  flex-wrap:wrap;justify-content:flex-end;min-width:0;margin:0;
+}
+#app #m-dl #dlBody>.hx:not(.dl-prot):has(>.eyebrow)>.xt[data-rb-tools]{grid-row:1/3}
+#app #m-days .tp-day-card .tp-chart-host>.chart-copy-actions{position:static;inset:auto;margin:3px 0 4px}
+@media(max-width:600px){
+  #app :is(#m-dl #dlBody>.hx:not(.dl-prot):has(>h2),#m-days .tp-day-card,#m-analytics .an4-surface:has(>.an4-cardhead),#m-forecast .fc2-directions:has(>header)):has(>.xt[data-rb-tools]){
+    grid-template-columns:minmax(0,1fr);row-gap:4px;
+  }
+  #app :is(#m-dl #dlBody>.hx:not(.dl-prot):has(>h2),#m-days .tp-day-card,#m-analytics .an4-surface:has(>.an4-cardhead),#m-forecast .fc2-directions:has(>header))>.xt[data-rb-tools]{
+    grid-column:1;grid-row:2;justify-self:start;justify-content:flex-start;
+  }
+  #app #m-dl #dlBody>.hx:not(.dl-prot):has(>.eyebrow)>.xt[data-rb-tools]{grid-row:3}
+  html[data-pre]:root #m-days .tp-stat>.xt[data-rb-tools]{min-width:0;justify-content:flex-start}
+  html[data-pre]:root #m-days .tp-stat>.xt[data-rb-tools] button[data-x] svg{display:none!important}
+  html[data-pre]:root #m-days .tp-stat>.xt[data-rb-tools] .copy-card-label{color:inherit}
+}
+
+#app #m-forecast .fc2-directions.copy-card-ready>header{margin-block-start:0;flex-wrap:wrap}
+#app #m-forecast .fc2-overview.copy-card-ready>.xt[data-rb-tools]{position:static;inset:auto;justify-self:end;margin:0}
+#app #m-forecast .fc2-overview.copy-card-ready>.fc2-summary{margin-inline-end:0}
+/* The approved protection card intentionally keeps its larger actions on desktop. */
+#m-dl .dl-prot{--rb-action-h:44px}

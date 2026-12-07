@@ -87,8 +87,9 @@ html[data-design="renewed"] #m-dl :is(a,button,summary,select,[tabindex]):focus-
  html[data-design="renewed"] #m-dl .wkc span{font-size:10px}
  html[data-design="renewed"] #m-dl .bnc-k{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-html[data-design="renewed"] #m-dl #dlBody .hx:has(>.xt button)>h2{padding-inline-end:63px}
-html[data-design="renewed"] #m-dl #dlBody .hx:has(>.xt button:nth-child(2))>h2{padding-inline-end:110px}
-html[data-design="renewed"] #m-dl #dlBody .xt button{width:44px;height:44px;border:1px solid var(--rdl-line);background:var(--rdl-track);color:var(--rdl-text)}
-html[data-design="renewed"] #m-dl #dlBody .xt button:hover{background:var(--rdl-active);color:var(--rdl-blue)}
-html[data-design="renewed"] #m-dl #dlBody .rp-dl.hx:has(>.xt button)>.eyebrow{min-height:16px}
+/* Bare fallback icons only. Labelled export actions use the shared report toolbar. */
+html[data-design="renewed"] #m-dl #dlBody .hx:has(>.xt:not([data-rb-tools]) button)>h2{padding-inline-end:63px}
+html[data-design="renewed"] #m-dl #dlBody .hx:has(>.xt:not([data-rb-tools]) button:nth-child(2))>h2{padding-inline-end:110px}
+html[data-design="renewed"] #m-dl #dlBody .xt:not([data-rb-tools]) button{width:44px;height:44px;border:1px solid var(--rdl-line);background:var(--rdl-track);color:var(--rdl-text)}
+html[data-design="renewed"] #m-dl #dlBody .xt:not([data-rb-tools]) button:hover{background:var(--rdl-active);color:var(--rdl-blue)}
+html[data-design="renewed"] #m-dl #dlBody .rp-dl.hx:has(>.xt:not([data-rb-tools]) button)>.eyebrow{min-height:16px}
