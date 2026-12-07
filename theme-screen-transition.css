@@ -1,0 +1,65 @@
+/* Only the settings-triggered whole-screen wipe creates these pseudo snapshots. */
+html[data-theme-wipe] {
+  --theme-wipe-ms: 720ms;
+  --theme-wipe-ease: cubic-bezier(.36,.1,.64,.9);
+  scroll-behavior: auto !important;
+}
+html[data-theme-wipe] .theme-screen-wipe-rule {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 3px;
+  pointer-events: none;
+  background: transparent;
+  view-transition-name: theme-screen-wipe-rule;
+}
+html[data-theme-wipe]::view-transition { pointer-events: none; }
+html[data-theme-wipe]::view-transition-group(root) { animation: none; }
+html[data-theme-wipe]::view-transition-image-pair(root) { isolation: isolate; }
+html[data-theme-wipe]::view-transition-old(root),
+html[data-theme-wipe]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+html[data-theme-wipe="in"]::view-transition-new(root) {
+  animation: theme-screen-in var(--theme-wipe-ms) var(--theme-wipe-ease) both;
+}
+html[data-theme-wipe="out"]::view-transition-new(root) {
+  animation: theme-screen-out var(--theme-wipe-ms) var(--theme-wipe-ease) both;
+}
+html[data-theme-wipe]::view-transition-group(theme-screen-wipe-rule) {
+  z-index: 1;
+  background: #e6ecff;
+  box-shadow: 0 0 2px 1px #385ce6, 0 0 10px 4px #6594ff, 0 0 26px 8px #6945e982;
+  animation: theme-screen-divider var(--theme-wipe-ms) var(--theme-wipe-ease) both;
+}
+html[data-theme-wipe="out"]::view-transition-group(theme-screen-wipe-rule) {
+  animation-direction: reverse;
+}
+html[data-theme-wipe]::view-transition-old(theme-screen-wipe-rule),
+html[data-theme-wipe]::view-transition-new(theme-screen-wipe-rule) {
+  opacity: 0;
+  animation: none;
+}
+@keyframes theme-screen-in {
+  from { clip-path: inset(0 calc(100% + 24px) 0 0); }
+  to   { clip-path: inset(0 -24px 0 0); }
+}
+@keyframes theme-screen-out {
+  from { clip-path: inset(0 0 0 calc(100% + 24px)); }
+  to   { clip-path: inset(0 0 0 -24px); }
+}
+@keyframes theme-screen-divider {
+  from { transform: translateX(-24px); }
+  to   { transform: translateX(calc(100vw + 24px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme-wipe]::view-transition-group(root),
+  html[data-theme-wipe]::view-transition-group(theme-screen-wipe-rule),
+  html[data-theme-wipe]::view-transition-old(root),
+  html[data-theme-wipe]::view-transition-new(root) { animation: none !important; }
+  html[data-theme-wipe]::view-transition-group(theme-screen-wipe-rule) { opacity: 0; }
+}
+.th-theme-wipe-hint { color:var(--muted); font-size:12px; line-height:1.35; margin:9px 0 0; }
+@media (prefers-reduced-motion: reduce) { .th-theme-wipe-hint { display:none; } }
+@supports not selector(::view-transition-new(root)) { .th-theme-wipe-hint { display:none; } }

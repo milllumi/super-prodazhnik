@@ -1,0 +1,10 @@
+.vmr-explain{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);line-height:1.4;overflow-wrap:anywhere}
+.vmr-explain>summary{cursor:pointer;font-weight:700;min-height:32px;padding:4px 0}
+.vmr-explain>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.vmr-explain p,.vmr-explain ul{margin:8px 0}
+.vmr-action-item{padding:10px 0;border-bottom:1px solid var(--line)}
+.vmr-action-item p:first-of-type{white-space:pre-wrap}
+.vmr-action-form{display:grid;gap:10px;margin-top:12px}
+.vmr-action-form label{display:grid;gap:5px;font-weight:650;min-width:0}
+.vmr-action-form :is(textarea,select){min-height:44px;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;color:inherit;background:var(--bg);font:inherit}
+.vmr-action-form button{justify-self:start}

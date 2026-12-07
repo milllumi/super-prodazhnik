@@ -8,8 +8,8 @@ const range = (start,end)=>{
   assert.ok(a>=0&&b>a,start); return source.slice(a,b);
 };
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-const ctx=vm.createContext({
-  Date, esc, window:{innerWidth:1000}, stCol:()=> '#fff', fmt:(x,n=0)=>Number(x).toFixed(n),
+const ctx=vm.createContext({renewedDesign:()=>true,
+  SavedSlices:require('../saved-slices'),slicePeriodNames:{},sliceQualityNames:{},Date, esc, window:{innerWidth:1000}, stCol:()=> '#fff', fmt:(x,n=0)=>Number(x).toFixed(n),
   short2:s=>String(s||''), leadTags:()=>'', ST_WARN:80, ST_OK:90, RV_ROWS:[], REV_LOW:80,
   DATA:{roleTitle:'ТМ'}, ROLE:'manager', DEMO:false, DEMO_TM:()=>false
 });
@@ -37,16 +37,16 @@ assert.equal(tm[1].week,tm[0].week);
 assert.equal(ctx.vmrFiltered(tm,true,false,{src:'manual',y:'2026',m:'2026-01',w:'2026-W01',tt:['Тест А'],sc:'Продажа',fio:'Первый'}).length,1);
 ctx.rows=tm;
 const html=vm.runInContext("VMRS={tm:'all',y:'2026',m:'2026-01',w:'all',sc:'all',src:'manual',tt:[],fio:'all',reviewAll:true}; anVmr(rows)",ctx);
-assert.ok((html.match(/data-vm="src"/g)||[]).length>=8*3,'every report card exposes the source filter');
-assert.match(html,/Средняя оценка<\/span><b[^>]*>53\.3%/);
+assert.equal((html.match(/name="src"/g)||[]).length,1,'one shared toolbar has one source filter');
+assert.match(html,/Средняя оценка<\/span><div class="vmr-scoreline"><b>53\.3%/);
 assert.match(html,/Средняя оценка по месяцам/);
 assert.match(html,/ТТ × месяцы/);
 assert.match(html,/Где теряются баллы/);
 assert.match(html,/Проверки салона без оцениваемого сотрудника/);
-assert.match(html,/Ручной замер<\/small>/);
+assert.match(html,/Ручной замер<\/td>/);
 assert.doesNotMatch(html,/<b>Неизвестный<\/b>/);
 assert.doesNotMatch(html,/>Автор</);
-assert.doesNotMatch(html,/ · Отчёт ММБ<\/small>/);
+assert.doesNotMatch(html,/>Отчёт ММБ<\/td>/);
 const byWeek=vm.runInContext("VMRS.w='2026-W01'; anVmr(rows)",ctx);
 assert.match(byWeek,/по неделям/);
 console.log('PASS unified VMR: role scope, role fallback, deduplication, own assessment, year boundaries, source/employee filters, KPI/chart/report cards');

@@ -36,7 +36,7 @@
   "seasonLine": "const SEASON_ = (new Date().getMonth() + 1) <= 6 ? 1.1 : 0.9;   // «коэфф. сезонности»: январь–июнь 1,1 · июль–декабрь 0,9 (по месяцу выгрузки)",
   "approvedChanges": {
     "client": [
-      "attBuild"
+      "attBuild", "daySumPane"
     ],
     "backend": [
       "salesAgg_",

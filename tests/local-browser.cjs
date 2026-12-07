@@ -47,7 +47,9 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.locator('#ngGo').click();
         await p.locator('#newsGate').waitFor({state:'hidden'});
       }
-      await p.locator('#btnTasks').click();
+      await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
+      const tasksEntry=p.locator(width<=900?'#mnav [data-mt="__tasks"]':'#btnTasks');
+      await tasksEntry.click();
       const tasks=p.locator('#tasksModal'), body=tasks.locator('#tkBody');
       await tasks.locator('[data-tk="news"]').click();
       await body.locator('[data-tkd="approve"]').first().waitFor({state:'visible'});
@@ -55,7 +57,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await body.getByText('Новостей на модерации нет.',{exact:false}).waitFor();
       await tasks.locator('[data-tk="att"]').click();
       await body.locator('[data-atc]').first().waitFor({state:'visible'});
-      const noExtras=body.locator('[data-atc]').filter({hasText:'нужен комментарий'}).first();
+      const noExtras=body.locator('[data-atc]').filter({hasText:'Оставить комментарий'}).first();
       const receipt=await noExtras.getAttribute('data-atc');
       await noExtras.click();
       await p.locator('#atqT').fill('Тестовый комментарий на демо-чеке');
@@ -64,12 +66,12 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await p.locator('#atqOk').click();
       await p.locator('#atq').getByText('Подтверждён ТМ',{exact:false}).waitFor();
       await p.locator('#atqX').click();
-      await body.locator('[data-atc="'+receipt+'"]').getByText('подтверждён',{exact:false}).waitFor();
+      await body.locator('[data-atc="'+receipt+'"]').locator('xpath=../..').getByText('подтверждён',{exact:false}).waitFor();
       await tasks.locator('[data-tk="rev"]').click();
       await body.locator('[data-ri]').first().waitFor({state:'visible'});
       await tasks.locator('[data-tk="vmr"]').click();
       for(const person of ['Тестов Первый','Тестова Вторая']){
-        if (!(await tasks.isVisible())) await p.locator('#btnTasks').click();
+        if (!(await tasks.isVisible())) await tasksEntry.click();
         await body.locator('#tkDoVmr').click();
         assert.equal(await p.locator('#mvmFio').inputValue(),'');
         assert.equal(await p.locator('#mvmCm').inputValue(),'');
@@ -94,8 +96,9 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       assert.equal(manual.items.filter(x=>x.fio.startsWith('Тестов')).length,2);
       assert.match(manual.items.find(x=>x.fio==='Тестов Первый').img,/^data:image\/jpeg;base64,/);
       await p.evaluate(()=>setTab('vmr'));
-      await p.locator('#anVmr .dd-b').filter({hasText:'Месяц'}).first().click();
-      await p.locator('#anVmr .dd.open [role="option"]').filter({hasText:/^ноя$/}).click();
+      await p.locator('#anVmr [data-vmr-filters]').click();
+      await p.locator('#vmrFilters select[name="m"]').selectOption('2026-11');
+      await p.locator('#vmrFilters button[type="submit"]').click();
       assert.equal(await p.locator('#anVmr .vm-chart svg').first().locator('circle').count(),1);
       console.log('PASS '+width+'×'+height+' — moderation, receipts, reports, separate VMR form and image');
       await p.locator('#btnTheme').click();

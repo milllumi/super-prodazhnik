@@ -1,0 +1,22 @@
+#ratingCard .rating-avatar{display:inline-grid;place-items:center;vertical-align:middle;position:relative;width:28px;height:28px;margin-inline-end:7px;overflow:hidden;border-radius:50%;font-size:10px;font-weight:780;line-height:1;color:var(--text);background:var(--track);border:1px solid var(--line);white-space:nowrap;flex:none}
+#ratingCard .rating-avatar.has-photo>span{visibility:hidden}
+#ratingCard .rating-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#ratingCard .nm .rating-display{display:inline;white-space:normal;overflow-wrap:anywhere}
+#ratingCard .rlist .nm{white-space:normal}
+#profileAvatarDialog{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-height:calc(100dvh - 26px);width:min(440px,calc(100% - 24px));overflow:auto}
+#profileAvatarDialog::backdrop{background:rgba(15,21,35,.6)}
+#profileAvatarDialog header,#profileAvatarDialog footer{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#profileAvatarDialog header h2{margin:0 0 4px}#profileAvatarDialog p{margin:0;color:var(--muted);font-size:13px}
+#profileAvatarDialog [data-av-close]{min-width:44px;min-height:44px}
+#profileAvatarDialog label:not([hidden]){display:grid;gap:5px;margin:9px 0;font-weight:680}
+#profileAvatarDialog :is(select,input){width:100%;font:inherit;min-height:40px;color:var(--text)}
+#profileAvatarDialog select{background:var(--card);border:1px solid var(--line);padding:4px 7px;border-radius:8px}
+#profileAvatarDialog .av-editor-preview{width:88px;height:88px;position:relative;display:grid;place-items:center;margin:14px auto;border:1px solid var(--line);background:var(--track);border-radius:50%;overflow:hidden;font-size:26px;font-weight:780}
+#profileAvatarDialog .av-editor-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#profileAvatarDialog footer{margin-top:12px}#profileAvatarDialog footer button:disabled{opacity:.55}
+#themePanel #avatarOpen{width:100%;min-height:44px}
+@media(min-width:1024px){
+ html[data-design="renewed"] #wrap.role-seller[data-tab=rating] #content {grid-template-columns:minmax(0,1fr)}
+ html[data-design="renewed"] #wrap.role-seller[data-tab=rating] #content > :not(.side){display:none}
+ html[data-design="renewed"] #wrap.role-seller[data-tab=rating] #content > .side{grid-column:1;position:static;max-width:100%}
+}

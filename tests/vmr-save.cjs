@@ -27,16 +27,18 @@ function backend() {
     }; }
   };
   const mocks = {
-    ss_:()=>({getSheetByName:()=>sheet}),
+    ss_:()=>({getSheetByName:name=>name==='ВМР: очередь сводок'?{getLastRow:()=>1,getRange:()=>({setNumberFormat(){return this;},setValues(){}})}:sheet}),
     sessionUser_:(_,token)=>users[token],
     kpiShops_:()=>({'test-manager':[shop]}),
     readAccess_:()=>Object.values(users),
     readAccessRaw_:()=>Object.values(users),
     findUser_:(_,fio)=>fio===personA?{status:'ok',user:users.seller}:{status:'none'},
     cached_:(_key,_ttl,fn)=>fn(), cacheDrop_:()=>{},
-    notifyMany_:(_,items)=>notices.push(...items),
+    manualVmrDigestNoteId_:(type,key,id)=>JSON.stringify([type,key,id]),
+    notifyManualVmrOnce_:(_,items)=>items.forEach(n=>{if (!notices.some(old=>old.id===n.id)) notices.push(n);}),
     ContentService:{MimeType:{JSON:'json'},createTextOutput:t=>({setMimeType:()=>t})},
     Utilities:{formatDate:()=>day+' 10:00',getUuid:()=>String(++seq).padStart(8,'0')+'-uuid'},
+    SpreadsheetApp:{flush(){assert.equal(held,true);}},
     LockService:{getScriptLock:()=>({waitLock(){assert.equal(held,false);held=true;},releaseLock(){held=false;}})}
   };
   const context=vm.createContext({});
@@ -79,6 +81,15 @@ async function common(api) {
   assert.equal(four.length,4);
   assert.equal(new Set(four.map(r=>r.id)).size,4);
   assert.equal((await api(req('','Нет сотрудника'))).error,'bad_target');
+  const date='09.12.2026', requestId='0123456789abcdef0123456789abcdef', secondId='0123456789abcdef0123456789abcdee';
+  const original=await save(req(personA,'Первоначальный замер',{date,requestId}));
+  const newer=await save(req(personA,'Замер отредактирован после отправки',{date,requestId:secondId}));
+  assert.equal(original.id,newer.id);
+  const retry=await api(req(personA,'Первоначальный замер',{date,requestId}));
+  assert.equal(retry.ok,true);
+  assert.equal(retry.duplicate,true);
+  assert.equal((await get()).find(r=>r.id===original.id).comment,'Замер отредактирован после отправки');
+  assert.equal((await api(req(personA,'Ломаный ключ замера',{date,requestId:'invalid'}))).error,'bad_request');
 }
 (async()=>{
   const b=backend();
@@ -86,9 +97,12 @@ async function common(api) {
   const items = token=>b.api({action:'vmr_manual_get',token}).items;
   assert.equal(items('tm').every(r=>r.mine),true);
   assert.equal(items('manager').every(r=>r.inSalon),true);
-  assert.equal(items('seller').length,3);
+  assert.equal(items('seller').length,4);
   assert.equal(items('seller').every(r=>r.received && !r.mine && !('targetKey' in r)),true);
   const notified=b.notices.length;
+  assert.equal(b.api(req(personA,'Первоначальный замер',{date:'09.12.2026',requestId:'0123456789abcdef0123456789abcdef'})).duplicate,true);
+  assert.equal(b.notices.length,notified);
+
   assert.equal(b.api(req(personA,'Другой день',{date:'07.12.2026'})).ok,true);
   assert.equal(b.notices.length,notified);
   assert.equal(b.notices.some(n=>n.to==='test-tm'),false);
@@ -108,6 +122,7 @@ async function common(api) {
   assert.equal(mine.filter(r=>r.key==='test-manager').length,1);
   assert.equal(mine.find(r=>r.key==='test-manager').comment,'Исправленный отчёт руководителя');
   assert.ok(mine.every(r=>r.tt===shop));
+  assert.equal(b.api(req('', 'Замер другого сотрудника',{token:'manager',date:'09.12.2026',requestId:'0123456789abcdef0123456789abcdef'})).duplicate,undefined);
   assert.ok(b.notices.some(n=>n.to==='петров семен'));
   b.rows.push(['legacy','test-tm','ТМ','ТМ',shop,'08.12.2026','50','{broken','Старая строка','','']);
   assert.equal(b.api(req(personA,'Не затираем старую строку',{date:'08.12.2026'})).ok,true);

@@ -1,0 +1,42 @@
+.th-layout-add{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--card);color:var(--text)}
+.th-layout-add b,.th-layout-add small{display:block}
+.th-layout-add b{font-weight:750}.th-layout-add small{font-size:11px;color:var(--muted);margin-top:2px}
+.th-layout-add input{flex:none;width:21px;height:21px;margin:0;accent-color:var(--blue)}
+.th-layout-add input:focus-visible{outline:2px solid var(--accent,var(--blue));outline-offset:3px}
+.th-scheme:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.th-scheme label{font-weight:680}
+.th-scheme select{min-height:44px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--card)}
+/* This overlay changes hierarchy and controls, not the chosen preset's palette. */
+html[data-design="renewed"] :is(button,select,a,summary):focus-visible{outline:2px solid var(--accent,var(--blue));outline-offset:2px}
+html[data-design="renewed"] #app .home-focus{background:var(--card);border:1px solid var(--line);box-shadow:none}
+html[data-design="renewed"] #app .home-row-risk{color:var(--pink)}
+html[data-design="renewed"] #app .home-tasks-top [data-nt]{text-decoration:none}
+/* Classic's legacy media rules do not distinguish explicit light/dark. Keep the
+   Classic values, but allow an explicit mode when the additive layout is on. */
+:root[data-design="renewed"][data-pre="classic"][data-theme="light"]{
+ color-scheme:light;--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--muted:#6c6c70;--line:rgba(0,0,0,.08);
+ --track:rgba(120,120,128,.16);--blur:rgba(245,245,247,.78);--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 30px rgba(0,0,0,.05);
+}
+:root[data-design="renewed"][data-pre="classic"][data-theme="dark"]{
+ color-scheme:dark;--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#98989d;--line:rgba(255,255,255,.1);
+ --track:rgba(120,120,128,.32);--blur:rgba(0,0,0,.72);--shadow:none;
+}
+@media (prefers-reduced-motion:reduce){
+ html[data-design="renewed"] :is(.home-focus,.dy-heading,.vmr-report-title){animation:none!important;transition:none!important}
+}
+/* Report surfaces pick up the actual selected theme's colors and materials. */
+html[data-pre][data-design="renewed"]:root #m-dl{
+ --rdl-card:var(--card);--rdl-bg:var(--bg);--rdl-track:var(--track);--rdl-line:var(--line);
+ --rdl-text:var(--text);--rdl-muted:var(--muted);--rdl-blue:color-mix(in srgb,var(--blue) 58%,var(--text));
+ --rdl-green:color-mix(in srgb,var(--green) 66%,var(--text));--rdl-pink:color-mix(in srgb,var(--pink) 66%,var(--text));
+ --rdl-active:color-mix(in srgb,var(--blue) 15%,var(--card));--rdl-shadow:var(--shadow);
+}
+html[data-pre][data-design="renewed"]:root #wrap:is([data-tab="vmr"],[data-tab="dayres"]){
+ --vmr-surface:var(--card-solid,var(--card));--vmr-page:var(--bg);--vmr-nav:var(--card);
+ --vmr-action:color-mix(in srgb,var(--blue) 68%,var(--text));--vmr-on:var(--card);--vmr-soft:color-mix(in srgb,var(--blue) 12%,var(--card));
+}
+html[data-pre][data-design="renewed"]:root #tasksModal{
+ --task-tint:color-mix(in srgb,var(--blue) 13%,var(--card));--task-accent:color-mix(in srgb,var(--blue) 64%,var(--text));
+}
+/* Don't let the browser re-anchor on a card that moves during an opt-in layout change. */
+html[data-theme-wipe],html[data-theme-wipe] body,html[data-theme-wipe] #app{overflow-anchor:none}

@@ -61,7 +61,7 @@ function userScopeSignature_(user, shops, access) {
 function userDataKey_(ss, user, access) {
   const shops = (kpiShops_(ss, access) || {})[user.key] || [];
   const revision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
-  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision);
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '' : '|avatar-keys-v1'));
   return 'u:scope2:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)); }
@@ -112,12 +112,13 @@ function doPost(e) {
   let out;
   try {
     const req = JSON.parse((e.parameter && e.parameter.payload) || e.postData.contents);   // payload — отправка формой (автовыгрузка из DataLens)
-    FRESH_ = !!req.fresh; MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
+    FRESH_ = !!req.fresh && !/^avatar_/.test(req.action); MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
     if (FRESH_ && !freshAllowed_(req.action)) { FRESH_ = false; softDrop_(req); }   // не чаще раза в 3 минуты на всех: одновременные полные пересчёты упираются в лимит 6 минут
     if (req.action === 'start') out = start_(req);
     else if (req.action === 'setpin') out = setpin_(req);
     else if (req.action === 'login') out = login_(req);
     else if (req.action === 'data') out = data_(req);
+    else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
     else if (req.action === 'links_get') out = linksGet_(req);
     else if (req.action === 'tm_sheets') out = tmSheets_(req);
     else if (req.action === 'tm_report') out = tmReport_(req);
@@ -139,8 +140,11 @@ function doPost(e) {
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
+    else if (req.action === 'vmr_coach_get') out = vmrCoachGet_(req);
+    else if (req.action === 'vmr_coach_assign') out = vmrCoachAssign_(req);
     else if (req.action === 'attach') out = attachReport_(req);
     else if (req.action === 'attach_tasks') out = attTaskReport_(req);
+    else if (req.action === 'receipt_quality') out = receiptQualityReport_(req);
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
     else if (req.action === 'notif_list') out = notifList_(req);
@@ -152,7 +156,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:'role-scoped-vmr-stats-2026-12-06-2'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:'receipt-quality-2026-12-06-1-avatars1'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -883,9 +887,12 @@ function sellerData_(ss, sess, access) {
     const ta = turnover_(a), tb = turnover_(b);
     return ta !== tb ? tb - ta : (a.place || 9999) - (b.place || 9999);
   });
-  const meKey = sess.key;
+  const meKey = sess.key, avatarKeys = avatarRatingKeys_(access);
   const rating = ranked.map(function (s, i) {
-    return { place: i + 1, name: short_(s.name), score: Math.round(turnover_(s)), me: norm_(s.name) === meKey };
+    const key = norm_(s.name);
+    const row = { place: i + 1, name: short_(s.name), score: Math.round(turnover_(s)), me: key === meKey };
+    if (avatarKeys[key]) row.avatarKey = avatarKeys[key];
+    return row;
   });
   const me = sellers.filter(function (s) { return norm_(s.name) === meKey; })[0];
   if (!me) return { error: 'no_data' };
@@ -904,7 +911,7 @@ function sellerData_(ss, sess, access) {
     next3: next3_(sched, mySched, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     pointRes: salonResults_(ss, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     bonus: { total: total, shifts: shifts, avgDaily: shifts ? total / shifts : 0, days: worked, groups: inc.groups || null, groupsTotal: inc.gtotal === undefined ? null : inc.gtotal },
-    rating: rating, ratings: ratingsFor_(sellers, meKey, screenQty_(ss)),
+    rating: rating, ratings: ratingsFor_(sellers, meKey, screenQty_(ss), avatarKeys),
   };
 }
 
@@ -1375,7 +1382,7 @@ function tmReport_(req) {
   if (!u) return { error: 'auth' };
   if (!TM_REPORTS[req.name]) return { error: 'bad_request' };
   if (!(req.name === 'dl' && u.manager) && !repAllowed_(ss, u, req.name === 'dl' ? 'dl' : req.name === 'vmr' ? 'vmr' : 'reports')) return { error: 'forbidden' };   // «Сотрудники ДЛ» — и РТТ/УТТ (только свои)   // ТМ или временный доступ (по отмеченным разделам)
-  if (req.name === 'vmr' && u.roleTitle !== 'ТМ') { const m = vmrMine_(req); return m && m.grid ? Object.assign({ at: new Date().toISOString() }, m) : m; }   // ВМР у РТТ/УТТ — только их ТТ (в т.ч. при выданном доступе)
+  if (req.name === 'vmr' && u.roleTitle !== 'ТМ') return vmrMine_(req);   // ВМР у РТТ/УТТ — только их ТТ (в т.ч. при выданном доступе)
   const rep = tmReportRaw_(ss, req.name);
   const gst = !!req.guest && req.name === 'dl' && u.roleTitle !== 'ТМ' && grantHas_(ss, u, 'dl');       // выданный доступ «Сотрудники ДЛ» — вся сеть, как у ТМ (отдельный пункт меню у гостя)
   if (req.name !== 'dl' || u.roleTitle === 'ТМ' || !rep.grid || gst) return rep;                // «Сотрудники ДЛ» у РТТ/УТТ — только их сотрудники
@@ -2344,12 +2351,18 @@ function importChecks_(req) {
     if (offset === 0) {                                                // первая порция: проверка и очистка колонок A:K
       const last = sh.getLastRow();
       if (last > 1) { const a = sh.getRange(2, 1, last - 1, 1).getValues(); for (let i = 0; i < a.length; i++) if (a[i][0] !== '') was++; }
-      if (!req.force && was > 200 && total < was * 0.5) return { error: 'too_small', have: was, got: total };   // защита от сбойной выгрузки
+      if (!req.force && was > 200 && total < was * 0.5) {
+        receiptQualityAuditWrite_('rejected',req,offset,total,0,was);
+        return { error: 'too_small', have: was, got: total };
+      }
+      receiptQualityAuditWrite_('start',req,offset,total,0,was);
       if (sh.getMaxRows() < total + 1) sh.insertRowsAfter(sh.getMaxRows(), total + 1 - sh.getMaxRows());
       if (last > 1) sh.getRange(2, 1, Math.max(last - 1, total), 11).clearContent();
     }
     sh.getRange(2 + offset, 1, out.length, 11).setValues(out);
     sh.getRange(2 + offset, 8, out.length, 1).setNumberFormat('dd.MM.yyyy HH:mm:ss');
+    SpreadsheetApp.flush();  // фиксировать прогресс только после записи порции
+    receiptQualityAuditWrite_('write',req,offset,total,out.length,was);
     if (offset + out.length >= total) {
       PropertiesService.getScriptProperties().setProperty('import_checks_last', JSON.stringify({ at: new Date().toISOString(), rows: total, from: String(req.from || ''), to: String(req.to || '') }));
       try { scheduleWarm_(); } catch (e) {}                       // обновить кэш сайта сразу после выгрузки
@@ -2843,7 +2856,7 @@ function vmrMine_(req) {
     const h = g[r].map(norm_);
     if (h.indexOf('тт') >= 0 && h.indexOf('оценка') >= 0) { hi = r; break; }
   }
-  if (hi < 0) return { grid: [] };
+  if (hi < 0) return { grid: [], at: rep.at, truncated: rep.truncated };
   const H = g[hi].map(norm_), iTT = H.indexOf('тт'), iFio = H.indexOf('фио сотрудника');
   let pred;
   if (u.manager) {
@@ -2857,7 +2870,7 @@ function vmrMine_(req) {
   } else {
     pred = function (r) { return iFio >= 0 && norm_(r[iFio]) === u.key; };
   }
-  return { name: rep.name, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) };
+  return { name: rep.name, at: rep.at, truncated: rep.truncated, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) };
 }
 
 /* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ — на сотрудника, ТМ видит все ---------- */
@@ -2884,7 +2897,8 @@ function manualVmrStoredScore_(cell) {
   const raw = String(cell == null ? '' : cell).trim().replace(/\s*%$/, '').replace(',', '.');
   return raw !== '' && Number.isFinite(Number(raw)) ? Number(raw) : null;
 }
-function manualVmrAll_(ss) { return cached_('manual:vmr', 60, function () { return manualVmrAllRaw_(ss); }); }
+function manualVmrSnapshot_(ss) { return cached_('manual:vmr:snapshot', 60, function () { return { items: manualVmrAllRaw_(ss), at: new Date().toISOString() }; }); }
+function manualVmrAll_(ss, info) { const snapshot = manualVmrSnapshot_(ss); if (info) info.at = snapshot.at; return snapshot.items; }
 // Для доступа неоднозначное сокращение адреса не заменяет закрепление за конкретным салоном.
 function manualVmrSalonKey_(shop, assignments) {
   const name = norm_(shop);
@@ -2910,7 +2924,8 @@ function vmrManualGet_(req) {
   const historicalMatch = fullName && fullName.split(' ').length >= 2 &&
     access.filter(function (a) { return norm_(a.name) === fullName; }).length === 1;
   const items = [], keyed = Object.create(null);
-  manualVmrAll_(ss).forEach(function (r) {
+  const snapshot = {};
+  manualVmrAll_(ss, snapshot).forEach(function (r) {
     const mine = r.key === u.key;
     const received = r.targetKey ? r.targetKey === u.key : !!(historicalMatch && r.role === 'ТМ' && norm_(r.fio) === fullName);
     if (u.manager && !tm && !Object.prototype.hasOwnProperty.call(keyed, r.tt)) {
@@ -2923,13 +2938,15 @@ function vmrManualGet_(req) {
     if (req.statsOnly === true) { delete item.img; delete item.comment; }
     items.push(item);
   });
-  return { items: items, tm: tm, canSend: u.manager, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: new Date().toISOString() };
+  return { items: items, tm: tm, canSend: u.manager, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: snapshot.at || null, snapshotAt: snapshot.at || null };
 }
 function vmrManualSave_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   if (!u.manager) return { error: 'forbidden' };                       // РТТ/УТТ — замер по своей ТТ, ТМ — замер на сотрудника
   const isTm = u.roleTitle === 'ТМ';
+  const requestId = req.requestId == null ? '' : req.requestId;
+  if (typeof requestId !== 'string' || (requestId && !/^[a-f0-9]{32}$/.test(requestId))) return { error: 'bad_request' };
   const answers = req.answers && typeof req.answers === 'object' ? req.answers : {};
   let tt = String(req.tt || '').trim();
   const comment = String(req.comment || '').trim();
@@ -2966,7 +2983,18 @@ function vmrManualSave_(req) {
   try {
     const sh = manualVmrSheet_(ss), v = sh.getDataRange().getDisplayValues();
     if (v.length && !v[0][10]) sh.getRange(1, 11).setValue(MANUAL_VMR_HEAD[10]);
-    let row = -1;
+    let row = -1, oldIds = [];
+    // The receipt travels with the sheet row, in the same write as the confirmed VMR.
+    // Keep older IDs when a subsequent edit rewrites the row: delayed retries acknowledge
+    // the original write, not overwrite the edit or generate a duplicate notification.
+    if (requestId) {
+      for (let i = 1; i < v.length; i++) {
+        if (String(v[i][1]) !== u.key || String(v[i][5]) !== date) continue;
+        if (manualVmrRequestIds_(v[i][7]).indexOf(requestId) >= 0) {
+          return { ok: true, duplicate: true, recipientMatched: !isTm || Boolean(targetKey) };
+        }
+      }
+    }
     const targetName = norm_(fio), targetSalon = norm_(tt);
     for (let i = 1; i < v.length; i++) {
       if (String(v[i][1]) !== u.key || String(v[i][5]) !== date) continue;
@@ -2976,35 +3004,32 @@ function vmrManualSave_(req) {
         try { previous = JSON.parse(String(v[i][7] || '{}')); } catch (e) { continue; }
         if (!previous || norm_(previous.fio) !== targetName) continue;
       }
+      oldIds = manualVmrRequestIds_(v[i][7]);
       row = i + 1;
       break;
     }
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
     const meta = { scen: scen, fio: fio, act: act, answers: clean, targetKey: targetKey };
+    if (requestId) oldIds.push(requestId);
+    if (oldIds.length) meta.requestIds = oldIds.slice(-1000);  // protect spreadsheet's 50,000-character cell limit
     const item = { id: row > 0 && v[row - 1][0] ? String(v[row - 1][0]) : Utilities.getUuid().slice(0, 8), key: u.key, name: u.name, role: u.roleTitle, tt: tt, date: date, score: score, scen: scen, fio: fio, act: act, answers: clean, comment: comment, at: when, img: img };
     const rg = (row > 0) ? sh.getRange(row, 1, 1, MANUAL_VMR_HEAD.length) : sh.getRange(sh.getLastRow() + 1, 1, 1, MANUAL_VMR_HEAD.length);
     rg.setNumberFormat('@').setValues([[item.id, item.key, item.name, item.role, safeCell_(item.tt), item.date, String(score), JSON.stringify(meta), safeCell_(comment), when, img]]);
-    cacheDrop_('manual:vmr');
+    SpreadsheetApp.flush();  // commit the row before notifying and releasing the script lock
+    cacheDrop_('manual:vmr'); cacheDrop_('manual:vmr:snapshot');
     if (row < 0 || !previousSameManualVmr_(v[row - 1], item, meta)) {
-      try {
-        const notes = [], sent = Object.create(null);
-        const send = function (to, title) {
-          if (!to || to === u.key || Object.prototype.hasOwnProperty.call(sent, to)) return;
-          sent[to] = true;
-          notes.push({ to: to, kind: 'vmr', tab: 'vmr_manual:' + item.id, title: title, text: 'Откройте анкету в «Заданиях».' });
-        };
-        send(targetKey, row < 0 ? '📋 На вас отправлен ручной замер ВМР' : '📋 Ваш ручной замер ВМР обновлён');
-        access.forEach(function (a) {
-          const attached = salonKey && (assignments[a.key] || []).map(norm_).indexOf(salonKey) >= 0;
-          if (a.roleTitle === 'ТМ' || (a.manager && attached)) {
-            send(a.key, row < 0 ? '📋 Новый ручной замер ВМР' : '📋 Ручной замер ВМР обновлён');
-          }
-        });
-        if (notes.length) notifyMany_(ss, notes);
-      } catch (e) {}
+      try { manualVmrNotifyChanged_(ss, item, targetKey, access, assignments, salonKey, row < 0); }
+      catch (e) { console.error('Manual VMR notification: ' + e.message); }
     }
     return { ok: true, item: item, recipientMatched: !isTm || Boolean(targetKey) };
   } finally { lock.releaseLock(); }
+}
+
+function manualVmrRequestIds_(cell) {
+  try {
+    const meta = JSON.parse(String(cell || '{}'));
+    return meta && Array.isArray(meta.requestIds) ? meta.requestIds.filter(function (x) { return typeof x === 'string' && /^[a-f0-9]{32}$/.test(x); }) : [];
+  } catch (e) { return []; }
 }
 
 function previousSameManualVmr_(row, item, meta) {
@@ -3074,6 +3099,150 @@ const RELEASES = [
     text: 'Что нового:\n• Оформление — кнопка-палитра в шапке: свои цвета, статусы, тема и фон (цвет или своя картинка).\n• Вкладка «Входы» для ТМ — история авторизации по каждому сотруднику.\n• Новости — можно прикладывать файлы и вставлять картинки из буфера.\n• «Проверки на разбор» (ВМР) — фильтр по месяцам и неделям и динамика: у ТМ — по всем, у РТТ/УТТ — по их ТТ, у ПТТ/СП — по их проверкам.\n• В аналитике темпа добавлен «Весь товарооборот».\n• Исправлен «График на 3 дня».\n• Уведомления (колокольчик): об обновлениях и о новых проверках ВМР.' }
 ];
 function h_(t) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(t))).slice(0, 10); }
+// Для сводки храним ID, салон, итоговую оценку и день отправки, не копируем анкету.
+const MANUAL_VMR_DIGEST_SHEET = 'ВМР: очередь сводок';
+const MANUAL_VMR_DIGEST_TZ = 'Europe/Moscow';
+const MANUAL_VMR_DIGEST_DAYS = 7;
+const MANUAL_VMR_ALERT_THRESHOLD = 80;
+
+function manualVmrDigestManager_(a) {
+  return a.manager && (a.roleTitle === 'РТТ' || a.roleTitle === 'УТТ');
+}
+function manualVmrDigestNoteId_(type, key, ref) {
+  return 'mvn-' + h_(JSON.stringify([type, key, ref])).replace(/[^a-z0-9]/gi, function (c) { return '-' + c.charCodeAt(0); });
+}
+function manualVmrDigestDay_(t) { return Utilities.formatDate(t, MANUAL_VMR_DIGEST_TZ, 'yyyy-MM-dd'); }
+function manualVmrDigestSheet_(ss) {
+  let sh = ss.getSheetByName(MANUAL_VMR_DIGEST_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(MANUAL_VMR_DIGEST_SHEET);
+    sh.getRange(1, 1, 1, 4).setValues([['Дата отправки (МСК)', 'Замер', 'ТТ', 'Оценка']]); sh.setFrozenRows(1);
+    try { sh.hideSheet(); } catch (e) {}
+  }
+  return sh;
+}
+function manualVmrNotifyChanged_(ss, item, targetKey, access, assignments, salonKey, isNew) {
+  // Вызывается после успешной записи под тем же lock: повторы запроса не плодят события.
+  try {
+    const sh = manualVmrDigestSheet_(ss);
+    sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setNumberFormat('@')
+      .setValues([[manualVmrDigestDay_(new Date()), item.id, safeCell_(item.tt), String(item.score)]]);
+  } catch (e) { console.error('Manual VMR digest queue: ' + e.message); }
+
+  const notes = [], sent = new Set(), keys = new Map();
+  access.forEach(function (a) { keys.set(a.key, (keys.get(a.key) || 0) + 1); });
+  const send = function (to, title) {
+    if (!to || to === item.key || sent.has(to) || keys.get(to) !== 1) return;
+    sent.add(to);
+    notes.push({ id: manualVmrDigestNoteId_('immediate', to, item.id), to: to, kind: 'vmr', tab: 'vmr_manual:' + item.id,
+      title: title, text: 'Откройте анкету в «Заданиях».' });
+  };
+  send(targetKey, isNew ? '📋 На вас отправлен ручной замер ВМР' : '📋 Ручной замер ВМР на вас');
+  if (Number.isFinite(item.score) && item.score < MANUAL_VMR_ALERT_THRESHOLD && salonKey) access.forEach(function (a) {
+    if (manualVmrDigestManager_(a) && (assignments[a.key] || []).map(norm_).indexOf(salonKey) >= 0)
+      send(a.key, '⚠️ Ручной замер ВМР: требуется разбор');
+  });
+  notifyManualVmrOnce_(ss, notes);
+}
+// Детерминированные ID исключают повторы при пересохранении анкеты и повторе/прерывании запуска сводки.
+// Блокировка вызывающего обязательна: она общая с сохранением анкеты и обработкой сводки.
+function notifyManualVmrOnce_(ss, notes) {
+  if (!notes.length) return;
+  const sh = ss.getSheetByName(NOTIF_SHEET), existing = new Set();
+  if (sh && sh.getLastRow() > 1) {
+    const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1);
+    for (let i = 0; i < notes.length; i += 50) {
+      const pattern = '^(?:' + notes.slice(i, i + 50).map(function (n) { return n.id; }).join('|') + ')$';
+      ids.createTextFinder(pattern).useRegularExpression(true).matchCase(true).findAll().forEach(function (r) {
+        existing.add(String(r.getValue()));
+      });
+    }
+  }
+  const fresh = notes.filter(function (n) {
+    if (existing.has(n.id)) return false;
+    existing.add(n.id); return true;
+  });
+  for (let i = 0; i < fresh.length; i += 60) notifyMany_(ss, fresh.slice(i, i + 60));
+}
+function manualVmrDigestMessage_(n) { return 'Замеров за день: ' + n + '. Откройте ручные замеры в «Заданиях».'; }
+function manualVmrDigestNotes_(day, updates, byId, access, assignments) {
+  const ordinary = new Map(), all = new Set(), seen = new Set();
+  // Последнее состояние каждого замера в сводке, без повтора при правках.
+  for (let i = updates.length - 1; i >= 0; i--) {
+    const e = updates[i], id = String(e[1]), item = byId.get(id);
+    if (!item || seen.has(id)) continue;
+    seen.add(id); all.add(id);
+    if (norm_(e[2]) !== norm_(item.tt) && norm_(e[2]) !== norm_(safeCell_(item.tt))) continue;  // замер сменил салон после обновления
+    const score = manualVmrStoredScore_(e[3]);
+    if (!Number.isFinite(score) || score < MANUAL_VMR_ALERT_THRESHOLD) continue;
+    const salon = manualVmrSalonKey_(item.tt, assignments);
+    if (!salon) continue;
+    if (!ordinary.has(salon)) ordinary.set(salon, []);
+    ordinary.get(salon).push(item);
+  }
+  const notes = [], keys = new Map();
+  access.forEach(function (a) { keys.set(a.key, (keys.get(a.key) || 0) + 1); });
+  access.forEach(function (a) {
+    if (keys.get(a.key) !== 1) return;  // неоднозначная учётная запись не получает сведения
+    let count = 0;
+    if (a.manager && a.roleTitle === 'ТМ') count = all.size;
+    else if (manualVmrDigestManager_(a)) Array.from(new Set((assignments[a.key] || []).map(norm_))).forEach(function (shop) {
+      (ordinary.get(shop) || []).forEach(function (item) { if (item.targetKey !== a.key) count++; });
+    });
+    if (!count) return;
+    notes.push({ id: manualVmrDigestNoteId_('digest', a.key, day), to: a.key, kind: 'vmr', tab: 'vmr_manual_digest:' + day,
+      title: '📋 Сводка ручных замеров ВМР · ' + day.split('-').reverse().join('.'), text: manualVmrDigestMessage_(count) });
+  });
+  return notes;
+}
+// Устанавливается владельцем после выкладки. Не читает/не отправляет старые замеры до этой версии.
+function installManualVmrDigestTrigger() {
+  const name = 'runManualVmrDigest_';
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === name) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger(name).timeBased().atHour(9).everyDays(1).inTimezone(MANUAL_VMR_DIGEST_TZ).create();
+}
+function manualVmrDigestCurrent_(ss) {
+  const sh = ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR), byId = new Map();
+  if (!sh || sh.getLastRow() <= 1) return byId;
+  // Не читаем вложения или комментарии для подготовки уведомлений.
+  sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues().forEach(function (r) {
+    if (!r[0]) return;
+    let meta; try { meta = JSON.parse(r[7] || '{}'); } catch (e) { meta = {}; }
+    byId.set(String(r[0]), { tt: String(r[4]), targetKey: String((meta && meta.targetKey) || '') });
+  });
+  return byId;
+}
+function runManualVmrDigest_(event) {
+  // Кнопка «Выполнить» не должна сама рассылать уведомления: только установленный триггер.
+  if (!event || !event.triggerUid) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    const ss = ss_(), sh = ss.getSheetByName(MANUAL_VMR_DIGEST_SHEET);
+    if (!sh || sh.getLastRow() <= 1) return;
+    const now = new Date(), today = manualVmrDigestDay_(now);
+    const floor = manualVmrDigestDay_(new Date(+now - MANUAL_VMR_DIGEST_DAYS * 864e5));
+    const props = PropertiesService.getScriptProperties(), done = props.getProperty('vmr:manual:digest:day') || '';
+    const queue = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getDisplayValues(), groups = new Map();
+    queue.forEach(function (e) {
+      const day = e[0];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= today || day < floor || day <= done) return;
+      if (!groups.has(day)) groups.set(day, []);
+      groups.get(day).push(e);
+    });
+    if (groups.size) {
+      const access = readAccessRaw_(ss), assignments = kpiShops_(ss, access);
+      const byId = manualVmrDigestCurrent_(ss);
+      Array.from(groups.keys()).sort().forEach(function (day) {
+        notifyManualVmrOnce_(ss, manualVmrDigestNotes_(day, groups.get(day), byId, access, assignments));
+        props.setProperty('vmr:manual:digest:day', day);
+      });
+    }
+    // Записи добавляются хронологически; удаляем старый хвост одним вызовом.
+    let old = 0; while (old < queue.length && queue[old][0] < floor) old++;
+    if (old) sh.deleteRows(2, old);
+  } finally { lock.releaseLock(); }
+}
 function notifSheet_(ss) {
   let sh = ss.getSheetByName(NOTIF_SHEET);
   if (!sh) { sh = ss.insertSheet(NOTIF_SHEET); sh.getRange(1, 1, 1, 7).setValues([['ID', 'Время', 'Кому', 'Тип', 'Заголовок', 'Текст', 'Вкладка']]); sh.setFrozenRows(1); }
@@ -3082,8 +3251,9 @@ function notifSheet_(ss) {
 function notifyMany_(ss, list) {            // list: [{to, kind, title, text, tab}] — to: ключ сотрудника или '*'
   if (!list.length) return;
   const sh = notifSheet_(ss), now = new Date().toISOString();
-  const rows = list.map(function (n) { return [Utilities.getUuid().slice(0, 8), now, n.to, n.kind || '', safeCell_(n.title || ''), safeCell_(n.text || ''), n.tab || '']; });
+  const rows = list.map(function (n) { return [n.id || Utilities.getUuid().slice(0, 8), now, n.to, n.kind || '', safeCell_(n.title || ''), safeCell_(n.text || ''), n.tab || '']; });
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, 7).setNumberFormat('@').setValues(rows);
+  if (list.some(function (n) { return !!n.id; })) SpreadsheetApp.flush();  // commit the dedupe record before sending a push
   cacheDrop_('notif:rows');
   try { pushSend_(list); } catch (e) {}
 }
@@ -3114,7 +3284,9 @@ function notifList_(req) {
     const r = v[i], to = String(r[2]);
     if ((to === '*' || to === u.key) && String(r[1]) >= lim) {
       const kind = String(r[3]), tab = String(r[6]), match = kind === 'vmr' && tab.match(/^vmr_manual:([0-9a-z-]{1,120})$/i);
-      const n = { id: String(r[0]), t: String(r[1]), kind: kind, title: String(r[4]), text: String(r[5]), tab: match ? 'vmr' : tab };
+      const digest = kind === 'vmr' && tab.match(/^vmr_manual_digest:(\d{4}-\d{2}-\d{2})$/);
+      const n = { id: String(r[0]), t: String(r[1]), kind: kind, title: String(r[4]), text: String(r[5]), tab: match || digest ? 'vmr' : tab };
+      if (digest) n.manualDigestDay = digest[1];
       if (match) n.manualId = match[1];  // старая версия сайта открывает вкладку ВМР
       items.push(n);
     }
@@ -3204,18 +3376,23 @@ function vmrWatch_(ss) {
 }
 
 /* ---------- рейтинг по направлениям и «лидеры» (первое место по группе) ---------- */
-function ratingsFor_(sellers, meKey, scr) {
+function ratingsFor_(sellers, meKey, scr, avatarKeys) {
   const out = {};
+  const rankRow = function (person, place, score) {
+    const key = norm_(person.name), row = { place:place, name:short_(person.name), score:Math.round(score), me:key===meKey };
+    if (avatarKeys && avatarKeys[key]) row.avatarKey = avatarKeys[key];
+    return row;
+  };
   METRICS.forEach(function (m) {
     const l = sellers.map(function (s) { return { s: s, m: s.metrics.filter(function (x) { return x.key === m.key; })[0] }; })
       .filter(function (o) { return o.m && o.m.fact > 0; })                  // места — по обороту (₽; Сим — шт), а не по закрытию плана
       .sort(function (a, b) { return b.m.fact - a.m.fact || b.m.pct - a.m.pct; });
-    out[m.key] = l.map(function (o, i) { return { place: i + 1, name: short_(o.s.name), score: Math.round(o.m.fact), me: norm_(o.s.name) === meKey }; });
+    out[m.key] = l.map(function (o, i) { return rankRow(o.s, i + 1, o.m.fact); });
   });
   if (scr) {                                                              // «Защита экрана»: плана нет — места по числу проданных плёнок и стёкол
     out.screen = sellers.map(function (s) { return { s: s, q: scr(s.name) }; }).filter(function (o) { return o.q > 0; })
       .sort(function (a, b) { return b.q - a.q; })
-      .map(function (o, i) { return { place: i + 1, name: short_(o.s.name), score: Math.round(o.q), me: norm_(o.s.name) === meKey }; });
+      .map(function (o, i) { return rankRow(o.s, i + 1, o.q); });
   }
   return out;
 }
@@ -3242,3 +3419,565 @@ function turnover_(s) { return s.metrics.filter(function (m) { return m.key !== 
 // звания считаем отдельно от личных кэшей: короткий кэш (2 мин), чтобы звание сразу переходило новому лидеру
 function leadersLive_(ss, access) { return cached_('leaders', 120, function () { return leaders_(ss, access); }); }
 
+
+/* ---------- Разбор ВМР: задания по выявленным критериям ---------- */
+const VMR_COACH_SHEET_ = 'Действия по ВМР';
+const VMR_COACH_LIMIT_ = 100;
+const VMR_COACH_OFFICIAL_KEYS_ = ['1','2','3','5','5.1','6','6.2','6.3','7','11','12'];
+
+function vmrCoachContext_(req) {
+  const ss = ss_(), user = sessionUser_(ss, req.token);
+  if (!user) return null;
+  const access = readAccessRaw_(ss);
+  if (access.filter(function (a) { return a.key === user.key; }).length !== 1) return null;
+  const assignments = kpiShops_(ss, access);
+  return {ss: ss, user: user, access: access, assignments: assignments, shops: (assignments[user.key] || []).map(norm_)};
+}
+function vmrCoachCheckDate_(value) {
+  const d = dateParts_(value);
+  if (!d || d.y < 1900 || d.y > 2200) return '';
+  const stamp = new Date(Date.UTC(d.y, d.m - 1, d.d));
+  return stamp.getUTCFullYear() === d.y && stamp.getUTCMonth() + 1 === d.m && stamp.getUTCDate() === d.d ? stamp.toISOString().slice(0, 10) : '';
+}
+function vmrCoachRef_(ref) {
+  if (!ref || typeof ref !== 'object') return '';
+  if (ref.source === 'manual') {
+    const id = typeof ref.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(ref.id) ? ref.id : '';
+    return id ? JSON.stringify(['manual', id]) : '';
+  }
+  if (ref.source !== 'official' || typeof ref.score !== 'number' || !Number.isFinite(ref.score)) return '';
+  const date = vmrCoachCheckDate_(ref.date), tt = norm_(ref.tt), fio = norm_(ref.fio), sc = norm_(ref.scen);
+  if (!date || !tt || !fio || tt.length > 200 || fio.length > 160 || sc.length > 100) return '';
+  return JSON.stringify(['official', date, tt, fio, sc, ref.score]);
+}
+function vmrCoachCanManage_(ctx, shop) {
+  return ctx.user.roleTitle === 'ТМ' || (ctx.user.manager && Boolean(shop) && ctx.shops.indexOf(manualVmrSalonKey_(shop, ctx.assignments)) >= 0);
+}
+function vmrCoachTarget_(ctx, key, legacy) {
+  if (!key || (legacy && key.split(' ').length < 2)) return null;
+  const matches = ctx.access.filter(function (a) { return a.key === key; });
+  return matches.length === 1 ? matches[0] : null;
+}
+function vmrCoachManualTimestamp_(value) {
+  const match = /^(\d{2}\.\d{2}\.\d{4}) (\d{2}):(\d{2})$/.exec(value || '');
+  const date = match && vmrCoachCheckDate_(match[1]);
+  return date && +match[2] <= 23 && +match[3] <= 59 ? Date.parse(date + 'T' + match[2] + ':' + match[3] + ':00+03:00') : NaN;
+}
+function vmrCoachManualRows_(ctx) {
+  return manualVmrAll_(ctx.ss).map(function (row) {
+    // Без однозначного получателя это замер салона, а не проверка сотрудника.
+    const target = vmrCoachTarget_(ctx, row.targetKey || (row.role === 'ТМ' ? norm_(row.fio) : ''), !row.targetKey);
+    return {ref: vmrCoachRef_({source:'manual',id:row.id}), source:'manual', tt:row.tt, date:vmrCoachCheckDate_(row.date),
+      key:target ? target.key : '', fio:target ? target.name : '', score:row.score, answers:row.answers || {}, criteria:MANUAL_VMR_SCORED, at:vmrCoachManualTimestamp_(row.at)};
+  }).filter(function (row) { return row.ref && row.tt && row.date && row.key && Number.isFinite(row.score); });
+}
+function vmrCoachOfficialRows_(ctx) {
+  const rep = vmrReport_(ctx.ss), grid = rep && rep.grid, header = vmrHeaderInfo_(grid);
+  if (!header || header.columns.fio < 0 || header.columns.date < 0) return [];
+  const c = header.columns, crit = Object.create(null), hs = grid[header.row];
+  hs.forEach(function (value, i) {
+    const m = /^(\d+(?:\.\d+)?)\.?\s/.exec(String(value).trim());
+    if (m && crit[m[1]] == null) crit[m[1]] = i;
+  });
+  const sceneCol = hs.map(norm_).indexOf('сценарий'), out = [];
+  grid.slice(header.row + 1).forEach(function (r) {
+    const tt = String(r[c.tt] || '').trim(), date = vmrCoachCheckDate_(r[c.date]), fio = String(r[c.fio] || '').trim();
+    const target = vmrCoachTarget_(ctx, norm_(fio), true);
+    const raw = String(r[c.score] == null ? '' : r[c.score]).replace('%', '').replace(/\s/g, '').replace(',', '.');
+    const score = raw && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw) ? Number(raw) : NaN;
+    if (!tt || !target || !date || !Number.isFinite(score)) return;
+    const answers = Object.create(null);
+    VMR_COACH_OFFICIAL_KEYS_.forEach(function (k) {
+      const v = String(r[crit[k]] == null ? '' : r[crit[k]]).trim();
+      if (v === '0' || v === '1') answers[k] = Number(v);
+    });
+    const ref = vmrCoachRef_({source:'official', tt:tt, date:r[c.date], fio:fio, scen:r[sceneCol], score:score});
+    if (ref) out.push({ref:ref, source:'official', tt:tt, date:date, key:target.key, fio:target.name, score:score, answers:answers, criteria:VMR_COACH_OFFICIAL_KEYS_.filter(function (k) { return k !== '6.3' && k !== '12'; })});
+  });
+  return out;
+}
+function vmrCoachEntries_(ss) {
+  const sh = ss.getSheetByName(VMR_COACH_SHEET_);
+  if (!sh || sh.getLastRow() <= 1) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().map(function (r) {
+    try { return JSON.parse(r[0]); } catch (e) { return null; }
+  }).filter(function (x) { return x && x.id && x.target && x.ref; });
+}
+function vmrCoachCompare_(ctx, item, rows) {
+  const salon = manualVmrSalonKey_(item.tt, ctx.assignments), when = item.since > item.baseDate ? item.since : item.baseDate;
+  const created = Date.parse(item.created);
+  const sorted = rows.filter(function (r) {
+    if (r.key !== item.target || r.ref === item.ref) return false;
+    const later = r.date > when || (r.source === 'manual' && r.date === item.since && r.date >= item.baseDate && r.at > created);
+    return later && (norm_(r.tt) === norm_(item.tt) || (salon && manualVmrSalonKey_(r.tt, ctx.assignments) === salon));
+  }).sort(function (a, b) {
+    return a.date.localeCompare(b.date) || Number(b.source === item.source) - Number(a.source === item.source) ||
+      (Number.isFinite(a.at) && Number.isFinite(b.at) ? a.at - b.at : 0);
+  });
+  if (!sorted.length) return null;
+  const next = sorted[0];
+  const comparable = sorted.filter(function (r) { return r.date === next.date; });
+  const sameSource = comparable.filter(function (r) { return r.source === next.source; });
+  if (sameSource.length > 1 && (!Number.isFinite(next.at) || sameSource.some(function (r, i) {
+    return i > 0 && (!Number.isFinite(r.at) || r.at === next.at);
+  }))) return {ambiguous:true, date:next.date};
+  const answer = next.answers[item.criterion];
+  return {date:next.date, source:next.source, score:next.score, criterionAnswer:answer === 0 || answer === 1 ? answer : null};
+}
+function vmrCoachPublic_(ctx, entry, rows) {
+  return {id:entry.id, person:entry.person, tt:entry.tt, criterion:entry.criterion, text:entry.text, created:entry.created, source:entry.source,
+    baseDate:entry.baseDate, score:entry.score, next:vmrCoachCompare_(ctx, entry, rows)};
+}
+function vmrCoachGet_(req) {
+  const ctx = vmrCoachContext_(req); if (!ctx) return {error:'auth'};
+  const ref = req.review ? vmrCoachRef_(req.review) : '';
+  if (req.review && !ref) return {items:[], canAssign:false};
+  const entries = vmrCoachEntries_(ctx.ss).filter(function (x) {
+    return (!req.review || x.ref === ref) && (x.target === ctx.user.key || vmrCoachCanManage_(ctx, x.tt));
+  }).reverse();
+  const shown = entries.slice(0, VMR_COACH_LIMIT_);
+  let base = null, official, manual;
+  if (ref && ctx.user.manager) {
+    const inScope = (req.review.source === 'manual' ? (manual = vmrCoachManualRows_(ctx)) : (official = vmrCoachOfficialRows_(ctx))).filter(function (row) {
+      return row.ref === ref && vmrCoachCanManage_(ctx, row.tt);
+    });
+    if (inScope.length === 1) base = inScope[0];
+  }
+  const rows = shown.length ? (official || vmrCoachOfficialRows_(ctx)).concat(manual || vmrCoachManualRows_(ctx)) : [];
+  const lost = base && base.score < 80 ? base.criteria.filter(function (k) { return base.answers[k] === 0; }) : [];
+  return {items:shown.map(function (entry) { return vmrCoachPublic_(ctx, entry, rows); }), truncated:entries.length > shown.length, canAssign:lost.length > 0, criteria:lost};
+}
+function vmrCoachAssign_(req) {
+  const ctx = vmrCoachContext_(req); if (!ctx) return {error:'auth'};
+  if (!ctx.user.manager) return {error:'forbidden'};
+  const text = typeof req.text === 'string' ? req.text.trim() : '', criterion = typeof req.criterion === 'string' ? req.criterion : '';
+  if (text.length < 5 || text.length > 600) return {error:'bad_text'};
+  const ref = vmrCoachRef_(req.review); if (!ref) return {error:'bad_review'};
+  const source = req.review.source;
+  const matches = (source === 'manual' ? vmrCoachManualRows_(ctx) : vmrCoachOfficialRows_(ctx)).filter(function (row) { return row.ref === ref && vmrCoachCanManage_(ctx, row.tt); });
+  if (matches.length !== 1) return {error:'bad_review'};
+  const base = matches[0];
+  if (!(base.score < 80) || base.criteria.indexOf(criterion) < 0 || base.answers[criterion] !== 0) return {error:'bad_criterion'};
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    let entry = vmrCoachEntries_(ctx.ss).find(function (x) { return x.ref === ref && x.target === base.key && x.criterion === criterion; });
+    if (entry && entry.text !== text) return {error:'already_assigned'};
+    if (!entry) {
+      const now = new Date();
+      entry = {id:Utilities.getUuid(), ref:ref, tt:base.tt, source:source, person:base.fio, target:base.key, criterion:criterion, text:text, by:ctx.user.key,
+        created:now.toISOString(), since:Utilities.formatDate(now,'Europe/Moscow','yyyy-MM-dd'), baseDate:base.date, score:base.score};
+      let sh = ctx.ss.getSheetByName(VMR_COACH_SHEET_);
+      if (!sh) { sh = ctx.ss.insertSheet(VMR_COACH_SHEET_); sh.getRange(1,1).setValue('Действие · JSON'); sh.setFrozenRows(1); }
+      sh.getRange(sh.getLastRow() + 1,1).setValue(JSON.stringify(entry));
+      SpreadsheetApp.flush();
+    }
+    return {ok:true, item:vmrCoachPublic_(ctx, entry, [])};
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- Контроль данных (ТМ): диагностический снимок, не меняет продажи и привязки ---------- */
+const RECEIPT_QUALITY_KEY_ = 'receipt_quality_import_v1';
+const RECEIPT_QUALITY_MAX_ = 60000;
+const RECEIPT_QUALITY_ISSUES_ = [
+  'shop_missing','shop_unbound','employee_missing','employee_unbound','employee_conflict','check_missing','date_invalid','line_incomplete'
+];
+function receiptQualityAuditRead_(props) {
+  try {
+    const x = JSON.parse(props.getProperty(RECEIPT_QUALITY_KEY_) || '{}');
+    return {active:x.active || null, history:Array.isArray(x.history) ? x.history.slice(0,8) : []};
+  } catch (e) { return {active:null, history:[]}; }
+}
+function receiptQualityAuditSummary_(x) {
+  if (!x) return null;
+  const seen = (x.ranges || []).reduce(function (n,p) { return n + p[1] - p[0]; },0);
+  return {at:x.at, started:x.started || null, total:x.total, seen:seen, from:x.from || '', to:x.to || '',
+    status:x.rejected ? 'rejected' : x.capped ? 'unknown' : x.started && seen === x.total ? 'complete' : 'partial',
+    oldRows:x.oldRows || null, latestChunk:x.latestChunk || null};
+}
+function receiptQualityAuditWrite_(kind, req, offset, total, length, oldRows) {
+  // Всё служебное: не влияет на запись продаж, даже если Properties временно недоступен.
+  try {
+    const props = PropertiesService.getScriptProperties(), audit = receiptQualityAuditRead_(props);
+    const now = new Date().toISOString();
+    const day = function (v) { const s=String(v || '').trim(); return /^(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})$/.test(s)?s:''; };
+    const from = day(req.from), to = day(req.to);
+    const add = function (x) { if (x) audit.history = [x].concat(audit.history).slice(0,8); };
+    if (kind === 'rejected') add(receiptQualityAuditSummary_({at:now,total:total,rejected:true,oldRows:oldRows,from:from,to:to}));
+    else if (kind === 'start') {
+      add(receiptQualityAuditSummary_(audit.active));
+      audit.active = {started:now,at:now,total:total,ranges:[],from:from,to:to};
+    } else {
+      let x = audit.active;
+      if (!x || x.total !== total || (x.from && from && x.from !== from) || (x.to && to && x.to !== to)) {
+        add(receiptQualityAuditSummary_(x));
+        x = audit.active = {started:null,at:now,total:total,ranges:[],from:from,to:to};
+      }
+      x.at = now; x.latestChunk = [offset + 1, offset + length];
+      if (!x.capped) {
+        const sorted = x.ranges.concat([[offset,offset+length]]).sort(function (a,b) { return a[0]-b[0]; }), merged = [];
+        sorted.forEach(function (r) {
+          const last = merged[merged.length-1];
+          if (last && last[1] >= r[0]) last[1] = Math.max(last[1],r[1]); else merged.push(r.slice());
+        });
+        if (merged.length > 100) x.capped = true; else x.ranges = merged;
+      }
+    }
+    props.setProperty(RECEIPT_QUALITY_KEY_,JSON.stringify(audit));
+  } catch (e) { console.error('Receipt quality audit: '+e.message); }
+}
+function receiptQualityDate_(cell,tz) {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(dstr_(cell,tz));
+  if (!match) return '';
+  const day=Number(match[1]), month=Number(match[2]), year=Number(match[3]), dt=new Date(Date.UTC(year,month-1,day));
+  return year>=1900 && year<=2200 && dt.getUTCFullYear()===year && dt.getUTCMonth()===month-1 && dt.getUTCDate()===day
+    ? match[3]+'-'+match[2]+'-'+match[1] : '';
+}
+function receiptQualityNumber_(v) {
+  if (typeof v === 'number') return Number.isFinite(v);
+  return /^[+-]?(?:\d+(?:[,.]\d+)?|[,.]\d+)$/.test(String(v == null ? '' : v).replace(/\s/g,''));
+}
+function receiptQualityScan_(rows, tz, access, bindings, filter, page) {
+  const normValue = function(v){return String(v == null ? '' : v).trim();};
+  const shown = function(v){return String(v || '').slice(0,180);};
+  const receipts = new Map(), employees = new Map(), detail = [];
+  let first = '', last = '', rawCount = 0, knownIssues = 0, unknownIssues = 0, matched = 0;
+  const counts = {};
+  RECEIPT_QUALITY_ISSUES_.forEach(function(k){counts[k]={receipts:0,lines:0};});
+  const collect = function (entry, isReceipt) {
+    if (!entry.issues.size) return;
+    if (isReceipt) knownIssues++; else unknownIssues++;
+    entry.issues.forEach(function (k) { counts[k][isReceipt?'receipts':'lines']++; });
+    if (filter !== 'all' && !entry.issues.has(filter)) return;
+    matched++;
+    detail.push({ check:shown(entry.c), salon:shown(entry.s), date:entry.d, row:entry.row, lineCount:entry.n,
+      employeeLabels:Array.from(entry.labels).slice(0,4).map(shown), reason:Array.from(entry.issues), receipt:isReceipt });
+  };
+  rows.forEach(function (x, idx) {
+    // Только содержательные позиции A:K, не пустой хвост и не значение группы само по себе.
+    if (!x.slice(1,9).some(function(v){ return normValue(v) !== ''; }) && ![x[9],x[10]].some(function(v){ return normValue(v) && (!receiptQualityNumber_(v) || numCell_(v)!==0); })) return;
+    rawCount++;
+    const declared = function (v) { const t=normValue(v); return /^(?:#(?:N\/A|REF!|VALUE!|Н\/Д)|nan|[-–—])$/i.test(t)?'':t; };
+    const c=declared(x[6]), s=declared(x[4]), d=receiptQualityDate_(x[7],tz), e=declared(x[5]), ek=norm_(e), sk=norm_(s);
+    if (d) { if (!first || d < first) first=d; if (d > last) last=d; }
+    const key=c && sk && d ? attTaskKey_(c,sk,d) : '';
+    let y = key && receipts.get(key);
+    if (!y) {
+      y={c:c,s:s,d:d,row:idx+2,n:0,issues:new Set(),labels:new Set(),people:new Set()};
+      if (key) receipts.set(key,y);
+    }
+    y.n++;
+    if (!s) y.issues.add('shop_missing');
+    else if (bindings && !bindings.tmOf.has(sk)) y.issues.add('shop_unbound');
+    if (!e) y.issues.add('employee_missing');
+    else {
+      if (y.labels.size<5) y.labels.add(e);
+      if (!employees.has(ek)) {
+        const owner=attTaskPerson_(access,e,false);
+        employees.set(ek,owner ? owner.key : '');
+      }
+      const person = employees.get(ek);
+      if (!person) y.issues.add('employee_unbound');
+      else if (y.people.size<2) y.people.add(person);
+    }
+    if (!c) y.issues.add('check_missing');
+    if (!d) y.issues.add('date_invalid');
+    if (!declared(x[1]) || !receiptQualityNumber_(x[9]) || !receiptQualityNumber_(x[10])) y.issues.add('line_incomplete');
+    if (!key) collect(y,false);
+  });
+  receipts.forEach(function (y) { if (y.people.size>1) y.issues.add('employee_conflict'); collect(y,true); });
+  detail.sort(function(a,b){return b.date.localeCompare(a.date)||b.row-a.row;});
+  const pageSize=50, pages=Math.max(1,Math.ceil(detail.length/pageSize)); page=Math.max(1,Math.min(pages,page));
+  return {counts:counts, knownIssues:knownIssues, unknownIssues:unknownIssues, matched:matched, page:page, pages:pages,
+    rows:detail.slice((page-1)*pageSize,page*pageSize), rawCount:rawCount, receiptCount:receipts.size, first:first, last:last};
+}
+function receiptQualityBindings_(ss,access) {
+  try {
+    const id=kpiSpreadsheetIdRaw_(ss); if (!id) return null;
+    const book=SpreadsheetApp.openById(id);
+    const grid=attTaskGrid_(sheetByName_(book,'Сопоставления')), header=(grid[0] || []).map(norm_);
+    const bind=attTaskGrid_(sheetByName_(book,CONFIG.KPI_BIND_SHEET)), staff=attTaskGrid_(sheetByName_(book,CONFIG.KPI_SHEET));
+    const hasHeader=header.indexOf('салон')>=0 && header.some(function(h){return h.indexOf('рдо')===0||/(^|\s)тм(\s|$)/.test(h);});
+    if (!hasHeader && !bind.some(function(r){return r.some(Boolean);}) && staff.length<2) return null;
+    return attTaskShopBindings_(access,grid,bind,staff,staff.slice(1).map(function(r){return r[1];}).filter(Boolean));
+  } catch (e) { return null; }
+}
+function receiptQualityReport_(req) {
+  const ss=ss_(), u=sessionUser_(ss,req.token);
+  if (!u) return {error:'auth'};
+  if (!u.manager || u.roleTitle!=='ТМ') return {error:'forbidden'};
+  const access=readAccessRaw_(ss);
+  if (access.filter(function(a){return a.key===u.key;}).length!==1) return {error:'forbidden'};
+  const filter=RECEIPT_QUALITY_ISSUES_.indexOf(req.filter)>=0?req.filter:'all';
+  const page=Number.isInteger(req.page)&&req.page>0?req.page:1;
+  const lock=LockService.getScriptLock();
+  if (!lock.tryLock(750)) return {error:'busy'};
+  let raw, tz, truncated, info, history, legacy=null;
+  try {
+    const sh=sheetByName_(ss,RAW_.SHEET);
+    if (!sh) return {error:'source_missing'};
+    const n=Math.max(0,sh.getLastRow()-1);
+    raw=n?sh.getRange(2,1,Math.min(RECEIPT_QUALITY_MAX_,n),11).getValues():[];
+    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow'; truncated=n>RECEIPT_QUALITY_MAX_;
+    const props=PropertiesService.getScriptProperties(), audit=receiptQualityAuditRead_(props);
+    info=receiptQualityAuditSummary_(audit.active); history=audit.history;
+    if (!info) {
+      try {
+        const v=JSON.parse(props.getProperty('import_checks_last') || '{}');
+        if (/^\d{4}-\d{2}-\d{2}T/.test(v.at || '') && Number.isInteger(v.rows) && v.rows>0) legacy={at:v.at,total:v.rows,status:'legacy'};
+      } catch (e) {}
+    }
+  } catch (e) { return {error:'source_unavailable'}; }
+  finally {lock.releaseLock();}
+  const binding=receiptQualityBindings_(ss,access);
+  const out=receiptQualityScan_(raw,tz,access,binding,filter,page);
+  return Object.assign(out,{at:new Date().toISOString(),tz:tz,filter:filter,truncated:truncated,bindings:!!binding,
+    importStatus:info || legacy, history:history});
+}
+
+/* ---------- Аватары: частный Drive, фото возвращается только защищённым POST ---------- */
+const AVATAR_MAX_BYTES_ = 24 * 1024;
+const AVATAR_MAX_SIDE_ = 160;
+const AVATAR_BATCH_LIMIT_ = 24;
+const AVATAR_FILE_PREFIX_ = 'private-avatar-v1-';
+const AVATAR_POINTER_PREFIX_ = 'avatar:v1:file:';
+const AVATAR_SECRET_PROP_ = 'avatar:v1:secret';
+let AVATAR_SECRET_MEM_ = '';
+const AVATAR_KEYS_MEM_ = Object.create(null);
+
+function avatarSecret_() {
+  if (AVATAR_SECRET_MEM_) return AVATAR_SECRET_MEM_;
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty(AVATAR_SECRET_PROP_);
+  if (!secret) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(7000);
+    try {
+      secret = props.getProperty(AVATAR_SECRET_PROP_);
+      if (!secret) {
+        secret = Utilities.getUuid() + Utilities.getUuid();
+        props.setProperty(AVATAR_SECRET_PROP_, secret);
+      }
+    } finally { lock.releaseLock(); }
+  }
+  AVATAR_SECRET_MEM_ = secret;
+  return secret;
+}
+function avatarKey_(accountKey) {
+  if (!accountKey) return '';
+  if (Object.prototype.hasOwnProperty.call(AVATAR_KEYS_MEM_, accountKey)) return AVATAR_KEYS_MEM_[accountKey];
+  const bytes = Utilities.computeHmacSha256Signature('super-prodazhnik-avatar-v1:' + accountKey, avatarSecret_(), Utilities.Charset.UTF_8);
+  return AVATAR_KEYS_MEM_[accountKey] = bytes.slice(0, 16).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function avatarValidKey_(key) { return typeof key === 'string' && /^[a-f0-9]{32}$/.test(key); }
+function avatarUniqueAccess_(access) {
+  const count = Object.create(null);
+  access.forEach(function (a) { if (a.key) count[a.key] = (count[a.key] || 0) + 1; });
+  return access.filter(function (a) { return a.key && count[a.key] === 1; });
+}
+function avatarRatingKeys_(access) {
+  const out = Object.create(null);
+  try {
+    avatarUniqueAccess_(access).forEach(function (a) { if (!a.manager) out[a.key] = avatarKey_(a.key); });
+  } catch (e) { /* Аватары не блокируют существующий рейтинг при сбое хранилища. */ }
+  return out;
+}
+function avatarActor_(req) {
+  const token = req.token;
+  if (typeof token !== 'string' || !/^[a-f0-9-]{36}$/i.test(token)) return null;
+  const raw = CacheService.getScriptCache().get('t:' + token);
+  if (!raw) return null;
+  let key = '';
+  try { key = JSON.parse(raw).key; } catch (e) { return null; }
+  if (typeof key !== 'string' || !key) return null;
+  const ss = ss_(), access = avatarUniqueAccess_(readAccessRaw_(ss));
+  const actor = access.find(function (u) { return u.key === key; });
+  if (!actor || actor.reset) return null;
+  return {ss:ss, access:access, actor:actor, tm:actor.manager === true && actor.roleTitle === 'ТМ'};
+}
+function avatarTarget_(ctx, req, adminOnly) {
+  if (adminOnly && !ctx.tm) return {error:'forbidden'};
+  if (req.key === undefined && !adminOnly) return {key:avatarKey_(ctx.actor.key)};
+  const own = avatarKey_(ctx.actor.key);
+  if (!adminOnly && req.key === own) return {key:own};
+  if (!ctx.tm) return {error:'forbidden'};
+  if (!avatarValidKey_(req.key)) return {error:'bad_request'};
+  const matches = ctx.access.filter(function (a) { return avatarKey_(a.key) === req.key; });
+  return matches.length === 1 ? {key:req.key} : {error:'bad_request'};
+}
+function avatarListKeys_(ctx) {
+  if (ctx.actor.manager) return null;
+  // Same population as the existing overall seller rating, intersected with *live* unique Access.
+  const rated = new Set(readPlan_(ctx.ss).map(function (row) { return norm_(row.name); }));
+  if (!rated.has(ctx.actor.key)) return null;
+  const out = new Set();
+  ctx.access.forEach(function (a) { if (!a.manager && rated.has(a.key)) out.add(avatarKey_(a.key)); });
+  return out;
+}
+
+// Parses bounded baseline/progressive JPEGs; removes JPEG application/comment metadata before storage.
+function avatarJpeg_(bytes) {
+  if (!bytes || bytes.length < 24 || bytes.length > AVATAR_MAX_BYTES_) return null;
+  const n = bytes.length, u = function (p) { return bytes[p] & 255; };
+  if (u(0) !== 255 || u(1) !== 216) return null;
+  const clean = bytes.slice(0, 2);
+  let p = 2, frame = false, scan = false, qt = false, ht = false, comps = 0;
+  while (p < n) {
+    const start = p;
+    if (u(p++) !== 255) return null;
+    while (p < n && u(p) === 255) p++;
+    if (p >= n) return null;
+    const mark = u(p++);
+    if (mark === 217) {
+      if (!frame || !scan || !qt || !ht || p !== n) return null;
+      return clean.concat(bytes.slice(start, p));
+    }
+    if (p + 1 >= n) return null;
+    const len = (u(p) << 8) | u(p + 1), end = p + len;
+    if (len < 2 || end > n) return null;
+    const metadata = (mark >= 224 && mark <= 239) || mark === 254;
+    if (mark === 192 || mark === 194) {
+      comps = u(p + 7);
+      if (frame || len < 11 || u(p + 2) !== 8 || (comps !== 1 && comps !== 3) || len !== 8 + 3 * comps) return null;
+      const h = (u(p + 3) << 8) | u(p + 4), w = (u(p + 5) << 8) | u(p + 6);
+      if (!w || !h || w > AVATAR_MAX_SIDE_ || h > AVATAR_MAX_SIDE_) return null;
+      frame = true;
+    } else if (mark === 219) {
+      if (len < 67) return null;
+      qt = true;
+    } else if (mark === 196) {
+      if (len < 19) return null;
+      ht = true;
+    } else if (mark === 221) {
+      if (len !== 4) return null;
+    } else if (mark === 218) {
+      const nscan = u(p + 2);
+      if (!frame || !qt || !ht || !nscan || nscan > comps || len !== 6 + 2 * nscan) return null;
+      scan = true;
+    } else if (!metadata) return null;
+    if (!metadata) for (let i = start; i < end; i++) clean.push(bytes[i]);
+    p = end;
+    if (mark !== 218) continue;
+    const dataStart = p;
+    while (p < n) {
+      if (u(p) !== 255) { p++; continue; }
+      let next = p + 1;
+      while (next < n && u(next) === 255) next++;
+      if (next >= n) return null;
+      const marker = u(next);
+      if (marker === 0 || (marker >= 208 && marker <= 215)) { p = next + 1; continue; }
+      break;
+    }
+    if (p === dataStart) return null;
+    for (let i = dataStart; i < p; i++) clean.push(bytes[i]);
+  }
+  return null; // No end-of-image marker, or trailing data could not be validated.
+}
+function avatarDecode_(value) {
+  const maxB64 = Math.ceil(AVATAR_MAX_BYTES_ / 3) * 4;
+  if (typeof value !== 'string' || !value || value.length > maxB64 || value.length % 4 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return null;
+  try {
+    const bytes = Utilities.base64Decode(value);
+    return Utilities.base64Encode(bytes) === value ? avatarJpeg_(bytes) : null;
+  } catch (e) { return null; }
+}
+function avatarPrivateFile_(file, key, verifySharing) {
+  const prefix = AVATAR_FILE_PREFIX_ + key + '-';
+  const name = file.getName();
+  if (file.isTrashed() || !name.startsWith(prefix) || !/^[a-f0-9-]{36}\.jpg$/i.test(name.slice(prefix.length))) return false;
+  const owner = file.getOwner(), identity = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+  const owned = owner ? String(owner.getEmail() || '').toLowerCase() : '';
+  if (!identity || !owned || identity !== owned || file.getMimeType() !== 'image/jpeg') return false;
+  if (!verifySharing) return true;
+  if (file.getSharingAccess() !== DriveApp.Access.PRIVATE) return false;
+  return file.getEditors().concat(file.getViewers()).every(function (user) {
+    return String(user.getEmail() || '').toLowerCase() === owned;
+  });
+}
+function avatarRead_(props, key) {
+  const fileId = props.getProperty(AVATAR_POINTER_PREFIX_ + key);
+  if (!fileId) return '';
+  try {
+    const file = DriveApp.getFileById(fileId);
+    if (!avatarPrivateFile_(file, key, true) || file.getSize() > AVATAR_MAX_BYTES_) return '';
+    const bytes = avatarJpeg_(file.getBlob().getBytes());
+    return bytes ? Utilities.base64Encode(bytes) : '';
+  } catch (e) { return ''; } // Missing / externally changed / unexpectedly shared: no image is disclosed.
+}
+function avatarTrashManaged_(fileId, key) {
+  if (!fileId) return true;
+  try {
+    const file = DriveApp.getFileById(fileId);
+    if (file.isTrashed()) return true;
+    if (!avatarPrivateFile_(file, key, false)) return false;
+    file.setTrashed(true);
+    return true;
+  } catch (e) { return false; }
+}
+function avatarSave_(props, key, bytes) {
+  const pointer = AVATAR_POINTER_PREFIX_ + key;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(7000);
+  let created = null, active = false;
+  try {
+    const previous = props.getProperty(pointer);
+    const filename = AVATAR_FILE_PREFIX_ + key + '-' + Utilities.getUuid() + '.jpg';
+    created = DriveApp.createFile(Utilities.newBlob(bytes, 'image/jpeg', filename));
+    if (!avatarPrivateFile_(created, key, true)) return {error:'storage'};
+    props.setProperty(pointer, created.getId());
+    active = true;
+    const result = {ok:true,avatar:Utilities.base64Encode(bytes)};
+    if (!avatarTrashManaged_(previous,key)) result.cleanupPending = true;
+    return result;
+  } finally {
+    if (created && !active) { try { created.setTrashed(true); } catch (e) {} }
+    lock.releaseLock();
+  }
+}
+function avatarDelete_(props,key) {
+  const pointer = AVATAR_POINTER_PREFIX_ + key;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(7000);
+  try {
+    const previous = props.getProperty(pointer);
+    const removed = avatarTrashManaged_(previous, key);
+    props.deleteProperty(pointer);
+    return removed ? {ok:true,avatar:''} : {ok:true,avatar:'',cleanupPending:true};
+  } finally { lock.releaseLock(); }
+}
+function avatarRequest_(req) {
+  try {
+    const ctx = avatarActor_(req);
+    if (!ctx) return {error:'auth'};
+    const props = PropertiesService.getScriptProperties();
+    if (req.action === 'avatar_self') return {ok:true,avatar:avatarRead_(props,avatarKey_(ctx.actor.key))};
+    if (req.action === 'avatar_admin') {
+      if (!ctx.tm) return {error:'forbidden'};
+      const users = ctx.access.map(function (u) { return {key:avatarKey_(u.key),name:u.name,role:u.roleTitle}; });
+      users.sort(function (a,b) { return a.name.localeCompare(b.name,'ru'); });
+      return {ok:true,users:users};
+    }
+    if (req.action === 'avatar_list') {
+      if (ctx.actor.manager) return {error:'forbidden'};
+      if (!Array.isArray(req.keys) || req.keys.length > AVATAR_BATCH_LIMIT_ || req.keys.some(function (k) { return !avatarValidKey_(k); })) return {error:'bad_request'};
+      const keys = avatarListKeys_(ctx);
+      if (!keys) return {error:'forbidden'};
+      const avatars = Object.create(null);
+      new Set(req.keys).forEach(function (key) {
+        if (!keys.has(key)) return;
+        const photo = avatarRead_(props,key);
+        if (photo) avatars[key] = photo;
+      });
+      return {ok:true,avatars:avatars};
+    }
+    const target = avatarTarget_(ctx,req,req.action === 'avatar_admin_get');
+    if (target.error) return target;
+    if (req.action === 'avatar_admin_get') return {ok:true,avatar:avatarRead_(props,target.key)};
+    if (req.action === 'avatar_delete') return avatarDelete_(props,target.key);
+    if (req.action === 'avatar_set') {
+      const bytes = avatarDecode_(req.avatar);
+      return bytes ? avatarSave_(props,target.key,bytes) : {error:'bad_image'};
+    }
+    return {error:'bad_request'};
+  } catch (e) { return {error:'storage'}; } // Never include tokens, Drive IDs, or Google error descriptions in replies.
+}

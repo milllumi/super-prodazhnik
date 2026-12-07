@@ -46,12 +46,15 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.locator('#ngGo').click();
         await p.locator('#newsGate').waitFor({state:'hidden'});
       }
-      await p.locator('#btnTasks').click();
+      await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
+      await p.locator(width<900?'#mnav [data-mt="__tasks"]':'#btnTasks').click();
+      await p.locator('#tasksModal [data-tk="vmr"]').click();
       await p.locator('#tkBody [data-vmr-scope="received"]').waitFor();
       const scope=p.locator('#tkBody [data-vmr-history]');
       assert.equal(await scope.locator('[data-mvm]').count(),2);
       assert.equal(await scope.locator('[data-vmr-filter="employee"]').count(),0);
       assert.equal(await p.locator('#tkDoVmr').count(),0);
+      await scope.locator('.tk-vmr-filter>summary').click();
       await scope.locator('[data-vmr-filter="scenario"]').selectOption('Продажа');
       assert.equal(await scope.locator('[data-mvm]').count(),1);
       await scope.locator('[data-mvm]').click();
@@ -64,9 +67,11 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       assert.equal(await scope.locator('[data-mvm]').count(),2);
       await p.locator('#tkX').click();
       await p.evaluate(()=>setTab('vmr'));
+      await p.locator('[data-vmr-tools]').click();
       await p.locator('#vmrSource').getByText(/Ручные замеры: 2/).waitFor();
-      await p.locator('#anVmr .dd-b').filter({hasText:'Источник'}).first().click();
-      await p.locator('#anVmr .dd.open [role="option"]').filter({hasText:/^Ручные$/}).click();
+      await p.locator('#anVmr [data-vmr-filters]').click();
+      await p.locator('#vmrFilters select[name="src"]').selectOption('manual');
+      await p.locator('#vmrFilters button[type="submit"]').click();
       assert.equal(await p.locator('#anVmr .rv-box [data-ri]').count(),2);
       assert.match(await p.locator('#anVmr .rv-box').innerText(),/Ручной замер/);
       assert.doesNotMatch(await p.locator('#anVmr .rv-box').innerText(),/Отчёт ММБ/);

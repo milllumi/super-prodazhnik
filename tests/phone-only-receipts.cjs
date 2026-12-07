@@ -74,19 +74,19 @@ const host={scrollTop:0,querySelector(q){return q==='[data-att-more]'&&rendered.
 Object.defineProperty(host,'innerHTML',{set:x=>{rendered=x;},get:()=>rendered});
 const data={checks:[],scope:'all',taskScope:'tt',taskBound:true,taskChecks:Array.from({length:165},(_,i)=>({id:'r'+i,c:'r'+i,d:'02.12.2026',s:A,e:'Тест',ph:{n:'Телефон',k:1234,q:1}})),taskComments:{r0:{ok:true},r1:{ok:false}}};
 let response=data;
-const ui=vm.createContext({TASK_RECEIPTS:null,host,store:{get:()=>''},taskActive:()=>true,tasksRefresh:()=>{},
+const ui=vm.createContext({renewedDesign:()=>true,SavedSlices:require('../saved-slices'),SLICE_RECEIPTS:{},slicePeriodNames:{},sliceReceiptNames:{},localStorage:{},sliceIdentity:()=>'',attIso:()=>'',TASK_RECEIPTS:null,host,store:{get:()=>''},taskActive:()=>true,tasksRefresh:()=>{},
   api:async()=>response,atTime:()=>'', mvDateKey:()=>'',fmt:String,rub:String,esc:String,rpShort:String,attQuick:()=>{}});
 vm.runInContext(source,ui);
 (async()=>{
   await vm.runInContext('tasksBodyAtt(host)',ui);
   assert.match(rendered, /80 из 165/);
-  assert.match(rendered, /подтверждён/);
-  assert.match(rendered, /на проверке/);
   await clicks.more();
   assert.match(rendered,/160 из 165/);
   await clicks.more();
   assert.match(rendered,/data-atc="r164"/);
   assert.doesNotMatch(rendered,/data-att-more/);
+  assert.match(rendered, /подтверждён/);
+  assert.match(rendered, /на проверке/);
   ui.TASK_RECEIPTS=null; response={error:'bad_request'};
   await vm.runInContext('tasksBodyAtt(host)',ui);
   assert.match(rendered,/после обновления сервера/);

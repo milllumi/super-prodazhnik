@@ -1,8 +1,8 @@
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}   // push (OneSignal); без интернета оболочка работает как раньше
 // Кэшируется только «оболочка» приложения. Данные таблиц (Apps Script) не кэшируются здесь —
 // они хранятся в браузере самим приложением и обновляются раз в 30 минут.
-const V = 'super-prodazhnik-role-scoped-vmr-stats-2026-12-06-2';
-const SHELL = ['./', 'index.html', 'tm-tools.css', 'chart-theme.css', 'chart-theme.js', 'pivot-core.js', 'tm-tools.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-maskable-512.png'];
+const V = 'super-prodazhnik-receipt-quality-2026-12-06-1-vmr-ui-day2-tasks1-renewed1-theme-screen-wipe1-layout-addon1-seller-salon1-seller-bonus1-profile-avatars1-seller-rating1';
+const SHELL = ['seller-rating.css', 'profile-avatars.js', 'profile-avatars.css', 'seller-bonus.js', 'seller-bonus.css', 'seller-salon.js', 'seller-salon.css', 'theme-forecast.js', 'theme-forecast.css', 'theme-screen-transition.js', 'theme-screen-transition.css', './', 'theme-attach.js', 'theme-attach.css', 'index.html', 'tm-tools.css', 'chart-theme.css', 'chart-theme.js', 'pivot-core.js', 'tm-tools.js', 'saved-slices.js', 'receipt-quality.js', 'receipt-quality.css', 'vmr-offline.js', 'vmr-workflow.js', 'vmr-workflow.css', 'vmr-presentation.css', 'day-presentation.css', 'day-presentation.js', 'tasks-presentation.css', 'renewed-theme.css', 'theme-dl.js', 'theme-dl.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));

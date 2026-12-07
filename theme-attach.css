@@ -1,0 +1,108 @@
+/* Layout agreed for «Обновлённая» only. */
+html[data-design="renewed"] .att-renewed{min-width:0;display:grid;gap:12px;color:var(--text);--att-soft:color-mix(in srgb,var(--accent) 10%,var(--card));--att-accent-ink:color-mix(in srgb,var(--accent) 64%,var(--text))}
+html[data-design="renewed"] .att-renewed :is(.att-metric,.att-card,.att-sidebar>.card,.att-extra>.card){background:var(--card);border:1px solid var(--line);min-width:0}
+html[data-design="renewed"] .att-title{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+html[data-design="renewed"] .att-title h1{font-size:clamp(28px,4vw,40px);font-weight:820;letter-spacing:-.043em;line-height:1.04;margin:2px 0}
+html[data-design="renewed"] .att-title p,html[data-design="renewed"] .att-snapshot{margin:0;color:var(--muted)}
+html[data-design="renewed"] .att-title .att-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:770;margin:0 0 6px}
+html[data-design="renewed"] .att-title .att-subtitle{margin-top:5px;font-size:14px}
+html[data-design="renewed"] .att-snapshot{font-size:12px;line-height:1.45}
+
+html[data-design="renewed"] #app .att-metrics.card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0;background:transparent;box-shadow:none}
+html[data-design="renewed"] .att-metrics>.xt{position:static;grid-column:1/-1;grid-row:2;justify-self:end;margin-top:-7px}
+html[data-design="renewed"] .att-metrics>.xt button{width:32px;height:32px}
+
+html[data-design="renewed"] .att-metric{padding:16px 18px;font-variant-numeric:tabular-nums;border-radius:var(--r)}
+html[data-design="renewed"] .att-metric>div{display:flex;align-items:center;gap:8px;min-height:27px}
+html[data-design="renewed"] .att-metric>div i{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--att-soft);color:var(--att-accent-ink)}
+html[data-design="renewed"] .att-metric h2{margin:0;font-size:15px;line-height:1.15;font-weight:740;letter-spacing:0}
+html[data-design="renewed"] .att-metric strong{display:block;font-size:44px;font-weight:835;line-height:1.01;margin:7px 0 4px;letter-spacing:-.058em}
+html[data-design="renewed"] .att-metric strong small{padding-left:4px;font-size:16px;letter-spacing:0;color:var(--muted)}
+html[data-design="renewed"] .att-metric p{margin:0;font-size:12px;color:var(--muted)}
+html[data-design="renewed"] :is(.att-control,.att-action,.attach-seller-nav button){background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px;color:var(--text);min-height:42px;font:inherit;font-size:13px;font-weight:720;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer}
+html[data-design="renewed"] .att-control b{background:var(--att-soft);color:var(--att-accent-ink);padding:1px 5px;border-radius:9px}
+html[data-design="renewed"] .att-action{background:var(--text);color:var(--card);border-color:transparent}
+html[data-design="renewed"] .att-renewed svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html[data-design="renewed"] .att-next{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);background:var(--att-soft);border-radius:12px}
+html[data-design="renewed"] .att-next p{margin:2px 0 0;color:var(--muted);font-size:12px}
+html[data-design="renewed"] .att-workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;gap:12px}
+html[data-design="renewed"] .att-summary-only{grid-template-columns:minmax(0,1fr)}
+html[data-design="renewed"] .att-sidebar,html[data-design="renewed"] .att-extra{display:grid;align-content:start;gap:12px;min-width:0}
+html[data-design="renewed"] :is(.att-card,.att-sidebar>.card,.att-extra>.card){padding:15px 16px}
+html[data-design="renewed"] :is(.att-card,.att-sidebar,.att-extra) h2{margin:0 0 7px;font-size:19px}
+html[data-design="renewed"] .att-card[data-att-receipts]{scroll-margin-top:100px}
+html[data-design="renewed"] .att-card[data-att-receipts]:focus{outline:2px solid var(--att-accent-ink);outline-offset:2px}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-cl{gap:0}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-ck{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;overflow:visible}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-ck summary{padding:8px 0;grid-template-columns:auto minmax(0,1fr) max-content;gap:7px}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-ph{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:32px}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-cm small{white-space:normal;overflow-wrap:anywhere}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-cc{font-size:11px;color:var(--text);background:var(--track);border-radius:7px;padding:3px 6px;text-align:right;white-space:normal}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-ck.bad .at-cc{color:inherit}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-ck.bad .at-cb2{background:var(--att-soft);color:var(--att-accent-ink)}
+html[data-design="renewed"] .att-card .att-receipt-tabs [data-atf][aria-pressed=true]{border:1px solid var(--att-accent-ink);box-shadow:none;background:var(--att-soft);color:var(--att-accent-ink)}
+html[data-design="renewed"] .att-card .att-receipt-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+html[data-design="renewed"] .att-card .att-receipt-tabs .chip{min-height:40px;padding:4px 8px;border-radius:7px;background:var(--card);color:var(--text);border:1px solid var(--line);font-size:13px;font-weight:710}
+html[data-design="renewed"] .att-card .att-receipt-tabs .chip small{color:var(--muted);margin-left:3px}
+html[data-design="renewed"] .att-receipt-note{margin:0;color:var(--muted);font-size:12px}
+html[data-design="renewed"] .att-tasks-note{margin:11px 0 0;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:12px}
+html[data-design="renewed"] .att-tasks-note button{margin-top:6px;max-width:100%;white-space:normal;text-align:left}
+html[data-design="renewed"] [data-att-more]{margin-top:8px}
+html[data-design="renewed"] .att-math{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:13px;color:var(--muted)}
+html[data-design="renewed"] .att-math summary{padding:10px 0;font-weight:730;color:var(--text);cursor:pointer}
+html[data-design="renewed"] .att-math p{margin:0 0 10px}
+html[data-design="renewed"] .att-filter-dialog{border:1px solid var(--line);border-radius:15px;background:var(--card);color:var(--text);width:min(92vw,450px);max-height:88dvh;padding:14px}
+html[data-design="renewed"] .att-filter-dialog::backdrop{background:#0b1528b8}
+html[data-design="renewed"] .att-filter-dialog :is(header,footer){display:flex;justify-content:space-between;align-items:center;gap:8px}
+html[data-design="renewed"] .att-filter-dialog h2{margin:0;font-size:19px}
+html[data-design="renewed"] .att-filter-dialog .at-fr{display:grid;gap:9px;margin:12px 0}
+html[data-design="renewed"] .att-filter-dialog label{display:grid;gap:4px;font-weight:700;font-size:13px}
+html[data-design="renewed"] :is(.att-filter-dialog,.att-mobile-select) select{width:100%;min-height:44px;padding:4px 8px;background:var(--track);color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit}
+html[data-design="renewed"] .att-filter-dialog footer{justify-content:flex-end}
+html[data-design="renewed"] .att-extra [data-att-table]{min-width:0}
+html[data-design="renewed"] .att-extra [data-att-table] table{margin-top:0}
+html[data-design="renewed"] .att-mobile-select{display:none}
+html[data-design="renewed"] .attach-seller-nav{display:none}
+@media(min-width:1024px){
+  html[data-design="renewed"] #wrap.role-seller:not([data-tab="news"]) .attach-seller-nav:not([hidden]){display:inline-flex;align-items:center;gap:5px;margin-left:6px}
+  html[data-design="renewed"] #wrap.role-seller .attach-seller-nav [aria-current=page]{color:var(--text);background:var(--track);border-color:var(--accent)}
+  html[data-design="renewed"] #wrap.role-seller[data-tab=attach] #content{grid-template-columns:minmax(0,1fr)}
+  html[data-design="renewed"] #wrap.role-seller[data-tab=attach] #content>:not(#attc),html[data-design="renewed"] #wrap.role-seller:not([data-tab=attach]) #attc{display:none}
+  html[data-design="renewed"] #wrap.role-seller[data-tab=attach] #app main{margin-inline:auto}
+  /* Seller's desktop side menu is intentionally hidden; don't reserve its gutter here. */
+  html[data-design="renewed"] body.menu-dock:has(#wrap.role-seller[data-tab=attach]){padding-left:0}
+  html[data-design="renewed"] body.menu-dock #wrap.role-seller[data-tab=attach] #app :is(.top,.demo-banner){margin-left:0}
+  html[data-design="renewed"] body.menu-dock #wrap.role-seller[data-tab=attach] #app .top{padding-left:0}
+  html[data-design="renewed"] body.menu-dock #wrap.role-seller[data-tab=attach] #app .demo-banner{padding-left:16px}
+}
+@media(max-width:670px){
+  html[data-design="renewed"] .att-renewed{gap:8px}
+  html[data-design="renewed"] .att-title{align-items:flex-start;gap:6px}
+  html[data-design="renewed"] .att-title .att-eyebrow{font-size:9.5px;margin-bottom:3px}
+  html[data-design="renewed"] .att-title .att-subtitle{display:none}
+  html[data-design="renewed"] .att-snapshot{font-size:11px}
+  html[data-design="renewed"] #app .att-metrics.card{gap:7px}
+  html[data-design="renewed"] .att-metric{padding:9px!important}
+  html[data-design="renewed"] .att-metric>div{min-height:28px;gap:4px}
+  html[data-design="renewed"] .att-metric>div i{width:22px;height:22px;border-radius:5px}
+  html[data-design="renewed"] .att-metric>div i svg{width:14px;height:14px}
+  html[data-design="renewed"] .att-metric h2{font-size:11.5px}
+  html[data-design="renewed"] .att-metric strong{font-size:34px;margin:4px 0}
+  html[data-design="renewed"] .att-metric strong small{font-size:12px}
+  html[data-design="renewed"] .att-metric p{font-size:10.5px;line-height:1.3}
+  html[data-design="renewed"] .att-next{padding:7px 8px}
+  html[data-design="renewed"] .att-next b{font-size:12px}
+  html[data-design="renewed"] .att-next p{font-size:10px}
+  html[data-design="renewed"] :is(.att-control,.att-action){padding:5px 8px;min-height:40px;font-size:12px}
+  html[data-design="renewed"] .att-workspace{grid-template-columns:minmax(0,1fr);gap:8px}
+  html[data-design="renewed"] :is(.att-card,.att-sidebar>.card,.att-extra>.card){padding:12px 10px}
+  html[data-design="renewed"] .att-card[data-att-receipts] .at-ck summary{grid-template-columns:auto minmax(0,1fr);column-gap:5px;row-gap:2px}
+  html[data-design="renewed"] .att-card[data-att-receipts] .at-cc{grid-column:2;display:flex;align-items:center;justify-self:start;gap:4px}
+  html[data-design="renewed"] .att-card[data-att-receipts] .at-cb2{padding:1px 4px;margin:0!important}
+  html[data-design="renewed"] .att-mobile-select{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;margin:8px 0;font-size:13px;font-weight:650}
+  html[data-design="renewed"] .att-extra table .att-mobile-column-muted{display:none}
+  html[data-design="renewed"] .att-extra table.dg-t{min-width:0;width:100%;table-layout:fixed}
+  html[data-design="renewed"] .att-extra table.dg-t tr>*{min-width:0;padding:6px 5px;white-space:normal;overflow-wrap:anywhere}
+  html[data-design="renewed"] .att-extra table.dg-t tr>:first-child{width:45%;position:static}
+  html[data-design="renewed"] .att-extra table.dg-t tr>:nth-child(2){width:15%}
+}

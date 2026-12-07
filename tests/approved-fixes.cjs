@@ -212,13 +212,15 @@ test('TM tools refuse non-TM before fetching and clear previous tool DOM on rese
   c.resetTmTools(); assert.equal(hosts['m-pivot'].innerHTML, ''); assert.equal(hosts['m-tariffs'].innerHTML, '');
 });
 test('VMR SVG instances have distinct gradient IDs and matching references', () => {
-  const c = {window: {innerWidth: 1000}, ST_WARN: 85, ST_OK: 100, stCol: () => '#ffffff', fmt: value => value, MN_RU: []};
+  const c = {window: {innerWidth: 1000}, REV_LOW: 80, fmt: value => value, MN_RU: []};
   vm.createContext(c);
-  vm.runInContext('let vmrChartSerial = 0;\n' + frontFunction('vmrLine'), c);
+  const quality = frontend.slice(frontend.indexOf('const vmrHasScore ='),frontend.indexOf('const vmrTT ='));
+  vm.runInContext(quality+'let vmrChartSerial = 0;\n' + frontFunction('vmrLine'), c);
   const points = [{m: 1, avg: 80, n: 1}, {m: 2, avg: 90, n: 2}];
   const first = c.vmrLine(points), second = c.vmrLine(points);
   const id = svg => svg.match(/linearGradient id="([^"]+)"/)[1];
   assert.notEqual(id(first), id(second));
+  assert.match(first,/порог 80%/); assert.doesNotMatch(first,/85%/);
   assert.ok(first.includes(`url(#${id(first)})`));
   assert.ok(second.includes(`url(#${id(second)})`));
 });

@@ -1,0 +1,103 @@
+/* Approved Forecast v2 for «Обновлённая». No styles apply to the classic forecast. */
+html[data-design="renewed"] #wrap[data-tab="forecast"]:has(#m-forecast .fc2) #mgrHead{display:none}
+html[data-design="renewed"] .fc2{display:grid;gap:12px;min-width:0;--fc2-sticky-top:69px;--fc2-soft:color-mix(in srgb,var(--accent) 10%,var(--card));--fc2-action:color-mix(in srgb,var(--accent) 66%,var(--text))}
+html[data-design="renewed"] .fc2 .card{min-width:0;border:1px solid var(--line);background:var(--card)}
+html[data-design="renewed"] .fc2-title{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+html[data-design="renewed"] .fc2-title h1{font-size:clamp(28px,4vw,41px);line-height:1.04;font-weight:840;letter-spacing:-.043em}
+html[data-design="renewed"] .fc2-title p{margin:0 0 6px;font-size:11px;letter-spacing:.075em;text-transform:uppercase;font-weight:770;color:var(--muted)}
+html[data-design="renewed"] .fc2-title span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+html[data-design="renewed"] .fc2-salon{min-width:0;width:min(34%,330px)}
+html[data-design="renewed"] .fc2 :is(select,.fc2-filters button,.fc2-scroll-nav a){background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:5px 8px;font:inherit;color:var(--text)}
+html[data-design="renewed"] .fc2 select{width:100%;font-size:14px}
+html[data-design="renewed"] .fc2-scroll-nav{position:sticky;top:var(--fc2-sticky-top);z-index:11;background:var(--bg);padding:3px 0}
+html[data-design="renewed"] .fc2-scroll-nav nav{display:flex;align-items:center;gap:4px;overflow-x:auto;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:4px;scrollbar-width:thin}
+html[data-design="renewed"] .fc2-scroll-nav a{display:inline-flex;align-items:center;white-space:nowrap;min-height:38px;text-decoration:none;font-size:12px;font-weight:735;border-color:transparent}
+html[data-design="renewed"] .fc2-scroll-nav a[aria-current=location]{background:var(--fc2-soft);color:var(--fc2-action);border-color:var(--line)}
+html[data-design="renewed"] .fc2-jump-select{display:none}
+html[data-design="renewed"] .fc2 :is([id^="fc2-"],.fc2-dir,.fc2-diag){scroll-margin-top:calc(var(--fc2-sticky-top) + 60px)}
+html[data-design="renewed"] .fc2 :is(h2,h3)[tabindex="-1"]:focus-visible{outline:2px solid var(--fc2-action);outline-offset:3px}
+html[data-design="renewed"] .fc2 .card>.xt{inset:8px 8px auto auto}
+html[data-design="renewed"] .fc2-overview{display:grid;gap:10px;padding:13px 15px}
+html[data-design="renewed"] .fc2-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;background:var(--fc2-soft);border-radius:10px;border:1px solid var(--line);padding:10px 11px;margin-right:44px}
+html[data-design="renewed"] .fc2-summary-main{display:flex;align-items:center;justify-content:space-between;gap:10px}
+html[data-design="renewed"] .fc2 h2{margin:0 0 4px;font-size:19px;line-height:1.15;font-weight:770}
+html[data-design="renewed"] .fc2-summary p,html[data-design="renewed"] .fc2-risk p,html[data-design="renewed"] .fc2-directions header p{margin:0;font-size:12px;line-height:1.35;color:var(--muted)}
+html[data-design="renewed"] .fc2-summary-main strong{font-size:clamp(21px,4vw,40px);font-weight:850;line-height:1.05;letter-spacing:-.047em;text-align:right;font-variant-numeric:tabular-nums}
+html[data-design="renewed"] .fc2-meta{display:grid;align-content:center;justify-items:end;gap:4px}
+html[data-design="renewed"] .fc2-meta span{font-size:11px;font-weight:730;background:var(--card);color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:3px 7px;text-align:right}
+html[data-design="renewed"] .fc2-meta span[data-attention]{color:var(--orange)}
+html[data-design="renewed"] .fc2-risk>header{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:0 0 7px}
+html[data-design="renewed"] .fc2-risk>header>span{font-size:11px;font-weight:700;color:var(--muted)}
+html[data-design="renewed"] .fc2-risk-rows{display:grid;gap:5px}
+html[data-design="renewed"] .fc2-risk-link{display:grid;grid-template-columns:minmax(120px,1fr) minmax(170px,1.35fr) auto;gap:8px;align-items:center;text-decoration:none;color:var(--text);border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 9px}
+html[data-design="renewed"] .fc2-risk-link:hover{background:var(--fc2-soft)}
+html[data-design="renewed"] .fc2-risk-name{display:grid;gap:3px;justify-items:start;font-size:14px}
+html[data-design="renewed"] .fc2-risk-nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+html[data-design="renewed"] .fc2-risk-nums small{display:block;font-size:11px;color:var(--muted)}
+html[data-design="renewed"] .fc2-risk-nums b{display:block;font-weight:750;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+html[data-design="renewed"] .fc2-arrow{color:var(--fc2-action);font-size:18px;font-weight:720}
+html[data-design="renewed"] .fc2-pill{background:var(--track);color:var(--muted);padding:2px 6px;border-radius:6px;font-size:11px;font-weight:750;line-height:1.25}
+html[data-design="renewed"] .fc2-pill[data-state=risk]{color:var(--pink);background:color-mix(in srgb,var(--pink) 12%,var(--card))}
+html[data-design="renewed"] .fc2-pill[data-state=watch]{color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,var(--card))}
+html[data-design="renewed"] .fc2-pill[data-state=ok]{color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--card))}
+html[data-design="renewed"] .fc2-directions{padding:13px 15px}
+html[data-design="renewed"] .fc2-directions>header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding-right:88px}
+html[data-design="renewed"] .fc2-filters{display:flex;gap:4px}
+html[data-design="renewed"] .fc2-filters button{font-size:12px;white-space:nowrap;font-weight:730;cursor:pointer}
+html[data-design="renewed"] .fc2-filters button[aria-pressed=true]{color:var(--fc2-action);background:var(--fc2-soft);border-color:var(--fc2-action)}
+html[data-design="renewed"] .fc2-dirs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+html[data-design="renewed"] .fc2-dir{min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+html[data-design="renewed"] .fc2-dir header{display:flex;justify-content:space-between;gap:6px;align-items:flex-start}
+html[data-design="renewed"] .fc2-dir h3{margin:0 0 2px;font-size:17px}
+html[data-design="renewed"] .fc2-dir header span{font-size:11px;color:var(--muted)}
+html[data-design="renewed"] .fc2-chart.fbar{margin:7px 0 4px;height:7px;position:relative;background:var(--track);border-radius:7px}
+html[data-design="renewed"] .fc2-chart :is(i,b,u){display:block;position:absolute;inset:auto auto 0 0;height:100%;border-radius:7px;background:var(--fc2-action)}
+html[data-design="renewed"] .fc2-chart i{opacity:.36}
+html[data-design="renewed"] .fc2-chart u{border-radius:0;width:2px;background:var(--text);height:11px;bottom:-2px}
+html[data-design="renewed"] .fc2-legend{display:flex;gap:9px;color:var(--muted);font-size:10px;margin-bottom:5px}
+html[data-design="renewed"] .fc2-legend span:before{content:'';display:inline-block;width:7px;height:7px;background:var(--fc2-action);border-radius:2px;margin-right:3px}
+html[data-design="renewed"] .fc2-legend span:nth-child(2):before{opacity:.36}
+html[data-design="renewed"] .fc2-legend span:nth-child(3):before{width:2px;background:var(--text)}
+html[data-design="renewed"] .fc2-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+html[data-design="renewed"] .fc2-values div{padding:5px 6px;background:var(--track);border-radius:6px;min-width:0}
+html[data-design="renewed"] .fc2-dir dl dt{font-size:11px;color:var(--muted)}
+html[data-design="renewed"] .fc2-dir dl dd{margin:0;font-size:13px;font-weight:750;overflow-wrap:anywhere}
+html[data-design="renewed"] .fc2-kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;margin:5px 0}
+html[data-design="renewed"] .fc2-kv dd{text-align:right}
+html[data-design="renewed"] .fc2-source,html[data-design="renewed"] .fc2-empty{margin:6px 0 0;color:var(--muted);font-size:11px}
+html[data-design="renewed"] .fc2-diag>.card h2{padding-right:70px}
+html[data-design="renewed"] .fc2-diag .dg-v{padding-right:62px}
+@media(max-width:670px){
+  html[data-design="renewed"] .fc2{gap:7px}
+  html[data-design="renewed"] .fc2-title{align-items:center}
+  html[data-design="renewed"] .fc2-title p{font-size:9px;margin:0 0 3px}
+  html[data-design="renewed"] .fc2-title span{font-size:11px}
+  html[data-design="renewed"] .fc2-salon{width:44%}
+  html[data-design="renewed"] .fc2 select{min-height:41px;font-size:13px;text-overflow:ellipsis}
+  html[data-design="renewed"] .fc2-scroll-nav nav{display:none}
+  html[data-design="renewed"] .fc2-jump-select{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;padding:3px 5px 3px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);font-size:11px;font-weight:735}
+  html[data-design="renewed"] .fc2-overview{padding:9px 8px;gap:7px}
+  html[data-design="renewed"] .fc2-summary{grid-template-columns:minmax(0,1fr);gap:5px;padding:6px 7px;margin-right:38px}
+  html[data-design="renewed"] .fc2-summary-main{gap:6px}
+  html[data-design="renewed"] .fc2 h2{font-size:16px;margin:0 0 2px}
+  html[data-design="renewed"] .fc2-summary-main strong{font-size:clamp(18px,5.4vw,30px)}
+  html[data-design="renewed"] .fc2-summary p,html[data-design="renewed"] .fc2-risk p,html[data-design="renewed"] .fc2-directions header p{font-size:10px}
+  html[data-design="renewed"] .fc2-meta{display:flex;justify-content:flex-start;align-items:start;gap:4px;flex-wrap:wrap}
+  html[data-design="renewed"] .fc2-meta span{font-size:9px;text-align:left;padding:2px 4px}
+  html[data-design="renewed"] .fc2-risk>header{padding-bottom:4px}
+  html[data-design="renewed"] .fc2-risk-link{grid-template-columns:minmax(78px,1fr) minmax(115px,1.7fr) auto;gap:4px;padding:4px 5px}
+  html[data-design="renewed"] .fc2-risk-name{font-size:11px}
+  html[data-design="renewed"] .fc2-risk-nums{gap:4px}
+  html[data-design="renewed"] .fc2-risk-nums small{font-size:9px;white-space:normal}
+  html[data-design="renewed"] .fc2-risk-nums b{font-size:11px}
+  html[data-design="renewed"] .fc2-pill{font-size:9px;padding:2px 3px}
+  html[data-design="renewed"] .fc2-arrow{font-size:12px}
+  html[data-design="renewed"] .fc2-directions{padding:9px 8px}
+  html[data-design="renewed"] .fc2-directions>header{padding-right:0;margin-top:35px}
+  html[data-design="renewed"] .fc2-filters{gap:3px}
+  html[data-design="renewed"] .fc2-filters button{font-size:11px;min-height:39px;padding:4px 6px}
+  html[data-design="renewed"] .fc2-dirs{grid-template-columns:minmax(0,1fr)}
+  html[data-design="renewed"] .fc2-dir{padding:8px 8px}
+  html[data-design="renewed"] .fc2-values div{padding:4px 3px}
+  html[data-design="renewed"] .fc2-dir dl dt{font-size:10px}
+}

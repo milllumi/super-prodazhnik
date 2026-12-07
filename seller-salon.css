@@ -1,0 +1,47 @@
+html[data-design="renewed"] .salon2 {--salon-soft:color-mix(in srgb,var(--blue) 9%,var(--card));--salon-ink:color-mix(in srgb,var(--blue) 64%,var(--text));display:grid;gap:8px;min-width:0}
+html[data-design="renewed"] .salon2 .card{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r,13px)}
+html[data-design="renewed"] .salon2 .salon2-intro{display:flex;justify-content:space-between;align-items:end;gap:12px;padding:15px 17px;background:linear-gradient(120deg,var(--salon-soft),var(--card) 90%)}
+.salon2-intro h1,.salon2-empty h1{font-size:clamp(29px,5vw,47px);margin:4px 0;letter-spacing:-.04em;line-height:1.04}
+.salon2-intro p,.salon2-intro span,.salon2 :is(.salon2-report,.salon2-needs) p{margin:0;color:var(--muted);font-size:12px}
+.salon2-intro p{font-size:11px;letter-spacing:.07em;text-transform:uppercase;font-weight:770}.salon2-intro strong{font-size:17px}
+.salon2-intro div:last-child{text-align:right}.salon2-intro span{display:block}
+.salon2-tabs{position:sticky;top:var(--salon2-top,0px);z-index:11;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:4px}
+.salon2-tab{min-height:44px;background:transparent;color:var(--muted);border:0;border-radius:7px;line-height:1.2;font:inherit;font-weight:740;font-size:13px;padding:3px 4px;cursor:pointer}
+.salon2-tab[aria-selected=true]{color:var(--salon-ink);background:var(--salon-soft);box-shadow:inset 0 -2px var(--blue)}
+.salon2-grid:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,255px);align-items:start;gap:10px}
+.salon2 .salon2-report{grid-area:1/1;min-width:0;padding:13px 10px}.salon2 .salon2-needs{grid-area:1/2;min-width:0;padding:12px 9px}
+.salon2 h2{margin:0 0 3px;font-size:20px;letter-spacing:-.03em}.salon2-report header{padding:0 3px 6px}
+.salon2-needs h2,.salon2-needs p{padding:0 3px}.salon2-needs p{margin:0 0 5px}
+.salon2-needs button{min-height:44px;display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;padding:5px 3px;gap:5px;color:var(--text);background:var(--card);border:0;border-top:1px solid var(--line);cursor:pointer}
+.salon2-needs button:hover{background:var(--salon-soft)}
+.salon2-needs button b,.salon2-needs button small{display:block}.salon2-needs button small{font-size:11px;color:var(--muted);margin-top:2px}.salon2-cue{display:flex;align-items:center;gap:4px;white-space:nowrap}.salon2-cue i,.salon2-mobile i{color:var(--salon-ink);font-style:normal}
+.salon2-status{display:inline-flex;white-space:nowrap;padding:1px 5px;line-height:1.4;border-radius:6px;color:var(--text);background:var(--track);font-size:11px;font-weight:730;font-variant-numeric:tabular-nums}
+.salon2-status[data-level=low]{background:color-mix(in srgb,var(--pink) 14%,var(--card));color:color-mix(in srgb,var(--pink) 63%,var(--text))}
+.salon2-status[data-level=near]{background:color-mix(in srgb,var(--orange) 19%,var(--card));color:color-mix(in srgb,var(--orange) 62%,var(--text))}
+.salon2-mobile{display:none}.salon2 [data-salon2-key]{scroll-margin-top:calc(var(--salon2-top,0px) + 60px)}
+.salon2 :is(button,summary,th):focus-visible{outline:2px solid var(--salon-ink);outline-offset:1px}
+.salon2 table th:first-child{min-width:115px;white-space:normal;text-align:left}
+.salon2 table :is(th,td){padding:7px 5px}.salon2 table td{font-variant-numeric:tabular-nums}
+.salon2 .salon2-help{padding:5px 11px}.salon2-help summary{cursor:pointer;min-height:44px;font-weight:700;line-height:44px;color:var(--salon-ink)}.salon2-help p{margin:0 0 9px;color:var(--muted)}
+.salon2-alert,.salon2-empty{padding:9px 11px}
+@media(min-width:1024px){
+ html[data-design="renewed"] #wrap.role-seller[data-tab=point] #content:has(.salon2,.salon2-empty){grid-template-columns:minmax(0,1fr)}
+ html[data-design="renewed"] #wrap.role-seller[data-tab=point] #content:has(.salon2,.salon2-empty)>:not(#pointc){display:none}
+}
+@media(max-width:1023px){
+ html[data-design="renewed"] #wrap.role-seller[data-tab=point] #content:has(.salon2,.salon2-empty)>:not(#pointc){display:none}
+}
+@media(max-width:740px){
+ .salon2 .salon2-intro{padding:9px 10px}.salon2-intro h1{font-size:29px}.salon2-intro span{font-size:11px}
+ .salon2-grid:not([hidden]){grid-template-columns:1fr;gap:7px}.salon2 .salon2-needs{grid-area:1/1;padding:8px}.salon2 .salon2-report{grid-area:2/1;padding:8px}
+ .salon2-tab{font-size:12px}.salon2 .salon2-table{display:none!important}.salon2-mobile{display:block}
+ .salon2-mobile details{border-top:1px solid var(--line)}
+ .salon2-mobile summary{list-style:none;padding:7px 3px;cursor:pointer;min-height:49px;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 6px}
+ .salon2-mobile summary::-webkit-details-marker{display:none}.salon2-mobile summary>b{overflow-wrap:anywhere}
+ .salon2-mobile summary small,.salon2-actual{color:var(--muted);font-size:11px}.salon2-actual>strong{color:var(--text)}
+ .salon2-mobile summary>span:nth-child(2){white-space:nowrap}
+ .salon2-mobile dl{margin:0 2px 7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:7px;overflow:hidden;font-variant-numeric:tabular-nums}
+ .salon2-mobile dl div{background:var(--salon-soft);padding:6px 7px}.salon2-mobile dt{font-size:11px;color:var(--muted)}.salon2-mobile dd{margin:0;font-weight:720}
+}
+html[data-design="renewed"] #wrap.role-seller:not([data-tab=point]) #pointc:has(.salon2,.salon2-empty){display:none}
+html[data-design="renewed"] #wrap.role-seller[data-tab=point] #app main{margin-inline:auto}
