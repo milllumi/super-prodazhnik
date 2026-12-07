@@ -68,10 +68,14 @@
     async function load(newFilter,newPage,focus){
       const run=++seq; filter=newFilter;page=newPage;
       refresh.disabled=true;
-      const wait=run===1&&globalThis.SiteBootLoader?.wait?.('receiptquality','Проверяем выгрузку и привязки…');
-      if(wait&&wait.includes('data-sl-report='))body.innerHTML=wait;
-      else {body.setAttribute('aria-busy','true');message.textContent='Проверяем выгрузку и привязки…';}
-      let data;try{data=await request({action:'receipt_quality',filter,page});}catch(_){}
+      const note='Проверяем выгрузку и привязки…';
+      const loader=globalThis.SiteBootLoader;
+      const wait=run===1?loader?.wait?.('receiptquality',note):null;
+      const done=run>1?loader?.track?.(layout,'receiptquality',note):null;
+      if(wait)body.innerHTML=wait;
+      else if(!done)message.textContent=note;
+      body.setAttribute('aria-busy','true');
+      let data;try{data=await request({action:'receipt_quality',filter,page});}catch(_){}finally{done?.();}
       if(seq!==run||!body.isConnected||!valid())return;
       refresh.disabled=false;body.removeAttribute('aria-busy');
       if(data?.error==='auth'){onAuth();return;}

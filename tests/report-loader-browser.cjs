@@ -63,7 +63,8 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await cards.waitFor({state:'detached'});
       const toggle=p.locator('#m-cards [data-cpg="emp"]');
       await toggle.focus();await p.keyboard.press('Space');
-      assert.equal(await cards.count(),0,'Filter does not replay loader');
+      assert.equal(await cards.count(),1,'Uncached employee tab is a real fetch and shows its own loader');
+      assert.equal(await cards.getAttribute('data-sl-compact'),'');
       assert.equal(await toggle.evaluate(e=>e===document.activeElement),true);
       await p.evaluate(()=>resume('cards_get','error'));
       await p.locator('#m-cards').getByText('Нет связи. Нажмите «Обновить».').waitFor();
@@ -81,7 +82,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await p.evaluate(()=>{while(window.waitForFixture.tm_report?.length)resume('tm_report');});
       await p.locator('#anContrib [data-sl-report="analytics"]').waitFor({state:'detached'});
       assert.deepEqual(error,[]);
-      console.log('PASS',width,preset,scheme,reduce?'reduced':'motion','actual async pending→ready/error, stable focus, no filter/reload or cached branch blocking');
+      console.log('PASS',width,preset,scheme,reduce?'reduced':'motion','actual async pending→ready/error, stable focus, branded on uncached employee tab, no cached branch blocking');
       await c.close();
     }
   }finally{await b.close();await new Promise(r=>server.close(r));}

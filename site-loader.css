@@ -261,22 +261,22 @@ html[data-theme-wipe] .sl-report :is(.sl4-stage,.sl4-stage *){animation:none!imp
 /* Each report family adds a secondary, abstract edge motif, not data progress. */
 .sl4-report-motif{display:none;pointer-events:none;position:absolute;inset:0;opacity:.34}
 .sl-report .sl4-report-motif{display:block;color:var(--key)}
-:is([data-sl-report=cards],[data-sl-report=pivot],[data-sl-report=recon]) .sl4-report-motif{
+:is([data-sl-report=cards],[data-sl-report=pivot],[data-sl-report=recon],[data-sl-report=details],[data-sl-report=sim]) .sl4-report-motif{
   background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/19px 19px,linear-gradient(0deg,currentColor 1px,transparent 1px) 0 0/19px 19px;
   mask-image:radial-gradient(ellipse at 9% 80%,#000 0,transparent 30%),radial-gradient(ellipse at 93% 20%,#000 0,transparent 29%);
   inset:-19px;opacity:.22;animation:sl4-report-grid 6.1s linear infinite
 }
-:is([data-sl-report=vmr],[data-sl-report=receiptquality],[data-sl-report=tasks],[data-sl-report=attach]) .sl4-report-motif{
+:is([data-sl-report=vmr],[data-sl-report=receiptquality],[data-sl-report=tasks],[data-sl-report=attach],[data-sl-report=vmrmanual],[data-sl-report=vmraction]) .sl4-report-motif{
   background:repeating-radial-gradient(ellipse at 3% 56%,transparent 0 12px,currentColor 13px 14px,transparent 15px 25px);
   mask-image:linear-gradient(90deg,#000 0,transparent 27%);
   opacity:.24;animation:sl4-report-rings 6.7s ease-in-out infinite
 }
-:is([data-sl-report=analytics],[data-sl-report=forecast],[data-sl-report=days],[data-sl-report=dayres],[data-sl-report=results],[data-sl-report=diag],[data-sl-report=summary]) .sl4-report-motif{
+:is([data-sl-report=analytics],[data-sl-report=forecast],[data-sl-report=days],[data-sl-report=dayres],[data-sl-report=dayplan],[data-sl-report=results],[data-sl-report=diag],[data-sl-report=summary]) .sl4-report-motif{
   background:repeating-linear-gradient(145deg,transparent 0 17px,currentColor 19px 20px,transparent 22px 40px);
   mask-image:linear-gradient(90deg,#000 0,transparent 21% 79%,#000 100%);
   opacity:.17;animation:sl4-report-traces 6.7s ease-in-out infinite
 }
-:is([data-sl-report=dl],[data-sl-report=teambonus],[data-sl-report=tmbonus],[data-sl-report=rating],[data-sl-report=access]) .sl4-report-motif{
+:is([data-sl-report=dl],[data-sl-report=dlbonus],[data-sl-report=teambonus],[data-sl-report=tmbonus],[data-sl-report=rating],[data-sl-report=access]) .sl4-report-motif{
   background:repeating-linear-gradient(0deg,transparent 0 10px,currentColor 11px 13px,transparent 14px 22px);
   mask-image:linear-gradient(90deg,#000 0,transparent 26% 75%,#000 100%);
   opacity:.20;animation:sl4-report-lines 5.9s ease-in-out infinite
@@ -329,3 +329,14 @@ html[data-theme-wipe] .sl-report :is(.sl4-stage,.sl4-stage *){animation:none!imp
 @keyframes sl5-reveal{from{opacity:1}to{opacity:0}}
 @keyframes sl5-avatar-in{from{opacity:0;transform:translateY(9px) scale(.96)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.sl-screen.sl5-greeting,.sl5-avatar{animation:none!important}}
+
+/* Subtabs, filter requests and refreshes stay in-flow and leave navigation accessible. */
+[data-sl-compact]>.sl-report{min-height:84px;padding:8px 10px;border-radius:var(--site-card-r,14px)}
+[data-sl-compact] .sl-center{grid-template-columns:58px minmax(0,1fr);justify-items:start;gap:3px 8px;inline-size:max-content;max-inline-size:100%;text-align:start}
+[data-sl-compact] .sl-art{width:72px;height:72px;transform:scale(.62);margin:-7px;grid-row:span 3}
+[data-sl-compact] .sl-route{display:none}
+[data-sl-compact] .sl-ornament{inset:0}
+[data-sl-compact] .sl-job{font-size:clamp(15px,3vw,19px);line-height:1.13}
+[data-sl-compact] .sl-status{font-size:12px;line-height:1.25}
+[data-sl-compact] .sl-prog{margin:0}
+[data-sl-progress]{margin-block-end:var(--site-section-gap,10px)}

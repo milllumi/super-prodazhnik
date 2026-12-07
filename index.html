@@ -3679,11 +3679,13 @@ async function refresh(silent){
   if(!D.main)renderAll();else if(!silent)renderBar();
   $('#tmRef').classList.add('spin');
   const seq=++TMB_SEQ, live=()=>seq===TMB_SEQ&&IS_LIVE();
+  const done=D.main?globalThis.SiteBootLoader?.track?.(ROOT,'tmbonus','Обновляем показатели бонуса…'):null;
   const vmrLoad=VMR_API;
   const vmrReq=vmrLoad?Promise.resolve().then(()=>vmrLoad(!silent)).catch(()=>null):Promise.resolve(null);
   let r=null;
   try{r=await API({action:'tm_sheets',rawForecasts:true})}catch(e){}
   const vmr=await vmrReq;
+  done?.();
   if(!live())return;
   $('#tmRef').classList.remove('spin');
   // Official VMR availability is independent of the economic sheets.
@@ -4096,7 +4098,7 @@ window.TMBonus={
 
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
-<script src="receipt-quality.js?v=loader-motion2"></script>
+<script src="receipt-quality.js?v=sl-report-all1"></script>
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
@@ -4121,7 +4123,7 @@ window.TMBonus={
 <script src="day-presentation.js"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
-<script src="vmr-workflow.js"></script>
+<script src="vmr-workflow.js?v=sl-report-all1"></script>
 <script src="vmr-offline.js"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
@@ -4139,8 +4141,8 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-auth.css?v=auth-spacing1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
-<link rel="stylesheet" href="site-loader.css?v=sl-motion-v6">
-<script src="site-loader.js?v=sl-motion-v6"></script>
+<link rel="stylesheet" href="site-loader.css?v=sl-report-all1">
+<script src="site-loader.js?v=sl-report-all1"></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
@@ -4357,7 +4359,30 @@ $('#loginForm').addEventListener('submit', async e=>{
   b.disabled = false;
 });
 $('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
-$('#btnRefresh').onclick = ()=>{ if (WRAP.dataset.tab==='vmr') return loadMyVmr(true); if (WRAP.dataset.tab==='pivot') return loadPivot(true); if (WRAP.dataset.tab==='tariffs') return loadTariffs(true); if (WRAP.dataset.tab==='reports') loadReports(true); if (WRAP.dataset.tab==='dl') loadDL(true); if (WRAP.dataset.tab==='teambonus') loadTeamBonus(true); if (WRAP.dataset.tab==='dayres') loadDayPlan(true); if (WRAP.dataset.tab==='analytics') ANCACHE={}; if (WRAP.dataset.tab==='auth') loadAuth(true); load(true,true); };
+$('#btnRefresh').onclick = ()=>{
+  const tab=WRAP.dataset.tab, pane=document.querySelector('.pane:not([hidden])');
+  if(tab==='vmr')return loadMyVmr(true);
+  if(tab==='pivot')return loadPivot(true);
+  if(tab==='tariffs')return loadTariffs(true);
+  if(tab==='cards')return cardsLoad($('#m-cards'),true);
+  if(tab==='recon')return reconLoad($('#m-recon'),true);
+  if(tab==='attach')return loadAttach(true);
+  if(tab==='news')return loadNews();
+  if(tab==='links')return loadLinks();
+  if(tab==='access')return loadAccess(true);
+  if(tab==='receiptquality')return loadReceiptQuality();
+  if(tab==='tmbonus')return $('#tmRef').click();
+  if(tab==='reports')loadReports(true);
+  if(tab==='dl')loadDL(true);
+  if(tab==='teambonus')loadTeamBonus(true);
+  if(tab==='dayres')loadDayPlan(true);
+  if(tab==='analytics')ANCACHE={};
+  if(tab==='auth')loadAuth(true);
+  const local=['reports','dl','teambonus','auth'].includes(tab);
+  const target=pane?.getClientRects().length?pane:$('#content');
+  const end=DATA&&!local?globalThis.SiteBootLoader?.track?.(target,tab,'Обновляем данные…'):null;
+  return load(true,true).finally(()=>end?.());
+};
 
 /* ---------- вкладки ---------- */
 const TABS = {
@@ -5351,8 +5376,10 @@ function checkNewsDot(){
 async function loadNews(){
   const el=$('#newsView');if(!el)return;
   const token=store.get('token'),who=store.get('login'),request=loadNews.sequence=(loadNews.sequence||0)+1;
-  if(!NEWS)el.innerHTML=reportWait('news','Загружаем новости…');else renderNews();
-  let r;try{r=await newsFetch(true);}catch(_){}
+  const warm=!!NEWS;
+  if(!warm)el.innerHTML=reportWait('news','Загружаем новости…');else renderNews();
+  const done=warm?globalThis.SiteBootLoader?.track?.(el,'news','Обновляем новости…'):null;
+  let r;try{r=await newsFetch(true);}catch(_){}finally{done?.();}
   if(token!==store.get('token')||who!==store.get('login')||request!==loadNews.sequence||$('#app').hidden)return;
   if(!r||r.error){
     if(NEWS)return;
@@ -5894,7 +5921,7 @@ async function rpLoad(key, force, host, guest){
   if (key==='recon') return reconLoad(el, force);
   const dl = key==='dl' && host==='#dlBody' ? dlGuard(el,'rate',!!guest) : null;
   const sk = rpKey(guest ? key+':g' : key);
-  el.innerHTML = reportWait(host==='#dayMonth'?'dayres':dl?'dl':'reports','Проверяем доступ и загружаем лист…');
+  el.innerHTML = reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
   try{
     const r = await api({action:'tm_report', token:store.get('token'), name:key, fresh:!!force, guest:guest||undefined});
     if (!live() || (dl && !dl.valid())) return;
@@ -5929,7 +5956,7 @@ async function loadTeamBonus(force){
   const el = $('#m-teambonus'); if (!el) return;
   const live=reportRequest(el);
   if (!TBD && !force) TBD = bonusStored('team');
-  if (!TBD || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dl':'teambonus','Считаем бонус по сотрудникам…'); try{ const report=await api({action:'dl_bonus', team:true, token:store.get('token'), fresh:!!force}); if(!live())return; TBD=report;bonusKeep('team', TBD); }catch(e){if(!live())return; TBD = {error:'net'}; } }
+  if (!TBD || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dlbonus':'teambonus','Считаем бонус по сотрудникам…'); try{ const report=await api({action:'dl_bonus', team:true, token:store.get('token'), fresh:!!force}); if(!live())return; TBD=report;bonusKeep('team', TBD); }catch(e){if(!live())return; TBD = {error:'net'}; } }
   if (WRAP.dataset.tab!=='teambonus') return;
   el.innerHTML = dlBonusPane(TBD, true); animate();
 }
@@ -5939,7 +5966,7 @@ async function dlBonusLoad(force){
   const req=dlGuard(el,'bonus',!!g);
   let R = g ? DLBG : DLB;
   if (!R && !force) R = bonusStored(k);
-  if (!R || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dl':'teambonus','Считаем бонус по сотрудникам…'); try{ R = await api({action:'dl_bonus', token:req.token, fresh:!!force, guest:g||undefined}); }catch(e){ R = {error:'net'}; } }
+  if (!R || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dlbonus':'teambonus','Считаем бонус по сотрудникам…'); try{ R = await api({action:'dl_bonus', token:req.token, fresh:!!force, guest:g||undefined}); }catch(e){ R = {error:'net'}; } }
   if (!req.valid()) return;
   if (g) DLBG = R; else DLB = R;
   bonusKeep(k,R);
@@ -6218,14 +6245,15 @@ async function reconLoad(el, force){
   if (!el) return;
   const live=reportRequest(el,()=>el.id!=='rpBody'||RPT==='recon');
   const ck='rp:recon'; let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
-  if (cached && !force) reconDraw(el,cached); else if (!cached) el.innerHTML = reportWait(el.id==='m-recon'?'recon':'reports','Загружаем…');
+  if (cached && !force) reconDraw(el,cached); else if (!cached) el.innerHTML = reportWait('recon','Загружаем сопоставления…');
+  const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,'recon','Обновляем сопоставления…'):null;
   try{
     const r = await api({action:'recon_get', token:store.get('token'), fresh:!!force});
     if(!live())return;
     if (r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if(!cached) el.innerHTML='<div class="card empty">Не удалось загрузить ('+esc(r.error)+').</div>'; return; }
     const same = cached && !force && JSON.stringify(cached)===JSON.stringify(r);
     store.set(ck, JSON.stringify(r)); if (!same) reconDraw(el,r);
-  }catch(e){ if(live()&&!cached) el.innerHTML='<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; }
+  }catch(e){ if(live()&&!cached) el.innerHTML='<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; }finally{done?.();}
 }
 /* ---------- «До сотрудника ДЛ»: как в самой таблице — строки сотрудники, столбцы направления с результатами ---------- */
 const DLGC = {'План на день':'var(--blue)','План на месяц':'var(--purple)','Факт':'var(--green)','Качество':'var(--orange)','Прогноз':'var(--pink)','Итог':'var(--muted)'};
@@ -6565,16 +6593,17 @@ async function cardsLoad(el, force){
   };
   if (cached && !force) draw(cached); else if (!cached){
     const focus=el.contains(document.activeElement)?document.activeElement?.dataset?.cpg:'';
-    el.innerHTML=seg+reportWait(el.id==='m-cards'?'cards':'reports','Загружаем карточки…');
+    el.innerHTML=seg+reportWait('cards','Загружаем карточки…');
     bind();if(focus)el.querySelector('[data-cpg="'+focus+'"]')?.focus({preventScroll:true});
   }
+  const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,'cards','Обновляем карточки…'):null;
   try{
     const r = await api({action:'cards_get', token, fresh:!!force, own:own, by:emp?'emp':'salons'});
     if(!current())return;
     if (r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if(!cached){ el.innerHTML=seg+'<div class="card empty">Не удалось загрузить ('+esc(r.error)+').</div>'; bind(); } return; }
     const same = cached && !force && JSON.stringify(cached)===JSON.stringify(r);
     store.set(ck, JSON.stringify(r)); if (!same) draw(r);
-  }catch(e){ if(current()&&!cached){ el.innerHTML=seg+'<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; bind(); } }
+  }catch(e){ if(current()&&!cached){ el.innerHTML=seg+'<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; bind(); } }finally{done?.();}
 }
 const DIR_LABELS_RP = {phones:'телефоны',acc:'аксессуары',serv:'услуги',sim:'сим',ins:'страховки'};
 
@@ -6855,7 +6884,7 @@ function dayMonthHTML(d){
     if (!S.found) return '<div class="card empty">В листе «'+esc(S.name)+'» не нашлось строк ваших салонов.</div>';
     return drTableHtml(rpClean(S.head.concat(S.rows)));
   }
-  return '<div id="dayMonth" class="stack"><div class="card empty rp-wait"><span class="rp-spin"></span>Считаем…</div></div>';   // ТМ: общий свод считает сервер
+  return '<div id="dayMonth" class="stack"></div>';   // ТМ: общий свод считает сервер
 }
 /* The approved daily report uses the same source, date options and dayPlanOf formula. */
 function bindDayRes(){ bindDayPlan(); $('#m-dayres').querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{ DAYSEL=b.dataset.dr; dayComboDraw(DATA); }); $('#m-dayres').querySelectorAll('[data-dtop]').forEach(b=>b.onclick=()=>{ DAYTOP=b.dataset.dtop; dayComboDraw(DATA); }); $('#m-dayres').querySelectorAll('[data-dmode]').forEach(b=>b.onclick=()=>{ DAYMODE=b.dataset.dmode; dayComboDraw(DATA); }); const cb=$('#daySumCopy'); if (cb) cb.onclick=async()=>{ try{ await navigator.clipboard.writeText(window.__daySumTxt()); xToast('Скопировано'); }catch(e){ xToast('Не удалось скопировать'); } }; }
@@ -7512,8 +7541,6 @@ function loadAnalytics(){
     const dest=el.querySelector(key);
     if(dest)dest.innerHTML=html||`<div class="card empty" role="status">${state}</div>`;
   }
-  showReport('#anContrib','',reportWait('analytics','Загружаем сотрудников…'));
-  showReport('#anSim','',reportWait('analytics','Загружаем SIM…'));
   const valid=()=>analyticsView===view&&ANCACHE===cache&&el.isConnected&&DATA&&
     scope===JSON.stringify([store.get('login'),store.get('token'),DATA.roleTitle,tm,!!gOn(DATA,'analytics'),DATA.accessRevision||''])&&
     !!(viewD(DATA,'analytics')?.canLinks||gOn(DATA,'analytics'))&&!$('#app').hidden;
@@ -7522,6 +7549,7 @@ function loadAnalytics(){
     ['sim','#anSim',anParseSim,model=>{view.simModel=model;if(!model.salons[view.simChoice])view.simChoice=-1;return anSim(model,view.simChoice);},'Не удалось загрузить SIM.']
   ]){
     const memo=cache.an4Scope===scope?cache['an4_'+key]:null;
+    if(!memo)showReport(selector,'',reportWait('analytics',key==='dl'?'Загружаем сотрудников…':'Загружаем SIM…'));
     Promise.resolve(memo||anFetch(key)).then(report=>{
       if(!valid())return;
       if(!report||!Array.isArray(report.grid)){showReport(selector,error);return;}
@@ -8909,7 +8937,7 @@ function manualEnsure(force = false){
 async function loadManualVmr(force, host){
   host = host || $('#anManual'); if (!host) return;
   const token = store.get('token');
-  if (!MANUAL || force) host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем ручные замеры…</div>';
+  if (!MANUAL || force) host.innerHTML=reportWait('vmrmanual','Загружаем ручные замеры…');
   const r = await manualEnsure(force);
   if (!host.isConnected || token!==store.get('token')) return;
   if (r.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
@@ -9400,11 +9428,11 @@ function taskReviewCache(){
   return ANCACHE.vmrScope===scope && Array.isArray(ANCACHE.vmrStats) ? ANCACHE.vmrStats : null;
 }
 async function tasksBodyRev(host,force=false){
-  host.innerHTML = reportWait('tasks','Загружаем анкеты…');
   const token=store.get('token'), login=store.get('login'), role=vmrRole();
   const scope=role+':'+String(login||'')+':'+String(token||'');
   let rows=!force?taskReviewCache():null;
   if (!rows){
+    host.innerHTML=reportWait('tasks','Загружаем анкеты…');
     const pair=await vmrSources(role,token,force);
     if (!taskActive(host,'rev',token) || login!==store.get('login')) return;
     if (pair.official?.error==='auth' && pair.manual?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
@@ -9456,7 +9484,7 @@ async function tasksBodyRev(host,force=false){
 }
 async function tasksBodyNews(host){
   const token = store.get('token');
-  host.innerHTML = reportWait('tasks','Загружаем новости…');
+  if(!NEWS||Date.now()-NEWS_T>=20000)host.innerHTML=reportWait('tasks','Загружаем новости…');
   let feed;
   try { feed = await newsFetch(); } catch(e) {}
   if (!taskActive(host,'news',token)) return;
@@ -9787,8 +9815,9 @@ function wpVmrSelection(rows,f) {
 async function wpVmrControls(el) {
   const token=store.get('token'), login=store.get('login'), box=el.querySelector('#wpVmrControls');
   if(!box || box.dataset.ready==='1') return;
-  box.dataset.ready='1'; box.textContent='Загружаем варианты фильтров ВМР…';
+  box.dataset.ready='1';
   let rows=taskReviewCache();
+  if(!rows)box.innerHTML=reportWait('pulse','Загружаем варианты фильтров ВМР…');
   if(!rows)rows=vmrSourceRows(await vmrSources(vmrRole(),token,false),vmrRole()).rows;
   if(!box.isConnected||token!==store.get('token')||login!==store.get('login'))return;
   const items=rows.map(r=>Object.assign({},r,{date:r.d}));
@@ -9945,6 +9974,7 @@ function wp2Inject(buf, heroIdx, JSZ, thId){
 }
 async function wp2Build(){
   const st = $('#wpSt2'), btn = $('#wpGo2'); btn.disabled = true; st.textContent = 'Собираем данные…';
+  const done=globalThis.SiteBootLoader?.track?.(st.closest('.wp-c'),'pulse','Готовим презентацию…');
   try{
     const [W] = await Promise.all([wp2Data(), wpLib(), wp2Zip(), wp2Logo()]); st.textContent = 'Рисуем слайды…';
     const pres = new PptxGenJS(); pres.layout = 'LAYOUT_WIDE'; pres.title = 'Собрание с управленцами'; pres.author = 'SUPER PROдажник by Miller';
@@ -10215,7 +10245,7 @@ async function wp2Build(){
     st.textContent = 'Готово: '+fn+' ('+N+' слайдов'+(xDone.length?', доп. отчёты: '+xDone.join(', '):'')+(xSkip.length?'; не поддержаны: '+xSkip.join(', '):'')+')';
     window.__wp2 = {N, blob};
   }catch(e){ console.error(e); st.textContent = 'Не удалось собрать презентацию'+(e && e.message==='lib' ? ' (не загрузилась библиотека — проверьте интернет)' : '')+'.'; }
-  btn.disabled = false;
+  finally{done?.();btn.disabled=false;}
 }
 
 /* =================== Мобильное меню: нижняя панель 4+«Ещё» и шторка со всеми разделами =================== */

@@ -83,7 +83,7 @@
     }
     async function refresh() {
       const turn=++n;
-      body.innerHTML='<p role="status">Загружаем действия…</p>';
+      body.innerHTML=globalThis.SiteBootLoader?.wait?.('vmraction','Загружаем действия…')||'<p role="status">Загружаем действия…</p>';
       const state=await request({action:'vmr_coach_get',...(review?{review}:{})});
       if(!panel.isConnected||turn!==n||!options.valid()) return;
       if(state?.error || !Array.isArray(state?.items)){

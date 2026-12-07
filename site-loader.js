@@ -42,12 +42,13 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const icons={trend:'M3 19V5m0 14h18M6 15l4-4 4 2 6-7m-5 0h5v5',cards:'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v5H4zM14 15h6v5h-6z',chart:'M4 20h16M6 16v-4m6 4V8m6 8V4',doc:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',eye:'M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6zm10-2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',people:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-5 8v-2a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m2 2a4 4 0 0 1 3 4v2',clock:'M12 4a8 8 0 1 1 0 16 8 8 0 1 1 0-16zm0 3v5l3 2',point:'M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zm0-13a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',prize:'M7 4h10v6a5 5 0 0 1-10 0zm0 2H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4m-4 3v5m-4 0h8',check:'M5 4h14v16H5zM8 12l3 3 5-6'};
   const jobs={news:['Новости','Загружаем ленту новостей','doc'],calc:['Калькулятор бонуса','Подготавливаем графики','chart'],boot:['SUPER PROдажник','Открываем рабочее пространство',''],analytics:['Аналитика','Готовим показатели и графики','chart'],cards:['Карточки','Собираем показатели по салонам','cards'],forecast:['Прогноз','Готовим план и факт','trend'],reports:['Отчёты','Готовим данные отчёта','doc'],results:['Месяц','Собираем итоги месяца','chart'],dayres:['Итоги дня','Собираем данные за день','clock'],days:['По дням','Готовим динамику по дням','clock'],vmr:['ВМР','Готовим замеры и сводку','eye'],dl:['Сотрудники ДЛ','Собираем показатели сотрудников','people'],tmbonus:['Бонус ТМ','Готовим показатели бонуса','prize'],teambonus:['Бонус команды','Готовим показатели команды','prize'],pivot:['Сводная таблица','Собираем строки отчёта','cards'],tariffs:['Группы тарифов','Готовим данные по тарифам','doc'],recon:['Сопоставления','Готовим карточки для сравнения','doc'],receiptquality:['Журнал расхождений','Готовим список чеков','check'],pulse:['Weekly Pulse','Собираем итоги недели','trend'],diag:['Диагноз','Готовим показатели','check'],summary:['Сводка','Собираем ключевые показатели','chart'],point:['Мой салон','Готовим данные салона','point'],main:['Результаты','Готовим личные показатели','chart'],bonus:['Мой бонус','Готовим показатели бонуса','prize'],attach:['Аттачмент','Собираем показатели по чекам','check'],rating:['Рейтинг','Готовим список участников','prize'],tasks:['Задания','Готовим список заданий','check'],auth:['Входы','Готовим журнал входов','clock'],access:['Доступы','Готовим список доступов','people'],links:['Ссылки','Готовим рабочие ссылки','doc']};
+  Object.assign(jobs,{details:['Детали продаж','Готовим детали продаж','chart'],sim:['Детализация СИМ','Готовим детализацию СИМ','doc'],dlbonus:['Бонус сотрудников ДЛ','Собираем показатели бонуса','prize'],vmrmanual:['Ручные замеры ВМР','Загружаем анкеты','eye'],vmraction:['История действий','Загружаем действия','clock'],dayplan:['План на день','Собираем план по салонам','clock']});
   const markup='<div class="sl-notification sl-sr" role="status" aria-live="polite"></div><div class="sl-screen" hidden aria-hidden="true"></div>';
   const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let host,screen,live,active=null,entry=null;
-  function art(key){
+  function art(key,text){
     const [label,caption,path]=jobs[key];
-    return `${globalThis.SiteLoadingDecor.markup}<div class="sl-center"><div class="sl-art" aria-hidden="true"><span class="sl-ornament">${'<i></i>'.repeat(9)}</span><span class="sl-signal"></span><span class="sl-mark"><svg viewBox="0 0 64 64" focusable="false"><use href="#lg"></use></svg></span>${path?`<span class="sl-route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[path]}"/></svg></span>`:''}</div><strong class="sl-job">${label}</strong><span class="sl-status">${caption}</span><span class="sl-prog" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>`;
+    return `${globalThis.SiteLoadingDecor.markup}<div class="sl-center"><div class="sl-art" aria-hidden="true"><span class="sl-ornament">${'<i></i>'.repeat(9)}</span><span class="sl-signal"></span><span class="sl-mark"><svg viewBox="0 0 64 64" focusable="false"><use href="#lg"></use></svg></span>${path?`<span class="sl-route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[path]}"/></svg></span>`:''}</div><strong class="sl-job">${label}</strong><span class="sl-status">${escape(text||caption)}</span><span class="sl-prog" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>`;
   }
   function mount(){
     if(host)return screen;
@@ -87,16 +88,27 @@
   function route(from,to,explicit=false){
     entry=(from!==to||explicit)&&jobs[to]&&to!=='boot'?to:null;
   }
-  function wait(key,plain,explicit=false){
-    // Only the synchronous work of an explicit section entry can opt in.
-    if((!explicit&&entry!==key)||!jobs[key])
-      return '<div class="card empty" role="status">'+escape(plain)+'</div>';
-    return pendingMarkup(key);
+  function wait(key,text,explicit=false){
+    // Calling this means a report really is waiting on data. Route entry only sizes the loader.
+    return pendingMarkup(Object.hasOwn(jobs,key)?key:'reports',text,!(explicit||entry===key));
   }
-  function pendingMarkup(key){
+  function pendingMarkup(key,text,compact=false){
     const root=document.documentElement;
     const pre=reportPreset();
-    return `<div class="${dark(root.dataset.theme)?'sl-dark':''}" data-sl-report="${key}"><div class="sl-surface sl-report sl-${pre}" role="status">${art(key)}</div></div>`;
+    return `<div class="${dark(root.dataset.theme)?'sl-dark':''}" data-sl-report="${key}"${compact?' data-sl-compact':''}><div class="sl-surface sl-report sl-${pre}" role="status">${art(key,text)}</div></div>`;
+  }
+  const inFlight=new WeakMap();
+  function track(target,key,text){
+    if(!target)return ()=>{};
+    inFlight.get(target)?.remove();
+    const parser=document.createElement('template');
+    parser.innerHTML=pendingMarkup(Object.hasOwn(jobs,key)?key:'reports',text,true);
+    const panel=parser.content.firstElementChild;
+    panel.dataset.slProgress='';
+    target.prepend(panel);
+    inFlight.set(target,panel);
+    // Requests can overlap: settling A may remove its own element, but never B.
+    return ()=>{panel.remove();if(inFlight.get(target)===panel)inFlight.delete(target);};
   }
   const reportPreset=()=>({px:'pixel',bk:'style',cm:'comic'})[document.documentElement.dataset.ios]||'classic';
   function syncReports(){
@@ -212,5 +224,5 @@
   addEventListener('storage',e=>{if(active&&(e.key===null||e.key==='token'||e.key==='login'))finish();});
   addEventListener('pagehide',finish);
   addEventListener('resize',()=>{if(active&&(active.phase==='entering'||active.phase==='exiting'))measureCover();});
-  root.SiteBootLoader={begin,finish,greet,revealed,preview,preferences,route,wait,closeRoute,syncReports};
+  root.SiteBootLoader={begin,finish,greet,revealed,preview,preferences,route,wait,track,closeRoute,syncReports};
 })(globalThis);
