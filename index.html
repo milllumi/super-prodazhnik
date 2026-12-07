@@ -4116,6 +4116,8 @@ window.TMBonus={
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css">
+<link rel="stylesheet" href="dl-protection.css?v=1">
+<script src="dl-protection.js?v=1"></script>
 <script src="theme-dl.js" defer></script>
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
@@ -5970,7 +5972,10 @@ async function dlBonusLoad(force){
   if (!req.valid()) return;
   if (g) DLBG = R; else DLB = R;
   bonusKeep(k,R);
-  el.innerHTML = dlBonusPane(R); animate();
+  el.innerHTML = dlBonusPane(R);
+  const rows=(R?.rows||[]).filter(x=>!/^(ртт|утт|тм)$/i.test(String(x.role||'').trim()));
+  globalThis.BonusProtection?.bind(el.querySelector('.dl-prot'),rows);
+  animate();
 }
 function dlBonusPane(r, team){
   if (!r || r.error){ if (r && r.error==='auth') { showLogin('Сессия истекла. Войдите снова.'); return ''; } return `<div class="card empty">Не удалось посчитать бонус${r&&r.error?' ('+esc(r.error)+')':''}. Нажмите «Обновить».</div>`; }
@@ -6018,15 +6023,7 @@ function dlBonusPane(r, team){
       wg = `<div class="card fade"><h2>Динамика по группам, ₽</h2><div class="tbl mtable dr-wide"><table class="dr-t2 hm-t"><thead>${head}</thead><tbody>${body}<tr class="tot"><th class="l">Всего</th>${tw.map(v=>`<td>${fmt(v)}</td>`).join('')}<td>${fmt(tw.reduce((x,y)=>x+y,0))}</td></tr></tbody></table></div><p class="note-s" style="margin:8px 0 0">Бонус по группам товаров и неделям; процент — к прошлой неделе. Показывает, за счёт какой группы растёт или падает неделя.</p></div>`;
     }
   }
-  /* для ТМ: итоговая прогнозная доплата по защите бонуса — по салонам */
-  let pc = '';
-  if (!team){
-    const pr = salNames.map(sn=>{ const rs = rows.filter(x=>salOf(x)===sn), pp = rs.filter(x=>x.prot); return {sn, n:rs.length, k:pp.length, now:pp.reduce((a,x)=>a+(x.protNow||0),0), fc:pp.reduce((a,x)=>a+(x.protFc||0),0), bon:rs.reduce((a,x)=>a+(x.fcProt!=null?x.fcProt:(x.fc||0)),0), who:pp.map(x=>x.name)}; }).sort((a,b)=>b.fc-a.fc);
-    const T = pr.reduce((t,x)=>({n:t.n+x.n,k:t.k+x.k,now:t.now+x.now,fc:t.fc+x.fc,bon:t.bon+x.bon}),{n:0,k:0,now:0,fc:0,bon:0});
-    pc = `<div class="card fade dl-prot"><h2>Защита бонуса по салонам</h2><div class="hero-row num dl-hero" style="margin-top:8px"><div><b>${fmt(Math.round(T.fc))} ₽</b><span>Прогноз выплаты защиты на месяц</span></div><div><b>${fmt(Math.round(T.now))} ₽</b><span>Доплата на сегодня</span></div><div><b>${T.k} из ${T.n}</b><span>Сотрудников на защите</span></div></div>
-      <div class="tbl mtable dr-wide" style="margin-top:10px"><table class="dr-t2"><thead><tr><th class="l">Салон</th><th>На защите</th><th>Сейчас, ₽</th><th>Прогноз, ₽</th><th>Бонус с защитой, прогноз, ₽</th></tr></thead><tbody>${pr.map(x=>`<tr><th class="l" title="${esc(x.who.join(', '))}">${esc(salShort(x.sn))}</th><td>${x.k} из ${x.n}</td><td>${x.now>0?fmt(Math.round(x.now)):'—'}</td><td><b>${x.fc>0?fmt(Math.round(x.fc)):'—'}</b></td><td>${fmt(Math.round(x.bon))}</td></tr>`).join('')}<tr class="tot"><th class="l">Итого</th><td>${T.k} из ${T.n}</td><td>${fmt(Math.round(T.now))}</td><td><b>${fmt(Math.round(T.fc))}</b></td><td>${fmt(Math.round(T.bon))}</td></tr></tbody></table></div>
-      <p class="note-s" style="margin:8px 0 0">Защита бонуса: если бонус на час ниже ставки грейда сотрудника по салону, он доводится до ставки × часы. Прогноз — доплата на плановые часы месяца (ставка × плановые часы − прогноз бонуса). Наведите на салон, чтобы увидеть, у кого защита.</p></div>`;
-  }
+  const pc=team?'':(globalThis.BonusProtection?.render(rows)||'');
   return sm + pc + main + wk + wg;
 }
 function demoDlBonus(){
@@ -7207,6 +7204,7 @@ function tableGrid(t){
   return rows.map((r,i)=>r.map(v=>i===0&&hh>0?String(v).replace(/\s+/g,' ').trim():xlVal(v)));
 }
 function cardSheets(card){
+  if(card.bonusProtectionSheets)return card.bonusProtectionSheets;
   const base = xName(card), out = [];
   card.querySelectorAll('table:not([data-xl="skip"])').forEach(t=>{ const rows=t.matches('#m-analytics .an4-people')?analyticsContributionGrid(t):tableGrid(t); const section=card.hasAttribute('data-vmr-report')?t.closest('.card')?.querySelector('h2,h3')?.textContent.trim():''; if (rows.length>1) out.push({name:section||base,rows}); });
   const tl = [...card.querySelectorAll('.dr-tiles .dr-t')];
