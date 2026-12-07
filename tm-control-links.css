@@ -1,0 +1,27 @@
+/* Table source cards inherit the active theme, including mobile controls. */
+#app #m-links .tcl-title{padding:1px 0 0;margin:0 0 12px}
+#app #m-links .tcl-title h2{margin:2px 0 4px;font-size:clamp(29px,4vw,40px);line-height:1.07;letter-spacing:-.043em}
+#app #m-links .tcl-title p,#app #m-links .tcl-value{color:var(--muted);font-size:13px;margin:0}
+#app #m-links .tcl-notice{margin:0 0 12px;border:1px solid var(--line);border-radius:var(--ct-chip-r,12px);padding:10px 12px;font-size:13px;background:var(--track);color:var(--text)}
+#app #m-links .tcl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app #m-links .tcl-card{padding:13px 15px;margin:0;min-width:0}
+#app #m-links .tcl-card header{display:grid;grid-template-columns:31px minmax(0,1fr) max-content;gap:8px;align-items:start}
+#app #m-links .tcl-card h3{margin:2px 0 0;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+#app #m-links .tcl-icon{display:inline-grid;place-items:center;min-height:31px;border-radius:var(--ct-chip-r,9px);background:var(--ct-selected,var(--track));color:var(--ct-selected-ink,var(--text))}
+#app #m-links .tcl-pill{background:color-mix(in srgb,var(--green) 15%,var(--card));color:color-mix(in srgb,var(--green) 42%,var(--text));font-weight:730;font-size:11px;padding:3px 6px;border-radius:var(--ct-chip-r,7px);white-space:nowrap;margin-top:3px}
+#app #m-links .tcl-pill.missing{background:color-mix(in srgb,var(--orange) 16%,var(--card));color:color-mix(in srgb,var(--orange) 42%,var(--text))}
+#app #m-links .tcl-value{padding:9px 0;overflow-wrap:anywhere;user-select:text;min-height:36px}
+#app #m-links footer{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;padding-top:7px;border-top:1px solid var(--line)}
+#app #m-links .tcl-btn,#app #m-links .tcl-dialog input{font:inherit;font-size:13px;border:1px solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-chip-r,9px);padding:6px 10px;min-height:44px;background:var(--ct-menu-surface,var(--card));color:var(--ct-neutral-ink,var(--text))}
+#app #m-links .tcl-btn{font-weight:680;cursor:pointer}
+#app #m-links .tcl-btn:disabled{opacity:.55;cursor:not-allowed}
+#app #m-links .tcl-btn.primary:not(:disabled),#app #m-links .tcl-btn:hover:not(:disabled){background:var(--ct-selected,var(--track));color:var(--ct-selected-ink,var(--text));border-color:var(--ct-selected-stroke,var(--line))}
+#app #m-links :is(button,input):focus-visible{outline:2px solid var(--ct-focus,var(--blue));outline-offset:2px}
+#app #m-links .tcl-message{margin:8px 0;font-size:13px;color:var(--muted)}
+#app #m-links .tcl-dialog{width:min(490px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto;padding:16px;border:1px solid var(--line);border-radius:var(--r,16px);background:var(--ct-menu-surface,var(--card));color:var(--text);box-shadow:var(--shadow);overflow:auto}
+#app #m-links .tcl-dialog::backdrop{background:#0b152675}
+#app #m-links .tcl-dialog h3{font-size:20px;margin:0 0 5px}
+#app #m-links .tcl-dialog p,#app #m-links .tcl-dialog small{font-size:13px;color:var(--muted)}
+#app #m-links .tcl-dialog label{display:grid;gap:4px;margin:12px 0 5px;font-weight:660;font-size:13px}
+#app #m-links .tcl-dialog input{width:100%;min-width:0}
+@media(max-width:720px){#app #m-links .tcl-grid{grid-template-columns:minmax(0,1fr)}#app #m-links .tcl-card{padding:10px 11px}}

@@ -1,0 +1,63 @@
+/* Панель «Доступы»: существующие цвета, типографика и поверхности активной темы. */
+#m-access .grc-header{margin:0 0 14px}
+#m-access .grc-header h1{margin:1px 0 4px;font-size:clamp(29px,4vw,47px);letter-spacing:-.043em;line-height:1.04}
+#m-access .grc-eyebrow{font-size:12px;font-weight:700;color:var(--ct-focus,var(--blue));margin:0 0 4px}
+#m-access .grc-sub{font-size:12px;color:var(--muted);line-height:1.42;margin:3px 0 0;overflow-wrap:anywhere}
+#m-access .grc-header .grc-sub{font-size:14px}
+#m-access .grc-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:start;gap:12px}
+#m-access .grc-card{min-width:0;padding:14px 16px}
+#m-access .grc-card h2,#m-access .grc-dialog h2{margin:0;font-size:20px;letter-spacing:-.025em;line-height:1.15}
+#m-access .grc-seg{display:inline-flex;flex-wrap:wrap;gap:2px;max-width:100%;padding:2px;border-radius:11px;background:var(--track)}
+#m-access .grc-list-tools{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:10px 0 2px}
+#m-access .grc-button,#m-access .grc-seg button,#m-access .grc-field{box-sizing:border-box;min-height:44px;font:inherit;color:var(--text);border-radius:10px}
+#m-access .grc-button,#m-access .grc-seg button{cursor:pointer;padding:7px 10px;font-size:13px;font-weight:690}
+#m-access .grc-button{background:var(--track);color:var(--ct-neutral-ink,var(--text));border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-action-r,10px);white-space:normal}
+#m-access .grc-seg button{background:transparent;border:0;text-align:center;padding:5px 8px;min-width:0}
+#m-access .grc-button:hover,#m-access .grc-seg button:hover{border-color:var(--ct-focus,var(--blue));color:var(--ct-focus,var(--blue))}
+#m-access .grc-seg button[aria-pressed=true]{background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--ct-focus,var(--blue));font-weight:770}
+#m-access .grc-primary{background:var(--ct-main,#0762bd);color:var(--ct-main-ink,#fff);border-color:var(--ct-main-stroke,transparent);box-shadow:var(--ct-main-shadow,none)}
+#m-access .grc-primary:hover{color:var(--ct-main-ink,#fff);filter:var(--ct-hover,brightness(.91))}
+#m-access .grc-danger{background:var(--bad-bg,var(--track));color:var(--bad,var(--text));border:1px solid currentColor}
+#m-access .grc-danger:hover{color:var(--bad,var(--text))}
+#m-access .grc-button:disabled{opacity:.55;cursor:not-allowed}
+#m-access :is(.grc-button,.grc-field,.grc-seg button,input[type=checkbox]):focus-visible{outline:2px solid var(--ct-focus,var(--blue));outline-offset:2px}
+#m-access .grc-list,#m-access .grc-tags{margin:0;padding:0;list-style:none}
+#m-access .grc-row{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+#m-access .grc-row:last-child{border-bottom:0;padding-bottom:0}
+#m-access .grc-row-person,#m-access .grc-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#m-access .grc-row-person strong{font-size:14px;min-width:0;overflow-wrap:anywhere}
+#m-access .grc-row-actions{justify-content:flex-end}
+#m-access .grc-pill{display:inline-flex;align-items:center;min-height:21px;padding:2px 6px;border-radius:7px;background:var(--track);color:var(--muted);font-size:11px;font-weight:740;white-space:nowrap}
+#m-access .grc-active{background:var(--good-bg,var(--track));color:var(--good,var(--text))}
+#m-access .grc-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+#m-access .grc-tags li{max-width:100%;border:1px solid var(--line);padding:2px 6px;border-radius:6px;color:var(--muted);font-size:11.5px;overflow-wrap:anywhere}
+#m-access .grc-form{display:grid;gap:9px;margin:12px 0 0;min-width:0}
+#m-access .grc-term>span,#m-access .grc-form>label{font-size:12px;font-weight:730}
+#m-access .grc-term{display:grid;justify-items:start;gap:4px;min-width:0}
+#m-access .grc-field{width:100%;min-width:0;padding:6px 9px;border:1px solid var(--line);background:var(--card-solid,var(--card))}
+#m-access .grc-form fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;margin:0;padding:3px 8px;border:1px solid var(--line);border-radius:10px;gap:0 6px;min-width:0}
+#m-access .grc-form legend{padding:0 4px;color:var(--muted);font-size:12px;font-weight:730}
+#m-access .grc-check{display:flex;min-width:0;align-items:center;gap:6px;min-height:42px;font-size:12px;line-height:1.24;cursor:pointer}
+#m-access .grc-check input{flex:0 0 auto;height:16px;width:16px;margin:0;accent-color:var(--ct-focus,var(--blue))}
+#m-access #grDateW:not([hidden]){display:grid;gap:4px}
+#m-access .grc-helper{margin:9px 0 0;padding:8px 10px;border-radius:10px;background:var(--track);color:var(--muted);font-size:12px;line-height:1.45}
+#m-access .grc-helper strong{color:var(--text)}
+#m-access #grMsg,#m-access .grc-dialog-message{margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
+#m-access #grMsg:empty,#m-access .grc-dialog-message:empty{display:none}
+#m-access .grc-dialog{box-sizing:border-box;width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:var(--r,18px);background:var(--card-solid,var(--card));color:var(--text);padding:16px;box-shadow:var(--shadow);z-index:60}
+#m-access .grc-dialog::backdrop{background:rgba(13,20,34,.55)}
+#m-access .grc-confirm-spec{margin:10px 0}
+#m-access .grc-confirm-spec div{display:grid;grid-template-columns:minmax(75px,1fr) minmax(0,3fr);gap:7px;margin:0;padding:7px 0;border-bottom:1px solid var(--line)}
+#m-access .grc-confirm-spec dt,#m-access .grc-scope{font-size:13px;color:var(--muted)}
+#m-access .grc-confirm-spec dd{font-size:14px;margin:0;overflow-wrap:anywhere}
+#m-access .grc-scope{margin:8px 0}
+#m-access .grc-dialog-actions{display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:980px){#m-access .grc-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){
+  #m-access .grc-card{padding:12px}
+  #m-access .grc-header .grc-sub{font-size:13px}
+  #m-access .grc-field{font-size:16px}
+  #m-access .grc-row{grid-template-columns:minmax(0,1fr);gap:6px}
+  #m-access .grc-row-actions{justify-content:space-between}
+  #m-access .grc-check{min-height:44px}
+}

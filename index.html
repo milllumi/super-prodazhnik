@@ -4126,6 +4126,12 @@ window.TMBonus={
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <link rel="stylesheet" href="tm-period.css?v=tm-period1">
 <script src="tm-period.js?v=tm-period1"></script>
+<link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
+<link rel="stylesheet" href="tm-control-access.css?v=tm-control1">
+<link rel="stylesheet" href="tm-control-auth.css?v=tm-control1">
+<script src="tm-control-links.js?v=tm-control1"></script>
+<script src="tm-control-access.js?v=tm-control1"></script>
+<script src="tm-control-auth.js?v=tm-control1"></script>
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -4231,6 +4237,7 @@ async function api(body, opts){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
+  try{tmControlReset();}catch(_){}
   queueMicrotask(pushLogout);
   globalThis.ThemeAvatars?.reset();
   resetNewsGate();
@@ -4489,6 +4496,8 @@ function setTab(t){
   if (t==='tmbonus') ensureTmb();
   { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='dayres'); }
   if (t==='links') loadLinks();
+  else globalThis.TMControlLinks?.dismiss($('#m-links'));
+  if(t!=='access')$('#m-access dialog[open]')?.close();
   if (t==='reports') loadReports();
   if (t==='dl') loadDL();
   if (t==='teambonus') loadTeamBonus();
@@ -4551,8 +4560,9 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden && store.
 
 function paint(d){
   const accessChanged=!!(DATA&&d.accessRevision&&DATA.accessRevision!==d.accessRevision);
+  if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
-    rpClear();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
+    rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
     ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
@@ -5351,24 +5361,52 @@ function renderNews(){
   });
 }
 /* ---------- ссылки (только ТМ) ---------- */
+const TM_CONTROL_LOADS = new Map();
+let TM_CONTROL_EPOCH = 0;
+function tmControlSession(tab){
+  if(ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks||$('#app').hidden||WRAP.dataset.tab!==tab)return null;
+  const token=store.get('token'), login=store.get('login'), demo=Boolean(DEMO), profile=store.get('demoName'), epoch=TM_CONTROL_EPOCH;
+  if(!token)return null;
+  const current=()=>TM_CONTROL_EPOCH===epoch&&!$('#app').hidden&&ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&!!DATA?.canLinks&&
+    store.get('token')===token&&store.get('login')===login&&Boolean(DEMO)===demo&&store.get('demoName')===profile;
+  return {token,id:JSON.stringify([epoch,token,login,demo,profile]),current,valid:()=>current()&&WRAP.dataset.tab===tab};
+}
+function tmControlReset(){
+  TM_CONTROL_EPOCH++;TM_CONTROL_LOADS.clear();
+  globalThis.TMControlLinks?.dismiss($('#m-links'));
+  globalThis.TMControlAuth?.reset?.();
+  globalThis.TMControlAccess?.reset?.();
+  $('#m-access dialog[open]')?.close();
+  $('#m-access')?.replaceChildren();
+  $('#m-auth')?.replaceChildren();
+  try{AUC=null;AUS={f:'all',u:'all'};GRC=null;GRD=7;GRS.clear();for(const sec of GR_SECS)GRS.add(sec[0]);}catch(_){}
+}
+async function tmControlRead(tab,action,force,settle,wait){
+  const session=tmControlSession(tab),el=$('#m-'+tab);
+  if(!session||!el){el?.replaceChildren();return;}
+  const old=TM_CONTROL_LOADS.get(tab);
+  if(!force&&old?.id===session.id&&old.data){
+    settle(el,old.data);return;
+  }
+  const now={id:session.id,data:null};
+  TM_CONTROL_LOADS.set(tab,now);
+  el.innerHTML='<div class="card empty rp-wait" role="status"><span class="rp-spin"></span>'+wait+'</div>';
+  let r;
+  try{r=await api({action,token:session.token});}catch(_){r={error:'net'};}
+  if(TM_CONTROL_LOADS.get(tab)!==now||!session.current())return;
+  if(r&&!r.error)now.data=r;
+  if(!session.valid())return;
+  settle(el,r);
+}
 async function loadLinks(){
-  const el = $('#m-links'); if (!el || !DATA || !DATA.canLinks) return;
-  el.innerHTML = '<div class="card empty">Загрузка…</div>';
-  const r = await api({action:'links_get', token:store.get('token')});
-  if (r.error){ el.innerHTML = '<div class="card empty">Нет доступа.</div>'; return; }
-  el.innerHTML = '<div class="card fade"><h2>Ссылки на таблицы</h2><div class="sub" style="margin:4px 0 12px">Изменения сразу применяются для всех. Вставьте ссылку на таблицу или её ID.</div>'+
-    r.links.map(l=>`<div class="lnk" data-row="${l.row}"><label>${esc(l.name)}</label><input type="text" value="${esc(l.value)}" spellcheck="false"><button class="btn">Сохранить</button><span class="ok"></span></div>`).join('')+'</div>';
-  el.querySelectorAll('.lnk').forEach(box=>{
-    const inp = box.querySelector('input'), ok = box.querySelector('.ok');
-    box.querySelector('button').onclick = async ()=>{
-      ok.textContent='…';
-      const x = await api({action:'links_set', token:store.get('token'), row:+box.dataset.row, value:inp.value});
-      ok.textContent = x.ok ? 'Сохранено ✓' : 'Ошибка';
-      if (x.ok) setTimeout(()=>load(true),300);
-    };
+  const el=$('#m-links'), session=tmControlSession('links');
+  if(!el||!session){globalThis.TMControlLinks?.dismiss(el);return;}
+  return globalThis.TMControlLinks?.mount(el,{
+    valid:session.valid,
+    request:body=>api({...body,token:session.token},body.action==='links_set'?{signal:new AbortController().signal}:undefined),
+    onSaved:()=>{if(session.valid())load(true);}
   });
 }
-
 
 /* =================== Доступы (только ТМ): временный доступ РТТ/УТТ к отчётам =================== */
 let GRC = null, GRD = 7;
@@ -5400,9 +5438,11 @@ function accessBind(){
   el.querySelectorAll('[data-grrev]').forEach(b=>b.onclick=async ()=>{ b.disabled = true; try{ await api({action:'grants_set', token:store.get('token'), key:b.dataset.grrev, revoke:true}); }catch(e){} loadAccess(true); });
 }
 async function loadAccess(force){
-  const el = $('#m-access'); if (!el) return;
-  if (!GRC || force){ el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем доступы…</div>'; try{ GRC = await api({action:'grants_get', token:store.get('token')}); }catch(e){ GRC = {error:'net'}; } }
-  el.innerHTML = accessPane(GRC); accessBind();
+  return tmControlRead('access','grants_get',force,(el,r)=>{
+    GRC=r;
+    el.innerHTML=globalThis.TMControlAccess ? TMControlAccess.pane(r) : accessPane(r);
+    if(globalThis.TMControlAccess)TMControlAccess.bind();else accessBind();
+  },'Загружаем доступы…');
 }
 function demoGrants(b){
   const P = [['ivanov','Иванов Пётр Андреевич','РТТ'],['smirn','Смирнова Анна Олеговна','УТТ'],['kuz','Кузнецов Илья Сергеевич','РТТ']];
@@ -8420,9 +8460,11 @@ function authBind(){
   el.querySelectorAll('tr[data-aur]').forEach(tr=>tr.onclick = () => { AUS.u = tr.dataset.aur; rr(); const h = $('#auHist'); if (h) h.scrollIntoView({behavior:'smooth', block:'start'}); });
 }
 async function loadAuth(force){
-  const el = $('#m-auth'); if (!el) return;
-  if (!AUC || force){ el.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем журнал входов…</div>'; try{ AUC = await api({action:'auth_log', token:store.get('token')}); }catch(e){ AUC = {error:'net'}; } }
-  el.classList.remove('vm-still'); el.innerHTML = authPane(AUC); authBind();
+  return tmControlRead('auth','auth_log',force,(el,r)=>{
+    AUC=r;el.classList.remove('vm-still');
+    el.innerHTML=globalThis.TMControlAuth ? TMControlAuth.pane(r) : authPane(r);
+    if(globalThis.TMControlAuth)TMControlAuth.bind();else authBind();
+  },'Загружаем журнал входов…');
 }
 function demoAuthLog(){
   let s = 20261119; const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };

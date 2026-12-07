@@ -1,0 +1,70 @@
+/* Approved TM Control / «Входы». Scoped to the journal. */
+#m-auth .tma{--tma-edge:var(--line);--tma-ink:var(--text);--tma-surface:var(--ct-menu-surface,var(--card));--tma-accent:var(--ct-focus,var(--blue));--tma-r:min(14px,var(--ct-menu-r,12px));--tma-tint:color-mix(in srgb,var(--blue) 9%,var(--tma-surface));color:var(--tma-ink);container-type:inline-size}
+#m-auth .tma :is(h1,h2,p,dl,dd){margin:0}
+#m-auth .tma-page{margin-block:0 12px}
+#m-auth .tma-kicker{color:var(--muted);font-size:12px;font-weight:720;margin-bottom:3px}
+#m-auth .tma-page h1{font-size:clamp(27px,3vw,34px);line-height:1.04;letter-spacing:-.034em;margin-bottom:5px}
+#m-auth .tma-muted{color:var(--muted);font-size:12px;line-height:1.35}
+#m-auth .tma-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:11px}
+#m-auth .tma-stats>div,#m-auth .tma-card{min-width:0;background:var(--tma-surface);border:1px solid var(--tma-edge);border-radius:var(--tma-r)}
+#m-auth .tma-stats>div{padding:9px 10px}
+#m-auth .tma-stats dt{color:var(--tma-ink);font-size:12px;font-weight:650;line-height:1.22}
+#m-auth .tma-stats dd{margin-block:3px 4px;font-size:clamp(22px,3vw,28px);line-height:1.02;letter-spacing:-.022em;font-weight:800}
+#m-auth .tma-stats small{color:var(--muted);font-size:11px;line-height:1.24;display:block}
+#m-auth .tma-stats [data-stat=good] dd{color:color-mix(in srgb,var(--text) 48%,var(--green))}
+#m-auth .tma-stats [data-stat=warn] dd{color:color-mix(in srgb,var(--text) 49%,var(--orange))}
+#m-auth .tma-layout,#m-auth .tma-main{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:10px;min-width:0}
+#m-auth .tma-card{padding:10px 11px;min-width:0}
+#m-auth .tma-cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:5px 8px;flex-wrap:wrap;margin-bottom:8px;min-width:0}
+#m-auth .tma-cardhead h2{font-size:clamp(16px,2.1vw,19px);font-weight:770;line-height:1.15;letter-spacing:-.018em;margin:0 0 3px}
+#m-auth .tma-segment{display:flex;gap:2px;border-radius:min(10px,var(--ct-chip-r,8px));background:var(--track);padding:2px;max-width:100%}
+#m-auth .tma-segment button{border:1px solid transparent;border-radius:min(8px,var(--ct-chip-r,8px));min-height:37px;white-space:nowrap;line-height:1.2;padding:4px 8px;font-size:12px;font-weight:710;background:none;cursor:pointer}
+#m-auth .tma-segment button[aria-pressed=true]{color:var(--tma-ink);background:var(--tma-surface);border-color:var(--tma-edge)}
+#m-auth .tma-graphic{display:grid;grid-template-columns:23px minmax(0,1fr);padding:8px 0 21px;gap:5px;min-width:0}
+#m-auth .tma-axes,#m-auth .tma-plot{position:relative;min-width:0;height:122px}
+#m-auth .tma-axes span,#m-auth .tma-dates span{position:absolute;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1}
+#m-auth .tma-axes span{transform:translateY(-50%);inset-inline-end:0}
+#m-auth .tma-gridlines{inset:0;position:absolute;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+#m-auth .tma-gridlines i{display:block;height:1px;background:var(--tma-edge)}
+#m-auth .tma-columns{height:100%;display:grid;grid-template-columns:repeat(var(--tma-days),minmax(0,1fr));align-items:stretch;gap:3px}
+#m-auth .tma-day{position:relative;display:grid;align-items:end;justify-items:center;border:0;border-radius:4px;background:transparent;padding:0;min-width:0;cursor:pointer}
+#m-auth .tma-day i{display:block;width:min(78%,28px);height:max(1px,var(--tma-pct));background:color-mix(in srgb,var(--blue) 61%,var(--tma-surface));border-radius:4px 4px 0 0;min-width:2px}
+#m-auth .tma-day[aria-pressed=true] i{background:var(--blue)}
+#m-auth .tma-day[aria-pressed=true]{background:color-mix(in srgb,var(--blue) 8%,transparent)}
+#m-auth .tma-day:hover{background:color-mix(in srgb,var(--blue) 14%,transparent)}
+#m-auth .tma-dates span{inset-block-start:calc(100% + 6px);transform:translateX(-50%)}
+#m-auth .tma-dates .tma-first{inset-inline-start:0!important;transform:none}
+#m-auth .tma-dates .tma-last{inset-inline-start:auto!important;inset-inline-end:0;transform:none}
+#m-auth .tma-readout{font-size:12px;color:var(--muted);line-height:1.25}
+#m-auth .tma-readout time{color:var(--tma-ink);font-weight:760}
+#m-auth .tma-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:7px}
+#m-auth .tma-field{width:100%;min-width:0;color:var(--ct-neutral-ink,var(--tma-ink));background:var(--ct-field,var(--card));border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--tma-edge));border-radius:min(9px,var(--ct-field-r,8px));min-height:42px;padding:5px 7px;font:inherit;font-size:13px}
+#m-auth .tma-field option{color:var(--tma-ink);background:var(--card)}
+#m-auth .tma-tablewrap{overflow:auto;max-width:100%;border:1px solid var(--tma-edge);border-radius:min(8px,var(--ct-chip-r,8px))}
+#m-auth .tma-table{border-collapse:separate;border-spacing:0;min-width:680px;width:100%;font-size:12px}
+#m-auth .tma-table :is(th,td){text-align:start;border-bottom:1px solid var(--tma-edge);padding:5px 6px;vertical-align:middle;line-height:1.24}
+#m-auth .tma-table tbody tr:last-child :is(th,td){border-bottom:0}
+#m-auth .tma-table thead th{color:var(--muted);background:var(--track);font-size:11px;font-weight:700}
+#m-auth .tma-table th:first-child{position:sticky;inset-inline-start:0;background:var(--tma-surface);min-width:112px;z-index:1;border-inline-end:1px solid var(--tma-edge)}
+#m-auth .tma-table thead th:first-child{background:var(--track);z-index:2}
+#m-auth .tma-table :is(th,td) small{display:block;font-size:10.5px;color:var(--muted);margin:2px 0 0}
+#m-auth .tma-table .num{text-align:end}
+#m-auth .tma-table td time{white-space:nowrap}
+#m-auth .tma-person{background:none;border:0;color:var(--tma-ink);text-decoration:underline;text-decoration-color:var(--tma-accent);text-underline-offset:2px;cursor:pointer;font-size:12px;font-weight:720;text-align:start;padding:4px 2px;min-height:34px}
+#m-auth .tma-history{scroll-margin-block-start:calc(var(--site-top-height,60px) + 10px)}
+#m-auth .tma-events{margin-top:7px;max-height:560px;overflow:auto;scrollbar-width:thin}
+#m-auth .tma-event{display:grid;grid-template-columns:69px minmax(0,1fr);gap:5px;border-bottom:1px solid var(--tma-edge);padding:5px 0;font-size:12px}
+#m-auth .tma-event>time{color:var(--muted);padding-top:2px;white-space:nowrap;font-size:10.5px}
+#m-auth .tma-event b,#m-auth .tma-event small{display:block;margin-top:3px}
+#m-auth .tma-event small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+#m-auth .tma-badge{display:inline-block;padding:2px 5px;background:var(--track);border-radius:5px;font-weight:650;color:var(--tma-ink);font-size:11px;line-height:1.16}
+#m-auth .tma-good{background:color-mix(in srgb,var(--green) 18%,var(--tma-surface))}
+#m-auth .tma-warn{background:color-mix(in srgb,var(--orange) 20%,var(--tma-surface))}
+#m-auth .tma-bad{background:color-mix(in srgb,var(--pink) 20%,var(--tma-surface))}
+#m-auth .tma-empty{color:var(--muted);padding:6px 0}
+#m-auth .tma p.tma-foot{margin-top:7px}
+#m-auth .tma :is(button,input,select,[tabindex]):focus-visible{outline:2px solid var(--tma-accent);outline-offset:-2px}
+#m-auth .tma-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container (min-width:890px){#m-auth .tma-layout{grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr)}}
+@container (max-width:525px){#m-auth .tma-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#m-auth .tma-axes,#m-auth .tma-plot{height:100px}#m-auth .tma-columns{gap:2px}#m-auth .tma-field{min-height:44px}}
+@container (max-width:320px){#m-auth .tma-tools{grid-template-columns:minmax(0,1fr)}#m-auth .tma-card{padding-inline:8px}#m-auth .tma-dates span{font-size:9px}}
