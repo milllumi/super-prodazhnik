@@ -62,7 +62,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   await c.addInitScript(()=>localStorage.setItem('ny','0'));
   const p=await c.newPage(),errors=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(e.message));
   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
-  await p.locator('#inLogin').fill('Проверочный Продавец');await p.locator('#btnLogin').click();
+  await p.locator('#inLogin').fill('Проверочный Продавец');
   await p.locator('#inPin').fill('0000');await p.locator('#btnLogin').click();
   await p.waitForFunction(()=>GATE_DONE&&DATA&&!document.querySelector('#app').hidden);
   assert.equal(await p.locator('#profileAvatarDialog').count(),0);

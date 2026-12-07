@@ -62,7 +62,6 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
   const login=async name=>{
    await p.locator('#inLogin').fill(name);
-   await p.locator('#btnLogin').click();
    await p.locator('#inPin').fill('1111');
    await p.locator('#btnLogin').click();
    await p.locator('#app').waitFor();
