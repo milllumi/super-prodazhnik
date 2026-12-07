@@ -30,7 +30,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     api=async(params,opts)=>{
       if(params.action!=='cards_get')return before(params,opts);
       window.__cardReads.push([params.own,params.by]);
-      return {cards:params.by==='emp'?[window.__emp]:[window.__daily],salons,by:params.by};
+      return structuredClone({cards:params.by==='emp'?[window.__emp]:[window.__daily],salons,by:params.by}); // model independent JSON responses
     };
   });
   if(width<900){await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="cards"]').click();}

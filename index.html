@@ -1311,7 +1311,9 @@ html[data-ios="px"] .m,html[data-ios="px"] .card{transition:background-color .25
   .msheet.open .ms-bg{opacity:1}
   .ms-p{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:82vh;display:flex;flex-direction:column;border-radius:30px;background:var(--g-bg);background-image:var(--g-hi);border:1px solid var(--g-bd);box-shadow:var(--g-sh);-webkit-backdrop-filter:var(--g-f);backdrop-filter:var(--g-f);transform:translateY(105%);transition:transform .5s var(--spring,cubic-bezier(.2,.9,.3,1));overflow:hidden}
   .msheet.open .ms-p{transform:none}
-  .ms-h{flex:none;padding:8px 18px 4px;touch-action:none;cursor:grab}
+  .ms-h{position:relative;flex:none;padding:8px 50px 4px 18px;touch-action:none;cursor:grab}
+  .ms-h .ms-close{position:absolute;inset:auto 6px 2px auto;width:44px;height:44px}
+  .ms-h .ms-close svg{width:18px;height:18px}
   .ms-grab{display:block;width:38px;height:5px;border-radius:99px;background:var(--muted);opacity:.4;margin:0 auto 8px}
   .ms-ttl{font-size:17px;font-weight:700;padding:2px 0 6px}
   .ms-b{overflow:auto;padding:0 14px 18px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -2463,9 +2465,9 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
     <span class="pill" id="upd"></span>
     <button class="icon-btn" id="btnSearch" title="Поиск отчётов (/)" aria-label="Поиск отчётов"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg></button>
     <button class="icon-btn" id="btnNews" title="Новости" aria-label="Новости"><svg viewBox="0 0 24 24"><path d="M4 5h13a2 2 0 0 1 2 2v12H6a2 2 0 0 1-2-2z"/><path d="M19 9h1a1 1 0 0 1 1 1v7a2 2 0 0 1-2 2"/><path d="M8 9h7M8 13h7M8 16h4"/></svg><i class="dot" id="newsDot" hidden></i></button>
-    <span class="bell-w"><button class="icon-btn" id="btnBell" title="Уведомления" aria-label="Уведомления"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8L6 17z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button><i class="bell-d" id="bellDot" hidden></i></span>
+    <span class="bell-w"><button class="icon-btn" id="btnBell" title="Уведомления" aria-label="Уведомления" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifPanel"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8L6 17z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button><i class="bell-d" id="bellDot" hidden></i></span>
     <span class="bell-w home-tasks-top" hidden><button class="icon-btn" id="btnTasks" title="Задания" aria-label="Задания"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11M9 12h11M9 19h11"/><circle cx="4.5" cy="5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="19" r="1.6"/></svg><i class="bell-d" id="tasksDot" hidden></i></button></span>
-    <button class="icon-btn" id="btnTheme" title="Оформление" aria-label="Оформление"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-1.5-2.2.6-1.4-.2-2.8-1.7-2.8"/></svg></button>
+    <button class="icon-btn" id="btnTheme" title="Оформление" aria-label="Оформление" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePanel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-1.5-2.2.6-1.4-.2-2.8-1.7-2.8"/></svg></button>
     <button class="icon-btn" id="btnRefresh" title="Обновить"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <button class="icon-btn" id="btnLogout" title="Выйти"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
     <details class="vmr-utility" id="vmrUtility" hidden><summary aria-label="Действия приложения">Ещё</summary><div>
@@ -2979,7 +2981,8 @@ async function exportPDF(){
   btn.disabled=true;toast('Собираю отчёт…');
   const rep=document.getElementById('rep');
   try{
-    await (document.fonts&&document.fonts.ready);
+    await Promise.all([lib('h2c'),lib('pdf'),document.fonts?.ready]);
+    if(!window.html2canvas||!window.jspdf?.jsPDF)throw new Error('Библиотеки PDF недоступны');
     const r=compute(S),T=COL();r.T=r.T;const D=digests(r),TB=tables(r);
     const A=analyze(S);applyAI(D,A);
     const today=new Date().toLocaleDateString('ru-RU');
@@ -4272,16 +4275,102 @@ async function api(body, opts){
       let r;
       try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:opts?.signal||controller?.signal});}
       catch(e){if(opts?.signal||controller?.signal.aborted)throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
+      if(body.action==='cards_get'||body.action==='recon_get'){
+        if(r.status===401||r.status===403)return {error:r.status===401?'auth':'forbidden'};
+        if(!r.ok)return {error:r.status>=500||r.status===429?'report_unavailable':'report_rejected'};
+      }
       return await r.json(); // Keep the deadline active until the response body has been read.
     }
     throw last;
   }finally{clearTimeout(deadline);}
 }
 
+/* Shared keyboard rules for shell dialogs; keep native report dialogs independent. */
+const shellTabs='a[href],button,input:not([type=hidden]),select,textarea,summary,[tabindex],[contenteditable=true]';
+let shellModalState=null;
+let MN_ALL = [], MN_PRIM = [], MN_OPEN = false, mnCloseTimer=0;
+function shellVisible(el){
+  return !!(el?.isConnected && !el.closest('[hidden],[inert]') && el.getClientRects().length && getComputedStyle(el).visibility==='visible');
+}
+function shellFocus(el,staticTarget=false){
+  if(!shellVisible(el)||el.matches(':disabled'))return false;
+  if(staticTarget&&!el.hasAttribute('tabindex'))el.setAttribute('tabindex','-1');
+  el.focus({preventScroll:true});
+  return document.activeElement===el;
+}
+function shellModalRelease(panel){
+  const state=shellModalState;
+  if(!state||panel&&state.panel!==panel)return;
+  shellModalState=null;
+  for(const el of state.locked)el.removeAttribute('inert');
+}
+function shellModalActivate(panel,surface=panel,escape=null){
+  shellModalRelease();shellClosePopovers();
+  const locked=[];
+  for(let branch=surface;branch&&branch!==document.body;branch=branch.parentElement){
+    for(const node of branch.parentElement.children){
+      if(node===branch||node.hasAttribute('inert')||node.matches('script,style,link,template'))continue;
+      node.setAttribute('inert','');locked.push(node);
+    }
+  }
+  shellModalState={panel,locked,escape};
+}
+document.addEventListener('keydown',e=>{
+  const state=shellModalState;
+  if(!state||e.defaultPrevented||!shellVisible(state.panel))return;
+  // A native dialog in the top layer handles its own keyboard event.
+  if(e.target.closest?.('dialog[open]'))return;
+  if(e.key==='Escape'){
+    if(state.escape){e.preventDefault();e.stopPropagation();state.escape();}
+    return;
+  }
+  if(e.key!=='Tab')return;
+  const panel=state.panel, active=document.activeElement;
+  const controls=[...panel.querySelectorAll(shellTabs)].filter(el=>el.tabIndex>=0&&!el.matches(':disabled')&&shellVisible(el));
+  const first=controls[0],last=controls.at(-1);
+  if(!first||!controls.includes(active)||(e.shiftKey?active===first:active===last)){
+    e.preventDefault();shellFocus(e.shiftKey?last:first)||shellFocus(panel,true);
+  }
+},true);
+function shellFocusPage(){
+  if($('#app').hidden||shellModalState||document.querySelector('dialog[open]'))return;
+  const route=$('#wrap').dataset.tab;
+  const seller={main:'mainc',point:'pointc',bonus:'bonusc',attach:'attc',vmr:'vmrc',rating:'ratingCard'};
+  const region=route==='news'?$('#newsView'):ROLE==='seller'?document.getElementById(seller[route]):document.getElementById('m-'+route);
+  if(region){
+    const heading=[...region.querySelectorAll('h1,h2')].find(shellVisible);
+    if(shellFocus(heading,true))return;
+  }
+  shellFocus($('#workMain'));
+}
+function shellPopoverClose(panel,trigger,restore=false){
+  panel.hidden=true;trigger?.setAttribute('aria-expanded','false');
+  if(restore&&!$('#app').hidden)shellFocus(trigger);
+}
+function shellPopoverOpen(panel,trigger,initial){
+  if($('#app').hidden||shellModalState)return false;
+  for(const [id,opener] of [['themePanel','btnTheme'],['notifPanel','btnBell']]){
+    const other=document.getElementById(id);
+    if(other&&other!==panel&&!other.hidden)shellPopoverClose(other,document.getElementById(opener));
+  }
+  panel.hidden=false;trigger?.setAttribute('aria-expanded','true');shellFocus(initial);
+  return true;
+}
+
+function shellClosePopovers(){
+  for(const [id,opener] of [['themePanel','btnTheme'],['notifPanel','btnBell']]){
+    const panel=document.getElementById(id);
+    if(panel)shellPopoverClose(panel,document.getElementById(opener));
+  }
+}
+
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 function showLogin(msg){
   globalThis.SiteBootLoader?.finish();
+  msClose(true);shellClosePopovers();
+  const who=$('#thWho');if(who)who.textContent='';
+  document.querySelectorAll('.nt-toast,.n-lb').forEach(el=>el.remove());
   rpClear();
   try{tmControlReset();}catch(_){}
   queueMicrotask(pushLogout);
@@ -4293,7 +4382,7 @@ function showLogin(msg){
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
-  ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+  ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{
     MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
@@ -4325,7 +4414,7 @@ function loginStep(mode, who){
   $('#inPin').placeholder = mode==='set' ? 'Придумайте PIN (4 цифры)' : 'PIN-код (4 цифры)';
   $('#inPin').setAttribute('aria-label',$('#inPin').placeholder);
   if (who) $('#whoLine').textContent = who;
-  setTimeout(()=>{ (mode==='name'?$('#inLogin'):$('#inPin')).focus(); }, 30);
+  setTimeout(()=>{ if(LMODE===mode&&!$('#login').hidden)shellFocus(mode==='name'?$('#inLogin'):$('#inPin')); }, 30);
 }
 $('#btnBack').onclick = ()=>loginStep('name');
 function demoStep(on){ ['stepName','stepPin'].forEach(i=>{ if (on) $('#'+i).hidden=true; }); if (!on) loginStep('name'); $('#stepDemo').hidden=!on; $('#demoEntry').hidden=on; $('#btnLogin').hidden=on; $('#loginErr').textContent=''; if (on) $('#loginLead').textContent='Это демонстрационный доступ: данные условные, ничего не сохраняется в таблицу.'; }
@@ -4669,13 +4758,13 @@ let LAST=0;
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && store.get('token') && !$('#app').hidden && Date.now()-LAST>30*60*1000) load(true); });
 
 function paint(d){
-  const accessChanged=!!(DATA&&d.accessRevision&&DATA.accessRevision!==d.accessRevision);
+  const accessChanged=!!DATA&&reportDataScope(DATA)!==reportDataScope(d);
   if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
-    ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+    ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
     if(typeof resetTmTools==='function') resetTmTools();
   }
   if(d.calcRevision!==undefined && store.get('calcRevision:'+(store.get('login')||''))!==d.calcRevision){
@@ -4717,7 +4806,7 @@ async function load(silent, fresh){
       if(!GATE_DONE)return newsGate().finally(applySliceLink);
       if(!$('#newsGate'))return globalThis.ThemeAvatars?.offerAfterNews();
     }).catch(()=>{});
-    if (!load.once){ load.once=1; setTimeout(checkNewsDot, 2500); setTimeout(notifPoll, 3500); setTimeout(()=>{ lib('chart').catch(()=>{}); lib('h2c').catch(()=>{}); lib('pdf').catch(()=>{}); }, 6000); }
+    if (!load.once){ load.once=1; setTimeout(checkNewsDot, 2500); setTimeout(notifPoll, 3500); }
   }catch(e){
     if(!current())return;
     if(initial){
@@ -5375,7 +5464,9 @@ function newsCardHtml(x, tm, o){
 let GATE_DONE = false, newsGateEpoch = 0, newsGateRetry = 0, newsGateAttempts = 0;
 function resetNewsGate(){
   newsGateEpoch++; GATE_DONE=false;clearTimeout(newsGateRetry);newsGateRetry=0;newsGateAttempts=0;
-  $('#newsGate')?.remove(); document.documentElement.classList.remove('ngate-on');
+  const gate=$('#newsGate');
+  if(gate){shellModalRelease(gate);gate.remove();}
+  document.documentElement.classList.remove('ngate-on');
 }
 async function newsGate(){
   if (GATE_DONE) return;
@@ -5394,12 +5485,14 @@ async function newsGate(){
   GATE_DONE = true; NEWS = r;
   const need = r.items.filter(x=>x.status==='опубликовано' && x.must && !x.read);
   if (!need.length){ applySliceLink(); globalThis.ThemeAvatars?.offerAfterNews(); return; }
-  const old = $('#newsGate'); if (old) old.remove();
+  const old = $('#newsGate'); if (old){shellModalRelease(old);old.remove();}
+  msClose(true);
   const g = document.createElement('div'); g.id = 'newsGate'; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Новости');
   g.innerHTML = `<div class="ngate-in"><div class="ngate-h"><div class="eyebrow">Перед началом работы</div><h1>Новости</h1><p class="sub" id="ngSub"></p><div class="ngate-bar"><u id="ngBar"></u></div></div>
     <div class="news">${need.map(x=>newsCardHtml(x, false, {gate:true})).join('')}</div>
     <div class="ngate-f"><button type="button" class="btn" id="ngGo" disabled>Продолжить</button><span class="sub" id="ngMsg"></span></div></div>`;
   document.body.appendChild(g); document.documentElement.classList.add('ngate-on');
+  shellModalActivate(g);shellFocus(g.querySelector('h1'),true);
   nfShow(g);
   let done = 0; const upd = ()=>{ $('#ngSub').textContent = done<need.length ? `Прочитано ${done} из ${need.length}. Отметьте каждую новость, чтобы продолжить.` : 'Всё прочитано — можно продолжать.'; $('#ngBar').style.width = (done/need.length*100)+'%'; $('#ngGo').disabled = done<need.length; };
   upd();
@@ -5419,17 +5512,19 @@ async function newsGate(){
     return ok;
   };
   g.querySelectorAll('[data-read]').forEach(b=>b.onclick = ()=>{
-    const id = b.dataset.read; if (b.disabled) return; b.disabled = true;
+    const id=b.dataset.read; if(b.disabled)return; const ownedFocus=document.activeElement===b; b.disabled=true;
     const c = b.closest('.ncard'); c.classList.add('isread'); b.textContent = '✓ Прочитано';
     const it = r.items.find(q=>q.id===id); if (it) it.read = true; pend.add(id); done++; upd();
     clearTimeout(flushT); flushT = setTimeout(flush, 600);
-    const nx = g.querySelector('.ncard:not(.isread)'); if (nx) nx.scrollIntoView({behavior:'smooth',block:'start'});
+    const nx=g.querySelector('.ncard:not(.isread)');
+    if(nx)nx.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'start'});
+    if(ownedFocus)shellFocus(nx?.querySelector('[data-read]:enabled')||g.querySelector('#ngGo'));
   });
   $('#ngGo').onclick = async ()=>{
     const go = $('#ngGo'); go.disabled = true; go.textContent = 'Сохраняем…';
-    if (!(await flush())){ if(current() && g.isConnected){go.disabled=false;go.textContent='Продолжить';} return; }
+    if (!(await flush())){ if(current() && g.isConnected){go.disabled=false;go.textContent='Продолжить';shellFocus(go);} return; }
     if(!current() || !g.isConnected)return;
-    NEWS_T = 0; g.remove(); document.documentElement.classList.remove('ngate-on'); const d=$('#newsDot'); if (d) d.hidden = true; store.set(seenKey(), r.items.filter(x=>x.status==='опубликовано').map(x=>x.id).join(',')); applySliceLink();
+    NEWS_T = 0; shellModalRelease(g);g.remove(); document.documentElement.classList.remove('ngate-on'); const d=$('#newsDot'); if (d) d.hidden = true; store.set(seenKey(), r.items.filter(x=>x.status==='опубликовано').map(x=>x.id).join(',')); applySliceLink();shellFocusPage();
     globalThis.ThemeAvatars?.offerAfterNews();
   };
 }
@@ -5879,6 +5974,9 @@ const rpDate = s => /^\d{1,2}\.\d{2}(\.\d{4})?$/.test(String(s||'').trim());
 const rpShort = n => String(n||'').replace(/^КЗН\s+/,'').replace(/\s+(БЛН|МТС|Т2|МФ)(?=\s|$).*$/,'').trim();
 const rpPal = ['var(--blue)','var(--orange)','var(--green)','var(--purple)','var(--pink)','#5ac8fa','#ffd60a','#8e8e93'];
 function rpK(v){ if(v==null||isNaN(v)) return '·'; const a=Math.abs(v); if(a>=1e6) return fmt(v/1e6,1)+'М'; if(a>=1e4) return fmt(v/1e3,1)+'к'; return fmt(v, a%1?1:0); }
+// Daily Excel grids keep source values separate from the compact on-screen formatting.
+const rpXlDate = v => ` data-xl-date="${esc(String(v??'').trim())}"`;
+const rpXlNumber = v => ` data-xl-number="${Number.isFinite(v)?v:''}"`;
 const rpCol = stVar;
 const rpMark = h => h && h.mark ? ' class="rp-me"' : '';
 
@@ -5923,7 +6021,131 @@ function reportRequest(el,scope=()=>true){
   reportRequests.set(el,id);
   return ()=>el.isConnected&&reportRequests.get(el)===id&&token===store.get('token')&&who===store.get('login')&&!$('#app').hidden&&scope();
 }
-function rpClear(){ reportReadCache.clear(); try{ Object.keys(localStorage).filter(k=>k.indexOf('rp:')===0||k==='dc').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+// Cards and reconciliation responses contain scoped business data. Keep snapshots in memory only.
+const scopedReportCache=new Map(), scopedReportDenials=new Map(), scopedReportExpiry=new WeakMap();
+let scopedReportView=new WeakMap(), scopedReportEpoch=0;
+function reportDataScope(d){
+  return JSON.stringify([d.role,d.roleTitle,d.accessRevision,d.canLinks,d.guest?.until||'',
+    [...(d.guest?.sections||[])].sort()]);
+}
+function scopedReportKey(name,guest=false){
+  if(DATA?.role!=='manager')return '';
+  const token=store.get('token'),user=store.get('login');
+  if(!token||!user)return '';
+  if(guest&&!(Date.parse(DATA.guest?.until)>Date.now()))return '';
+  return JSON.stringify([token,user,!!DEMO,reportDataScope(DATA),DATA.month,DATA.calcRevision,name,guest]);
+}
+function scopedReportValid(name,r){
+  return name==='recon'?Array.isArray(r?.days)&&Array.isArray(r?.options):Array.isArray(r?.cards);
+}
+function scopedReportSnapshot(key){
+  const entry=key&&scopedReportCache.get(key);
+  return entry?.payload&&Date.now()-entry.at<=REPORT_SNAPSHOT_MS?entry:null;
+}
+function scopedReportRead(key,action,valid,scope){
+  const previous=key&&scopedReportCache.get(key), denial=scopedReportDenials.get(key), epoch=scopedReportEpoch;
+  if(!action.fresh&&previous?.request)return previous.request;
+  const entry={payload:previous?.payload||null,at:previous?.at||0};
+  const request=Promise.resolve().then(()=>api(action)).then(reply=>{
+    if(key&&scope()===key&&epoch===scopedReportEpoch){
+      // A late access denial invalidates even a newer in-flight result for the same scope.
+      if(reply?.error==='auth'||reply?.error==='forbidden'){scopedReportCache.delete(key);scopedReportDenials.set(key,reply);}
+      else if(scopedReportDenials.get(key)!==denial)return scopedReportDenials.get(key)||{error:'forbidden'};
+      else if(scopedReportCache.get(key)===entry){
+        if(!reply?.error&&valid(reply)){entry.payload=reply;entry.at=Date.now();}
+        else if(reply?.missing||reply?.error==='report_rejected')scopedReportCache.delete(key);
+      }
+    }
+    return reply;
+  }).catch(error=>{
+    if(key&&scope()===key&&scopedReportDenials.get(key)!==denial)return scopedReportDenials.get(key)||{error:'forbidden'};
+    throw error;
+  }).finally(()=>{if(key&&scopedReportCache.get(key)===entry)entry.request=null;});
+  if(key){
+    for(const [k,v] of scopedReportCache)if(!v.request&&Date.now()-v.at>REPORT_SNAPSHOT_MS)scopedReportCache.delete(k);
+    entry.request=request;scopedReportCache.set(key,entry);
+  }
+  return request;
+}
+function scopedReportFeedback(el,retry,at=0,message='Нет связи. Не удалось загрузить отчёт.'){
+  let note=el.querySelector('[data-scoped-report-feedback]');
+  if(!note){
+    note=document.createElement('div');note.className='rp-note';note.dataset.scopedReportFeedback='';
+    note.dataset.nocap='';el.prepend(note);
+  }
+  const status=document.createElement('span');status.setAttribute('role','status');
+  if(at){
+    const t=new Date(at), time=document.createElement('time');time.dateTime=t.toISOString();
+    time.textContent=t.toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+    status.append('Не удалось обновить. Показаны данные последней успешной загрузки: ',time,'. ');
+  }else status.textContent=message+' ';
+  const button=document.createElement('button');button.type='button';button.className='chipb';button.textContent='Повторить';button.onclick=retry;
+  const focused=note.contains(document.activeElement);
+  note.replaceChildren(status,button);if(focused)button.focus({preventScroll:true});
+}
+async function loadScopedReport({el,force,scope,id,kind,action,valid,draw,pending,clear,current,retry,expires=0}){
+  clearTimeout(scopedReportExpiry.get(el));
+  const key=scope();
+  const epoch=scopedReportEpoch;
+  const live=reportRequest(el,()=>epoch===scopedReportEpoch&&current());
+  const isLive=()=>live()&&scope()===key;
+  const snapshot=scopedReportSnapshot(key);
+  const show=payload=>{
+    const rendered=scopedReportView.get(el);
+    if(rendered?.key!==key||rendered.payload!==payload){
+      draw(payload);scopedReportView.set(el,{key,payload});
+    }
+  };
+  const failed=()=>{
+    if(!isLive())return;
+    const fallback=scopedReportSnapshot(key);
+    if(fallback){show(fallback.payload);scopedReportFeedback(el,retry,fallback.at);}
+    else{clear();scopedReportView.delete(el);scopedReportFeedback(el,retry);}
+  };
+  if(!key){clear();scopedReportView.delete(el);scopedReportFeedback(el,retry,0,'Нет доступа к отчёту.');return;}
+  if(expires){
+    const check=()=>{
+      if(!live())return;
+      if(scope()===key){scopedReportExpiry.set(el,setTimeout(check,Math.min(2147483647,Math.max(1,expires-Date.now()))));return;}
+      scopedReportCache.delete(key);clear();scopedReportView.delete(el);
+      scopedReportFeedback(el,retry,0,'Гостевой доступ к отчёту закончился.');
+    };
+    scopedReportExpiry.set(el,setTimeout(check,Math.min(2147483647,Math.max(1,expires-Date.now()))));
+  }
+  if(snapshot)show(snapshot.payload);
+  else{pending();scopedReportView.delete(el);}
+  const done=force&&snapshot?globalThis.SiteBootLoader?.track?.(el,id,'Обновляем '+kind+'…'):null;
+  try{
+    const reply=await scopedReportRead(key,action,valid,scope);
+    if(reply?.error==='auth'&&epoch===scopedReportEpoch&&scope()===key&&!$('#app').hidden)return showLogin('Сессия истекла. Войдите снова.');
+    const denied=reply?.error==='forbidden';
+    // Denials also clear the old view if the user started revalidating another report tab.
+    if(denied&&epoch===scopedReportEpoch&&scope()===key&&scopedReportView.get(el)?.key===key&&!isLive()&&current()){
+      clear();scopedReportView.delete(el);
+    }
+    if(!live())return;
+    if(!isLive()){
+      clear();scopedReportView.delete(el);scopedReportFeedback(el,retry,0,'Условия доступа изменились. Обновите отчёт.');return;
+    }
+    if(reply?.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
+    if(reply?.error==='forbidden'||reply?.error==='report_rejected'){
+      clear();scopedReportView.delete(el);scopedReportFeedback(el,retry,0,'Нет доступа к отчёту.');return;
+    }
+    if(reply?.missing){show(reply);el.querySelector('[data-scoped-report-feedback]')?.remove();return;}
+    if(reply?.error||!valid(reply)){failed();return;}
+    const rendered=scopedReportView.get(el);
+    if(rendered?.key===key&&JSON.stringify(rendered.payload)===JSON.stringify(reply))scopedReportView.set(el,{key,payload:reply});
+    else show(reply);
+    el.querySelector('[data-scoped-report-feedback]')?.remove();
+  }catch(e){failed();}finally{done?.();}
+}
+function rpClear(){ reportReadCache.clear(); scopedReportCache.clear(); scopedReportDenials.clear(); scopedReportView=new WeakMap(); scopedReportEpoch++; try{ Object.keys(localStorage).filter(k=>k.indexOf('rp:')===0||k==='dc').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+window.addEventListener('storage',e=>{
+  if(e.storageArea!==localStorage||(e.key!==null&&e.key!=='token'&&e.key!=='login')||e.oldValue===e.newValue&&e.key!==null)return;
+  rpClear();
+  for(const el of [$('#m-cards'),$('#m-recon'),...(RPT==='recon'?[$('#rpBody')]:[])])el?.replaceChildren();
+});
+
 async function rpLoad(key, force, host, guest){
   const el = $(host||'#rpBody'); if (!el) return;
   const live=reportRequest(el,()=>$(host||'#rpBody')===el&&(host||RPT===key));
@@ -6287,7 +6509,8 @@ function reconDraw(el, r){
     select.onchange=e=>{
       // In an in-document native picker the option can hold focus when change fires.
       const restore=e.isTrusted||select.contains(document.activeElement);
-      RECSEL=select.value;reconDraw(el,r);
+      const notice=el.querySelector('[data-scoped-report-feedback]');
+      RECSEL=select.value;reconDraw(el,r);if(notice)el.prepend(notice);
       if(restore)el.querySelector('[data-rc-select]')?.focus({preventScroll:true});
     };
     if(focus)select.focus({preventScroll:true});
@@ -6308,19 +6531,15 @@ function reconDraw(el, r){
   rpBindDensity(el);
   animate();
 }
-async function reconLoad(el, force){
-  if (!el) return;
-  const live=reportRequest(el,()=>el.id!=='rpBody'||RPT==='recon');
-  const ck='rp:recon'; let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
-  if (cached && !force) reconDraw(el,cached); else if (!cached) el.innerHTML = reportWait('recon','Загружаем сопоставления…');
-  const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,'recon','Обновляем сопоставления…'):null;
-  try{
-    const r = await api({action:'recon_get', token:store.get('token'), fresh:!!force});
-    if(!live())return;
-    if (r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if(!cached) el.innerHTML='<div class="card empty">Не удалось загрузить ('+esc(r.error)+').</div>'; return; }
-    const same = cached && !force && JSON.stringify(cached)===JSON.stringify(r);
-    store.set(ck, JSON.stringify(r)); if (!same) reconDraw(el,r);
-  }catch(e){ if(live()&&!cached) el.innerHTML='<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; }finally{done?.();}
+function reconLoad(el, force){
+  if(!el)return;
+  return loadScopedReport({
+    el,force,id:'recon',kind:'сопоставления',scope:()=>scopedReportKey('recon'),
+    action:{action:'recon_get',token:store.get('token'),fresh:!!force},
+    valid:r=>scopedReportValid('recon',r),draw:r=>reconDraw(el,r),
+    pending:()=>{el.innerHTML=reportWait('recon','Загружаем сопоставления…');},clear:()=>el.replaceChildren(),
+    current:()=>el.id!=='rpBody'||RPT==='recon',retry:()=>reconLoad(el,true)
+  });
 }
 /* ---------- «До сотрудника ДЛ»: как в самой таблице — строки сотрудники, столбцы направления с результатами ---------- */
 const DLGC = {'План на день':'var(--blue)','План на месяц':'var(--purple)','Факт':'var(--green)','Качество':'var(--orange)','Прогноз':'var(--pink)','Итог':'var(--muted)'};
@@ -6557,7 +6776,7 @@ function rpDetails(g){
     const done = perDay.filter(v=>v!=null).length, havePlan=planDay.some(Number.isFinite);
     const col = COLORS[Object.keys(DIR_LABELS_RP).find(k=>DIR_LABELS_RP[k]===b.dir.toLowerCase())] || rpPal[bi%rpPal.length];
     const mx = Math.max(1,...sal.flatMap(s=>s.days.map(v=>v||0)));
-    const grid = `<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th><th title="План на день">пл</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}${b.ci>=0?'<th title="Закрытие плана дня">%</th>':''}</tr></thead><tbody>${b.days.map((d,i)=>`<tr><th>${esc(labels[i].slice(0,2))}</th><td class="pl">${rpK(planDay[i])}</td>${sal.map(s=>{const v=s.days[i]; return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`;}).join('')}${b.ci>=0?(()=>{const p=rpNum(d[b.ci]);return p==null?'<td class="z"></td>':`<td class="cl" style="color:${rpCol(p)}">${fmt(p)}</td>`})():''}</tr>`).join('')}</tbody></table>
+    const grid = `<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th><th title="План на день">пл</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}${b.ci>=0?'<th title="Закрытие плана дня">%</th>':''}</tr></thead><tbody>${b.days.map((d,i)=>`<tr><th${rpXlDate(d[2])}>${esc(labels[i].slice(0,2))}</th><td class="pl"${rpXlNumber(planDay[i])}>${rpK(planDay[i])}</td>${sal.map(s=>{const v=s.days[i]; return v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`;}).join('')}${b.ci>=0?(()=>{const p=rpNum(d[b.ci]);return p==null?'<td class="z"></td>':`<td class="cl"${rpXlNumber(p)} style="color:${rpCol(p)}">${fmt(p)}</td>`})():''}</tr>`).join('')}</tbody></table>
       <ol class="rp-leg">${sal.map((s,i)=>`<li><b>${i+1}</b>${esc(rpShort(s.name))}</li>`).join('')}</ol></div>`;
     const li = (()=>{ for (let i=b.days.length-1;i>=0;i--) if (sal.some(x=>x.days[i]!=null)) return i; return -1; })();
     const ctxId = 'rt'+(++RPTX_N);
@@ -6595,7 +6814,7 @@ function rpSide(b, bi){
   return `<section class="card rp-dir cc-card sd-card fade"><div class="rp-dh"><div class="eyebrow">${esc(b.dir)}</div><h2>${esc(S.title)}</h2></div>
     <div class="cc-layout">${plot}${sdOutlets(outlets,f,col,false)}</div>
     <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
-    <div hidden><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div hidden><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th${rpXlDate(r.d)}>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${sal.map((s,i)=>`<li><b>${i+1}</b>${esc(rpShort(s.name))}</li>`).join('')}</ol></div></div></section>`;
 }
 /* ---------- «Остальные карточки» (защита экрана, ПЗУ, часы, наушники, БП, чистка, пакет, трафик…) только по салонам руководителя ---------- */
@@ -6659,15 +6878,13 @@ function rpDaysCard(cd,i){
     <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
     ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3><div class="cc-shop-caption">Итог месяца · за <span data-cc-shop-date></span></div>':'<div class="rp-chart">'+chart+'</div>'}
     <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${(Number.isFinite(tot[j])&&tot[j]!==0?Math.max(2,Math.abs(tot[j])/mxT*100):0).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${skin?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за выбранную дату">—</div>':''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
-    <div hidden data-card-export-data><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl">${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
+    <div hidden data-card-export-data><div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th${rpXlDate(cd.days[ri])}>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl"${rpXlNumber(plan[ri])}>${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div></div></section>`;
 }
 let CPG = 'salons';   // страница отчёта «Карточки»: salons — по салонам, emp — по сотрудникам
 async function cardsLoad(el, force){
-  const own = !(GV && gHas(DATA,'cards')), emp = CPG==='emp', ck = (own ? 'rp:cards' : 'rp:cards:g') + (emp ? ':emp' : ':v2'); let cached=null; try{ cached=JSON.parse(store.get(ck)||'null'); }catch(e){}
-  const token=store.get('token'), who=store.get('login'), sequence=cardsLoad.sequence=(cardsLoad.sequence||0)+1;
-  const current=()=>el.isConnected&&DATA?.role==='manager'&&store.get('token')===token&&store.get('login')===who&&
-    cardsLoad.sequence===sequence&&emp===(CPG==='emp')&&own===!(GV&&gHas(DATA,'cards'));
+  if(!el)return;
+  const own=!(GV&&gHas(DATA,'cards')), emp=CPG==='emp', by=emp?'emp':'salons';
   const seg = `<div class="chips rt-tabs cp-seg" role="group" aria-label="Карточки по">${[['salons','Салоны'],['emp','Сотрудники']].map(x=>`<button class="chipb" data-cpg="${x[0]}" aria-pressed="${CPG===x[0]}">${globalThis.ReportButtons?.icon(x[0]==='salons'?'shops':'people')||''}${x[1]}</button>`).join('')}</div>`;
   const bind = () => el.querySelectorAll('[data-cpg]').forEach(b=>b.onclick=()=>{ if (CPG===b.dataset.cpg) return; CPG=b.dataset.cpg; cardsLoad(el); });
   const draw = r => {
@@ -6678,19 +6895,18 @@ async function cardsLoad(el, force){
     if(focusedMode)el.querySelector('[data-cpg="'+focusedMode+'"]')?.focus({preventScroll:true});
     animate();
   };
-  if (cached && !force) draw(cached); else if (!cached){
+  const shell=html=>{
     const focus=el.contains(document.activeElement)?document.activeElement?.dataset?.cpg:'';
-    el.innerHTML=seg+reportWait('cards','Загружаем карточки…');
+    el.innerHTML=seg+html;
     bind();if(focus)el.querySelector('[data-cpg="'+focus+'"]')?.focus({preventScroll:true});
-  }
-  const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,'cards','Обновляем карточки…'):null;
-  try{
-    const r = await api({action:'cards_get', token, fresh:!!force, own:own, by:emp?'emp':'salons'});
-    if(!current())return;
-    if (r.error){ if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.'); if(!cached){ el.innerHTML=seg+'<div class="card empty">Не удалось загрузить ('+esc(r.error)+').</div>'; bind(); } return; }
-    const same = cached && !force && JSON.stringify(cached)===JSON.stringify(r);
-    store.set(ck, JSON.stringify(r)); if (!same) draw(r);
-  }catch(e){ if(current()&&!cached){ el.innerHTML=seg+'<div class="card empty">Нет связи. Нажмите «Обновить».</div>'; bind(); } }finally{done?.();}
+  };
+  return loadScopedReport({
+    el,force,id:'cards',kind:'карточки',expires:own?0:Date.parse(DATA?.guest?.until),scope:()=>scopedReportKey('cards:'+by,!own),
+    action:{action:'cards_get',token:store.get('token'),fresh:!!force,own,by},
+    valid:r=>scopedReportValid('cards',r),draw,
+    pending:()=>shell(reportWait('cards','Загружаем карточки…')),clear:()=>shell(''),
+    current:()=>emp===(CPG==='emp')&&own===!(GV&&gHas(DATA,'cards')),retry:()=>cardsLoad(el,true)
+  });
 }
 const DIR_LABELS_RP = {phones:'телефоны',acc:'аксессуары',serv:'услуги',sim:'сим',ins:'страховки'};
 
@@ -7262,11 +7478,13 @@ function xlVal(t){ t=String(t==null?'':t).replace(/[ \s]+/g,' ').trim(); const 
 function tableGrid(t){
   const g=[]; [...t.rows].forEach((tr,ri)=>{ g[ri]=g[ri]||[]; let c=0; [...tr.cells].forEach(td=>{ while(g[ri][c]!==undefined) c++;
     let tx = td.textContent; if (td.tagName==='TH' && /^(д|пл|%)$/.test(tx.trim()) && td.closest('.rp-grid')){ tx = {'д':'Дата','пл':'План на день','%':'Закрытие, %'}[tx.trim()]; } else if (td.tagName==='TH' && td.getAttribute('title') && /^\d+$/.test(tx.trim())) tx = td.getAttribute('title');
+    if(td.hasAttribute('data-xl-date'))tx={date:td.dataset.xlDate};
+    else if(td.hasAttribute('data-xl-number')){const raw=td.dataset.xlNumber;tx=raw!==''&&Number.isFinite(Number(raw))?Number(raw):'';}
     const cs=td.colSpan||1, rs=td.rowSpan||1; for (let i=0;i<rs;i++) for (let j=0;j<cs;j++){ g[ri+i]=g[ri+i]||[]; g[ri+i][c+j] = (i===0&&j===0) ? tx : (j>0&&i===0 ? tx : ''); } c+=cs; }); });
   let rows = g.map(r=>Array.from(r,v=>v===undefined?'':v));
   const hh = t.tHead ? t.tHead.rows.length : 0;
   if (hh===2){ const a=rows[0], b=rows[1]; const head=a.map((x,i)=>{ x=String(x).trim(); const y=String(b[i]||'').trim(); return x && y && x!==y ? x+' · '+y : (y||x); }); rows = [head].concat(rows.slice(2)); }
-  return rows.map((r,i)=>r.map((v,j)=>i===0&&hh>0||j===0&&t.matches('.rc-t')?String(v).replace(/\s+/g,' ').trim():xlVal(v)));
+  return rows.map((r,i)=>r.map((v,j)=>v?.date??(typeof v==='number'?v:i===0&&hh>0||j===0&&t.matches('.rc-t')?String(v).replace(/\s+/g,' ').trim():xlVal(v))));
 }
 function cardSheets(card){
   if(card.monthRiskSheets)return card.monthRiskSheets;
@@ -7715,6 +7933,7 @@ async function loadUnifiedVmr(force,role){
 
 /* при выпуске новой версии один раз чистим кэш данных в браузере — вход сохраняется */
 const CACHE_REV = '2026-11-22-1';
+rpClear(); // Purge report snapshots written by earlier site builds, including same-version installations.
 try { if (store.get('cacheRev') !== CACHE_REV) { rpClear(); store.set('cacheRev', CACHE_REV); } } catch(e) {}
 
 /* старт */
@@ -8520,19 +8739,19 @@ function themePanel(){
       const effective=s=>s==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;
       applyThemeChoice(()=>{THEME.scheme=next;},false,effective(from)!==effective(next));
     };
+    const trigger=$('#btnTheme'), close=restore=>shellPopoverClose(p,trigger,restore);
     p.querySelector('#avatarOpen').onclick = () => {
       globalThis.ThemeAvatars?.open(document.getElementById('btnTheme'));
-      if (document.querySelector('#profileAvatarDialog[open]')) p.hidden = true;
+      if (document.querySelector('#profileAvatarDialog[open]')) close(false);
     };
     p.querySelector('#nyTg').onclick = () => nyToggle();
-    p.querySelector('#thX').onclick = () => { p.hidden = true; };
-    document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#themePanel,#btnTheme')) p.hidden = true; });
-    document.addEventListener('keydown', e=>{ if (e.key==='Escape') p.hidden = true; });
+    p.querySelector('#thX').onclick = () => close(true);
+    document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#themePanel,#btnTheme')) close(false); });
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape'&&!p.hidden&&!e.defaultPrevented&&!shellModalState&&!e.target.closest?.('dialog[open]'))close(true); });
   }
   return p;
 }
 try{ if (store.get('login')) themeLoad(); }catch(e){}
-(function(){ const b = {}; b.onclick = () => { const p = themePanel(); if (p.hidden){ p.querySelector('#thWho').textContent = ' · '+String((DATA&&DATA.name)||store.get('demoName')||store.get('login')||''); p._sync(); p.hidden = false; } else p.hidden = true; }; })();
 
 
 /* =================== Новый год: снег, гирлянда, шапка, леденец-курсор, большой таймер =================== */
@@ -8837,7 +9056,7 @@ function nfBind(){
 }
 async function nfFetch(id){ if (!NF_CACHE[id]) NF_CACHE[id] = api({action:'news_file', token:store.get('token'), id}); return NF_CACHE[id]; }
 function nfShow(root){
-  root.querySelectorAll('img[data-fid]').forEach(im=>{ nfFetch(im.dataset.fid).then(r=>{ if (r&&r.data&&/^image\/(jpeg|png|webp|gif)$/.test(r.mime)) im.src = 'data:'+r.mime+';base64,'+r.data; else im.alt = 'не удалось загрузить'; }).catch(()=>{}); im.onclick = ()=>{ if (!im.src.startsWith('data:')) return; const lb = document.createElement('div'); lb.className = 'n-lb'; lb.innerHTML = '<img alt="">'; lb.firstChild.src = im.src; lb.onclick = ()=>lb.remove(); document.body.appendChild(lb); }; });
+  root.querySelectorAll('img[data-fid]').forEach(im=>{ nfFetch(im.dataset.fid).then(r=>{ if (r&&r.data&&/^image\/(jpeg|png|webp|gif)$/.test(r.mime)) im.src = 'data:'+r.mime+';base64,'+r.data; else im.alt = 'не удалось загрузить'; }).catch(()=>{}); im.onclick = ()=>{ if (!im.src.startsWith('data:')) return; const lb = document.createElement('div'); lb.className = 'n-lb'; lb.innerHTML = '<img alt="">'; lb.firstChild.src = im.src; lb.onclick = ()=>lb.remove(); (root.id==='newsGate'?root:document.body).appendChild(lb); }; });
   root.querySelectorAll('button[data-dl]').forEach(b=>b.onclick = async ()=>{ const r = await nfFetch(b.dataset.dl); if (!r||!r.data) return; const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8],{type:r.mime})); a.download = r.name||'file'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); });
 }
 function nfHtml(x){ const fl = x.files||[]; if (!fl.length) return ''; return '<div class="n-files">'+fl.map(f=>/^image\/(jpeg|png|webp|gif)$/.test(f.mime)?`<img class="n-img" alt="${esc(f.name)}" data-fid="${esc(f.id)}">`:`<button type="button" class="n-file" data-dl="${esc(f.id)}">📄 ${esc(f.name)} <small>${nfSize(f.size)}</small></button>`).join('')+'</div>'; }
@@ -10403,9 +10622,9 @@ const MN_ICO = {
 MN_ICO.access = MN_ICO.auth || MN_ICO.links || MN_ICO.bonus; MN_ICO.tmbonus = MN_ICO.bonus; MN_ICO.pulse = '<rect x="3" y="4" width="18" height="12" rx="2.500"/><path d="M12 16v4M8 20h8M7 11l2.500-3 2.500 4 2-2.500 2 1.500"/>';
 const MN_SHORT = {access:'Доступы', results:'Месяц', dayres:'Итоги дня', days:'По дням', forecast:'Прогноз', main:'Результаты', point:'Точка', diag:'Диагноз', attach:'Attachment', analytics:'Аналитика', tmbonus:'Бонус ТМ'};
 const mnIco = id => (id=String(id).replace(/^g_/,'')) && `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MN_ICO[id]||MN_ICO.main}</svg>`;
-let MN_ALL = [], MN_PRIM = [], MN_OPEN = false;
 function mnavBuild(T, role){
   const nav = $('#mnav'); if (!nav) return;
+  const wasOpen=MN_OPEN;if(wasOpen)msClose(true);
   MN_ALL = T.map(x=>({id:x[0], t:x[1]}));
   if(renewedDesign()&&role==='manager') MN_ALL.push({id:'__tasks',t:'Задания'});
   const pref = role==='seller' ? ['main','point','bonus','rating'] : renewedDesign() ? ['results','dayres','vmr','__tasks'] : ['results','dayres','vmr','attach'];
@@ -10414,42 +10633,56 @@ function mnavBuild(T, role){
   if (more){ prim = pref.map(id=>MN_ALL.find(x=>x.id===id)).filter(Boolean); for (const x of MN_ALL){ if (prim.length>=4) break; if (prim.indexOf(x)<0) prim.push(x); } prim = prim.slice(0,4); }
   MN_PRIM = prim.map(x=>x.id);
   nav.innerHTML = prim.map(x=>`<button type="button" class="mn-i" data-mt="${x.id}"${x.id==='__tasks'?' aria-haspopup="dialog" aria-expanded="'+String(TASK_OPEN)+'"':''}><span class="mn-ic">${mnIco(x.id==='__tasks'?'vmr':x.id)}</span><span class="mn-l">${esc(renewedDesign()&&role==='seller'&&x.id==='bonus'?'Мой бонус':renewedDesign()&&x.id==='point'?'Мой салон':MN_SHORT[x.id]||x.t)}</span>${x.id==='__tasks'?'<span class="mn-task-mark" aria-hidden="true" hidden></span>':''}</button>`).join('')
-    + (more ? `<button type="button" class="mn-i" data-mt="__more" aria-haspopup="dialog" aria-expanded="false"><span class="mn-ic">${mnIco('more')}</span><span class="mn-l">Ещё</span></button>` : '');
+    + (more ? `<button type="button" class="mn-i" data-mt="__more" aria-haspopup="dialog" aria-controls="msheet" aria-expanded="false"><span class="mn-ic">${mnIco('more')}</span><span class="mn-l">Ещё</span></button>` : '');
   nav.querySelectorAll('.mn-i').forEach(b=>b.onclick = () => { if (b.dataset.mt==='__more'){ MN_OPEN ? msClose() : msOpen(); return; } mnGo(b.dataset.mt); });
   mnavSync(WRAP.dataset.tab);
+  if(wasOpen&&!shellFocus(nav.querySelector('[data-mt="__more"]')))shellFocusPage();
   tasksRefresh();
 }
-function mnGo(id){ try{ if (navigator.vibrate) navigator.vibrate(6); }catch(e){} msClose(true);
+function mnGo(id,fromSheet=false){ try{ if (navigator.vibrate) navigator.vibrate(6); }catch(e){} msClose(true);
   if (id==='__tasks'){ tasksOpen(); return; }
-  if(ROLE==='seller'){sellerNavigate(id);return;}
-  setTab(id); scrollTo({top:0, behavior:'smooth'}); }
+  if(ROLE==='seller')sellerNavigate(id);
+  else {setTab(id);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
+  if(fromSheet)shellFocusPage();
+}
 function mnavSync(t){
   const nav = $('#mnav'); if (!nav) return;
   nav.querySelectorAll('.mn-i').forEach(b=>{ const on = b.dataset.mt==='__more' ? (MN_PRIM.indexOf(t)<0 && MN_ALL.some(x=>x.id===t)) : b.dataset.mt===t; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
 }
 function msOpen(){
-  const sh = $('#msheet'); if (!sh || !MN_ALL.length) return; MN_OPEN = true;
+  const sh = $('#msheet'); if(!sh||!MN_ALL.length||shellModalState||$('#app').hidden)return;
+  clearTimeout(mnCloseTimer);MN_OPEN=true;sh.inert=false;
   const cur = WRAP.dataset.tab, all = MN_ALL.filter(x=>x.id!=='__tasks'), grp = ROLE==='manager' ? TAB_GROUPS.map(g=>[g[0], all.filter(x=>tabGroup(x.id)===g[0])]) : [['', all]];
   const rest = ROLE==='manager' ? all.filter(x=>!tabGroup(x.id)) : []; if (rest.length) grp.push(['Другое', rest]);
   const tile = x => `<button type="button" class="ms-t${x.id===cur?' on':''}" data-mt="${x.id}"${x.id===cur?' aria-current="page"':''}><span class="ms-ic">${mnIco(x.id)}</span><span class="ms-n">${esc(x.t)}</span></button>`;
-  sh.innerHTML = `<div class="ms-bg"></div><div class="ms-p" role="dialog" aria-modal="true" aria-label="Все разделы"><div class="ms-h"><span class="ms-grab"></span><div class="ms-ttl">Все разделы</div></div><div class="ms-b">${grp.filter(g=>g[1].length).map(g=>`<section>${g[0]?`<h3>${esc(g[0])}</h3>`:''}<div class="ms-g">${g[1].map(tile).join('')}</div></section>`).join('')}</div></div>`;
+  sh.innerHTML = `<div class="ms-bg"></div><div class="ms-p" role="dialog" aria-modal="true" aria-label="Все разделы"><div class="ms-h"><span class="ms-grab"></span><div class="ms-ttl">Все разделы</div><button type="button" class="icon-btn ms-close" data-ms-close aria-label="Закрыть разделы"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="ms-b">${grp.filter(g=>g[1].length).map(g=>`<section>${g[0]?`<h3>${esc(g[0])}</h3>`:''}<div class="ms-g">${g[1].map(tile).join('')}</div></section>`).join('')}</div></div>`;
   sh.hidden = false; document.body.classList.add('ms-lock');
   const mb = $('#mnav [data-mt="__more"]'); if (mb) mb.setAttribute('aria-expanded','true');
-  sh.querySelector('.ms-bg').onclick = () => msClose();
-  sh.querySelectorAll('.ms-t').forEach(b=>b.onclick = () => mnGo(b.dataset.mt));
+  sh.querySelector('.ms-bg').onclick = sh.querySelector('[data-ms-close]').onclick = () => msClose();
+  sh.querySelectorAll('.ms-t').forEach(b=>b.onclick = () => mnGo(b.dataset.mt,true));
   const p = sh.querySelector('.ms-p'), h = sh.querySelector('.ms-h'); let y0 = null, dy = 0;
-  h.onpointerdown = e => { y0 = e.clientY; dy = 0; p.style.transition = 'none'; try{ h.setPointerCapture(e.pointerId); }catch(_){} };
+  h.onpointerdown = e => { if(e.target.closest('button'))return; y0 = e.clientY; dy = 0; p.style.transition = 'none'; try{ h.setPointerCapture(e.pointerId); }catch(_){} };
   h.onpointermove = e => { if (y0==null) return; dy = Math.max(0, e.clientY-y0); p.style.transform = `translateY(${dy}px)`; };
   const up = () => { if (y0==null) return; y0 = null; p.style.transition = ''; p.style.transform = ''; if (dy>80) msClose(); };
   h.onpointerup = up; h.onpointercancel = up;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{ sh.classList.add('open'); const a = sh.querySelector('.ms-t.on') || sh.querySelector('.ms-t'); if (a) try{ a.focus({preventScroll:true}); }catch(_){} }));
+  shellModalActivate(p,sh,()=>msClose());
+  shellFocus(sh.querySelector('.ms-t.on')||sh.querySelector('.ms-t'))||shellFocus(p,true);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(MN_OPEN&&p.isConnected)sh.classList.add('open');}));
 }
 function msClose(fast){
-  const sh = $('#msheet'); if (!sh || !MN_OPEN) return; MN_OPEN = false; sh.classList.remove('open'); document.body.classList.remove('ms-lock');
-  const mb = $('#mnav [data-mt="__more"]'); if (mb){ mb.setAttribute('aria-expanded','false'); if (!fast) try{ mb.focus({preventScroll:true}); }catch(_){} }
-  setTimeout(()=>{ if (!MN_OPEN) sh.hidden = true; }, fast ? 0 : 320);
+  const sh=$('#msheet');if(!sh)return;
+  const wasOpen=MN_OPEN;MN_OPEN=false;clearTimeout(mnCloseTimer);
+  const panel=sh.querySelector('.ms-p');
+  if(panel)shellModalRelease(panel);
+  sh.classList.remove('open');sh.inert=true;document.body.classList.remove('ms-lock');
+  const mb=$('#mnav [data-mt="__more"]');mb?.setAttribute('aria-expanded','false');
+  if(wasOpen&&!fast)shellFocus(mb);
+  if(fast||!wasOpen){sh.hidden=true;sh.replaceChildren();}
+  else mnCloseTimer=setTimeout(()=>{if(!MN_OPEN){sh.hidden=true;sh.replaceChildren();}},320);
 }
-document.addEventListener('keydown', e => { if (e.key==='Escape' && MN_OPEN) msClose(); });
+matchMedia('(min-width:901px) and (hover:hover) and (pointer:fine)').addEventListener('change',e=>{
+  if(e.matches&&MN_OPEN){msClose(true);shellFocusPage();}
+});
 
 /* =================== Уведомления (колокольчик): обновления сайта и новые проверки ВМР =================== */
 let NT_G = 'all', NOTIFS = [], NOTIF_FIRST = true; const NOTIF_KNOWN = new Set();
@@ -10460,8 +10693,10 @@ function bellDraw(){ const b = $('#bellDot'); if (!b) return; const n = nUnread(
 function bellPanel(keepOpen){
   let p = $('#notifPanel');
   if (!p){ p = document.createElement('div'); p.id = 'notifPanel'; p.className = 'th-pan nt-pan'; p.hidden = true; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Уведомления'); document.body.appendChild(p);
-    document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#notifPanel,#btnBell')) p.hidden = true; });
-    document.addEventListener('keydown', e=>{ if (e.key==='Escape') p.hidden = true; }); }
+    document.addEventListener('pointerdown', e=>{ if (!p.hidden && !e.target.closest('#notifPanel,#btnBell')) shellPopoverClose(p,$('#btnBell')); });
+    document.addEventListener('keydown', e=>{ if(e.key==='Escape'&&!p.hidden&&!e.defaultPrevented&&!shellModalState&&!e.target.closest?.('dialog[open]'))shellPopoverClose(p,$('#btnBell'),true); }); }
+  const trigger=$('#btnBell'), focused=document.activeElement;
+  const keptFocus=keepOpen&&!p.hidden&&p.contains(focused)?[focused.id,focused.dataset.ntg,focused.dataset.nid]:null;
   const seen = store.get(nSeenKey())||'', perm = ('Notification' in window) ? Notification.permission : 'denied', pushReady = !!OS_APP_ID;
   const isTm = !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   const NG = isTm ? [['all','Все'],['news','Новости'],['vmr','ВМР'],['attc','Комментарии']] : [];
@@ -10472,12 +10707,23 @@ function bellPanel(keepOpen){
   p.innerHTML = `<div class="th-h"><div><b>🔔 Уведомления</b><small>новости, обновления и анкеты ВМР</small></div><button type="button" class="icon-btn" id="ntX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     ${ngBar}<div class="nt-list">${NL.length ? NL.map(n=>`<button type="button" class="nt-i${n.t>seen?' new':''}${n.kind==='attc'?' nt-cm':''}" data-nid="${esc(n.id)}"><span class="nt-k nt-${esc(n.kind||'x')}">${n.kind==='vmr'?'📋':(n.kind==='release'||n.kind==='news')?'🚀':n.kind==='attc'?'💬':'🔔'}</span><span><b>${esc(n.title)}</b><small>${esc(n.text)}</small><em>${nAgo(n.t)}</em></span></button>`).join('') : `<div class="empty">${NOTIFS.length?'В этой группе пока ничего нет.':'Пока уведомлений нет.'}</div>`}</div>
     <div class="th-f"><button type="button" class="btn ghost" id="ntRead">Отметить прочитанными</button>${!pushReady?'<small>Push-уведомления ещё не настроены — работают уведомления в колокольчике</small>':(perm==='default'?'<button type="button" class="btn ghost" id="ntPerm">🔔 Включить push</button>':`<small>${perm==='granted'?'Системные уведомления включены':'Системные уведомления выключены в браузере'}</small>`)}</div>`;
-  p.querySelector('#ntX').onclick = () => { p.hidden = true; };
+  p.querySelector('#ntX').onclick = () => shellPopoverClose(p,trigger,true);
   p.querySelectorAll('[data-ntg]').forEach(b=>b.onclick = () => { NT_G = b.dataset.ntg; bellPanel(true); });
-  p.querySelector('#ntRead').onclick = () => { if (NOTIFS.length) store.set(nSeenKey(), NOTIFS[0].t); bellDraw(); bellPanel(true); };
+  p.querySelector('#ntRead').onclick = () => { if (NOTIFS.length) store.set(nSeenKey(), NOTIFS[0].t); bellDraw(); };
   const pm = p.querySelector('#ntPerm'); if (pm) pm.onclick = () => { try{ Promise.resolve(pushAsk()).then(()=>bellPanel(true)); }catch(e){} };
-  p.querySelectorAll('[data-nid]').forEach(b=>b.onclick = () => { const n=NOTIFS.find(x=>x.id===b.dataset.nid); if (!n) return; p.hidden=true; openNotifTarget(n); });
-  if (!keepOpen) p.hidden = false;
+  p.querySelectorAll('[data-nid]').forEach(b=>b.onclick = () => {
+    const n=NOTIFS.find(x=>x.id===b.dataset.nid);if(!n)return;
+    shellPopoverClose(p,trigger);const previous=$('#wrap').dataset.tab;openNotifTarget(n);
+    if(previous!==$('#wrap').dataset.tab)shellFocusPage();
+    else if(!manualNotifId(n)&&!manualNotifDigestDay(n))shellFocus(trigger);
+  });
+  const close=p.querySelector('#ntX');
+  if(!keepOpen)shellPopoverOpen(p,trigger,close);
+  else if(keptFocus){
+    const [id,group,item]=keptFocus;
+    const match=[...p.querySelectorAll(shellTabs)].find(el=>id?el.id===id:group?el.dataset.ntg===group:item?el.dataset.nid===item:false);
+    shellFocus(match||close);
+  }
 }
 function manualNotifId(n){
   const id=String(n.manualId || (String(n.tab||'').match(/^vmr_manual:(.*)$/)||[])[1] || '');
@@ -10754,11 +11000,16 @@ document.addEventListener('pointerdown', e => {
 
 /* кнопки «Оформление» и «Уведомления» — делегирование: работают, даже если шапка перерисована */
 (function(){
-  const toggleTheme = () => { const p = themePanel(); if (p.hidden){ p.querySelector('#thWho').textContent = ' · '+String((DATA&&DATA.name)||store.get('demoName')||store.get('login')||''); p._sync(); p.hidden = false; } else p.hidden = true; };
-  const toggleBell = () => { const p = document.getElementById('notifPanel'); if (p && !p.hidden) p.hidden = true; else bellPanel(); };
+  const toggleTheme = trigger => {
+    const p=themePanel();if(!p.hidden){shellPopoverClose(p,trigger,true);return;}
+    if($('#app').hidden||shellModalState)return;
+    p.querySelector('#thWho').textContent=' · '+String((DATA&&DATA.name)||store.get('demoName')||store.get('login')||'');
+    p._sync();shellPopoverOpen(p,trigger,p.querySelector('#thX'));
+  };
+  const toggleBell = trigger => {const p=$('#notifPanel');if(p&&!p.hidden)shellPopoverClose(p,trigger,true);else bellPanel();};
   document.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target.closest('#btnTheme,#btnBell') : null; if (!t) return;
-    try{ if (t.id === 'btnTheme') toggleTheme(); else toggleBell(); }
+    try{ if (t.id === 'btnTheme') toggleTheme(t); else toggleBell(t); }
     catch(err){ try{ console.error(err); }catch(_){} if (t.id === 'btnBell'){ try{ NOTIFS = Array.isArray(NOTIFS) ? NOTIFS : []; bellPanel(); }catch(_){} } }
   });
 })();
@@ -10907,7 +11158,7 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 </script>
 <link rel="stylesheet" href="chart-pointer.css?v=chart-pointer1">
 <script src="chart-pointer.js?v=chart-pointer1"></script>
-<script src="chart-theme.js?v=chart-pointer1"></script>
+<script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
 <script src="chart-copy.js?v=chart-pointer1" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=report-reuse1"></script>
