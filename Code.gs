@@ -61,7 +61,7 @@ function userScopeSignature_(user, shops, access) {
 function userDataKey_(ss, user, access) {
   const shops = (kpiShops_(ss, access) || {})[user.key] || [];
   const revision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
-  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '' : '|avatar-keys-v2'));
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '|analytics-forecast-v1' : '|avatar-keys-v2'));
   return 'u:scope2:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)); }
@@ -1228,9 +1228,136 @@ function managerData_(ss, sess, access) {
     today: readSchedule_(ss).cal.today,
     kpi: (function () { try { return kpiPrefill_(ss, names); } catch (e) { return { stores: {}, eco: null, error: String(e && e.message || e) }; } })(),   // экономика и операторка из KPI ОСС для калькулятора бонуса
     near: (function () { try { return nearSalons_(ss, names); } catch (e) { return null; } })(),   // смежные салоны другого бренда + трафик и прогнозы из KPI ОСС
+    analyticsForecast: (function () { try { return analyticsForecast_(ss, names, salons); } catch (e) { return { period: null, asOf: null, fraction: null, weights: [], shops: [], issue: 'source_unavailable' }; } })(),
     canLinks: sess.roleTitle === 'ТМ',
     prefill: me ? { grade: grade, hours: me.hours.fact, att: me.quality.attach, vmr: me.quality.vmr, credits: me.quality.credits } : { grade: grade },
   };
+}
+
+// Scoped monthly estimate inputs for Analytics only. Other forecasts intentionally retain their own method.
+function analyticsForecast_(ss, names, salons) {
+  function cell(grid, r, c) { return grid[r] && grid[r][c]; }
+  const tz = ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
+  function date(v, zone) {
+    if (v instanceof Date && isFinite(v.getTime())) v = Utilities.formatDate(v, zone || tz, 'dd.MM.yyyy');
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 2 && v < 100000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + v * 86400000);
+      v = dt.getUTCDate() + '.' + (dt.getUTCMonth() + 1) + '.' + dt.getUTCFullYear();
+    }
+    const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(v == null ? '' : v).trim());
+    if (!m) return null;
+    const d = +m[1], mo = +m[2], y = +m[3];
+    if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > new Date(y, mo, 0).getDate()) return null;
+    return { day: d, period: y + '-' + pad2_(mo), label: pad2_(d) + '.' + pad2_(mo) + '.' + y };
+  }
+  function number(v) {
+    if (typeof v === 'string') {
+      const t = v.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+      const p = /^([+-]?\d+(?:\.\d+)?)(%)?$/.exec(t);
+      if (!p) return null;
+      v = Number(p[1]) / (p[2] ? 100 : 1);
+    }
+    return typeof v === 'number' && isFinite(v) ? v : null;
+  }
+  function uniqueIdx(values, match) {
+    const found = [];
+    values.forEach(function (v, i) { if (match(v, i)) found.push(i); });
+    return found.length === 1 ? found[0] : -1;
+  }
+  function add(map, name, value) {
+    const k = norm_(name);
+    if (!k || /^(итого|всего)$/.test(k)) return;
+    map[k] = Object.prototype.hasOwnProperty.call(map, k) ? null : value;
+  }
+  const goals = sheetByName_(ss, 'Цели'), report = sheetByName_(ss, 'Факт продаж');
+  const out = { period: null, asOf: null, fraction: null, weights: [], shops: [], issue: null };
+  function fail(issue) { out.issue = issue; return out; }
+  const kb = kpiBook_(ss), kp = kb && sheetByName_(kb, 'План');
+  const kpd = kp && date(kp.getRange('D1').getValue(), kb.getSpreadsheetTimeZone() || tz);
+  if (!kpd) return fail('kpi_period_missing');
+  out.period = kpd.period;
+  if (!goals || !report) return fail('source_missing');
+  const g = goals.getRange('C2:Z62').getValues();
+  const a = date(report.getRange('A1').getValue()), gm = date(cell(g, 0, 0));
+  if (!a || !gm) return fail('invalid_source_date');
+  if (gm.period !== out.period || a.period !== out.period) return fail('source_period_mismatch');
+  out.asOf = a.label;
+  let sales = salesModel_(ss);
+  if (sales.year + '-' + pad2_(sales.month) !== out.period) {
+    // When the import contains multiple months, don't let the legacy latest-month aggregator choose this view's month.
+    const raw = salesRows_(ss), rows = (raw.rows || []).filter(function (row) {
+      const dt = date(row.d); return dt && dt.period === out.period;
+    });
+    if (!rows.length) return fail('sales_period_missing');
+    sales = salesAgg_({ rows: rows, excl: raw.excl || {} });
+  }
+  if (!sales.maxDay) return fail('sales_period_missing');
+  const days = new Date(sales.year, sales.month, 0).getDate();
+  const weightMap = Object.create(null);
+  for (let r = 30; r <= 60; r++) { // Цели!C32:E62, exact workbook date lookup
+    const dt = date(cell(g, r, 0));
+    if (!dt || dt.period !== a.period) continue;
+    const v = number(cell(g, r, 2)), k = dt.day;
+    weightMap[k] = Object.prototype.hasOwnProperty.call(weightMap, k) ? null : (v !== null && v >= 0 && v <= 1 ? v : null);
+  }
+  for (let day = 1; day <= days; day++) out.weights.push(weightMap[day] == null ? null : weightMap[day]);
+  out.fraction = out.weights[a.day - 1];
+  if (out.fraction === null) return fail('fraction_missing');
+  if (out.fraction <= 0) return fail('fraction_zero');
+
+  const primary = Object.create(null), fallback = Object.create(null);
+  const gh = uniqueIdx(g.slice(0, 3), function (row) {
+    return row.some(function (v, c) { return GOAL_DIRS_[norm_(v)] && norm_(row[c + 1]) === 'план на день'; });
+  });
+  const primaryCols = Object.create(null), secondaryCols = Object.create(null);
+  if (gh >= 0) DIR_ORDER.forEach(function (k) {
+    primaryCols[k] = uniqueIdx(g[gh], function (v, c) { return GOAL_DIRS_[norm_(v)] === k && norm_(g[gh][c + 1]) === 'план на день'; });
+  });
+  for (let r = 3; r <= 14; r++) add(primary, cell(g, r, 0), g[r]); // Цели!C5:C16
+  const p = sheetByName_(ss, 'План');
+  if (p) {
+    const marker = date(p.getRange('D1').getValue());
+    if (marker && marker.period === a.period) {
+      const grid = p.getDataRange().getValues();
+      const ph = uniqueIdx(grid.slice(0, 8), function (row) { return row.some(function (v) { return norm_(v) === 'салон'; }); });
+      if (ph >= 0) {
+        const headers = grid[ph];
+        const shopCol = uniqueIdx(headers, function (v) { return norm_(v) === 'салон'; });
+        const preds = { sim: /^sim-карты итого/, phones: /^телефоны$/, acc: /^аксесс/, serv: /^услуги$/, ins: /^страховки$/ };
+        DIR_ORDER.forEach(function (k) { secondaryCols[k] = uniqueIdx(headers, function (v) { return preds[k].test(norm_(v)); }); });
+        if (shopCol >= 0) for (let r = ph + 1; r < grid.length; r++) add(fallback, cell(grid, r, shopCol), grid[r]);
+      }
+    }
+  }
+  const bound = Object.create(null), real = Object.create(null), visible = Object.create(null);
+  names.forEach(function (n) { add(bound, n, n); });
+  Object.keys(sales.salonsAll).forEach(function (n) { add(real, n, n); });
+  salons.forEach(function (s) { add(visible, s.name, s); });
+  Object.keys(visible).forEach(function (id) {
+    const s = visible[id], observed = real[id];
+    if (!s || !bound[id]) return; // discard legacy substring matches and ambiguous normalized keys
+    const hasPrimary = Object.prototype.hasOwnProperty.call(primary, id);
+    const row = hasPrimary ? primary[id] : fallback[id], cols = hasPrimary ? primaryCols : secondaryCols;
+    const plans = {}, facts = {};
+    (s.dirs || []).forEach(function (d) {
+      const k = d.key;
+      if (DIR_ORDER.indexOf(k) < 0) return;
+      const n = row && cols[k] >= 0 ? number(row[cols[k]]) : null;
+      if (n !== null && n >= 0) plans[k] = n;
+      if (!observed) return;
+      const byDir = sales.cards[k] || {}, byDay = byDir[observed] || {};
+      let total = 0, saw = false, invalid = false;
+      Object.keys(byDay).forEach(function (day) {
+        if (+day > a.day) return;
+        const v = byDay[day];
+        if (typeof v !== 'number' || !isFinite(v)) { invalid = true; return; }
+        saw = true; total += v;
+      });
+      if (saw && !invalid && isFinite(total)) facts[k] = total; // a real zero is preserved; no rows is unknown
+    });
+    out.shops.push({ name: s.name, plans: plans, facts: facts });
+  });
+  return out;
 }
 
 function readSalonSheet_(ss) { return cached_('salons', TTL_, function () { return readSalonSheetRaw_(ss); }); }

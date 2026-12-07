@@ -114,3 +114,13 @@
   #m-analytics .an4-person-tags :is(.lead,em){max-width:100%;white-space:normal;overflow-wrap:anywhere}
   #m-analytics .an4-share span{max-width:100%}
 }
+/* Weighted KPI forecast is an independent card, not part of the linear pace chart. */
+#m-analytics .an-kpi-card{margin-block-start:var(--site-section-gap,12px);min-width:0}
+#m-analytics .an-kpi-note{margin:0 0 7px}
+#m-analytics .an-kpi-scroll{max-width:100%;overflow-x:auto}
+#m-analytics .an-kpi-table{width:100%;min-width:460px;margin:0;font-size:12px}
+#m-analytics .an-kpi-table :is(td,th){padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
+#m-analytics .an-kpi-table td{text-align:right;font-variant-numeric:tabular-nums}
+#m-analytics .an-kpi-table th:first-child{text-align:left}
+#m-analytics .an-kpi-result[data-state=below]{color:color-mix(in srgb,var(--orange) 44%,var(--text))}
+#m-analytics .an-kpi-result[data-state=ready]{color:color-mix(in srgb,var(--green) 44%,var(--text))}

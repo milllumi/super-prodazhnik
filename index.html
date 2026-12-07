@@ -4124,7 +4124,8 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=cards-stable1">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
-<link rel="stylesheet" href="tm-analytics.css?v=analytics-v5">
+<link rel="stylesheet" href="tm-analytics.css?v=analytics-kpi1">
+<script src="analytics-kpi-forecast.js?v=analytics-kpi1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <link rel="stylesheet" href="cards-charts.css?v=cards-chart1">
 <script src="cards-charts.js?v=cards-chart1"></script>
@@ -7352,6 +7353,8 @@ function analyticsPaceRender(view,preserve=false){
     view.weekly=!!target.querySelector('[data-an-weekly]')?.open;
   }
   view.summary=null; target.innerHTML=anPace(view.d,view);
+  const kpi=globalThis.AnalyticsKpiForecast?.render(view.d?.analyticsForecast,view.kpiShop);
+  if(kpi)target.insertAdjacentHTML('beforeend',kpi);
   analyticsHeadline(view);
 }
 function loadAnalytics(){
@@ -7363,7 +7366,7 @@ function loadAnalytics(){
   const cache=ANCACHE, chapters=tm?AN_CHAPTERS:AN_CHAPTERS.slice(0,1);
   const focused=el.contains(document.activeElement)?document.activeElement:null;
   const wasFocused=focused?.getAttribute('data-an-tab')||'';
-  const view={el,d,scope,chapters,cache,active:same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,weekChoice:same&&old.d.month===d.month?old.weekChoice:null};
+  const view={el,d,scope,chapters,cache,active:same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,weekChoice:same&&old.d.month===d.month?old.weekChoice:null,kpiShop:same&&old.d.analyticsForecast?.period===d.analyticsForecast?.period?old.kpiShop:(SEL==='all'?'':DATA.salons?.[Number(SEL)]?.name||'')};
   analyticsView=view;
   if(!tm){
     const showPace=()=>{el.innerHTML=`<div class="stack"><div id="anPace">${anPace(d)}</div></div>`;};
@@ -7401,6 +7404,7 @@ function loadAnalytics(){
     if(analyticsView!==view)return;
     const c=e.target;
     if(c.matches('select[data-anp]')){ANPACE=c.value;analyticsPaceRender(view,true);analyticsTableFocus(view,'select[data-anp]');}
+    else if(c.matches('select[data-an-kpi-shop]')){view.kpiShop=c.value;analyticsPaceRender(view,true);analyticsTableFocus(view,'select[data-an-kpi-shop]');}
     else if(c.matches('select[data-an-week]')){view.weekChoice=Number(c.value);analyticsPaceRender(view,true);analyticsTableFocus(view,'select[data-an-week]');}
     else if(c.matches('select[data-anc]')&&view.dlRows){ANCONT=c.value;$('#anContrib').innerHTML=anContrib(view.dlRows,true);analyticsTableFocus(view,'select[data-anc]');}
     else if(c.matches('select[data-an-sim]')&&view.simModel){view.simChoice=Number(c.value);$('#anSim').innerHTML=anSim(view.simModel,view.simChoice);analyticsTableFocus(view,'select[data-an-sim]');}
