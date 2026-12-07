@@ -1384,6 +1384,7 @@ html #login .login-card::after{display:none}
 #login .login-card .field:focus{outline:none;border-color:#9b7bff;background-color:rgba(255,255,255,.13)!important;box-shadow:0 0 0 4px rgba(139,92,246,.28),0 0 34px rgba(0,194,255,.28);transform:none}
 #login #inLogin{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9b8ff' stroke-width='2' stroke-linecap='round'><circle cx='12' cy='8' r='4'/><path d='M4 21c1-4 4-6 8-6s7 2 8 6'/></svg>");background-repeat:no-repeat;background-position:18px center;background-size:22px}
 #login .login-card .field.pin{letter-spacing:.5em;text-align:center;padding-left:18px;background-image:none;font-size:22px}
+#login .login-card #whoLine{min-width:0;overflow-wrap:anywhere}
 #login .login-card .who{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.14);border-radius:20px;box-shadow:none;color:#fff}
 #login .login-card .btn:not(.ghost){position:relative;overflow:hidden;height:58px;margin-top:2px;border:0;border-radius:20px;font-size:17px;font-weight:800;letter-spacing:.01em;color:#fff;background-color:transparent!important;background-image:linear-gradient(100deg,#ff2d87,#8b5cf6 50%,#00c2ff)!important;background-size:200% 100%;box-shadow:0 12px 34px rgba(255,45,135,.4),0 0 0 1px rgba(255,255,255,.2) inset;transition:background-position .5s,transform .2s,box-shadow .25s}
 #login .login-card #btnLogin::after{content:"→";margin-left:10px;display:inline-block;transition:transform .25s}
@@ -1400,7 +1401,6 @@ html #login .login-card::after{display:none}
 #login .linkbtn,#login .login-card .linkbtn{color:#9ee7ff}
 #login .err{color:#ff8fb0;font-weight:600}
 #login .login-card #stepDemo p{color:#fff}
-#login #demoHint{color:#cfc9ea}
 #login .lg-chips{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:420px}
 #login .lg-chips span{padding:7px 13px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:lgChip 4s ease-in-out infinite}
 #login .lg-chips span:nth-child(2){animation-delay:-1.3s}#login .lg-chips span:nth-child(3){animation-delay:-2.6s}
@@ -1418,11 +1418,11 @@ html #login{align-content:center;justify-items:center;grid-auto-rows:min-content
 #login #btnInstall{margin:14px auto 0!important;font-size:14px}
 #login .login-card:has(#stepDemo:not([hidden])) #btnInstall,#login .login-card:has(#stepDemo:not([hidden])) #installHint{display:none!important}
 #login #stepDemo{margin-top:6px}
-#login .lg-chips{flex-wrap:nowrap;gap:6px;width:100%;max-width:400px;justify-content:space-between}
-#login .lg-chips span{flex:1 1 auto;text-align:center;white-space:nowrap;padding:7px 6px;font-size:12px;animation:none}
+#login .lg-chips{flex-wrap:wrap;gap:6px;width:100%;max-width:400px;justify-content:space-between}
+#login .lg-chips span{flex:1 1 auto;text-align:center;padding:7px 6px;font-size:12px;animation:none;background:#27244a;color:#fff}
 @media (max-width:360px){#login .lg-chips span{font-size:11px;padding:6px 4px}}
 @media (max-width:420px){#login .wm-h .wm{font-size:30px}html #login{justify-content:flex-start;padding-top:max(28px,env(safe-area-inset-top))}}
-@media (prefers-reduced-motion:reduce){#login .lg-blobs i,#login .lg-chips span,html #login .login-card::before,#login .login-card #btnLogin::before{animation:none}}
+@media (prefers-reduced-motion:reduce){html #login,html #login .lg-blobs i,html #login .lg-chips span,html #login .login-card::before,html #login .login-card #btnLogin::before,html #login .zf span,html #login .zs{animation:none!important}}
 
 .nr-how{margin:0 0 10px;line-height:1.45}
 .nr-gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:14px 0 8px}.nr-gh b{font-size:16px}.nr-gh span{font-size:12.5px;color:var(--muted)}
@@ -2129,6 +2129,7 @@ html.ny-intro{overflow:hidden}
 .nyi-fx{position:absolute;inset:0;pointer-events:none}.nyi-fx span{position:absolute;left:0;top:0;line-height:1;will-change:transform,opacity}
 .nyi-skip{position:absolute;right:14px;bottom:14px;font-size:12px;color:rgba(255,255,255,.55)}
 .ny-cv{position:fixed;inset:0;width:100%;height:100%;z-index:19;pointer-events:none}
+#login .ny-cv{z-index:1;opacity:.65}
 .ny-gl{position:absolute;left:0;right:0;top:100%;height:30px;pointer-events:none;overflow:hidden;z-index:2}
 .ny-gl svg{display:block;width:100%;height:30px}.ny-gl .w{fill:none;stroke:#4d6b58;stroke-width:1.6;stroke-linecap:round}
 .ny-gl .b{--c:#ff375f;fill:var(--c);filter:drop-shadow(0 0 4px var(--c));opacity:.92}.ny-gl .k{fill:#59635d}
@@ -2421,18 +2422,18 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 <section id="login" class="login" hidden>
 <div class="lg-blobs" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="lg-grain" aria-hidden="true"></div>
 <div class="zf" aria-hidden="true"><span style="--x:0%;--s:26px;--d:11s;--dl:-0.0s">💸</span><span style="--x:53%;--s:33px;--d:14s;--dl:-2.3s">🔥</span><span style="--x:10%;--s:40px;--d:17s;--dl:-4.6s">😎</span><span style="--x:63%;--s:47px;--d:11s;--dl:-6.9s">🚀</span><span style="--x:20%;--s:28px;--d:14s;--dl:-9.2s">📱</span><span style="--x:73%;--s:35px;--d:17s;--dl:-11.5s">✨</span><span style="--x:30%;--s:42px;--d:11s;--dl:-1.8s">🤑</span><span style="--x:83%;--s:49px;--d:14s;--dl:-4.1s">💅</span><span style="--x:40%;--s:30px;--d:17s;--dl:-6.4s">🫶</span><span style="--x:93%;--s:37px;--d:11s;--dl:-8.7s">🧃</span><span style="--x:50%;--s:44px;--d:14s;--dl:-11.0s">😜</span><span style="--x:7%;--s:51px;--d:17s;--dl:-1.3s">💥</span><span style="--x:60%;--s:32px;--d:11s;--dl:-3.6s">🎧</span><span style="--x:17%;--s:39px;--d:14s;--dl:-5.9s">💎</span><span style="--x:70%;--s:46px;--d:17s;--dl:-8.2s">🦄</span><span style="--x:27%;--s:27px;--d:11s;--dl:-10.5s">🤯</span><span style="--x:80%;--s:34px;--d:14s;--dl:-0.8s">🍓</span><span style="--x:37%;--s:41px;--d:17s;--dl:-3.1s">⚡</span><span style="--x:90%;--s:48px;--d:11s;--dl:-5.4s">🥳</span><span style="--x:47%;--s:29px;--d:14s;--dl:-7.7s">🛍️</span></div><div class="zs" style="top:9%;left:7%" aria-hidden="true">😎</div><div class="zs" style="top:14%;right:8%;animation-delay:-1s" aria-hidden="true">🤑</div><div class="zs" style="bottom:12%;left:10%;animation-delay:-2s" aria-hidden="true">🔥</div><div class="zs" style="bottom:10%;right:9%;animation-delay:-3s" aria-hidden="true">🚀</div>
-  <form class="login-card" id="loginForm" autocomplete="off">
+  <form class="login-card" id="loginForm" autocomplete="off" aria-busy="false">
     <div class="logo"><svg viewBox="0 0 64 64"><use href="#lg"/></svg></div>
     <h1 class="wm-h"><span class="wm">SUPER <b>PRO</b>дажник</span><span class="byline">by Miller</span></h1>
     <div class="lg-tag">Продавай. <em>Расти.</em> Побеждай.</div>
     <p id="loginLead">Войдите, чтобы увидеть личные результаты</p>
     <div id="stepName">
-      <input class="field" id="inLogin" placeholder="Фамилия и имя" autocapitalize="words" autocomplete="name" required>
+      <input class="field" id="inLogin" aria-label="Фамилия и имя" placeholder="Фамилия и имя" autocapitalize="words" autocomplete="name" required>
     </div>
     <div id="stepPin" hidden>
       <div class="who"><span id="whoLine"></span><button type="button" class="linkbtn" id="btnBack">Изменить</button></div>
-      <input class="field pin" id="inPin" placeholder="PIN-код (4 цифры)" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
-      <input class="field pin" id="inPin2" placeholder="Повторите PIN" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" hidden>
+      <input class="field pin" id="inPin" aria-label="PIN-код (4 цифры)" placeholder="PIN-код (4 цифры)" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      <input class="field pin" id="inPin2" aria-label="Повторите PIN" placeholder="Повторите PIN" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" hidden>
     </div>
     <button class="btn" id="btnLogin" type="submit">Далее</button>
     <div class="err" id="loginErr" role="alert"></div>
@@ -2448,7 +2449,6 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
       </div>
       <button class="linkbtn" type="button" id="btnDemoBack" style="margin-top:12px">← Назад ко входу</button>
     </div>
-    <p id="demoHint" hidden style="font-size:13px;margin:14px 0 0">Демо: введите любую фамилию, при первом входе придумаете PIN из 4 цифр. «ТМ …» (например, ТМ Миллер) открывает вид территориального менеджера, «Руководитель» — вид РТТ/УТТ, «Гость» показывает отказ для тех, кого нет в списке.</p>
   </form>
 <div class="lg-chips" aria-hidden="true"><span>🔥 Бонус каждый день</span><span>🏆 Рейтинг</span><span>📈 Прогноз онлайн</span></div>
 </section>
@@ -4298,6 +4298,8 @@ function showLogin(msg){
   }catch(e){}
   try{ WP_UI.vmr = {}; }catch(e){}
   try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
+  if(API_URL&&DEMO){store.del('demoMode');DEMO=false;}
+  store.del('token');
   $('#tabnav').hidden=true;
   TABSET='';$('#tabseg').replaceChildren();
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
@@ -4315,6 +4317,7 @@ function loginStep(mode, who){
   $('#loginLead').textContent = mode==='set' ? 'Это ваш первый вход. Придумайте PIN из 4 цифр: он будет нужен при каждом входе.'
     : mode==='enter' ? 'Введите ваш PIN-код' : 'Войдите, чтобы увидеть личные результаты';
   $('#inPin').placeholder = mode==='set' ? 'Придумайте PIN (4 цифры)' : 'PIN-код (4 цифры)';
+  $('#inPin').setAttribute('aria-label',$('#inPin').placeholder);
   if (who) $('#whoLine').textContent = who;
   setTimeout(()=>{ (mode==='name'?$('#inLogin'):$('#inPin')).focus(); }, 30);
 }
@@ -4338,30 +4341,52 @@ const LERR = {
   server:'Ошибка на сервере. Попробуйте ещё раз через минуту.',
   bad_request:'Сервер не понял запрос. Обновите страницу и попробуйте снова.',
 };
-$('#loginForm').addEventListener('submit', async e=>{
+function loginDenied(login){
+  if(/^ТМ(?:\s|[.:-])/iu.test(login))return 'Доступ не выдан. Попробуйте ввести свою фамилию и имя без приставки «ТМ».';
+  return 'Доступ не выдан для «'+login+'». Проверьте написание или попросите руководителя добавить вас в список «Доступ».';
+}
+$('#inLogin').addEventListener('input',()=>{ $('#loginErr').textContent=''; });
+$('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const b = $('#btnLogin'); b.disabled = true; $('#loginErr').textContent='';
-  const login = $('#inLogin').value.trim();
+  const form=e.currentTarget, b=$('#btnLogin');
+  if(b.disabled||!$('#stepDemo').hidden)return;
+  const mode=LMODE, login=$('#inLogin').value.trim(), pin=$('#inPin').value;
+  const err=$('#loginErr');err.textContent='';
+  const reject=(message,field)=>{err.textContent=message;if(field)field.focus();};
+  if(!login)return reject('Введите фамилию и имя.',$('#inLogin'));
+  if(mode!=='name'&&!/^\d{4}$/.test(pin))return reject(LERR.bad_pin_format,$('#inPin'));
+  if(mode==='set'&&pin!==$('#inPin2').value)return reject('PIN-коды не совпадают.',$('#inPin2'));
+  const idleLabel=b.textContent;
+  const controls=[b,$('#btnBack'),$('#btnIntranet')], fields=[$('#inLogin'),$('#inPin'),$('#inPin2')];
+  controls.forEach(x=>{x.disabled=true;});fields.forEach(x=>{x.readOnly=true;});form.setAttribute('aria-busy','true');b.textContent='Проверяем…';
+  let entered=false;
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),25000);
   try{
-    let r;
-    if (LMODE==='name'){
-      r = await api({action:'start', login});
-      if (r.status) loginStep(r.status, login);
-      else if (r.error==='no_access') $('#loginErr').textContent = 'Доступ не выдан для «'+login+'». Проверьте написание или попросите руководителя добавить вас в список «Доступ».';
-      else $('#loginErr').textContent = LERR[r.error]||'Не удалось войти.';
-    } else {
-      const pin = $('#inPin').value;
-      if (!/^\d{4}$/.test(pin)){ $('#loginErr').textContent = LERR.bad_pin_format; }
-      else if (LMODE==='set' && pin!==$('#inPin2').value){ $('#loginErr').textContent='PIN-коды не совпадают.'; }
-      else {
-        r = await api({action: LMODE==='set'?'setpin':'login', login, pin});
-        if (r.token){ store.set('token', r.token); store.set('login', login.toLowerCase()); DATA=null; loginStep('name'); start(); }
-        else if (r.error==='already_set'){ loginStep('enter', login); $('#loginErr').textContent = LERR.already_set; }
-        else { const msg = r.error==='no_access' ? 'Доступ не выдан для «'+login+'». Проверьте написание или попросите руководителя добавить вас в список «Доступ».' : (LERR[r.error]||'Не удалось войти.'); if (r.error==='locked'||r.error==='no_access') loginStep('name'); $('#loginErr').textContent = msg; }
+    if(mode==='name'){
+      const r=await api({action:'start',login},{signal:controller.signal});
+      if(r?.status==='set'||r?.status==='enter')loginStep(r.status,login);
+      else reject(r?.error==='no_access'?loginDenied(login):LERR[r?.error]||'Не удалось проверить доступ. Попробуйте ещё раз.',$('#inLogin'));
+    }else{
+      const r=await api({action:mode==='set'?'setpin':'login',login,pin},{signal:controller.signal});
+      if(r?.token){
+        store.set('token',r.token);store.set('login',login.toLowerCase());DATA=null;entered=true;start();
+      }else if(r?.error==='already_set'||r?.error==='need_pin'){
+        loginStep(r.error==='already_set'?'enter':'set',login);reject(LERR[r.error],$('#inPin'));
+      }else{
+        const revoked=r?.error==='locked'||r?.error==='no_access';
+        if(revoked)loginStep('name');
+        else if(r?.error==='bad_credentials')$('#inPin').select();
+        reject(r?.error==='no_access'?loginDenied(login):LERR[r?.error]||'Не удалось войти. Попробуйте ещё раз.',revoked?$('#inLogin'):$('#inPin'));
       }
     }
-  }catch(err){ $('#loginErr').textContent='Сервер не ответил. Проверьте интернет и попробуйте ещё раз.'; }
-  b.disabled = false;
+  }catch(err){
+    reject('Сервер не ответил. Проверьте интернет и попробуйте ещё раз.',mode==='name'?$('#inLogin'):$('#inPin'));
+  }finally{
+    clearTimeout(timer);
+    form.setAttribute('aria-busy','false');fields.forEach(x=>{x.readOnly=false;});controls.forEach(x=>{x.disabled=false;});
+    if(entered)loginStep('name');
+    else if(b.textContent==='Проверяем…')b.textContent=idleLabel;
+  }
 });
 $('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
 $('#btnRefresh').onclick = ()=>{
@@ -7672,7 +7697,6 @@ try { if (store.get('cacheRev') !== CACHE_REV) { rpClear(); store.set('cacheRev'
 
 /* старт */
 if (store.get('token')) start(); else showLogin();
-if (DEMO){ $('#demoHint').hidden=false; }
 
 /* --- установка как приложение (PWA): нативная кнопка там, где браузер её даёт, иначе — инструкция для текущего браузера --- */
 let INSTALL_EVT = null;
@@ -8504,7 +8528,10 @@ function nyGarlandSvg(W){
     bulbs += `<rect class="k" x="${mx-1.6}" y="${by-1}" width="3.2" height="4" rx="1"/><ellipse class="b c${i%4}" style="animation-delay:${((i*37)%23)/10}s" cx="${mx}" cy="${by+6.5}" rx="3.4" ry="4.8"/>`; }
   return `<svg viewBox="0 0 ${W} 30" preserveAspectRatio="none" focusable="false"><path class="w" d="${wire}"/>${bulbs}</svg>`; }
 function nySnow(){
-  let c = document.getElementById('nyCv'); if (!c){ c = document.createElement('canvas'); c.id = 'nyCv'; c.className = 'ny-cv'; c.setAttribute('aria-hidden','true'); document.body.appendChild(c); }
+  const login=document.getElementById('login'), layer=login&&!login.hidden?login:document.body;
+  let c=document.getElementById('nyCv');
+  if(!c){c=document.createElement('canvas');c.id='nyCv';c.className='ny-cv';c.setAttribute('aria-hidden','true');}
+  if(c.parentNode!==layer)layer.appendChild(c);
   const dpr = Math.min(2, devicePixelRatio||1), w = innerWidth, h = innerHeight; NY.w = w; NY.h = h; c.width = Math.round(w*dpr); c.height = Math.round(h*dpr);
   const cx = c.getContext('2d'); cx.setTransform(dpr,0,0,dpr,0,0);
   const cnt = Math.max(22, Math.min(70, Math.round(w*h/15000)));
