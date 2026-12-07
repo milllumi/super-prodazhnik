@@ -1,0 +1,630 @@
+/* Participating controls are listed in build-css.py. Each preset supplies materials, state, and geometry. */
+html[data-pre]:root{
+ --ct-neutral:var(--g-hi),var(--g-bg);--ct-neutral-ink:var(--text);--ct-neutral-stroke:color-mix(in srgb,var(--g-bd) 80%,var(--text));--ct-neutral-shadow:inset 0 1px 0 var(--g-bd),0 2px 6px rgba(27,34,71,.13);
+ --ct-main:linear-gradient(180deg,#116dc3,#07559e);--ct-main-ink:#fff;--ct-main-stroke:#5e9fdb;--ct-main-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 3px 9px rgba(10,110,220,.24);
+ --ct-selected:var(--ct-main);--ct-selected-ink:var(--ct-main-ink);--ct-selected-stroke:var(--ct-main-stroke);--ct-selected-shadow:var(--ct-main-shadow);
+ --ct-field:var(--ct-neutral);--ct-field-shadow:var(--ct-neutral-shadow);
+ --ct-action-r:13px;--ct-chip-r:999px;--ct-icon-r:50%;--ct-field-r:10px;--ct-border:1px;--ct-weight:700;--ct-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+ --ct-blur:var(--g-f);--ct-focus:color-mix(in srgb,var(--accent,#0a84ff) 67%,var(--text));--ct-hover:brightness(1.09);
+ --ct-press:scale(.97);--ct-press-shadow:inset 0 1px 3px rgba(20,27,56,.25);
+ --ct-transition:transform .15s,filter .18s,box-shadow .18s;
+}
+html[data-pre="pixel"]:root{
+ --ct-neutral:var(--sch);--ct-neutral-ink:var(--text);--ct-neutral-stroke:var(--outline);--ct-neutral-shadow:none;
+ --ct-main:var(--pc);--ct-main-ink:var(--opc);--ct-main-stroke:var(--pc);--ct-main-shadow:none;
+ --ct-selected:var(--sec);--ct-selected-ink:var(--osec);--ct-selected-stroke:var(--outline);--ct-selected-shadow:inset 0 -2px var(--outline);
+ --ct-field:var(--sch);--ct-field-shadow:inset 0 -1px var(--outline);
+ --ct-action-r:24px;--ct-chip-r:8px;--ct-icon-r:50%;--ct-field-r:14px 14px 5px 5px;--ct-weight:620;
+ --ct-blur:none;--ct-focus:color-mix(in srgb,var(--accent) 56%,var(--text));--ct-hover:brightness(.91);
+ --ct-press:scale(.98);--ct-press-shadow:inset 0 2px 4px rgba(30,40,55,.22);
+ --ct-transition:border-radius .25s var(--emph),transform .16s,background-color .2s,filter .2s;
+}
+html[data-pre="pixel"]:root :is(.vmr-action-form button,#profileAvatarDialog button,#tasksModal .tk-tab,.fc2-filters button):active{
+ --ct-radius:12px;
+}
+html[data-pre="style"]:root{
+ --ct-neutral:var(--card);--ct-neutral-ink:var(--text);--ct-neutral-stroke:var(--line);--ct-neutral-shadow:none;
+ --ct-main:color-mix(in srgb,var(--accent) 78%,var(--text));--ct-main-ink:var(--card);--ct-main-stroke:transparent;--ct-main-shadow:none;
+ --ct-selected:var(--ct-main);--ct-selected-ink:var(--ct-main-ink);--ct-selected-stroke:var(--ct-selected);
+ --ct-selected-shadow:inset 0 -2px var(--lime);
+ --ct-field:var(--card);--ct-field-shadow:none;
+ --ct-action-r:12px;--ct-chip-r:10px;--ct-icon-r:999px;--ct-field-r:12px;--ct-weight:725;--ct-family:var(--font-b);
+ --ct-blur:none;--ct-focus:color-mix(in srgb,var(--accent) 56%,var(--text));--ct-hover:brightness(.93);
+ --ct-press:scale(.98);--ct-press-shadow:inset 0 -2px var(--lime);
+ --ct-transition:opacity .15s,filter .16s,transform .15s;
+}
+html[data-pre="comic"]:root{
+ --ct-neutral:var(--card);--ct-neutral-ink:var(--cm-ink);--ct-neutral-stroke:var(--cm-ink);--ct-neutral-shadow:2px 2px 0 var(--cm-ink);
+ --ct-main:var(--cm-blue);--ct-main-ink:#fff;--ct-main-stroke:var(--cm-ink);--ct-main-shadow:3px 3px 0 var(--cm-red);
+ --ct-selected:var(--cm-yel);--ct-selected-ink:var(--cm-ink);--ct-selected-stroke:var(--cm-ink);--ct-selected-shadow:3px 3px 0 var(--cm-red);
+ --ct-field:var(--card);--ct-field-shadow:2px 2px 0 var(--cm-ink);
+ --ct-action-r:5px;--ct-chip-r:5px;--ct-icon-r:50%;--ct-field-r:5px;--ct-border:2px;--ct-weight:815;--ct-family:var(--fcm-b);
+ --ct-blur:none;--ct-focus:var(--cm-blue);--ct-hover:brightness(.94);
+ --ct-press:translate(2px,2px);--ct-press-shadow:0 0 0 var(--cm-ink);
+ --ct-transition:transform .08s,box-shadow .08s,filter .12s;
+}
+
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+){
+--ct-active-control:styled;
+  /* Use the same materials but keep component-specific display/grid/font size. */
+  background:var(--ct-bg,var(--ct-neutral))!important;color:var(--ct-foreground,var(--ct-neutral-ink))!important;
+  border:var(--ct-border) solid var(--ct-stroke,var(--ct-neutral-stroke))!important;border-radius:var(--ct-radius,var(--ct-action-r))!important;
+  box-shadow:var(--ct-shadow,var(--ct-neutral-shadow))!important;backdrop-filter:var(--ct-blur)!important;
+  -webkit-backdrop-filter:var(--ct-blur)!important;text-shadow:none!important;
+  font-family:var(--ct-family)!important;font-weight:var(--ct-weight)!important;
+  min-height:44px;cursor:pointer;transition:var(--ct-transition);
+}
+html[data-pre]:root :is(
+ #themePanel #thX,
+ #btnTasks,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ .att-renewed .xt button,
+ .fc2 .xt button
+){
+min-height:0!important;
+}
+html[data-pre]:root :is(
+ #tasksModal :is(.chipb,.tk-tab),
+ #anVmr .vmr-review-h button,
+ button[data-mv],
+ #notifPanel button[data-ntg],
+ #m-dayres .dy-mode button,
+ #m-dl .rp-chips button,
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a),
+ .att-renewed .att-receipt-tabs button,
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard .rr-tabs button
+){
+--ct-radius:var(--ct-chip-r);
+}
+html[data-pre]:root :is(
+ #themePanel #thX,
+ #profileAvatarDialog [data-av-close],
+ #tasksModal .icon-btn,
+ #atq .icon-btn,
+ #btnTasks,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #vmrFilters .icon-btn,
+ #vmrExport .icon-btn,
+ #mvmX,
+ #m-dayres .dy-dialog header button,
+ #m-dl #dlBody .xt button,
+ .fc2 .xt button,
+ .att-renewed :is([data-att-filter-close],.xt button)
+){
+--ct-radius:var(--ct-icon-r);
+}
+html[data-pre]:root :is(
+ #profileAvatarDialog [data-av-save],
+ #btnTasks,
+ #vmrDeskTasks,
+ button[data-home-task-open],
+ #tasksModal button.btn:not(.ghost),
+ #atq button.btn:not(.ghost),
+ #vmrFilters button.btn:not(.ghost),
+ #vmrExport button.btn:not(.ghost),
+ .vmr-actions button.btn:not(.ghost),
+ :is(#mvmStart,#mvmEdit,#mvmSave),
+ .att-renewed button.att-action,
+ #m-pivot .pv-app button.pv-primary,
+ #m-tariffs .pv-app button.pv-primary
+){
+--ct-bg:var(--ct-main);--ct-foreground:var(--ct-main-ink);--ct-stroke:var(--ct-main-stroke);--ct-shadow:var(--ct-main-shadow);
+}
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):where([aria-pressed="true"],[aria-selected="true"],[aria-current="location"],[aria-current="page"],.on,:has(>#themeLayout:checked)){
+--ct-bg:var(--ct-selected);--ct-foreground:var(--ct-selected-ink);--ct-stroke:var(--ct-selected-stroke);--ct-shadow:var(--ct-selected-shadow);
+}
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):where(:not(:disabled):not([aria-disabled="true"])):active{
+transform:var(--ct-press)!important;box-shadow:var(--ct-press-shadow)!important;
+}
+@media(hover:hover) {
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):where(:not(:disabled):not([aria-disabled="true"])):hover{
+filter:var(--ct-hover)!important;
+}
+}
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):where(:disabled,[aria-disabled="true"]){
+opacity:.56!important;cursor:not-allowed!important;transform:none!important;filter:none!important;
+}
+html[data-pre]:root :is(
+ #profileAvatarDialog select,
+ #themePanel #thSchemeSelect,
+ #tasksModal select,
+ .vmr-review-periods select[data-review-period],
+ #vmrFilters select,
+ #vmrExport select,
+ .vmr-actions select,
+ select:is(#mvmTt,#mvmSc),
+ #m-dayres .dy-controls select,
+ #m-dl :is(.rdl-column-nav,.rdl-quick) select,
+ .fc2 select,
+ .att-renewed select,
+ #ratingCard .rr-select select,
+ #m-receiptquality .rq-controls select,
+ #m-pivot .pv-app select,
+ #m-tariffs .pv-app select
+){
+color:var(--ct-neutral-ink)!important;background:var(--ct-field)!important;
+  border:var(--ct-border) solid var(--ct-neutral-stroke)!important;border-radius:var(--ct-field-r)!important;
+  box-shadow:var(--ct-field-shadow)!important;
+  min-height:44px;font-family:var(--ct-family)!important;
+}
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):focus-visible,
+html[data-pre]:root :is(
+ #profileAvatarDialog select,
+ #themePanel #thSchemeSelect,
+ #tasksModal select,
+ .vmr-review-periods select[data-review-period],
+ #vmrFilters select,
+ #vmrExport select,
+ .vmr-actions select,
+ select:is(#mvmTt,#mvmSc),
+ #m-dayres .dy-controls select,
+ #m-dl :is(.rdl-column-nav,.rdl-quick) select,
+ .fc2 select,
+ .att-renewed select,
+ #ratingCard .rr-select select,
+ #m-receiptquality .rq-controls select,
+ #m-pivot .pv-app select,
+ #m-tariffs .pv-app select
+):focus-visible,
+html[data-pre]:root :is(
+ #anVmr :is([data-vmr-jump],.vmr-list-table button),
+ #m-dayres .dy-text,
+ .salon2-needs button,
+ .fc2 .fc2-risk-link
+):focus-visible,
+html[data-pre]:root #themePanel .th-layout-add:has(input:focus-visible),
+html[data-pre]:root #profileAvatarDialog input[data-av-file]:focus-visible{
+outline:2px solid var(--ct-focus)!important;outline-offset:2px!important;
+}
+html[data-pre]:root :is(
+ #anVmr :is([data-vmr-jump],.vmr-list-table button),
+ #m-dayres .dy-text,
+ .salon2-needs button,
+ .fc2 .fc2-risk-link
+){
+text-decoration-color:var(--ct-focus);text-underline-offset:2px;
+}
+@media(hover:hover){
+html[data-pre]:root :is(
+ #anVmr :is([data-vmr-jump],.vmr-list-table button),
+ #m-dayres .dy-text,
+ .salon2-needs button,
+ .fc2 .fc2-risk-link
+):hover{
+text-decoration-line:underline;
+}
+}
+html[data-pre]:root #profileAvatarDialog input[data-av-file]::file-selector-button{
+color:var(--ct-neutral-ink);background:var(--ct-neutral);border:var(--ct-border) solid var(--ct-neutral-stroke);
+  border-radius:var(--ct-action-r);box-shadow:var(--ct-neutral-shadow);font-family:var(--ct-family);
+  font-weight:var(--ct-weight);min-height:38px;padding:4px 8px;margin-inline-end:7px;cursor:pointer;
+}
+html[data-pre]:root #mnav [data-mt="__tasks"]{
+backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+html[data-pre]:root[data-design="renewed"] #wrap:is([data-tab="vmr"],[data-tab="dayres"]) #tabnav.menu-float #tabseg>button.on{
+background:var(--ct-selected)!important;color:var(--ct-selected-ink)!important;
+  border-color:var(--ct-selected-stroke)!important;border-radius:var(--ct-chip-r)!important;
+  box-shadow:var(--ct-selected-shadow)!important;
+}
+@media(max-width:390px){
+html[data-pre]:root #profileAvatarDialog footer button{
+min-width:0;padding-inline:5px!important;white-space:normal;overflow-wrap:anywhere;
+}
+html[data-pre]:root #themePanel .th-layout-add{
+gap:8px;
+}
+}
+@media(prefers-reduced-motion:reduce){
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+){
+transition:none!important;
+}
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):active{
+transform:none!important;
+}
+}
+@media(forced-colors:active){
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+),
+html[data-pre]:root :is(
+ #profileAvatarDialog select,
+ #themePanel #thSchemeSelect,
+ #tasksModal select,
+ .vmr-review-periods select[data-review-period],
+ #vmrFilters select,
+ #vmrExport select,
+ .vmr-actions select,
+ select:is(#mvmTt,#mvmSc),
+ #m-dayres .dy-controls select,
+ #m-dl :is(.rdl-column-nav,.rdl-quick) select,
+ .fc2 select,
+ .att-renewed select,
+ #ratingCard .rr-select select,
+ #m-receiptquality .rq-controls select,
+ #m-pivot .pv-app select,
+ #m-tariffs .pv-app select
+){
+border:1px solid ButtonText!important;color:ButtonText!important;box-shadow:none!important;
+}
+html[data-pre]:root :is(
+ #themePanel :is(.th-pre2 button,#avatarOpen,#thX,.th-layout-add),
+ #profileAvatarDialog button,
+ #tasksModal :is(.chipb,.btn,.icon-btn,.tk-tab,.tk-receipt-action),
+ #atq :is(.btn,.icon-btn),
+ #btnTasks,
+ #vmrDeskTasks,
+ #vmrUtility>summary,
+ #vmrUtility>div>button,
+ #tabnav :is(.cp-nav-scroll,#mcol,#mfab),
+ #mnav [data-mt="__tasks"],
+ #notifPanel :is([data-ntg],.chipb,.btn),
+ .home-focus .home-action,
+ button[data-home-task-open],
+ #anVmr :is(.vmr-toolbar-actions button,.vmr-toolbar>button,.vmr-review-h button),
+ .vmr-review-periods button,
+ #vmrFilters button,
+ #vmrExport button,
+ .vmr-actions button,
+ #mvmOfflineBanner button,
+ .mvm-h :is(#mvmStart,#mvmEdit),
+ button[data-mv],
+ :is(#mvmSave,#mvmDiscard,#mvmX,#mvmImgX),
+ #m-dayres :is(button.dy-btn,.dy-mode button),
+ #m-dl :is(.rp-chips button,#dlBody .xt button),
+ .fc2 :is(.fc2-filters button,.fc2-scroll-nav a,.xt button),
+ .att-renewed :is(.att-action,.att-control,.att-receipt-tabs button,.xt button),
+ .attach-seller-nav button,
+ .salon2 .salon2-tab,
+ #bonusc .sellerBonus :is(.jumps a,.segments button),
+ #ratingCard :is(.rr-tabs button,.rr-self button),
+ #m-receiptquality button.chipb,
+ .slices-panel button,
+ #m-pivot .pv-app button,
+ #m-tariffs .pv-app button
+):where([aria-pressed="true"],[aria-selected="true"],[aria-current="location"],[aria-current="page"],.on,:has(>#themeLayout:checked)){
+outline:2px solid Highlight;outline-offset:-3px;
+}
+}
+/* Let the wordmark and update label shrink, not the header actions.
+   This fixes the flex overflow at 421–600 px without reordering or hiding actions. */
+@media(max-width:700px){
+ #app .top-in{gap:7px;padding-inline:12px}
+ #app .top-in>.brand{min-width:0;flex:0 1 auto}
+ #app .top-in>.brand .wmw{min-width:0;overflow:hidden}
+ #app .top-in>.brand .wm{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ #app .top-in>.pill{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app .top-in>:is(.icon-btn,.bell-w,.vmr-utility){flex:0 0 auto}
+}
+@media(max-width:520px){
+ #app .top-in{gap:5px}
+ #app .top-in>.brand{margin-inline-end:auto}
+ #app .top-in>.sp{display:none}
+}
+@media(max-width:360px){#app .top-in{gap:4px;padding-inline:8px}}
+/* Keep the on-touch low-cost rendering contract from the original layout. */
+@media(max-width:900px),(hover:none){html[data-pre]:root{--ct-blur:none}}
+@media(prefers-reduced-motion:reduce){html[data-pre]:root{--ct-blur:none}}
+/* Shape only; icon close buttons are square controls, not text buttons filling a row. */
+#profileAvatarDialog header [data-av-close],
+#vmrFilters header .icon-btn,#vmrExport header .icon-btn,#atq #atqX,
+#mvmX,#m-dayres .dy-dialog header button,.att-filter-dialog header [data-att-filter-close]{
+ width:44px;min-width:44px;height:44px;flex:0 0 44px;padding:0;display:grid;place-items:center
+}

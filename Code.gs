@@ -61,7 +61,7 @@ function userScopeSignature_(user, shops, access) {
 function userDataKey_(ss, user, access) {
   const shops = (kpiShops_(ss, access) || {})[user.key] || [];
   const revision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
-  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '' : '|avatar-keys-v1'));
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, userScopeSignature_(user, shops, access) + '|' + revision + (user.manager ? '' : '|avatar-keys-v2'));
   return 'u:scope2:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)); }
@@ -156,7 +156,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:'receipt-quality-2026-12-06-1-avatars1'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -500,6 +500,23 @@ function newsModerate_(req) {
 
 /* ---------- «Бонус ТМ»: листы KPI ОСС целиком (только для ТМ), разбор — на стороне страницы ---------- */
 const TM_SHEETS = [['Экономические KPI', 400, 116], ['я ЛИСТ', 250, 12], ['Операторские РДО ММБ', 300, 106]];
+// Only a requested RDO forecast gets its raw ratio; displayed metadata and old clients are unchanged.
+function tmRawForecastCells_(range, display) {
+  const clean=function(v){return String(v==null?'':v).trim();};
+  const header=display.findIndex(function(r){
+    return clean(r[0]).toUpperCase()==='ТМ' && /оператор/i.test(clean(r[2])) && /код тт/i.test(clean(r[3])) && /название тт/i.test(clean(r[4]));
+  });
+  if(header<0)return display;
+  const cols=[];
+  display[header].forEach(function(v,i){if(/^(?:%\s*прогноз|прогноз\s*%)$/i.test(clean(v)))cols.push(i);});
+  if(!cols.length)return display;
+  const raw=range.getValues();
+  for(let i=header+1;i<display.length;i++)cols.forEach(function(j){
+    const n=raw[i]&&raw[i][j];
+    if(/%\s*$/.test(clean(display[i][j])) && typeof n==='number' && Number.isFinite(n))display[i][j]=n;
+  });
+  return display;
+}
 function tmSheets_(req) {
   const ss = ss_();
   const u = sessionUser_(ss, req.token);
@@ -512,7 +529,10 @@ function tmSheets_(req) {
     const sh = sheetByName_(book, t[0]);
     if (!sh) return;
     const rows = Math.min(t[1], sh.getLastRow()), cols = Math.min(t[2], sh.getLastColumn());
-    if (rows > 0 && cols > 0) tables.push(sh.getRange(1, 1, rows, cols).getDisplayValues());
+    if (rows > 0 && cols > 0) {
+      const range=sh.getRange(1,1,rows,cols), display=range.getDisplayValues();
+      tables.push(req.rawForecasts===true&&t[0]==='Операторские РДО ММБ'?tmRawForecastCells_(range,display):display);
+    }
   });
   return tables.length ? { me: u.name, tables: tables } : { error: 'no_kpi' };
 }
@@ -3045,7 +3065,7 @@ function previousSameManualVmr_(row, item, meta) {
 
 /* =================== Уведомления и новости об обновлениях =================== */
 const NOTIF_SHEET = 'Уведомления';
-// ВАЖНО: при каждом обновлении сайта добавляйте сюда запись (новая версия `v`) — она сама станет новостью и уведомлением для всех.
+// Архив старых объявлений. Для текущей публикации используется ACTIVE_RELEASE_NOTICE_ и проверка обоих live-развертываний.
 const RELEASES = [
   { v: '2026-12-13', title: 'Ручные замеры ВМР: чек-лист из таблицы, формула оценки, «Задания»',
     text: 'Что нового:\n• РТТ и УТТ каждый день проходят ручной замер ВМР по чек-листу из таблицы (Билайн): 9 пунктов в оценку, «Бонус блок» даёт +7% — оценка может быть выше 100%, как в отчёте.\n• Пункты «Факт продажи сим», «Кредит/рассрочка» и акция 6.1 идут в отдельную статистику: у ТМ — плитки «🎁 Комбо» и «💳 Кредит/рассрочка».\n• Фильтры ручных замеров: торговая точка, месяц, сценарий.\n• ТМ тоже проводит замеры: выбирает торговую точку и сотрудника — сотруднику приходит уведомление.\n• Hello-салоны (Мира 30а, Ершова 62, Кукмор) помечены ⭐ и показывают средний балл за неделю, как в «Отчёте ММБ».\n• Новая кнопка «Задания» в шапке (вне меню, с подсветкой): замеры на сегодня, комментарии к чекам на подтверждение, анкеты на разбор и новости на модерации — всё в одном окне.\n• Внизу формы замера — обязательный комментарий. Замер можно править в течение дня.' },
@@ -3291,6 +3311,14 @@ function notifList_(req) {
       items.push(n);
     }
   }
+  try {
+    const release = releaseNoticeBell_(ss,lim);
+    if (release && !items.some(function (item) {return item.id === release.id;})) {
+      if (items.length >= 40) items.pop();
+      items.push(release);
+      items.sort(function (a,b) {return b.t.localeCompare(a.t);});
+    }
+  } catch (e) { /* Основной колокольчик работает и без отдельно закреплённого релиза. */ }
   return { items: items, now: new Date().toISOString(), me: u.key };
 }
 function maintReq_(req) {
@@ -3299,7 +3327,7 @@ function maintReq_(req) {
   try { maintain_(ss); } catch (e) {}
   return { ok: true };
 }
-// Фоновое обслуживание (не чаще раза в 5 минут): релизы → новость + уведомление всем; ВМР → уведомления сотруднику и РТТ/УТТ
+// Фоновое обслуживание (не чаще раза в 5 минут): ВМР → уведомления сотруднику и РТТ/УТТ. Релизы обрабатывает отдельный триггер.
 function maintain_(ss) {
   const cc = CacheService.getScriptCache();
   if (cc.get('maint')) return;
@@ -3307,24 +3335,8 @@ function maintain_(ss) {
   if (!lock.tryLock(3000)) return;
   try {
     cc.put('maint', '1', 300);
-    try { releasesSync_(ss); } catch (e) {}
     try { vmrWatch_(ss); } catch (e) {}
   } finally { lock.releaseLock(); }
-}
-function releasesSync_(ss) {
-  const props = PropertiesService.getScriptProperties(), done = (props.getProperty('rel_done') || '').split(',').filter(String);
-  const todo = RELEASES.filter(function (r) { return done.indexOf(r.v) < 0; });
-  if (!todo.length) return;
-  const sh = newsSheet_(ss), when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'), notes = [];
-  todo.forEach(function (r) {
-    const row = sh.getLastRow() + 1, rg = sh.getRange(row, 1, 1, 9); rg.setNumberFormat('@');
-    rg.setValues([['rel-' + r.v, when, 'SUPER PROдажник', 'Обновление', safeCell_(r.title), safeCell_(r.text), ST_PUB, 'авто', '']]);
-    notes.push({ to: '*', kind: 'release', title: '🚀 Скорее беги в приложение!', text: 'Там новая штука появилась 👀', tab: 'news' });
-    done.push(r.v);
-  });
-  newsDrop_();
-  notifyMany_(ss, notes);
-  props.setProperty('rel_done', done.join(','));
 }
 const VMR_SNAP = 'Снимок ВМР';
 function vmrWatch_(ss) {
@@ -3904,6 +3916,12 @@ function avatarRead_(props, key) {
     return bytes ? Utilities.base64Encode(bytes) : '';
   } catch (e) { return ''; } // Missing / externally changed / unexpectedly shared: no image is disclosed.
 }
+// Missing is authoritative only when the authenticated user's pointer is absent.
+function avatarStatus_(props,key) {
+  const hasAvatar=!!props.getProperty(AVATAR_POINTER_PREFIX_+key);
+  const avatar=hasAvatar?avatarRead_(props,key):'';
+  return {ok:true,key:key,avatar:avatar,hasAvatar:hasAvatar,missing:!hasAvatar,unavailable:hasAvatar&&!avatar};
+}
 function avatarTrashManaged_(fileId, key) {
   if (!fileId) return true;
   try {
@@ -3950,7 +3968,7 @@ function avatarRequest_(req) {
     const ctx = avatarActor_(req);
     if (!ctx) return {error:'auth'};
     const props = PropertiesService.getScriptProperties();
-    if (req.action === 'avatar_self') return {ok:true,avatar:avatarRead_(props,avatarKey_(ctx.actor.key))};
+    if (req.action === 'avatar_self') return avatarStatus_(props,avatarKey_(ctx.actor.key));
     if (req.action === 'avatar_admin') {
       if (!ctx.tm) return {error:'forbidden'};
       const users = ctx.access.map(function (u) { return {key:avatarKey_(u.key),name:u.name,role:u.roleTitle}; });
@@ -3972,12 +3990,255 @@ function avatarRequest_(req) {
     }
     const target = avatarTarget_(ctx,req,req.action === 'avatar_admin_get');
     if (target.error) return target;
-    if (req.action === 'avatar_admin_get') return {ok:true,avatar:avatarRead_(props,target.key)};
-    if (req.action === 'avatar_delete') return avatarDelete_(props,target.key);
+    if (req.action === 'avatar_admin_get') return avatarStatus_(props,target.key);
+    if (req.action === 'avatar_delete') return Object.assign(avatarDelete_(props,target.key),{key:target.key,own:target.key===avatarKey_(ctx.actor.key)});
     if (req.action === 'avatar_set') {
       const bytes = avatarDecode_(req.avatar);
-      return bytes ? avatarSave_(props,target.key,bytes) : {error:'bad_image'};
+      if(!bytes)return {error:'bad_image'};
+      const saved=avatarSave_(props,target.key,bytes);
+      return saved.ok?Object.assign(saved,{key:target.key,own:target.key===avatarKey_(ctx.actor.key)}):saved;
     }
     return {error:'bad_request'};
   } catch (e) { return {error:'storage'}; } // Never include tokens, Drive IDs, or Google error descriptions in replies.
+}
+
+/* ---------- Выпуск сайта: одна запись после подтверждения обоих развертываний ---------- */
+const ACTIVE_RELEASE_NOTICE_ = {
+  id: 'interface-vmr-avatar-2026-12-07',
+  backend: 'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2',
+  releaseDate: '2026-12-07',
+  title: 'Новая версия SUPER PROдажника',
+  text: 'Обновили оформление кнопок, сохранили выбранный вид аватара и добавили подсказку по фото. Исправили фильтры ВМР и расчёт «Бонус ТМ».',
+  bell: 'Кнопки, аватары, фильтры ВМР и «Бонус ТМ». Подробнее в новостях.',
+  site: 'https://milllumi.github.io/super-prodazhnik/',
+  backendUrl: 'https://script.google.com/macros/s/AKfycbzf7A-i9hWjho_MNtfu8a5rFwUgpDcxjmmAHaTbRq7_5JidXJf2VAIT9Lex4Nces0yW/exec',
+  pushApp: '330588fe-17f0-459d-80bf-36d95f9b9cb3'
+};
+const RELEASE_NOTICE_WINDOW_ = 48 * 60 * 60 * 1000;
+const RELEASE_NOTICE_ATTEMPTS_ = 6;
+const RELEASE_NOTICE_UUID_ = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function releaseNoticeState_(props, release) {
+  const raw = props.getProperty('release:notice:v1:' + release.id);
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw);
+    if (!s || !RELEASE_NOTICE_UUID_.test(s.uid) || !Number.isInteger(s.attempts) || s.attempts < 0 ||
+        !Number.isFinite(s.next) || typeof s.push !== 'string') return {corrupt:true};
+    return s;
+  } catch (e) { return {corrupt:true}; }
+}
+function releaseNoticeSave_(props, release, state) {
+  props.setProperty('release:notice:v1:' + release.id, JSON.stringify(state));
+}
+function releaseNoticeResult_(release, state, phase) {
+  return {release:release.id, phase:phase, news:!!(state && state.news), bell:!!(state && state.bell),
+    push:state && state.push || 'not_started', attempts:state && state.attempts || 0,
+    providerCode:state && state.code || null, recipients:state && state.recipients != null ? state.recipients : null};
+}
+function releaseNoticeWindow_(release, ms) {
+  const start = Date.parse(release.releaseDate + 'T00:00:00Z');
+  return Number.isFinite(start) && ms >= start && ms < start + RELEASE_NOTICE_WINDOW_;
+}
+function releaseNoticeJson_(url) {
+  const response = UrlFetchApp.fetch(url, {method:'get', muteHttpExceptions:true, headers:{'Cache-Control':'no-cache'}});
+  if (response.getResponseCode() !== 200) return null;
+  const raw = response.getContentText();
+  if (!raw || raw.length > 2000) return null;
+  return JSON.parse(raw);
+}
+function releaseNoticeLive_(release, now) {
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(release.backendUrl)) return 'backend_url';
+  const suffix = '&check=' + String(now);
+  try {
+    const pages = releaseNoticeJson_(release.site + 'release-notice.json?announcement=' + encodeURIComponent(release.id) + suffix);
+    if (!pages || pages.announcement !== release.id || pages.backend !== release.backend || pages.releaseDate !== release.releaseDate) return 'waiting_pages';
+  } catch (e) { return 'waiting_pages'; }
+  try {
+    const gas = releaseNoticeJson_(release.backendUrl + '?release=1' + suffix);
+    if (!gas || gas.release !== release.backend) return 'waiting_backend';
+  } catch (e) { return 'waiting_backend'; }
+  return 'live';
+}
+function releaseNoticeRow_(sheet, id) {
+  if (!sheet || sheet.getLastRow() <= 1) return null;
+  const match = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1)
+    .createTextFinder(id).matchEntireCell(true).matchCase(true).useRegularExpression(false).findNext();
+  return match ? match.getRow() : null;
+}
+function releaseNoticeQueue_(ss, props, release, state, now) {
+  const id = 'rel-' + release.id, pub = newsSheet_(ss), bell = notifSheet_(ss);
+  if (!state) {
+    // Following an operator reset, do not send another push if this release already has a record.
+    const exists = !!releaseNoticeRow_(pub,id) || !!releaseNoticeRow_(bell,id);
+    state = {uid:Utilities.getUuid(), attempts:0, next:0, push:exists?'already_queued':'pending', news:false, bell:false};
+    releaseNoticeSave_(props,release,state); // The provider idempotency UUID survives all retries and interruptions.
+  }
+  if (!state.news) {
+    if (!releaseNoticeRow_(pub,id)) {
+      const dt = Utilities.formatDate(new Date(now), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
+      pub.getRange(pub.getLastRow()+1,1,1,9).setNumberFormat('@')
+        .setValues([[id,dt,'SUPER PROдажник','Обновление',safeCell_(release.title),safeCell_(release.text),ST_PUB,'авто','']]);
+      SpreadsheetApp.flush();
+    }
+    newsDrop_();
+    state.news = true;
+    releaseNoticeSave_(props,release,state);
+  }
+  if (!state.bell) {
+    if (!releaseNoticeRow_(bell,id)) {
+      bell.getRange(bell.getLastRow()+1,1,1,7).setNumberFormat('@')
+        .setValues([[id,new Date(now).toISOString(),'*','release',safeCell_(release.title),safeCell_(release.bell),'news']]);
+      SpreadsheetApp.flush();
+    }
+    cacheDrop_('notif:rows');
+    cacheDrop_('release:bell:'+release.id);
+    state.bell = true;
+    releaseNoticeSave_(props,release,state);
+  }
+  return state;
+}
+function releaseNoticeConfig_(props, release) {
+  const fallback = (typeof PUSH_CFG_ !== 'undefined' && PUSH_CFG_) || {};
+  const app = String(props.getProperty('ONESIGNAL_APP_ID') || fallback.appId || '').trim();
+  const api = String(props.getProperty('ONESIGNAL_API_KEY') || fallback.apiKey || '').trim();
+  if (!api || !RELEASE_NOTICE_UUID_.test(app)) return {er:'configuration_missing'};
+  if (app.toLowerCase() !== release.pushApp.toLowerCase()) return {er:'configuration_mismatch'};
+  return {app:app,api:api};
+}
+function releaseNoticeAudience_(ss) {
+  const access = readAccessRaw_(ss), count = Object.create(null);
+  access.forEach(function (a) { if (a.key) count[a.key] = (count[a.key] || 0) + 1; });
+  return access.filter(function (a) { return a.key && count[a.key] === 1 && !a.reset; }).map(function (a) { return a.key; });
+}
+function releaseNoticePush_(release, state, config, audience) {
+  if (!audience.length) return {phase:'no_recipients',code:null,recipients:0};
+  if (audience.length > 20000) return {phase:'audience_limit',code:null};
+  try {
+    const payload = {
+      app_id:config.app, target_channel:'push', isAnyWeb:true,
+      include_aliases:{external_id:audience},
+      headings:{en:release.title,ru:release.title}, contents:{en:release.bell,ru:release.bell},
+      url:release.site,
+      ttl:86400, idempotency_key:state.uid
+    };
+    const res = UrlFetchApp.fetch('https://api.onesignal.com/notifications?c=push', {
+      method:'post', contentType:'application/json', headers:{Authorization:'Key '+config.api},
+      payload:JSON.stringify(payload), muteHttpExceptions:true, followRedirects:false
+    });
+    const http = res.getResponseCode();
+    if (http === 200 || http === 201) {
+      let body;
+      try { body = JSON.parse(res.getContentText()); } catch (e) { return {phase:'retry',code:http}; }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return {phase:'retry',code:http};
+      if (!body.id) return {phase:'no_recipients',code:http,recipients:0};
+      if (!RELEASE_NOTICE_UUID_.test(body.id)) return {phase:'retry',code:http};
+      return {phase:'accepted',code:http,providerId:body.id,
+        recipients:Number.isInteger(body.recipients)&&body.recipients>=0?body.recipients:null};
+    }
+    if (http === 429 || http >= 500) {
+      const heads = res.getAllHeaders(), retry = Number(heads['Retry-After'] || heads['retry-after'] || 0);
+      return {phase:'retry',code:http,delay:Number.isFinite(retry)&&retry>0?Math.min(retry,86400)*1000:0};
+    }
+    return {phase:http===401||http===403?'provider_auth':'provider_rejected',code:http};
+  } catch (e) { return {phase:'retry',code:null}; } // Do not store or log responses, target IDs, or the API key.
+}
+function releaseNoticeTerminal_(state) {
+  return state && state.news && state.bell &&
+    ['accepted','no_recipients','already_queued','audience_limit','provider_auth','provider_rejected','retry_exhausted'].indexOf(state.push) >= 0;
+}
+function releaseNoticeWork_(ss, release, now) {
+  const props = PropertiesService.getScriptProperties();
+  let state = releaseNoticeState_(props, release), cfg;
+  if (state && state.corrupt) return releaseNoticeResult_(release,null,'damaged_state');
+  if (releaseNoticeTerminal_(state)) return releaseNoticeResult_(release,state,'done');
+  if (!releaseNoticeWindow_(release,now)) return releaseNoticeResult_(release,state,'outside_window');
+  if (state && state.news && state.bell && state.next > now) return releaseNoticeResult_(release,state,'waiting_retry');
+  const live = releaseNoticeLive_(release,now);
+  if (live !== 'live') return releaseNoticeResult_(release,state,live);
+
+  // Short lock protects Sheets + durable attempt reservation; remote push is never inside this lock.
+  const lock=LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return releaseNoticeResult_(release,state,'busy');
+  try {
+    state=releaseNoticeState_(props,release);
+    if (state && state.corrupt) return releaseNoticeResult_(release,null,'damaged_state');
+    if (releaseNoticeTerminal_(state)) return releaseNoticeResult_(release,state,'done');
+    state=releaseNoticeQueue_(ss,props,release,state,now);
+    if (releaseNoticeTerminal_(state)) return releaseNoticeResult_(release,state,'done');
+    if (state.next > now) return releaseNoticeResult_(release,state,'waiting_retry');
+    cfg=releaseNoticeConfig_(props,release);
+    if (cfg.er) {
+      state.push=cfg.er; state.next=now+1800000;
+      releaseNoticeSave_(props,release,state);
+      return releaseNoticeResult_(release,state,'in_app_ready');
+    }
+    if (state.attempts >= RELEASE_NOTICE_ATTEMPTS_) {
+      state.push='retry_exhausted'; state.next=0;
+      releaseNoticeSave_(props,release,state);
+      return releaseNoticeResult_(release,state,'done');
+    }
+    state.attempts++; state.push='sending'; state.next=now+600000;
+    releaseNoticeSave_(props,release,state);
+  } finally { lock.releaseLock(); }
+
+  let outcome;
+  try { outcome=releaseNoticePush_(release,state,cfg,releaseNoticeAudience_(ss)); }
+  catch (e) { outcome={phase:'retry', code:null}; }
+  if (!lock.tryLock(5000)) return releaseNoticeResult_(release,state,'saving_later');
+  try {
+    const current=releaseNoticeState_(props,release);
+    if (!current || current.corrupt || current.uid !== state.uid || current.attempts !== state.attempts || current.push !== 'sending')
+      return releaseNoticeResult_(release,current,'state_changed');
+    current.push=outcome.phase;
+    current.code=outcome.code || null;
+    if (outcome.recipients != null) current.recipients=outcome.recipients;
+    if (outcome.providerId) current.providerId=outcome.providerId;
+    if (outcome.phase==='retry') {
+      const backoff=Math.min(3600000,300000*Math.pow(2,current.attempts-1));
+      current.next=now+Math.max(backoff,outcome.delay||0);
+    } else current.next=0;
+    releaseNoticeSave_(props,release,current);
+    return releaseNoticeResult_(release,current,releaseNoticeTerminal_(current)?'done':'retry_scheduled');
+  } finally {lock.releaseLock();}
+}
+// Editor-only. Safe to run manually: both public markers and the release window are checked first.
+function runReleaseNoticeWorker() {
+  let out;
+  try { out=releaseNoticeWork_(ss_(),ACTIVE_RELEASE_NOTICE_,Date.now()); }
+  catch (e) { out=releaseNoticeResult_(ACTIVE_RELEASE_NOTICE_,null,'storage_retry'); }
+  Logger.log(JSON.stringify(out));
+  return out;
+}
+function releaseNoticeTimer_(event) {
+  if (event && event.triggerUid) runReleaseNoticeWorker();
+}
+// Install once. Does not publish or send anything by itself.
+function installReleaseNoticeTrigger() {
+  const found=ScriptApp.getProjectTriggers().filter(function (t) {return t.getHandlerFunction()==='releaseNoticeTimer_';});
+  if (found.length) found.slice(1).forEach(function (t) {ScriptApp.deleteTrigger(t);});
+  else ScriptApp.newTrigger('releaseNoticeTimer_').timeBased().everyMinutes(5).create();
+}
+// Read-only editor status; never includes secrets, employee aliases or the provider's raw response.
+function releaseNoticeStatus() {
+  const props=PropertiesService.getScriptProperties(), r=ACTIVE_RELEASE_NOTICE_, s=releaseNoticeState_(props,r);
+  const out=releaseNoticeResult_(r,s,s&&s.corrupt?'damaged_state':releaseNoticeTerminal_(s)?'done':releaseNoticeWindow_(r,Date.now())?'waiting':'outside_window');
+  out.configuration=releaseNoticeConfig_(props,r).er||'configured';
+  out.trigger=ScriptApp.getProjectTriggers().some(function (t) {return t.getHandlerFunction()==='releaseNoticeTimer_';});
+  Logger.log(JSON.stringify(out));
+  return out;
+}
+
+// Keep the current announcement accessible even when many private notifications fill the global tail.
+function releaseNoticeBell_(ss, limit) {
+  const id = 'rel-' + ACTIVE_RELEASE_NOTICE_.id;
+  const item = cached_('release:bell:'+ACTIVE_RELEASE_NOTICE_.id,60,function () {
+    const sh=ss.getSheetByName(NOTIF_SHEET), row=releaseNoticeRow_(sh,id);
+    if (!row) return null;
+    const r=sh.getRange(row,1,1,7).getValues()[0];
+    if (String(r[2]) !== '*' || String(r[3]) !== 'release') return null;
+    return {id:id,t:r[1] instanceof Date?r[1].toISOString():String(r[1]),kind:'release',
+      title:String(r[4]),text:String(r[5]),tab:'news'};
+  });
+  return item && item.t >= limit ? item : null;
 }

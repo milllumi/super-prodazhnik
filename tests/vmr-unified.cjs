@@ -11,7 +11,7 @@ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>
 const ctx=vm.createContext({renewedDesign:()=>true,
   SavedSlices:require('../saved-slices'),slicePeriodNames:{},sliceQualityNames:{},Date, esc, window:{innerWidth:1000}, stCol:()=> '#fff', fmt:(x,n=0)=>Number(x).toFixed(n),
   short2:s=>String(s||''), leadTags:()=>'', ST_WARN:80, ST_OK:90, RV_ROWS:[], REV_LOW:80,
-  DATA:{roleTitle:'ТМ'}, ROLE:'manager', DEMO:false, DEMO_TM:()=>false
+  store:{get:()=>''}, DATA:{roleTitle:'ТМ'}, ROLE:'manager', DEMO:false, DEMO_TM:()=>false
 });
 vm.runInContext(
   range('const VMR_CR =','function demoVmrGrid()')+

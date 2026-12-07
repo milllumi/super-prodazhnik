@@ -68,9 +68,11 @@ Object.assign(ctx,{
  freshAllowed_:()=>{throw Error('avatar request must not enable bypass of shared rating cache');}
 });
 const r=(who,action,params={})=>JSON.parse(ctx.doPost({postData:{contents:JSON.stringify({action,...params,token:users.get(who)})}}).text);
+
 const plain=x=>JSON.parse(JSON.stringify(x));
+const state=(u,has=false)=>({ok:true,key:ctx.avatarKey_(u.key),avatar:'',hasAvatar:has,missing:!has,unavailable:has});
 assert.deepEqual(r({},'avatar_self'),{error:'auth'});
-assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
+assert.deepEqual(r(seller,'avatar_self'),state(seller));
 assert.deepEqual(r(rtt,'avatar_admin'),{error:'forbidden'});
 assert.deepEqual(r(seller,'avatar_admin'),{error:'forbidden'});
 assert.deepEqual(r(utt,'avatar_admin_get',{key:'a'.repeat(32)}),{error:'forbidden'});
@@ -82,7 +84,7 @@ const lookup=u=>listing.users.find(x=>x.name===u.name).key;
 const own=lookup(seller), their=lookup(peer), outsider=lookup(prospect), manager=lookup(rtt);
 assert.notEqual(own,their);
 assert.equal(r(tm,'avatar_admin').users.find(x=>x.name===seller.name).key,own);
-assert.deepEqual(r(tm,'avatar_admin_get',{key:own}),{ok:true,avatar:''});
+assert.deepEqual(r(tm,'avatar_admin_get',{key:own}),state(seller));
 assert.deepEqual(r(tm,'avatar_admin_get',{key:'1'.repeat(32)}),{error:'bad_request'});
 assert.deepEqual(r(tm,'avatar_set',{key:'x',avatar:photo.toString('base64')}),{error:'bad_request'});
 assert.deepEqual(r(seller,'avatar_set',{key:their,avatar:photo.toString('base64')}),{error:'forbidden'});
@@ -98,7 +100,7 @@ for(const invalid of ['','R0lGODlh','data:image/jpeg;base64,'+photo.toString('ba
 const meta=Buffer.from([255,225,0,9,71,80,83,0,1,2,3]); // valid APP1 metadata that must be removed
 const input=Buffer.concat([photo.subarray(0,2),meta,photo.subarray(2)]).toString('base64');
 const saved=r(seller,'avatar_set',{avatar:input});
-assert.equal(saved.ok,true); assert.notEqual(saved.avatar,input); assert.ok(!Buffer.from(saved.avatar,'base64').includes(Buffer.from('GPS')));
+assert.equal(saved.ok,true); assert.equal(saved.key,own); assert.equal(saved.own,true); assert.notEqual(saved.avatar,input); assert.ok(!Buffer.from(saved.avatar,'base64').includes(Buffer.from('GPS')));
 assert.ok(r(seller,'avatar_self',{key:their}).avatar===saved.avatar,'self ignores target and never returns another user');
 assert.equal(r(tm,'avatar_admin_get',{key:own}).avatar,saved.avatar);
 assert.ok([...files.values()].every(f=>f.sharing==='PRIVATE'&&f.name.startsWith('private-avatar-v1-')));
@@ -121,13 +123,13 @@ assert.equal(r(tm,'avatar_set',{key:manager,avatar:alternate.toString('base64')}
 assert.equal(r(rtt,'avatar_self').avatar,peerSet.avatar);
 const stored=()=>files.get(prop.get('avatar:v1:file:'+own));
 const privateCurrent=stored();
-privateCurrent.sharing='ANYONE'; assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
-privateCurrent.sharing='PRIVATE'; privateCurrent.viewers=['not-owner@example.test']; assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
-privateCurrent.viewers=[]; privateCurrent.editors=['editor@example.test']; assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
-privateCurrent.editors=[]; privateCurrent.owner='unrelated@example.test'; assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
+privateCurrent.sharing='ANYONE'; assert.deepEqual(r(seller,'avatar_self'),state(seller,true));
+privateCurrent.sharing='PRIVATE'; privateCurrent.viewers=['not-owner@example.test']; assert.deepEqual(r(seller,'avatar_self'),state(seller,true));
+privateCurrent.viewers=[]; privateCurrent.editors=['editor@example.test']; assert.deepEqual(r(seller,'avatar_self'),state(seller,true));
+privateCurrent.editors=[]; privateCurrent.owner='unrelated@example.test'; assert.deepEqual(r(seller,'avatar_self'),state(seller,true));
 privateCurrent.owner=meEmail; assert.equal(r(seller,'avatar_self').avatar,peerSet.avatar);
 prop.set('avatar:v1:file:'+own,files.get(prop.get('avatar:v1:file:'+their)).id);
-assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
+assert.deepEqual(r(seller,'avatar_self'),state(seller,true));
 prop.set('avatar:v1:file:'+own,privateCurrent.id);
 for(const mode of ['create','shared','property']){
  storageFailure=mode;
@@ -136,12 +138,12 @@ for(const mode of ['create','shared','property']){
  assert.equal(stored(),privateCurrent);
 }
 storageFailure='';
-assert.deepEqual(r(tm,'avatar_delete',{key:own}),{ok:true,avatar:''});
+assert.deepEqual(r(tm,'avatar_delete',{key:own}),{ok:true,avatar:'',key:own,own:false});
 assert.equal(privateCurrent.trashed,true);
-assert.deepEqual(r(seller,'avatar_self'),{ok:true,avatar:''});
-assert.deepEqual(r(seller,'avatar_delete',{key:own}),{ok:true,avatar:''});
-assert.deepEqual(r(rtt,'avatar_delete'),{ok:true,avatar:''});
-assert.deepEqual(r(rtt,'avatar_self'),{ok:true,avatar:''});
+assert.deepEqual(r(seller,'avatar_self'),state(seller));
+assert.deepEqual(r(seller,'avatar_delete',{key:own}),{ok:true,avatar:'',key:own,own:true});
+assert.deepEqual(r(rtt,'avatar_delete'),{ok:true,avatar:'',key:manager,own:true});
+assert.deepEqual(r(rtt,'avatar_self'),state(rtt));
 
 // Role, resets, removals and ambiguous identity are revalidated on every request.
 entries=entries.filter(a=>a!==tm).concat({...tm,manager:true,roleTitle:'РТТ'});
@@ -173,5 +175,5 @@ assert.deepEqual(model.ratings.screen.filter(a=>a.name==='Петров Пётр'
 assert.ok(!JSON.stringify(model).includes(saved.avatar)&&!JSON.stringify(model).includes('DRIVE-ID-'));
 assert.equal(lockDepth,0);
 assert.ok([...cache.values()].every(v=>!v.includes('DRIVE-ID-')&&!v.includes(saved.avatar)));
-assert.deepEqual(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text),{release:'receipt-quality-2026-12-06-1-avatars1'});
+assert.deepEqual(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text),{release:'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2'});
 console.log('PASS avatars through doPost: authenticated own/TM access, read-only seller batch, unique & revoked identities, caps/private JPEG, Drive sharing, no photo in site caches, stable ranking keys and release marker');
