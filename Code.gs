@@ -156,7 +156,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -4131,12 +4131,12 @@ function avatarRequest_(req) {
 
 /* ---------- Выпуск сайта: одна запись после подтверждения обоих развертываний ---------- */
 const ACTIVE_RELEASE_NOTICE_ = {
-  id: 'interface-vmr-avatar-2026-12-07',
-  backend: 'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2',
+  id: 'report-controls-kpi-forecast-2026-12-07',
+  backend: 'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2-analytics1-notice1',
   releaseDate: '2026-12-07',
-  title: 'Новая версия SUPER PROдажника',
-  text: 'Обновили оформление кнопок, сохранили выбранный вид аватара и добавили подсказку по фото. Исправили фильтры ВМР и расчёт «Бонус ТМ».',
-  bell: 'Кнопки, аватары, фильтры ВМР и «Бонус ТМ». Подробнее в новостях.',
+  title: 'Обновление отчётов и прогноза продаж',
+  text: 'В отчётах обновили кнопки и переходы. В «Аналитике» прогноз продаж теперь использует месяц из текущего KPI ОСС.',
+  bell: 'Новые кнопки отчётов и прогноз по текущему KPI ОСС. Подробнее в новостях.',
   site: 'https://milllumi.github.io/super-prodazhnik/',
   backendUrl: 'https://script.google.com/macros/s/AKfycbzf7A-i9hWjho_MNtfu8a5rFwUgpDcxjmmAHaTbRq7_5JidXJf2VAIT9Lex4Nces0yW/exec',
   pushApp: '330588fe-17f0-459d-80bf-36d95f9b9cb3'

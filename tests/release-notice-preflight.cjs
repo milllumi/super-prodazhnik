@@ -1,0 +1,25 @@
+/* Before publishing new features: node tests/release-notice-preflight.cjs <candidate-dir> <current-live-marker.json> */
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const [candidate,previous]=process.argv.slice(2);
+assert(candidate&&previous,'Pass candidate directory and the pre-deploy live release-notice.json');
+const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));
+const meta=read(path.join(candidate,'release-notice.json')),live=read(previous);
+const src=fs.readFileSync(path.join(candidate,'Code.gs'),'utf8');
+assert(typeof live.announcement==='string'&&live.announcement.trim()&&typeof live.backend==='string'&&live.backend.trim(),'Live release marker is invalid');
+assert.match(meta.announcement,/^[a-z0-9][a-z0-9-]{4,90}$/);
+assert.match(meta.releaseDate,/^\d{4}-\d{2}-\d{2}$/);
+assert(meta.backend&&meta.backend!==live.backend,'Feature release must update the backend marker');
+assert.notEqual(meta.announcement,live.announcement,'Feature release reused the live announcement ID');
+const desc=src.match(/const ACTIVE_RELEASE_NOTICE_ = \{[\s\S]*?\n\};/);
+const get=src.match(/function doGet\(e\) \{[\s\S]*?\n\}/);
+assert(desc&&get,'Cannot locate release descriptor or health handler');
+const ContentService={MimeType:{JSON:'json'},createTextOutput(text){return {setMimeType(){return text}}}};
+const context=vm.createContext({ContentService});
+const {release,id,backend,releaseDate,title,text,bell}=vm.runInContext(desc[0]+'\n'+get[0]+"\nObject.assign({release:JSON.parse(doGet({parameter:{release:'1'}})).release},ACTIVE_RELEASE_NOTICE_)",context);
+assert.equal(release,backend);
+assert.equal(backend,meta.backend);
+assert.equal(id,meta.announcement);
+assert.equal(releaseDate,meta.releaseDate);
+assert([title,text,bell].every(s=>typeof s==='string'&&s.trim()),'Announcement is missing copy');
+console.log('PASS new announcement ID and matching Pages / Apps Script release markers');
