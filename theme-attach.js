@@ -49,23 +49,6 @@
       receipts.focus({preventScroll:true});
       receipts.scrollIntoView({block:'start',behavior:'instant'});
     };
-    find('[data-att-tasks]')?.addEventListener('click',callbacks.tasks);
-    const more=find('[data-att-more]');
-    if (more) {
-      const rows=Array.from(report.querySelectorAll('.at-cl .at-ck'));
-      let limit=5;
-      const paint=()=>{
-        rows.forEach((element,i)=>element.hidden=i>=limit);
-        more.hidden=rows.length<=limit;
-        more.textContent='Показать ещё · '+Math.min(10,rows.length-limit);
-      };
-      more.onclick=()=>{
-        const first=rows[limit];
-        limit+=10;paint();
-        if(first) first.querySelector('summary')?.focus({preventScroll:true});
-      };
-      paint();
-    }
     report.querySelectorAll('[data-att-table]').forEach(frame=>{
       const table=frame.querySelector('table');
       const header=Array.from(table?.tHead?.rows[0]?.cells||[]);

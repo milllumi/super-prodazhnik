@@ -112,7 +112,7 @@ const shell=process.env.CHROMIUM;
    assert.equal(await host.locator('.at-hero .hero-row>div').count(),4);
    assert.equal(await p.locator('#tabseg [data-tab="attach"]').getAttribute('aria-label'),'Attachment');
    assert.deepEqual(errors,[]);
-   assert.ok(requested.some(u=>u===origin+'/theme-attach.js'));
+   assert.ok(requested.some(u=>new URL(u).origin===origin&&new URL(u).pathname==='/theme-attach.js'));
    console.log(`PASS ${role} ${width} ${scheme}: actual navigation, first-fold metrics, filter, exact Tasks split, table, partial data, classic regression`);
    await ctx.close();
   }

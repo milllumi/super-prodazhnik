@@ -1,0 +1,19 @@
+/* Receipt-card-only filters and direct comment action. Theme palette follows the active style. */
+#app .at-list-filters{display:flex;flex-wrap:wrap;gap:8px;margin:9px 0 3px}
+#app .at-list-filters label{display:grid;align-content:start;gap:3px;flex:0 1 190px;min-width:0;font-size:12px;font-weight:670;color:var(--muted)}
+#app .at-list-filters select,#app .at-comment-action,#app .at-list-more{min-height:44px;font:inherit;font-size:13px;border:1px solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-chip-r,8px);padding:4px 9px;color:var(--ct-neutral-ink,var(--text));background:var(--ct-menu-surface,var(--card))}
+#app .at-list-filters select{max-width:100%;width:100%}
+#app :is(.at-list-filters select,.at-comment-action,.at-list-more):focus-visible{outline:2px solid var(--ct-focus,var(--blue));outline-offset:2px}
+#app :is(.at-comment-action,.at-list-more){cursor:pointer;font-weight:680}
+#app :is(.at-comment-action,.at-list-more):hover{background:var(--ct-selected,var(--track));color:var(--ct-selected-ink,var(--text));border-color:var(--ct-selected-stroke,var(--line))}
+#app .at-comment-action{display:block;width:max-content;max-width:100%;min-height:36px;margin:4px 6px 6px auto}
+#app .at-receipt-row{min-width:0}
+#app .at-list-more{margin-top:7px}
+#app .at-list-status{font-size:12px;color:var(--muted);margin:7px 0 0}
+#app .at-receipt-row .at-cb2{white-space:normal}
+@media(max-width:600px){
+ #app .at-list-filters label{flex:1 1 132px}
+ #app .at-comment-action{min-height:44px}
+}
+#app [data-att-receipts] .att-receipt-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#app [data-att-receipts] .att-receipt-tabs .chip{min-height:44px}

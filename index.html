@@ -4107,7 +4107,9 @@ window.TMBonus={
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
 <link rel="stylesheet" href="seller-rating.css">
 <script src="profile-avatars.js?v=menu-photo1"></script>
-<script src="theme-attach.js"></script>
+<script src="theme-attach.js?v=receipt-card1"></script>
+<link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card1">
+<script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css">
 <script src="theme-dl.js" defer></script>
 <link rel="stylesheet" href="theme-screen-transition.css">
@@ -4243,7 +4245,7 @@ function showLogin(msg){
   resetNewsGate();
   try{SLICE_SEEN='';SLICE_RECEIPTS={};SLICE_VMR_NEXT=null;DYP={salon:'',metric:'phones',under:false,full:false};DAYTOP='sum';DAYMODE='day';DAYSEL=PLSEL=null;}catch(_){}
   mvmReset();
-  try{ ATTR=null; TASK_RECEIPTS=null; ATT_UI={f:'all',per:'',salon:'',wk:''}; DLSRC=null; DLV='rate'; DLB=DLBG=null; DL_GENERATION++; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
+  try{ ATTR=null; TASK_RECEIPTS=null; ATT_UI={f:'all',per:'',salon:'',wk:'',listWeek:'',listMgr:'',listLimit:0}; DLSRC=null; DLV='rate'; DLB=DLBG=null; DL_GENERATION++; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
@@ -9294,7 +9296,7 @@ document.addEventListener('click', e=>{ try{ if (ROLE==='manager' && e.target.cl
 setInterval(()=>{ try{ tasksRefresh(); }catch(_){} }, 120000);
 /* =================== Attachment: допродажи в чеках со смартфоном =================== */
 const attTaskKey = c => JSON.stringify([c.c,c.s,c.d]);
-let ATTR = null, TASK_RECEIPTS = null, ATT_UI = {f:'all',per:'',salon:'',wk:''};
+let ATTR = null, ATT_LOAD=0, TASK_RECEIPTS = null, ATT_UI = {f:'all',per:'',salon:'',wk:'',listWeek:'',listMgr:'',listLimit:0};
 const attMon = iso => { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); };
 const attWeeks = () => [...new Set((ATTR&&ATTR.checks||[]).map(c=>attIso(c.d)).filter(Boolean).map(attMon))].sort().reverse();
 const attWkLbl = m => { const e = attShift(m,-6), f = x=>x.slice(8)+'.'+x.slice(5,7); return f(m)+'–'+f(e); };
@@ -9348,8 +9350,14 @@ function demoAttach(){
 }
 async function loadAttach(force){
   const host = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!host) return;
-  if (!ATTR || force){ host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Считаем чеки со смартфонами…</div>';
-    try{ const r = await api({action:'attach', token:store.get('token'),fresh:!!force}); ATTR = r && r.tot ? r : {err:r&&r.error||'x', missing:r&&r.missing}; }catch(e){ ATTR = {err:'net'}; } }
+  if (!ATTR || force){
+    host.innerHTML = '<div class="card empty rp-wait"><span class="rp-spin"></span>Считаем чеки со смартфонами…</div>';
+    const token=store.get('token'), who=store.get('login'), role=ROLE, sequence=++ATT_LOAD;
+    let r;
+    try{r=await api({action:'attach',token,fresh:!!force});}catch(_){r={error:'net'};}
+    if(sequence!==ATT_LOAD||!token||token!==store.get('token')||who!==store.get('login')||role!==ROLE||$('#app').hidden)return;
+    ATTR = r && r.tot ? r : {err:r&&r.error||'x',missing:r&&r.missing};
+  }
   if (!ATTR.tot){ host.innerHTML = `<div class="card empty">${ATTR.missing?'Лист «Группа товаров» не найден.':'Не удалось загрузить данные Attachment.'}</div>`; return; }
   if (ATTR.tot && ROLE!=='manager' && !(DATA&&DATA.canLinks) && ATTR.scope!=='me'){      // ПТТ/СП: только свои чеки, даже если сервер вернул больше
     host.innerHTML='<div class="card empty">Источник вернул неверную область доступа. Обновите данные или войдите снова.</div>'; ATTR=null; return; }
@@ -9383,7 +9391,8 @@ function attPane(r,view={}){
   const T = r.tot, CAT = r.cats, cn = k => (CAT.find(c=>c.k===k)||{}).t||k, cfg = r.cfg||{}, mine = r.scope==='me', skin=attSkin();
   if (!T.n) {
     const empty=`<div class="card fade"><div class="eyebrow">Attachment</div><h2>Чеков со смартфоном пока нет</h2><div class="empty">Смартфон — от ${rub(cfg.phoneMin||4000)} за штуку, без кнопочных телефонов.</div></div>`;
-    return skin?skin.metrics({per:'—',none:'—',perNote:'Нет проданных телефонов',noneNote:'За этот период данных нет'})+empty:empty;
+    const card=attReceiptPane(r,view);
+    return (skin?skin.metrics({per:'—',none:'—',perNote:'Нет проданных телефонов',noneNote:'За этот период данных нет'})+empty:empty)+card;
   }
   const noneP = attPct(T.none,T.n), perPh = T.phn>0 ? T.pcs/T.phn : 0, rubPh = T.phn>0 ? T.dsum/T.phn : 0;
   const catRows = CAT.map(c=>{ const z = T.cats[c.k], p = attPct(z.ch,T.n); return {k:c.k,t:c.t,ch:z.ch,pcs:z.pcs,p,fail:100-p,tgt:ATT_TGT[c.k]||30}; });
@@ -9430,30 +9439,77 @@ function attPane(r,view={}){
   const bandCard = `<div class="card fade"><h2>Цена телефона и оплата</h2><div class="dg-sub">Средняя цена одного смартфона в чеке</div><div class="at-l">${barRows(r.band.slice().sort((a,b)=>bandOrd.indexOf(a.k)-bandOrd.indexOf(b.k)), z=>esc(z.k))}</div>
     <div class="dg-sub">Тип оплаты</div><div class="at-l">${barRows(r.pay.slice().sort((a,b)=>b.n-a.n), z=>esc(z.k))}</div></div>`;
 
-  const me_ = nmKey((DATA&&DATA.name)||''), list = (r.checks||[]).filter(c=>!mine || !me_ || nmKey(c.e).startsWith(me_.split(' ').slice(0,2).join(' '))), f = ATT_UI.f, shown = list.filter(c=>f==='all'||(f==='none'?!c.it.length:c.it.length));
-  const labels=[['all','Все'],['none','Без допов'],['has','С допами']];
-  const counts=skin&&!view.partial?{all:list.length,none:list.filter(c=>!c.it.length).length,has:list.filter(c=>c.it.length).length}:null;
-  const chips = labels.map(x=>`<button type="button" class="chip${f===x[0]?' on':''}" data-atf="${x[0]}"${skin?` aria-pressed="${f===x[0]}"`:''}>${x[1]}${counts?` <small>${fmt(counts[x[0]])}</small>`:''}</button>`).join('');
-  const taskKeys = new Set((ATTR.taskChecks||[]).map(c=>c.id));
-  const ck = c => { const have = {}; c.it.forEach(i=>have[i.c]=1); const miss = CAT.filter(x=>!have[x.k]);
-    const key = attTaskKey(c), canComment = taskKeys.has(key), comment = ATTR.taskComments?.[key];
-    return `<details class="at-ck${canComment?' bad st-'+(comment?(comment.ok?'ok':'wait'):'none'):''}"><summary><span class="at-ct">${esc(c.d.slice(0,5))} ${atTime(c)}</span><span class="at-cm"><button type="button" class="at-ph" data-atc="${esc(c.c)}" data-at-key="${esc(key)}" title="Быстрый просмотр и комментарий"><b>${esc(c.ph.n)}</b></button><small>${rub(c.ph.k)} · ${esc(rpShort(c.s))}${mine?'':' · '+esc(c.e)} · ${esc(c.p||'')}</small></span><span class="at-cc">${c.it.length?c.it.reduce((a,i)=>a+i.q,0)+' шт':'без допов'}${canComment ? (comment ? `<small class="at-cb2 ${comment.ok?'ok':'wait'}">${comment.ok?'✓ комментарий подтверждён':'⏳ комментарий на проверке'}</small>` : '<small class="at-cb2 none">✎ нужен комментарий</small>') : ''}</span></summary>
-      <div class="at-cb">${c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(cn(i.c))}: ${esc(i.n)} · ${rub(i.k)}</span>`).join('')||''}${miss.length?`<div class="at-miss">Не продано: ${miss.map(x=>esc(x.t)).join(', ')}</div>`:''}<div class="at-no">Чек ${esc(c.c)}</div></div></details>`; };
-  const items=shown.slice(0,60).map(ck).join('')||'<div class="empty">Нет чеков по фильтру.</div>';
-  const limit=shown.length>60?`<div class="note-s">Показаны первые 60 из ${shown.length}.</div>`:'';
-  const listCard = `<div class="card fade"><h2>Чеки со смартфоном</h2><div class="chips" role="group" aria-label="Фильтр чеков">${chips}</div>${mine?'':attSalonChips()}${attWeekChips()}<div class="at-cl">${items}</div>${limit}</div>`;
+  const listCard=attReceiptPane(r,view);
   if(skin){
-    const listHtml=view.partial?'':`<section class="card att-card" data-att-receipts tabindex="-1" aria-label="Чеки со смартфоном"><h2>Чеки со смартфоном</h2><p class="att-receipt-note">«Без допов» означает без допов, учитываемых в аналитике.</p><div class="att-receipt-tabs" role="group" aria-label="Фильтр чеков">${chips}</div><div class="at-cl">${items}</div>${shown.length>5?'<button type="button" data-att-more class="att-control">Показать ещё</button>':''}${limit}
-      <p class="att-tasks-note">Чеки строго «Только телефон» находятся отдельно.<br><button type="button" data-att-tasks class="att-control">Открыть задания по чекам</button></p></section>`;
+    const listHtml=listCard;
     const detail=`<details class="att-math"><summary>Как считаем показатели</summary><p>Допы на телефон — количество учитываемых позиций, делённое на количество смартфонов. Допы от ${rub(cfg.itemMin||100)} за штуку. Смартфоны от ${rub(cfg.phoneMin||4000)}, без кнопочных телефонов и планшетов.</p><p>Доля чеков без допов — чеки без учитываемых допов среди всех чеков со смартфоном. Сумма допов на телефон: <b>${rub(rubPh)}</b>.</p></details>`;
     return skin.layout({metricsHtml:skin.metrics({per:T.phn>0?dec1(perPh):'—',none:fmt(noneP)+'%',perNote:`${fmt(T.pcs)} допов на ${fmt(T.phn)} телеф.`,noneNote:`${fmt(T.none)} из ${fmt(T.n)} чеков со смартфоном`}),list:listHtml,groups:penCard,detail,additional:[mainCard,treeCard,salonCard,sellCard,bandCard],receipts:!view.partial});
   }
   return `<div class="stack">${hero}${mainCard}${penCard}${treeCard}${salonCard}${sellCard}${bandCard}${listCard}</div>`;
 }
+/* Receipt-only filters do not change the report or the server-authorized task envelope. */
+function attReceiptPane(r,view={}){
+  if(view.partial)return '';
+  const pick=AttachReceiptCard, skin=attSkin(), mine=r.scope==='me', u=ATT_UI, CAT=r.cats||[];
+  const analytics=r.checks||[], canFilterManager=r.scope==='all' && ROLE==='manager' && DATA?.roleTitle==='ТМ' && !!DATA?.canLinks;
+  const taskRows=Array.isArray(ATTR?.taskChecks)?ATTR.taskChecks:[];
+  const tasks=pick.taskIndex(taskRows), comments=ATTR?.taskComments;
+  const allowedTasks=ATTR?.taskScope===(mine?'me':'tt') && ATTR?.taskBound===true;
+  // Old envelopes did not declare a separate allowed scope; only the current server's envelope
+  // is used for task-only rows or actions. Never infer eligibility from an empty analytics list.
+  const allowedIndex=allowedTasks?tasks:pick.taskIndex([]);
+  const scoped=ATTR?.checks||[];
+  const salonManagers=new Map();
+  if(canFilterManager)scoped.forEach(c=>{
+    const sk=nmKey(c.s);
+    if(!sk||!c.m)return;
+    const prev=salonManagers.get(sk);
+    if(prev===undefined)salonManagers.set(sk,c.m);
+    else if(prev!==c.m)salonManagers.set(sk,'');
+  });
+  const maxDate=scoped.map(c=>pick.iso(c.d)).filter(Boolean).sort().at(-1)||
+    (allowedTasks?taskRows.map(c=>pick.iso(c.d)).filter(Boolean).sort().at(-1):'');
+  const from=u.per&&maxDate?attShift(maxDate,Number(u.per)-1):'';
+  const need=allowedTasks?taskRows.filter(c=>{
+    const day=pick.iso(c.d);
+    return !comments?.[c.id]&&(!from||(day&&day>=from))&&(!u.wk||pick.week(c.d)===u.wk)&&
+      (!u.salon||nmKey(c.s)===nmKey(u.salon));
+  }).map(c=>({...c,m:canFilterManager?(salonManagers.get(nmKey(c.s))||''):''})).sort((a,b)=>
+    pick.iso(b.d).localeCompare(pick.iso(a.d))||atTime(b).localeCompare(atTime(a))):[];
+  const pool=analytics.concat(need);
+  const weeks=pick.weeks(pool);
+  const managers=canFilterManager?pick.managers(pool):[];
+  const w=weeks.includes(u.listWeek)?u.listWeek:'', m=managers.some(([k])=>k===u.listMgr)?u.listMgr:'';
+  const byType=pick.pick(analytics,w,m,canFilterManager);
+  const pending=pick.pick(need,w,m,canFilterManager);
+  const counts={all:byType.length,none:byType.filter(c=>!c.it.length).length,has:byType.filter(c=>c.it.length).length,pending:pending.length};
+  const shown=u.f==='pending'?pending:byType.filter(c=>u.f==='all'||(u.f==='none'?!c.it.length:c.it.length));
+  const options=(xs,v)=>xs.map(([k,t])=>`<option value="${esc(k)}"${v===k?' selected':''}>${esc(t)}</option>`).join('');
+  const filters=`<div class="at-list-filters"><label>Неделя<select data-at-list-filter="listWeek">${options([['','Все недели'],...weeks.map(k=>[k,pick.weekLabel(k)])],w)}</select></label>
+    ${canFilterManager?`<label>РТТ / УТТ<select data-at-list-filter="listMgr">${options([['','Все РТТ / УТТ'],...managers.map(([k,t])=>[k,k==='unassigned'?'Без данных о привязке':t])],m)}</select></label>`:''}</div>`;
+  const labels=[['all','Все'],['none','Без допов'],['has','С допами'],['pending','Нужен комментарий']];
+  const chips=labels.map(([k,label])=>`<button type="button" class="chip${u.f===k?' on':''}" data-atf="${k}" aria-pressed="${u.f===k}">${label} <small>${fmt(counts[k])}</small></button>`).join('');
+  const cn=k=>(CAT.find(c=>c.k===k)||{}).t||k;
+  const base=skin?5:60, limit=Math.max(base,u.listLimit||0);
+  const html=shown.slice(0,limit).map(c=>{
+    const task=allowedIndex.get(c), id=task?.id, comment=id&&comments?.[id], key=attTaskKey(c);
+    const taskOnly=u.f==='pending', have=new Set(c.it.map(i=>i.c)), miss=CAT.filter(x=>!have.has(x.k));
+    const status=id?(comment?`<small class="at-cb2 ${comment.ok?'ok':'wait'}">${comment.ok?'✓ комментарий подтверждён':'⏳ комментарий на проверке'}</small>`:'<small class="at-cb2 none">✎ нужен комментарий</small>'):'';
+    const selection=taskOnly?` data-at-task-id="${esc(id||'')}"`:'';
+    const button=id&&(!comment||(ATTR?.canConfirm&&!comment.ok))?`<button type="button" class="at-comment-action" data-at-comment-key="${esc(key)}"${selection}>${comment?'Проверить комментарий':'Оставить комментарий'}</button>`:'';
+    return `<div class="at-receipt-row"><details class="at-ck${id?' bad st-'+(comment?(comment.ok?'ok':'wait'):'none'):''}"><summary><span class="at-ct">${esc(c.d.slice(0,5))} ${atTime(c)}</span><span class="at-cm"><button type="button" class="at-ph" data-atc="${esc(c.c)}" data-at-key="${esc(key)}"${selection} title="Быстрый просмотр"><b>${esc(c.ph.n)}</b></button><small>${rub(c.ph.k)} · ${esc(rpShort(c.s))}${mine?'':' · '+esc(c.e)} · ${esc(c.p||'')}</small></span><span class="at-cc">${c.it.length?c.it.reduce((a,i)=>a+i.q,0)+' шт':id?'Только телефон':'без допов'}${status}</span></summary>
+      <div class="at-cb">${c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(cn(i.c))}: ${esc(i.n)} · ${rub(i.k)}</span>`).join('')}${miss.length?`<div class="at-miss">Не продано: ${miss.map(x=>esc(x.t)).join(', ')}</div>`:''}<div class="at-no">Чек ${esc(c.c)}</div></div></details>${button}</div>`;
+  }).join('')||`<div class="empty">${u.f==='pending'?'Нет чеков, ожидающих комментария по выбранным фильтрам.':'Нет чеков по фильтру.'}</div>`;
+  const more=shown.length>limit?`<button type="button" data-att-more data-receipt-show-more class="at-list-more">Показать ещё · ${fmt(Math.min(skin?10:60,shown.length-limit))}</button>`:'';
+  const scopeNote=u.f==='pending'?'Здесь только чеки, в которых проданы только телефоны и к которым у вас есть доступ. Это отдельная выборка: показатели допродаж не меняются.':'«Без допов» означает без допов, учитываемых в аналитике.';
+  return `<section class="card ${skin?'att-card':'fade'}" data-att-receipts tabindex="-1" aria-label="Чеки со смартфоном"><h2>Чеки со смартфоном</h2><p class="att-receipt-note note-s">${scopeNote}</p>
+    <div class="att-receipt-tabs" role="group" aria-label="Фильтр чеков">${chips}</div>${filters}<p class="at-list-status" role="status">Найдено: ${fmt(shown.length)}${shown.length>limit?' · показано '+fmt(limit):''}</p><div class="at-cl">${html}</div>${more}
+    <p class="att-tasks-note"><button type="button" data-att-tasks class="${skin?'att-control':'chipb'}">Открыть задания по чекам</button></p></section>`;
+}
 /* быстрый просмотр чека со смартфоном: данные + комментарий (один раз, подтверждает ТМ) */
 function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document.activeElement){
-  const scoped = data===TASK_RECEIPTS, token = store.get('token');
-  const current = ()=>token===store.get('token') && (scoped ? data===TASK_RECEIPTS : data===ATTR);
+  const scoped = data===TASK_RECEIPTS, token = store.get('token'), login=store.get('login');
+  const current = ()=>token===store.get('token') && login===store.get('login') && !$('#app').hidden && (scoped ? data===TASK_RECEIPTS : data===ATTR);
   const syncStatus = comment=>{
     (data.taskComments ||= {})[id] = comment;
     const other = scoped ? ATTR : TASK_RECEIPTS;
@@ -9463,13 +9519,13 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
   const key = typeof receipt==='string' ? receipt : receipt.id || attTaskKey(receipt);
   const c = typeof receipt==='object' ? receipt : (data.checks||[]).find(x=>attTaskKey(x)===key || x.c===key);
   if (!c) return;
-  const task = (data.taskChecks||[]).find(x=>x.id===attTaskKey(c)), id = task?.id;
+  const task = data.taskBound===true ? AttachReceiptCard.taskIndex(data.taskChecks).get(c) : null, id = task?.id;
   const old = $('#atq'); if (old) old.dispatchEvent(new Event('close'));
   const q = () => id && data.taskComments?.[id], tmv = !!data.canConfirm;
   const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq'; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек с телефоном');
   document.body.appendChild(g);
   const close=taskModalControls(g,opener,null,()=>opener?.isConnected?opener:
-    Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]'));
+    Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]')||document.querySelector((ROLE==='manager'?'#m-attach':'#attc')+' [data-atf][aria-pressed=true]'));
   const draw = () => {
     const cm = q(), none = !!task;
     const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : (none ? '<span class="at-pill" style="--c:#ff375f">Только телефон</span>' : '<span class="sub">Нет допов, учитываемых в аналитике</span>');
@@ -9501,12 +9557,31 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
 function attBind(host){ const rr = () => { host.innerHTML = attView(); attBind(host); };
   const receipts=host.querySelector('[data-seller-receipts]');
   if(receipts)receipts.onclick=()=>{ if(TASK_OPEN)$('#tasksModal')?.dispatchEvent(new Event('close'));TASK_TAB='att';tasksOpen(); };
-  host.querySelectorAll('[data-atc]').forEach(b=>b.onclick = e=>{ e.preventDefault(); e.stopPropagation(); attQuick(b.dataset.atKey, rr); });
+  const openTasks=()=>{if(TASK_OPEN)$('#tasksModal')?.dispatchEvent(new Event('close'));TASK_TAB='att';tasksOpen();};
+  host.querySelectorAll('[data-atc], [data-at-comment-key]').forEach(b=>b.onclick=e=>{
+    e.preventDefault();e.stopPropagation();
+    const id=b.dataset.atTaskId;
+    const receipt=id?(ATTR.taskChecks||[]).find(x=>x.id===id):b.dataset.atCommentKey||b.dataset.atKey;
+    if(receipt)attQuick(receipt,rr,ATTR,b);
+  });
   const skin=attSkin();
-  host.querySelectorAll('[data-atf]').forEach(b=>b.onclick=()=>{ ATT_UI.f = b.dataset.atf; rr(); if(skin)host.querySelector(`[data-atf="${ATT_UI.f}"]`)?.focus({preventScroll:true}); });
+  host.querySelectorAll('[data-atf]').forEach(b=>b.onclick=()=>{
+    ATT_UI.f=b.dataset.atf;ATT_UI.listLimit=0;rr();
+    host.querySelector(`[data-atf="${ATT_UI.f}"]`)?.focus({preventScroll:true});
+  });
+  host.querySelectorAll('[data-at-list-filter]').forEach(sel=>sel.onchange=()=>{
+    ATT_UI[sel.dataset.atListFilter]=sel.value;ATT_UI.listLimit=0;rr();
+    host.querySelector(`[data-at-list-filter="${sel.dataset.atListFilter}"]`)?.focus({preventScroll:true});
+  });
+  host.querySelector('[data-receipt-show-more]')?.addEventListener('click',()=>{
+    const n=host.querySelectorAll('[data-att-receipts] .at-receipt-row').length;
+    ATT_UI.listLimit=n+(skin?10:60);rr();
+    host.querySelectorAll('[data-att-receipts] .at-ck summary')[n]?.focus({preventScroll:true});
+  });
+  host.querySelector('[data-att-tasks]')?.addEventListener('click',openTasks);
   if(skin){
     skin.bind(host,{
-      apply:values=>{ATT_UI.wk=values.atWk||'';ATT_UI.per=values.atPer||'';ATT_UI.salon=values.atSalon||'';rr();},
+      apply:values=>{ATT_UI.wk=values.atWk||'';ATT_UI.per=values.atPer||'';ATT_UI.salon=values.atSalon||'';ATT_UI.listWeek=ATT_UI.listMgr='';ATT_UI.listLimit=0;rr();},
       tasks:()=>{if(TASK_OPEN)$('#tasksModal')?.dispatchEvent(new Event('close'));TASK_TAB='att';tasksOpen();}
     });
     return;
