@@ -1,0 +1,12 @@
+/* Separate plot export, not the corner toolbar for saving the entire report card. */
+#app .chart-copy-actions{display:flex;justify-content:flex-end;align-items:center;margin:3px 0 4px;min-width:0}
+#app .chart-copy-actions[hidden]{display:none!important}
+#app .chart-copy-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;margin:0;padding:4px 8px;min-height:32px;min-width:0;max-width:100%;
+ font:inherit;font-family:var(--ct-family,inherit);font-size:11.5px;font-weight:var(--ct-weight,680);line-height:1.15;
+ border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-chip-r,8px);
+ color:var(--ct-neutral-ink,var(--text));background:var(--ct-menu-surface,var(--card));box-shadow:none;cursor:pointer}
+#app .chart-copy-btn svg{width:15px;height:15px;flex:none}
+#app .chart-copy-btn:hover{color:var(--ct-selected-ink,var(--text));background:var(--ct-selected,var(--track))}
+#app .chart-copy-btn:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
+#app .chart-copy-btn:disabled{opacity:.62;cursor:progress}
+@media (pointer:coarse),(max-width:600px){#app .chart-copy-btn{min-height:44px}}

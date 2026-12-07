@@ -4122,6 +4122,8 @@ window.TMBonus={
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=compact1">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
+<link rel="stylesheet" href="tm-analytics.css?v=analytics1">
+<link rel="stylesheet" href="chart-copy.css?v=chart-png1">
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -6838,7 +6840,7 @@ async function cardToBlob(card){
   const W = Math.ceil(r.width)+extra, H = Math.ceil(r.height);
   const clone = card.cloneNode(true); inlineStyles(card, clone); clone.classList.remove('rv','in'); clone.style.animation='none'; clone.style.opacity='1'; clone.style.filter='none'; clone.style.transform='none';
   [...clone.querySelectorAll('.mtable,.rp-gridw,.dr-wide')].forEach((e,i)=>{ const o=wideO[i]; e.style.overflow='visible'; e.style.width=o.scrollWidth+'px'; e.style.maxWidth='none'; });
-  clone.querySelectorAll('.xt').forEach(n=>n.remove());
+  clone.querySelectorAll('.xt,[data-chart-copy-control]').forEach(n=>n.remove());
   clone.style.position='static'; clone.style.left='auto'; clone.style.top='auto'; clone.style.margin='0'; clone.style.width=W+'px'; clone.style.height=H+'px'; clone.style.boxSizing='border-box';
   const wrap = document.createElement('div'); wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
   wrap.style.cssText = `width:${W+PAD*2}px;height:${H+PAD*2+FT}px;padding:${PAD}px;box-sizing:border-box;background:${bg};font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif`;
@@ -7043,7 +7045,7 @@ function anHeat(d){
 }
 /* 2. темп по неделям: факт по неделям, накопление и «нужный темп» */
 function anWeeks(dim){ const w=[]; for (let a=1;a<=dim;a+=7) w.push([a, Math.min(dim,a+6)]); if (w.length>1 && w[w.length-1][1]-w[w.length-1][0]<2){ const l=w.pop(); w[w.length-1][1]=l[1]; } return w; }
-function anPace(d){
+function anPace(d,view){
   const sal = anSalons(d), dim = d.daysInMonth||30;
   const cutoff=d.today>0&&d.today<=dim?d.today:dim;
   const sourceDays=sal.flatMap(s=>s.dirs.flatMap(x=>x.days.filter(z=>Number.isFinite(z.v)).map(z=>Number(z.d.slice(0,2)))));
@@ -7052,10 +7054,15 @@ function anPace(d){
   if (!dirs.length || !ps) return '<div class="card empty">Пока нет данных для темпа.</div>';
   const allD = sal.flatMap(s=>s.dirs), rubK = dirs.filter(x=>(allD.find(z=>z.key===x)||{}).unit!=='шт'), keys = (rubK.length>1?['turn']:[]).concat(dirs);
   if (keys.indexOf(ANPACE)<0) ANPACE = keys[0];
-  const k = ANPACE, meta = k==='turn' ? {label:'Весь товарооборот', unit:'₽'} : (allD.find(x=>x.key===k)||{}), byDay = {}; let plan = 0;
-  sal.forEach(s=>s.dirs.forEach(x=>{ if (k==='turn' ? rubK.indexOf(x.key)<0 : x.key!==k) return; plan += x.plan||0; x.days.forEach(z=>{ const n=Number(z.d.slice(0,2)); if(Number.isFinite(z.v)) byDay[n]=(byDay[n]||0)+z.v; }); }));
+  const k = ANPACE, meta = k==='turn' ? {label:'Весь товарооборот', unit:'₽'} : (allD.find(x=>x.key===k)||{}), byDay = {}, dayLabels={}; let plan = 0;
+  sal.forEach(s=>s.dirs.forEach(x=>{ if (k==='turn' ? rubK.indexOf(x.key)<0 : x.key!==k) return; plan += x.plan||0; x.days.forEach(z=>{ const n=Number(z.d.slice(0,2)); if(Number.isFinite(z.v)){byDay[n]=(byDay[n]||0)+z.v;dayLabels[n]=z.d;} }); }));
   const W = anWeeks(dim); let cum = 0;
   const rows = W.map((w,i)=>{ let f=0; for (let n=w[0];n<=Math.min(w[1],ps);n++) f+=byDay[n]||0; cum+=f; const need = plan*(w[1]-w[0]+1)/dim, needCum = plan*w[1]/dim, started = w[0]<=ps, done = w[1]<=ps; return {i, a:w[0], b:w[1], f, need, cum, needCum, started, done}; });
+  const endDay=Math.min(ps,dim);
+  const target=plan*endDay/dim;
+  const hasFact=Object.keys(byDay).some(n=>Number(n)>=1&&Number(n)<=endDay);
+  const current=rows.find(w=>w.a<=endDay&&endDay<=w.b);
+  if(view)view.summary={label:meta.label,unit:meta.unit,day:endDay,fact:hasFact?cum:null,target};
   const max = Math.max(plan, ...rows.map(r=>r.cum), 1), Wd=window.innerWidth<560?340:640, H=230, L=44, R=12, T=14, B=34, iw=Wd-L-R, ih=H-T-B, X=i=>L+iw*(i+.5)/rows.length, Y=v=>T+ih-ih*v/max;
   const bw = Math.min(54, iw/rows.length*.5);
   const grid = [0,.25,.5,.75,1].map(t=>`<line x1="${L}" x2="${Wd-R}" y1="${Y(max*t)}" y2="${Y(max*t)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${Y(max*t)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${meta.unit==='шт'?fmt(max*t):fmt(max*t/1000)+'к'}</text>`).join('');
@@ -7067,14 +7074,27 @@ function anPace(d){
   const svg = `<svg viewBox="0 0 ${Wd} ${H}" class="an-svg" role="img" aria-label="Темп по неделям">${grid}${bars}${lineN}<path d="${lineF}" fill="none" stroke="${COLORS[k]||'var(--blue)'}" stroke-width="3" stroke-linejoin="round"/>${dots}${xl}</svg>`;
   const last = Object.keys(byDay).map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=Math.min(ps,dim)).sort((a,b)=>b-a)[0];
   const dayFmt=v=>fmt(v,meta.unit==='шт'?1:0)+(meta.unit==='шт'?' шт':' ₽');
-  const recent = last ? rpRecent([last+'-е число'],[byDay[last]],plan/dim,dayFmt) : rpRecentSummary(null,[]);
-  const chips = `<div class="chips" role="group" aria-label="Направление">${keys.map(x=>`<button class="chipb" data-anp="${x}" aria-pressed="${x===k}">${x==='turn'?'Весь товарооборот':esc((allD.find(z=>z.key===x)||{}).label)}</button>`).join('')}</div>`;
+  const recent = last ? rpRecent([view&&dayLabels[last]?dayLabels[last].slice(0,5):last+'-е число'],[byDay[last]],plan/dim,dayFmt) : rpRecentSummary(null,[]);
+  const names=x=>x==='turn'?'Весь товарооборот':esc((allD.find(z=>z.key===x)||{}).label);
+  const chips = view?`<label class="an4-filter"><span>Направление</span><select data-anp aria-label="Направление продаж">${keys.map(x=>`<option value="${x}"${x===k?' selected':''}>${names(x)}</option>`).join('')}</select></label>`
+    : `<div class="chips" role="group" aria-label="Направление">${keys.map(x=>`<button class="chipb" data-anp="${x}" aria-pressed="${x===k}">${names(x)}</button>`).join('')}</div>`;
   const tr = rows.map(r=>{ const p = r.started && r.needCum>0 ? r.cum/(plan*Math.min(r.b,ps)/dim)*100 : null; return `<tr><th class="l">${r.a}–${r.b}${!r.done&&r.started?' · идёт':''}</th>${r.started?`<td>${fmtU(r.f,meta.unit)}</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td>${fmtU(r.cum,meta.unit)}</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="pc">${fcChip(p)}</td>`:`<td class="z">—</td><td class="pl">${fmtU(r.need,meta.unit)}</td><td class="z">—</td><td class="pl">${fmtU(r.needCum,meta.unit)}</td><td class="z">—</td>`}</tr>`; }).join('');
-  return `<div class="card fade"><div class="eyebrow">Темп по неделям</div><h2>Факт, накопление и нужный темп</h2>${chips}
-    <div class="an-legend"><span><i style="background:${COLORS[k]||'var(--blue)'};opacity:.35"></i>факт за неделю</span><span><i style="background:${COLORS[k]||'var(--blue)'}"></i>факт накопленным</span><span><i class="dash"></i>нужный темп (план ${fmtU(plan,meta.unit)})</span></div>
-    ${recent}${svg}
-    <div class="tbl mtable dr-wide"><table class="dr-t2"><thead><tr><th class="l">Дни</th><th>Факт</th><th>Нужно</th><th>Накоплено</th><th>Нужно накоплением</th><th>К плану</th></tr></thead><tbody>${tr}</tbody></table></div>
-    <div class="note-s" style="margin-top:10px">Нужный темп — план месяца, равномерно распределённый по дням. «К плану» — накопленный факт к накопленному плану на конец недели (для идущей недели — на сегодня).</div></div>`;
+  const graph=`<div class="an-legend"><span><i style="background:${COLORS[k]||'var(--blue)'};opacity:.35"></i>Факт за неделю</span><span><i style="background:${COLORS[k]||'var(--blue)'}"></i>Факт накоплением</span><span><i class="dash"></i>План накоплением</span></div>${svg}`;
+  const table=`<div class="tbl mtable dr-wide"${view?' tabindex="0" role="region" aria-label="Таблица темпа по неделям"':''}><table class="dr-t2"><thead><tr><th class="l">Дни</th><th>Факт</th><th>Нужно</th><th>Накоплено</th><th>Нужно накоплением</th><th>К плану</th></tr></thead><tbody>${tr}</tbody></table></div>`;
+  const rules='Нужный темп — план месяца, равномерно распределённый по дням. «К плану» — накопленный факт к накопленному плану на конец недели (для идущей недели — по текущую дату отчёта).';
+  if(!view)return `<div class="card fade"><div class="eyebrow">Темп по неделям</div><h2>Факт, накопление и нужный темп</h2>${chips}${recent}${graph}${table}<div class="note-s" style="margin-top:10px">${rules}</div></div>`;
+  const weekPlan=current?plan*(endDay-current.a+1)/dim:null;
+  const weekHasFact=current&&Object.keys(byDay).some(n=>Number(n)>=current.a&&Number(n)<=endDay);
+  const bucket=weekHasFact?current.f:null;
+  const status=bucket==null?'Нет данных':bucket>=weekPlan?'В плане к дате':'Ниже плана к дате';
+  return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>Темп по неделям</h2><p class="an4-muted">Продажи и накопление к календарному плану</p></div>${chips}</header>
+    ${recent}<div class="an4-chart" data-copy-chart-graphic="Темп по неделям">${graph}</div><details class="an4-details" data-an-weekly${view.weekly?' open':''}><summary>Значения по неделям</summary>${table}</details></section>
+    <aside class="an4-aside"><section class="card an4-surface"><h3>${current?.done?'Последняя неделя с данными':'Текущая неделя'}</h3>
+      <p class="an4-muted">${current?`${current.a}–${endDay}-е число${current.done?'':' · неделя ещё идёт'}`:'Нет среза'}</p>
+      <div class="an4-week"><span>Факт за прошедшие дни</span><strong class="num">${fmtU(bucket,meta.unit)}</strong><small>План к дате за неделю: ${fmtU(weekPlan,meta.unit)}</small></div>
+      <span class="an4-state" data-state="${bucket==null?'none':bucket>=weekPlan?'ready':'below'}">${status}</span>
+      <p class="an4-muted an4-note">Будущие дни влияют на линию плана, но не на факт и выполнение к дате.</p></section>
+      <section class="card an4-surface"><details class="an4-details" data-an-rules${view.rules?' open':''}><summary>Как считается темп</summary><p class="an4-muted">${rules}</p></details></section></aside></div>`;
 }
 /* 3. вклад сотрудников в салон (отчёт «Сотрудники ДЛ») */
 function anParseDL(g){
@@ -7086,15 +7106,23 @@ function anParseDL(g){
   const rows=[]; for (let r=hr+1;r<g.length;r++){ if (!g[r][nc]) break; const o={name:g[r][nc], tt:g[r][tt], f:{}}; Object.keys(fc).forEach(k=>{ o.f[k]=parseFloat(String(g[r][fc[k]]).replace(/\s/g,'').replace(',','.'))||0; }); rows.push(o); }
   return rows;
 }
-function anContrib(rows){
+function anContrib(rows,compact){
   if (!rows||!rows.length) return '<div class="card empty">Нет данных по сотрудникам.</div>';
   const k = ANCONT, lbl = {phones:'Телефоны',acc:'Аксессуары',serv:'Услуги',sim:'SIM',ins:'Страховки'}, unit = k==='sim' ? 'шт' : '₽';
   const by = {}; rows.forEach(r=>{ if (r.tt) (by[r.tt]=by[r.tt]||[]).push(r); });
   const salons = Object.keys(by).map(n=>{ const l=by[n].slice().sort((a,b)=>b.f[k]-a.f[k]), t=l.reduce((a,x)=>a+x.f[k],0); return {n,l,t}; }).filter(x=>x.t>0).sort((a,b)=>b.t-a.t);
-  const chips = `<div class="chips" role="group" aria-label="Направление">${AN_DIRS.map(x=>`<button class="chipb" data-anc="${x}" aria-pressed="${x===k}">${lbl[x]}</button>`).join('')}</div>`;
+  const chips = compact?`<label class="an4-filter"><span>Направление</span><select data-anc aria-label="Направление вклада">${AN_DIRS.map(x=>`<option value="${x}"${x===k?' selected':''}>${lbl[x]}</option>`).join('')}</select></label>` : `<div class="chips" role="group" aria-label="Направление">${AN_DIRS.map(x=>`<button class="chipb" data-anc="${x}" aria-pressed="${x===k}">${lbl[x]}</button>`).join('')}</div>`;
   // один блок: все сотрудники списком; «лучший»/«подтянуть» — по правилу внутри своего салона (если в салоне больше одного сотрудника)
   const flat = []; salons.forEach(s=>s.l.forEach((x,i)=>{ const many=s.l.length>1; flat.push({x, t:s.t, ev:100/s.l.length, tag: many && i===0 ? '<em class="up">лучший</em>' : many && i===s.l.length-1 ? '<em class="dn">подтянуть</em>' : ''}); }));
   flat.sort((a,b)=>b.x.f[k]-a.x.f[k]);
+  if(compact){
+    const table=flat.length?`<div class="tbl mtable an-sal" data-copy-chart-graphic="График вклада сотрудников" tabindex="0" role="region" aria-label="Таблица вклада сотрудников"><table class="an4-people"><thead><tr><th scope="col">Сотрудник</th><th scope="col">Салон</th><th scope="col">Факт</th><th scope="col">Доля салона</th></tr></thead><tbody>${flat.map(o=>{
+      const sh=o.x.f[k]/o.t*100;
+      return `<tr><th scope="row">${esc(short2(o.x.name))}${o.tag}${leadTags(o.x.name)}</th><td>${esc(rpShort(o.x.tt))}</td><td class="num">${fmtU(o.x.f[k],unit)}</td><td class="an4-share"><b class="num">${fmt(sh)}%</b><span title="Равная доля: ${fmt(o.ev,1)}%"><i style="width:${Math.max(0,Math.min(100,sh))}%"></i><u style="left:${Math.min(100,o.ev)}%"></u></span></td></tr>`;
+    }).join('')}</tbody></table></div>`:'<div class="empty">Продаж по направлению пока нет.</div>';
+    return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>Вклад сотрудников</h2><p class="an4-muted">Доля сотрудника в факте своего салона</p></div>${chips}</header>${table}</section>
+      <aside class="card an4-surface"><h3>Как читать долю</h3><p class="an4-muted">Сотрудников сравниваем внутри их салона, а не всей территории. Метки «лучший» и «подтянуть» показывают наибольший и наименьший вклад в своём салоне. Отметка на полосе — равная доля (100% ÷ число сотрудников салона).</p></aside></div>`;
+  }
   const body = flat.length ? `<div class="an-sal">${flat.map(o=>{ const sh=o.x.f[k]/o.t*100; return `<div class="an-emp"><span class="n">${esc(short2(o.x.name))}${o.tag}${leadTags(o.x.name)}</span><div class="bar"><i style="width:${Math.max(2,sh)}%;background:${COLORS[k]||'var(--blue)'}"></i><u style="left:${Math.min(100,o.ev)}%" title="равная доля"></u></div><b>${fmtU(o.x.f[k],unit)}</b><small>${fmt(sh)}%</small></div>`; }).join('')}</div>` : '';
   return `<div class="card fade"><div class="eyebrow">Вклад сотрудников</div><h2>Доля сотрудника в факте своего салона</h2>${chips}<div class="an-sals">${body||'<div class="empty">Продаж по направлению пока нет.</div>'}</div>
     <div class="note-s" style="margin-top:10px">«Лучший» и «подтянуть» — наибольший и наименьший вклад среди сотрудников своего салона (ТТ — где у сотрудника больше всего часов). Тонкая отметка на полосе — «равная доля» (100% ÷ число сотрудников салона).</div></div>`;
@@ -7110,14 +7138,16 @@ function anParseSim(g){
   return {gl, salons, tot, days};
 }
 const AN_PAL = ['#0a84ff','#bf5af2','#30d158','#ff9f0a','#ff375f','#64d2ff','#ac8e68','#8e8e93'];
-function anSim(m){
+function anSim(m,selected){
   if (!m || !m.tot) return '<div class="card empty">Нет данных по SIM.</div>';
-  const all = m.tot.v.reduce((a,b)=>a+b,0)||1, order = m.gl.map((x,i)=>i).sort((a,b)=>m.tot.v[b]-m.tot.v[a]);
+  const local=Number.isInteger(selected)&&selected>=0?m.salons[selected]:null;
+  const values=(local||m.tot).v;
+  const all = values.reduce((a,b)=>a+b,0)||1, order = m.gl.map((x,i)=>i).sort((a,b)=>values[b]-values[a]);
   const col = i => AN_PAL[order.indexOf(i)%AN_PAL.length];
   const spark = arr => { if (!arr||arr.length<2) return ''; const mx=Math.max(...arr,1), w=120, h=34, pts=arr.map((v,i)=>`${(i/(arr.length-1)*w).toFixed(1)},${(h-3-(h-6)*v/mx).toFixed(1)}`).join(' '); return `<svg viewBox="0 0 ${w} ${h}" class="an-spk"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`; };
-  const cards = order.map(i=>{ const g=m.gl[i], v=m.tot.v[i], sh=v/all*100, dy=m.days[g.n]||m.days[g.n==='Без группы'?'#N/A':g.n]; let dl=''; if (dy&&dy.length>=8){ const a=dy.slice(-7).reduce((x,y)=>x+y,0), b=dy.slice(-14,-7).reduce((x,y)=>x+y,0); if (b>0){ const p=(a-b)/b*100; dl=`<em class="${p>=0?'up':'dn'}">${p>=0?'+':''}${fmt(p)}% к пред. 7 дн.</em>`; } else if (a>0) dl='<em class="up">новая</em>'; }
+  const cards = order.map(i=>{ const g=m.gl[i], v=values[i], sh=v/all*100, dy=local?null:m.days[g.n]||m.days[g.n==='Без группы'?'#N/A':g.n]; let dl=''; if (dy&&dy.length>=8){ const a=dy.slice(-7).reduce((x,y)=>x+y,0), b=dy.slice(-14,-7).reduce((x,y)=>x+y,0); if (b>0){ const p=(a-b)/b*100; dl=`<em class="${p>=0?'up':'dn'}">${p>=0?'+':''}${fmt(p)}% к пред. 7 дн.</em>`; } else if (a>0) dl='<em class="up">новая</em>'; }
     return `<div class="an-sim" style="color:${col(i)}"><div class="t"><b>${esc(g.n==='#N/A'?'Без группы':g.n)}</b><span>${fmt(sh,1)}%</span></div><div class="v">${fmtU(v,'шт')}</div>${spark(dy)}${dl}</div>`; }).join('');
-  const bars = m.salons.slice().sort((a,b)=>b.v.reduce((x,y)=>x+y,0)-a.v.reduce((x,y)=>x+y,0)).map(s=>{ const t=s.v.reduce((a,b)=>a+b,0)||1; return `<div class="an-sb"><span>${esc(rpShort(s.n))}</span><div class="stk">${order.map(i=>s.v[i]?`<i style="width:${s.v[i]/t*100}%;background:${col(i)}" title="${esc(m.gl[i].n)}: ${s.v[i]}"></i>`:'').join('')}</div><b>${fmtU(t,'шт')}</b></div>`; }).join('');
+  const bars = (local?[local]:m.salons).slice().sort((a,b)=>b.v.reduce((x,y)=>x+y,0)-a.v.reduce((x,y)=>x+y,0)).map(s=>{ const t=s.v.reduce((a,b)=>a+b,0)||1; return `<div class="an-sb"><span>${esc(rpShort(s.n))}</span><div class="stk">${order.map(i=>s.v[i]?`<i style="width:${s.v[i]/t*100}%;background:${col(i)}" title="${esc(m.gl[i].n)}: ${s.v[i]}"></i>`:'').join('')}</div><b>${fmtU(t,'шт')}</b></div>`; }).join('');
     const hbI=m.gl.map((x,i)=>/high\s*bundle\s*\+\s*\+/i.test(x.n)?i:-1).filter(i=>i>=0), prI=m.gl.map((x,i)=>/premium|премиум/i.test(x.n)?i:-1).filter(i=>i>=0);
     const sumI=(v,ix)=>ix.reduce((a,i)=>a+(v[i]||0),0);
     const kpiT=(name,v,cls)=>{ const t=v.reduce((a,b)=>a+b,0)||0, hb=sumI(v,hbI), pr=sumI(v,prI), p=x=>t?x/t*100:0;
@@ -7127,25 +7157,132 @@ function anSim(m){
     const kpiMiss=(!hbI.length?'High Bundle++':'')+(!hbI.length&&!prI.length?' и ':'')+(!prI.length?'Premium':'');
     const kpiBlock=`<div class="an-kpih"><h3 class="an-h3" style="margin:0">KPI: High Bundle++ и Premium по салонам</h3></div><div class="an-kpis">${kpiAll}</div>${kpiMiss?`<div class="note-s" style="margin-top:6px">В отчёте нет группы тарифов: ${kpiMiss}.</div>`:''}`;
   const leg = order.map(i=>`<span><i style="background:${col(i)}"></i>${esc(m.gl[i].n==='#N/A'?'Без группы':m.gl[i].n)}</span>`).join('');
+  if(selected!==undefined){
+    const filter=m.salons.length?`<label class="an4-filter"><span>Салон</span><select aria-label="Салон для структуры SIM" data-an-sim><option value="-1">Все салоны</option>${m.salons.map((s,i)=>`<option value="${i}"${i===selected?' selected':''}>${esc(rpShort(s.n))}</option>`).join('')}</select></label>`:'';
+    const total=values.reduce((a,v)=>a+v,0);
+    return `<div class="an4-grid"><section class="card an4-surface"><header class="an4-cardhead"><div><h2>SIM по группам тарифов</h2><p class="an4-muted">Структура продаж ${local?'по выбранному салону':'по доступным салонам'}</p></div>${filter}</header>
+      ${local?'<p class="an4-muted">Динамика по дням доступна для всех салонов вместе.</p>':''}<div class="an-sims">${cards}</div>
+      <details class="an4-details"><summary>Структура по салонам</summary><div class="an-legend">${leg}</div><div class="an-sbs">${bars}</div><p class="an4-muted">Без исключённых SIM. Динамика: последние 7 дней против предыдущих 7.</p></details></section>
+      <aside class="card an4-surface"><h3>Тарифные KPI</h3><p class="an4-muted">Всего ${fmtU(total,'шт')} · ${local?esc(rpShort(local.n)):'все салоны'}</p><div class="an4-simkpi" data-copy-chart-graphic="Тарифные KPI">${kpiT(local?rpShort(local.n):'Все салоны',values,'tot')}</div>${kpiMiss?`<p class="an4-muted">В отчёте нет группы: ${kpiMiss}.</p>`:''}
+      ${local?'':`<details class="an4-details"><summary>KPI по всем салонам</summary><div class="an-kpis">${kpiAll}</div></details>`}</aside></div>`;
+  }
   return `<div class="card fade"><div class="eyebrow">SIM по тарифным группам</div><h2>Доли тарифов и динамика</h2><div class="an-sims">${cards}</div>
     ${kpiBlock}<h3 class="an-h3">Структура по салонам</h3><div class="an-legend">${leg}</div><div class="an-sbs">${bars}</div>
     <div class="note-s" style="margin-top:10px">Без исключённых SIM. Динамика — продажи за последние 7 дней против предыдущих 7; линия — продажи по дням месяца.</div></div>`;
 }
 let ANCACHE = {};
 async function anFetch(key){ try{ const r = await api({action:'tm_report', token:store.get('token'), name:key}); return r && !r.error ? r : null; }catch(e){ return null; } }
+const AN_CHAPTERS=[['pace','Темп продаж','anPace'],['staff','Вклад сотрудников','anContrib'],['sim','Тарифы SIM','anSim']];
+let analyticsView=null;
+function analyticsHeadline(view){
+  const host=view.el.querySelector('[data-an-headline]');
+  if(!host)return;
+  const v=view.summary, label=v?.label||'Нет данных по направлению';
+  const day=view.el.querySelector('[data-an-date]');
+  if(day)day.textContent=v?' · данные по '+fmt(v.day)+'-е число':'';
+  const p=v?.fact!=null&&v.target>0?v.fact/v.target*100:null;
+  const gap=v?.fact!=null&&v.target>0?v.target-v.fact:null;
+  const progress=p==null?'Нет факта к дате':gap>0?'Не хватает '+fmtU(gap,v.unit):'План к дате выполнен';
+  host.innerHTML=`<div><dt>Факт накоплением</dt><dd class="num">${fmtU(v?.fact,v?.unit)}</dd><small>${esc(label)}</small></div>
+    <div><dt>План к дате</dt><dd class="num">${fmtU(v?.target,v?.unit)}</dd><small>${v?'За '+fmt(v.day)+' дн. месяца':'Нет данных по периоду'}</small></div>
+    <div data-state="${p==null?'none':p<100?'below':'ready'}"><dt>Выполнение к дате</dt><dd class="num">${p==null?'—':fmt(p)+'%'}</dd><small>${progress}</small></div>`;
+}
+function analyticsSelect(view,k,focus=false){
+  if(!view.chapters.some(x=>x[0]===k))k='pace';
+  view.active=k;
+  for(const [key,,id] of view.chapters){
+    const tab=view.el.querySelector('[data-an-tab="'+key+'"]');
+    const open=key===k, panel=view.el.querySelector('#'+id);
+    if(panel)panel.hidden=!open;
+    if(tab){tab.setAttribute('aria-selected',String(open));tab.tabIndex=open?0:-1;if(open&&focus)tab.focus();}
+  }
+}
+function analyticsTableFocus(view, key){
+  view.el.querySelector(key)?.focus({preventScroll:true});
+}
+function analyticsPaceRender(view,preserve=false){
+  const target=view.el.querySelector('#anPace');
+  if(!target)return;
+  if(preserve){
+    view.weekly=!!target.querySelector('[data-an-weekly]')?.open;
+    view.rules=!!target.querySelector('[data-an-rules]')?.open;
+  }
+  view.summary=null; target.innerHTML=anPace(view.d,view);
+  analyticsHeadline(view);
+}
 function loadAnalytics(){
-  const el = $('#m-analytics'); if (!el || !DATA) return; const d = viewD(DATA,'analytics'), tm = !!(d.canLinks || gOn(DATA,'analytics'));
-  el.innerHTML = `<div class="stack"><div id="anPace">${anPace(d)}</div>${tm?'<div id="anContrib"><div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем сотрудников…</div></div><div id="anSim"><div class="card empty rp-wait"><span class="rp-spin"></span>Загружаем SIM…</div></div>':''}</div>`;
-  anBind();
-  if (!tm) return;
-  (async()=>{
-    const [dl, sim] = await Promise.all([ANCACHE.dl||anFetch('dl'), ANCACHE.sim||anFetch('sim')]); ANCACHE.dl=dl; ANCACHE.sim=sim;
-    if (!$('#anContrib')) return;
-    ANCACHE.dlRows = dl ? anParseDL(dl.grid) : null; ANCACHE.simM = sim ? anParseSim(sim.grid) : null;
-    $('#anContrib').innerHTML = dl && ANCACHE.dlRows ? anContrib(ANCACHE.dlRows) : '<div class="card empty">Не удалось загрузить сотрудников.</div>';
-    $('#anSim').innerHTML = sim && ANCACHE.simM ? anSim(ANCACHE.simM) : '<div class="card empty">Не удалось загрузить SIM.</div>';
-    anBind();
-  })();
+  const el=$('#m-analytics');if(!el||!DATA)return;
+  const d=viewD(DATA,'analytics'),tm=!!(d.canLinks||gOn(DATA,'analytics'));
+  const scope=JSON.stringify([store.get('login'),store.get('token'),DATA.roleTitle,tm,!!gOn(DATA,'analytics'),DATA.accessRevision||'']);
+  const old=analyticsView, same=old?.scope===scope;
+  if(!same){ANPACE='turn';ANCONT='phones';}
+  const cache=ANCACHE, chapters=tm?AN_CHAPTERS:AN_CHAPTERS.slice(0,1);
+  const focused=el.contains(document.activeElement)?document.activeElement:null;
+  const wasFocused=focused?.getAttribute('data-an-tab')||'';
+  const view={el,d,scope,chapters,cache,active:same?old.active:'pace',simChoice:same?old.simChoice:-1,weekly:same&&!!el.querySelector('[data-an-weekly]')?.open,rules:same&&!!el.querySelector('[data-an-rules]')?.open};
+  analyticsView=view;
+  if(!tm){
+    const showPace=()=>{el.innerHTML=`<div class="stack"><div id="anPace">${anPace(d)}</div></div>`;};
+    showPace();
+    el.onchange=null;el.onkeydown=null;
+    el.onclick=e=>{
+      const c=e.target.closest('button[data-anp]');
+      if(c&&analyticsView===view){
+        ANPACE=c.dataset.anp;showPace();
+        el.querySelector('button[data-anp][aria-pressed=true]')?.focus({preventScroll:true});
+      }
+    };
+    return;
+  }
+  el.innerHTML=`<div class="an4"><header class="an4-intro"><p class="an4-kicker">Диагностика продаж</p><h1>${tm?'Аналитика ТМ':'Аналитика'}</h1>
+    <p class="an4-muted">${esc(d.month||'')}<span data-an-date></span> · все доступные салоны</p></header>
+    <dl class="an4-headline" data-an-headline aria-label="Сводка по темпу" aria-live="polite"></dl>
+    ${tm?`<div class="an4-tabs" role="tablist" aria-label="Разделы аналитики">${chapters.map(([key,label,id],i)=>`<button type="button" class="an4-tab" id="an4-tab-${key}" data-an-tab="${key}" role="tab" aria-controls="${id}" aria-selected="false" tabindex="-1"><span aria-hidden="true">0${i+1}</span> ${label}</button>`).join('')}</div>`:''}
+    ${chapters.map(([key,,id])=>`<section class="an4-panel" id="${id}"${tm?` role="tabpanel" aria-labelledby="an4-tab-${key}" tabindex="0"`:''}${key==='pace'?'':' hidden'}></section>`).join('')}</div>`;
+  analyticsPaceRender(view);
+  analyticsSelect(view,view.active,!!wasFocused);
+  el.onclick=e=>{
+    const tab=e.target.closest('[data-an-tab]');
+    if(tab&&analyticsView===view)analyticsSelect(view,tab.dataset.anTab);
+  };
+  el.onkeydown=e=>{
+    const tab=e.target.closest('[data-an-tab]');
+    if(!tab||analyticsView!==view)return;
+    const i=chapters.findIndex(x=>x[0]===tab.dataset.anTab),n=chapters.length;
+    const dest={Home:0,End:n-1,ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n}[e.key];
+    if(dest===undefined)return;
+    e.preventDefault();analyticsSelect(view,chapters[dest][0],true);
+  };
+  el.onchange=e=>{
+    if(analyticsView!==view)return;
+    const c=e.target;
+    if(c.matches('select[data-anp]')){ANPACE=c.value;analyticsPaceRender(view,true);analyticsTableFocus(view,'select[data-anp]');}
+    else if(c.matches('select[data-anc]')&&view.dlRows){ANCONT=c.value;$('#anContrib').innerHTML=anContrib(view.dlRows,true);analyticsTableFocus(view,'select[data-anc]');}
+    else if(c.matches('select[data-an-sim]')&&view.simModel){view.simChoice=Number(c.value);$('#anSim').innerHTML=anSim(view.simModel,view.simChoice);analyticsTableFocus(view,'select[data-an-sim]');}
+  };
+  function showReport(key,state,html){
+    const dest=el.querySelector(key);
+    if(dest)dest.innerHTML=html||`<div class="card empty" role="status">${state}</div>`;
+  }
+  showReport('#anContrib','Загружаем сотрудников…');
+  showReport('#anSim','Загружаем SIM…');
+  const valid=()=>analyticsView===view&&ANCACHE===cache&&el.isConnected&&DATA&&
+    scope===JSON.stringify([store.get('login'),store.get('token'),DATA.roleTitle,tm,!!gOn(DATA,'analytics'),DATA.accessRevision||''])&&
+    !!(viewD(DATA,'analytics')?.canLinks||gOn(DATA,'analytics'))&&!$('#app').hidden;
+  for(const [key,selector,parse,apply,error] of [
+    ['dl','#anContrib',anParseDL,rows=>{view.dlRows=rows;return anContrib(rows,true);},'Не удалось загрузить сотрудников.'],
+    ['sim','#anSim',anParseSim,model=>{view.simModel=model;if(!model.salons[view.simChoice])view.simChoice=-1;return anSim(model,view.simChoice);},'Не удалось загрузить SIM.']
+  ]){
+    const memo=cache.an4Scope===scope?cache['an4_'+key]:null;
+    Promise.resolve(memo||anFetch(key)).then(report=>{
+      if(!valid())return;
+      if(!report||!Array.isArray(report.grid)){showReport(selector,error);return;}
+      const model=parse(report.grid);
+      if(!model){showReport(selector,error);return;}
+      cache.an4Scope=scope;cache['an4_'+key]=report;
+      showReport(selector,error,apply(model));
+    }).catch(()=>{if(valid())showReport(selector,error);});
+  }
 }
 async function loadTmVmr(force){ return loadUnifiedVmr(force,'tm'); }
 async function loadUnifiedVmr(force,role){
@@ -7190,13 +7327,6 @@ async function loadUnifiedVmr(force,role){
   box.innerHTML=rows.length?anVmr(rows):(renewedDesign()?vmrTitle():'')+'<div class="card vmr-block empty">'+(a||b?'В доступных источниках проверок пока нет.':'Не удалось загрузить оба источника ВМР.')+vmrMetricExplanation([], 'Весь период')+'</div>';
   vmrBind();
 }
-function anBind(){
-  const el = $('#m-analytics'); if (!el) return;
-  el.querySelectorAll('[data-anp]').forEach(b=>b.onclick=()=>{ ANPACE=b.dataset.anp; $('#anPace').innerHTML=anPace(DATA); anBind(); });
-  el.querySelectorAll('[data-anc]').forEach(b=>b.onclick=()=>{ ANCONT=b.dataset.anc; $('#anContrib').innerHTML=anContrib(ANCACHE.dlRows); anBind(); });
-}
-
-
 /* окраска шапок групп в цвет направления (берётся из точки в заголовке) */
 (function(){ const run = root => (root.querySelectorAll ? root : document).querySelectorAll('th.g:not([data-t])').forEach(th=>{ th.dataset.t='1'; const i=th.querySelector('.gd i'); if (i && i.style.background) th.style.setProperty('--gc', i.style.background); });
   new MutationObserver(()=>run(document)).observe(document.body,{childList:true,subtree:true}); })();
@@ -10289,6 +10419,7 @@ document.addEventListener('app-chart-theme-ready',()=>{try{themeApply(true);}cat
 document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}catch(e){}});
 </script>
 <script src="chart-theme.js"></script>
+<script src="chart-copy.js?v=chart-png1" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js"></script>
 </body>
