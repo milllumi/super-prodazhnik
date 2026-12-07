@@ -4124,6 +4124,8 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
 <link rel="stylesheet" href="tm-analytics.css?v=analytics1">
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
+<link rel="stylesheet" href="tm-period.css?v=tm-period1">
+<script src="tm-period.js?v=tm-period1"></script>
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -4902,7 +4904,13 @@ function renderManager(d){
       ? 'В KPI ОСС за вами закреплено: <b>'+esc(ks.join('; '))+'</b>, но в таблице продаж салонов такого названия нет. Проверьте название салона в «Деталях продаж салоны».'
       : 'За вами не закреплен ни один салон в KPI ОСС (лист «закрепление»). Проверьте ФИО в этой таблице.')+'</div>';
   } else {
-    $('#m-results').innerHTML = `
+    const period=globalThis.TMPeriod;
+    const tmMonth=d.roleTitle==='ТМ' && period?.month(d,A,total,totalFc,homeManagerPlan(d,A),
+      dataWarnHTML(d),nearGroups(d).length?salonCompare(d):'',
+      dgSalons(Object.assign({},A,{list:d.salons})).map(({s,name,st,avg},index)=>({
+        index,label:name,pct:st.length?st.reduce((n,x)=>n+x.fact/x.plan*100,0)/st.length:null,fcPct:avg
+      })),SEL);
+    $('#m-results').innerHTML = tmMonth || `
     ${renewedDesign()?homeManagerPlan(d,A):''}
     ${dataWarnHTML(d)}
     <div class="card hero fade">
@@ -4917,9 +4925,17 @@ function renderManager(d){
     </div>
     <div class="card fade"><h2>Результаты по направлениям</h2><div class="metrics mm">${A.dirs.map(a=>mCard(a)).join('')}</div></div>
     ${(SEL==='all' && d.salons.length>1) || nearGroups(d).length ? salonCompare(d) : ''}`;
+    if(tmMonth)period.bindMonth($('#m-results'),A,index=>{
+      if(!DATA?.salons?.[Number(index)])return;
+      SEL=index;renderManager(DATA);
+      $('#m-results [data-tp-salon][aria-pressed=true]')?.focus({preventScroll:true});
+    },()=>{
+      setTab('days');
+      const el=$('#m-days'); el.setAttribute('tabindex','-1'); el.focus({preventScroll:true});
+    });
     $('#m-days').innerHTML = daysPane(d, A);
+    bindDays();
     renderForecastReport(d,A);
-    $('#m-days').querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{DIRSEL=b.dataset.dir; $('#m-days').innerHTML=daysPane(DATA,aggregate(DATA)); bindDays(); animate();});
   }
   $('#loading').hidden = true;
   if (WRAP.dataset.tab==='bonus') ensureCalc(true);
@@ -4983,6 +4999,7 @@ function daysPane(d, A){
   const opts = [['all','Все направления']].concat(A.dirs.map(a=>[a.key,a.label]));
   if (!opts.some(o=>o[0]===DIRSEL)) DIRSEL='all';
   const chips = `<div class="chips" role="group" aria-label="Направление">${opts.map(o=>`<button class="chipb" data-dir="${o[0]}" aria-pressed="${DIRSEL===o[0]}">${esc(o[1])}</button>`).join('')}</div>`;
+  const tp=d.roleTitle==='ТМ'?globalThis.TMPeriod:null;
   let body;
   if (DIRSEL==='all'){
     const dates = [...new Set(A.dirs.flatMap(a=>a.dayList.map(z=>z.d)))].sort(byDate);
@@ -4992,14 +5009,22 @@ function daysPane(d, A){
     const sc = dates.filter(dt=>Number(dt.slice(0,2))<cut).map(dt=>({dt,s:score(dt)})).filter(z=>z.s!=null);
     const best = sc.slice().sort((a,b)=>b.s-a.s)[0], worst = sc.slice().sort((a,b)=>a.s-b.s)[0], inPlan = sc.filter(z=>z.s>=ST_OK).length;
     let streak = 0; for (let k=sc.length-1;k>=0 && sc[k].s<ST_OK;k--) streak++;
-    const strip = sc.length ? `<div class="card fade dy-strip"><h2>Дисциплина по дням</h2><div class="dy-tiles">
+    const percent=v=>fmt(v)+'%';
+    const modern=tp && sc.length ? tp.daily({all:true,period:d.month,dim:A.dim,plan:100,f:percent,streak,
+      points:sc.map(x=>({date:x.dt,value:observed.has(x.dt)?x.s:null})),
+      stats:[['Дней в плане',inPlan+' из '+sc.length,fmt(inPlan/sc.length*100)+'% дней'],
+        ['Лучший день',best.dt.slice(0,5),percent(best.s)+' к плану дня'],
+        ['Слабый день',worst.dt.slice(0,5),percent(worst.s)+' к плану дня']],
+      recent:rpRecent(sc.map(z=>z.dt.slice(0,5)),sc.map(z=>z.s),100,percent,(_,i)=>observed.has(sc[i].dt))
+    }):null;
+    const strip = modern ?? (sc.length ? `<div class="card fade dy-strip"><h2>Дисциплина по дням</h2><div class="dy-tiles">
         <div><span>Дней в плане</span><b class="num" style="color:${stCol(inPlan/sc.length*100)}">${inPlan} из ${sc.length}</b><small>${fmt(inPlan/sc.length*100)}% дней</small></div>
         <div><span>Лучший день</span><b class="num">${best.dt.slice(0,5)} ${WD_N[wdOf(best.dt)]||''}</b><small style="color:${stCol(best.s)}">${fmt(best.s)}% плана дня</small></div>
         <div><span>Слабый день</span><b class="num">${worst.dt.slice(0,5)} ${WD_N[wdOf(worst.dt)]||''}</b><small style="color:${stCol(worst.s)}">${fmt(worst.s)}% плана дня</small></div>
         <div><span>Серия ниже плана</span><b class="num" style="color:${streak>=3?STC.lo:streak>0?STC.mid:STC.hi}">${streak} дн.</b><small>${streak>=3?'🔥 нужна реакция':streak>0?'⚠️ следим':'✅ нет серии'}</small></div></div>
         ${rpRecent(sc.map(z=>z.dt.slice(0,5)),sc.map(z=>z.s),100,v=>fmt(v)+'%',(_,i)=>observed.has(sc[i].dt))}
         <div class="dy-spark" title="Выполнение плана дня, % по дням">${sc.map(z=>`<i style="height:${Math.min(100,z.s/1.5)}%;background:${stCol(z.s)}" title="${z.dt.slice(0,5)} · ${fmt(z.s)}%"></i>`).join('')}<u style="bottom:${100/1.5}%"></u></div>
-        <div class="note-s">Средний процент выполнения плана дня по направлениям (столбики — по дням, пунктир — 100%).</div></div>` : '';
+        <div class="note-s">Средний процент выполнения плана дня по направлениям (столбики — по дням, пунктир — 100%).</div></div>` : '');
     const scOf = dt => { const z = sc.find(q=>q.dt===dt); return z ? z.s : null; };
     const heat = (a,v) => { if (!v) return '<td class="z">—</td>'; if (!(a.planDay>0)) return `<td>${fmt(v)}</td>`; const p = v/a.planDay*100; return `<td class="dh" style="--c:${stCol(p)};--w:${Math.min(100,p/1.5)}%" title="${fmt(p)}% плана дня">${fmt(v)}</td>`; };
     body = strip + `<div class="card fade"><h2>Продажи по дням</h2><div class="tbl mtable"><table>
@@ -5017,14 +5042,19 @@ function daysPane(d, A){
     const actual=a.dayList.filter(z=>observed.has(z.d));
     const sal = A.list;
     const sx = sal.map(s=>s.dirs.find(x=>x.key===a.key));
-    body = `<div class="card fade planc"><div class="eyebrow">План на день</div>
+    const modern=tp ? tp.daily({all:false,name:a.label,period:d.month,dim:A.dim,plan:a.planDay,f,
+      points:a.dayList.map(z=>({date:z.d,value:observed.has(z.d)?z.v:null})),
+      stats:[['План на день',f(a.planDay),'План выбранных салонов'],['Нужно в день',f(a.need),'До конца месяца'],['Факт за месяц',f(a.fact),a.plan>0?fmt(a.pct)+'% месячного плана':'Месячный план не задан']],
+      recent:rpRecent(actual.map(z=>z.d.slice(0,5)),actual.map(z=>z.v),a.planDay,f)
+    }):null;
+    body = (modern ?? `<div class="card fade planc"><div class="eyebrow">План на день</div>
         <div class="hero-big num" style="margin-top:6px;color:var(--text)">${fmtU(a.planDay,a.unit)}</div>
         ${sal.length>1?`<div class="rp-chips2" style="margin-top:10px">${sx.map((x,i)=>x?`<span class="rp-chip"><em>${esc(rpShort(sal[i].name))}</em> <b class="num">${fmtU(x.planDay,a.unit)}</b></span>`:'').join('')}</div>`:''}
         <div class="rp-note">Нужно продавать в день до конца месяца: <b>${fmtU(a.need,a.unit)}</b></div></div>
       <div class="card fade"><h2>Продажи по дням</h2>
         ${rpRecent(actual.map(z=>z.d.slice(0,5)),actual.map(z=>z.v),a.planDay,f)}
         ${bars(actual, a.planDay, 'план на день', f)}
-        <div class="legend" style="margin-top:12px"><span><i style="background:#0a84ff"></i>Продажи за день</span><span><i style="background:#ff9f0a"></i>Последний день</span></div></div>
+        <div class="legend" style="margin-top:12px"><span><i style="background:#0a84ff"></i>Продажи за день</span><span><i style="background:#ff9f0a"></i>Последний день</span></div></div>`) + `
       <div class="card fade"><h2>Таблица</h2><div class="tbl mtable"><table>
         <thead><tr><th>Дата</th>${sal.length>1?sal.map(s=>`<th>${esc(s.name.replace(/^КЗН /,''))}</th>`).join(''):''}<th>${sal.length>1?'Итого':'Продано'}</th><th>К плану дня</th></tr></thead><tbody>
         <tr class="tot planrow"><td>План на день</td>${sal.length>1?sx.map(x=>`<td>${x?fmtU(x.planDay,a.unit):'—'}</td>`).join(''):''}<td>${f(a.planDay)}</td><td class="z">100%</td></tr>
@@ -5036,7 +5066,11 @@ function daysPane(d, A){
   }
   return chips + body;
 }
-function bindDays(){ $('#m-days').querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{DIRSEL=b.dataset.dir; $('#m-days').innerHTML=daysPane(DATA,aggregate(DATA)); bindDays(); animate();}); }
+function bindDays(){
+  const root=$('#m-days');
+  globalThis.TMPeriod?.bindDay(root);
+  root.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>{DIRSEL=b.dataset.dir; root.innerHTML=daysPane(DATA,aggregate(DATA)); bindDays(); animate();});
+}
 
 /* --- прогноз --- */
 function forecastRecentByDirection(A){
