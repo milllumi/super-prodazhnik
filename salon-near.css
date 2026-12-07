@@ -1,0 +1,67 @@
+/* «Салоны рядом»: stable rows on wide grids; complete, readable labels on phones. */
+#m-results .nr-panel{container:salon-near / inline-size;min-width:0}
+#m-results .nr-panel .nr-grid{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
+ gap:12px;min-width:0;align-items:start;
+}
+#m-results .nr-panel .nr-blk{
+ display:grid;align-content:start;min-width:0;margin:0;gap:7px;
+}
+#m-results .nr-panel .nr-gh{
+ display:grid;align-content:start;align-items:start;gap:3px;min-width:0;margin:0;padding:1px 2px 3px;
+}
+#m-results .nr-panel .nr-gh h3{
+ margin:0;color:var(--text);font-size:clamp(13px,1.3vw,16px);
+ line-height:1.28;font-weight:760;overflow-wrap:anywhere;
+}
+#m-results .nr-panel .nr-gh p{
+ margin:0;color:var(--muted);font-size:12px;line-height:1.3;
+}
+#m-results .nr-panel .nr-row{
+ display:grid;grid-template-rows:auto auto 4px;gap:6px;min-width:0;min-height:0;
+ margin:0;padding:8px 10px 7px;
+}
+#m-results .nr-panel .nr-row .nr-who{
+ align-content:start;gap:3px 6px;min-width:0;margin:0;
+}
+#m-results .nr-panel .nr-row .nr-n{line-height:1.25;overflow-wrap:anywhere}
+#m-results .nr-panel .nr-metrics-panel{container:salon-near-metrics / inline-size;min-width:0}
+#m-results .nr-panel .nr-row .nr-m{
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px 7px;
+ align-items:start;align-content:start;font-variant-numeric:tabular-nums;
+}
+#m-results .nr-panel .nr-m>div{min-width:0;gap:2px;align-items:start}
+#m-results .nr-panel .nr-m :is(small,em,b){
+ white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+}
+#m-results .nr-panel .nr-m small{
+ display:flex;align-items:end;line-height:1.2;min-height:1.2em;font-size:12px;
+}
+#m-results .nr-panel .nr-m b{line-height:1.25;min-height:1.25em;font-size:14px}
+#m-results .nr-panel .nr-m em{min-height:1.25em;line-height:1.25}
+#m-results .nr-panel .nr-m .pcell{max-width:100%;padding-inline:5px}
+#m-results .nr-panel .nr-progress{min-height:4px;align-self:end}
+#m-results .nr-panel .nr-bar{height:4px;margin:0}
+@container salon-near-metrics (min-width:300px){
+ #m-results .nr-panel .nr-row .nr-m{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@container salon-near-metrics (min-width:300px) and (max-width:424px){
+ #m-results .nr-panel .nr-row .nr-m small{min-height:2.4em}
+}
+@supports (grid-template-rows:subgrid){
+ @container salon-near (min-width:39rem){
+  /* Every address in each visual row shares a heading track and identical
+     identity / metrics / progress tracks per operator. Missing slots stay blank. */
+  #m-results .nr-panel .nr-grid{grid-auto-rows:auto;align-items:stretch}
+  #m-results .nr-panel .nr-blk{
+   grid-template-rows:subgrid;grid-row:span var(--nr-track-count);
+   align-content:normal;gap:10px;
+  }
+  #m-results .nr-panel .nr-gh{
+   grid-template-rows:minmax(0,1fr) auto;align-content:stretch;align-self:stretch;
+  }
+  #m-results .nr-panel .nr-row{
+   grid-template-rows:subgrid;grid-row:span 3;align-content:normal;gap:5px;
+  }
+ }
+}

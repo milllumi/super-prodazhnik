@@ -4135,6 +4135,7 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-access.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-auth.css?v=tm-control1">
 <link rel="stylesheet" href="site-spacing.css">
+<link rel="stylesheet" href="salon-near.css?v=near-aligned1">
 <link rel="stylesheet" href="site-loader.css?v=boot-theme1">
 <script src="site-loader.js?v=boot-theme1"></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
@@ -4991,10 +4992,12 @@ function mCard(a){
 }
 function nearGroups(d){
   const g=(d.near&&d.near.groups)||[];
-  return SEL==='all'?g:g.filter(x=>nmKey(x.salon)===nmKey(SEL));
+  if(SEL==='all')return g;
+  const name=d.salons?.[Number(SEL)]?.name;
+  return g.filter(x=>nmKey(x.salon)===nmKey(name||SEL));
 }
 function nmKey(s){return String(s||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim()}
-function nearBlock(g,N){
+function nearBlock(g,index){
   const cv=v=>v!=null?(v*100).toFixed(2).replace('.',',')+'%':'—';
   const row=(x,own)=>{const t=x.tr||{},c=x.cv||{};
     const pf = (t.plan>0&&t.fact!=null) ? Math.min(100,t.fact/t.plan*100) : null;
@@ -5002,9 +5005,10 @@ function nearBlock(g,N){
     const cvCls = (c.fact!=null&&c.plan>0) ? 'pcell '+clsPct(c.fact/c.plan*100) : '';
     const bk = ({'МФ':'mf','МТС':'mts','БЛН':'bln','Т2':'t2'})[String(x.brand||'').toUpperCase().replace(/T/g,'Т')]||'';
     return `<div class="nr-row${own?' nr-own':''}${bk?' nr-br-'+bk:''}"><div class="nr-who"><span class="nr-b">${esc(x.brand.toUpperCase())}</span>${own?'<small class="nr-me">ваш салон</small>':''}<div class="nr-n">${esc(x.name)}</div></div>
-      <div class="nr-m"><div><small>План трафика</small><b>${t.plan!=null?fmt(t.plan):'—'}</b></div><div><small>Факт трафика</small><b>${t.fact!=null?fmt(t.fact):'—'}</b></div><div><small>Прогноз на месяц</small><b><span class="${fcCls}">${t.fc!=null?fmt(t.fc):'—'}</span></b></div><div><small>Конверсия</small><b><span class="${cvCls}">${cv(c.fact)}</span></b><em>${c.plan!=null?'план '+cv(c.plan):'&nbsp;'}</em></div></div>
-      ${pf==null?'':`<div class="nr-bar" title="Факт трафика к плану"><i style="width:${pf.toFixed(0)}%"></i></div>`}</div>`};
-  return `<div class="nr-blk"><div class="nr-gh"><b>${esc(g.salon)}</b><span>и салоны на этом же адресе</span></div>${g.own?row(g.own,true):''}${g.near.map(x=>row(x,false)).join('')}</div>`;
+      <div class="nr-metrics-panel"><div class="nr-m"><div><small>План трафика</small><b>${t.plan!=null?fmt(t.plan):'—'}</b></div><div><small>Факт трафика</small><b>${t.fact!=null?fmt(t.fact):'—'}</b></div><div><small>Прогноз на месяц</small><b><span class="${fcCls}">${t.fc!=null?fmt(t.fc):'—'}</span></b></div><div><small>Конверсия</small><b><span class="${cvCls}">${cv(c.fact)}</span></b><em>${c.plan!=null?'план '+cv(c.plan):'&nbsp;'}</em></div></div></div>
+      <div class="nr-progress">${pf==null?'':`<div class="nr-bar" title="Факт трафика к плану"><i style="width:${pf.toFixed(0)}%"></i></div>`}</div></div>`};
+  const id='near-address-'+index;
+  return `<section class="nr-blk" aria-labelledby="${id}"><header class="nr-gh"><h3 id="${id}">${esc(g.salon)}</h3><p>и салоны на этом же адресе</p></header>${g.own?row(g.own,true):''}${g.near.map(x=>row(x,false)).join('')}</section>`;
 }
 function salonCompare(d){
   const keys = DIR_ORDER.filter(k=>d.salons.some(s=>s.dirs.some(x=>x.key===k)));
@@ -5015,9 +5019,10 @@ function salonCompare(d){
        ${d.salons.map(s=>`<tr><td>${esc(s.name)}</td>${keys.map(k=>{const x=s.dirs.find(z=>z.key===k);
          if(!x||!(x.plan>0))return '<td class="z">—</td>';const p=x.fact/x.plan*100;return `<td class="pcell ${clsPct(p)}">${fmt(p)}%</td>`}).join('')}</tr>`).join('')}
        </tbody></table></div><div class="note-s" style="margin-top:10px">Процент выполнения плана месяца по каждому направлению.</div>` : '';
-  const own0 = own; const nr = ng.length ? `<div class="nr-grid">${ng.map(g=>nearBlock(g,N)).join('')}</div>
+  const trackCount=1+3*Math.max(1,...ng.map(g=>g.near.length+(g.own?1:0)));
+  const nr = ng.length ? `<div class="nr-grid" style="--nr-track-count:${trackCount}">${ng.map(nearBlock).join('')}</div>
        <div class="note-s">Источник: «KPI ОСС»${N.asOf?' на '+esc(N.asOf):''}. Прогноз трафика = факт ÷ прошедшие дни × дни месяца${N.passed?` (${N.passed} из ${N.dim})`:''}.</div>` : '';
-  return nr ? `<div class="card fade"><h2>Салоны рядом</h2>${nr}</div>` : '';
+  return nr ? `<div class="card nr-panel"><h2>Салоны рядом</h2>${nr}</div>` : '';
 }
 
 /* Only finite source values count as observations; aggregate() also creates zero totals for empty rows. */
