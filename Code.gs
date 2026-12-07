@@ -158,7 +158,7 @@ function doPost(e) {
 }
 function doGet(e) {
   if (e && e.parameter && e.parameter.release === '1') {
-    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'performance-2026-12-07-v3'})).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({release:ACTIVE_RELEASE_NOTICE_.backend,build:'journal-sheet-2026-12-07-v1'})).setMimeType(ContentService.MimeType.JSON);
   }
   return ContentService.createTextOutput('ok');
 }
@@ -323,7 +323,10 @@ function installTrigger() {
 }
 function warmHourly_() { warm_(false); }
 // Правка таблицы вручную → через минуту полный пересчёт кэша (серия правок = один пересчёт). Триггер ставится один раз: installTrigger() или installEditTrigger().
-function onBookEdit_() {
+function onBookEdit_(e) {
+  // Отметка до общего дебаунса: две ручные вставки подряд должны
+  // инвалидировать снимок журнала независимо друг от друга.
+  receiptQualityNoteSheetEdit_(e);
   try {
     const c = CacheService.getScriptCache();
     if (c.get('edit:pending')) return;
@@ -2871,9 +2874,10 @@ function attTaskPerson_(access, value, surnameOnly) {
   });
   return matching.length === 1 ? matching[0] : null;
 }
-function attTaskGrid_(sheet) {
+function attTaskGrid_(sheet, maxCols) {
   if (!sheet) return [];
-  const range = sheet.getDataRange(), grid = range.getDisplayValues();
+  const range = maxCols ? sheet.getRange(1,1,Math.max(1,sheet.getLastRow()),maxCols) : sheet.getDataRange();
+  const grid = range.getDisplayValues();
   // Продолжение привязки только в реально объединённой ячейке, не по
   // предположению, что любая следующая строка относится к предыдущей.
   if (typeof range.getMergedRanges === 'function') range.getMergedRanges().forEach(function (m) {
@@ -3868,7 +3872,7 @@ function receiptQualityAuditRead_(props) {
   try {
     const x = JSON.parse(props.getProperty(RECEIPT_QUALITY_KEY_) || '{}');
     return {active:x.active || null, history:Array.isArray(x.history) ? x.history.slice(0,8) : []};
-  } catch (e) { return {active:null, history:[]}; }
+  } catch (e) { return {active:null, history:[],invalid:true}; }
 }
 function receiptQualityAuditSummary_(x) {
   if (!x) return null;
@@ -4012,12 +4016,13 @@ function receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated) {
   } catch (e) {}
   return index;
 }
-function receiptQualityBindings_(ss,access) {
+function receiptQualityBindings_(ss,access,kpiId) {
   try {
-    const id=kpiSpreadsheetIdRaw_(ss); if (!id) return null;
+    const id=kpiId===undefined ? kpiSpreadsheetIdRaw_(ss) : kpiId;
+    if (!id) return null;
     const book=SpreadsheetApp.openById(id);
     const grid=attTaskGrid_(sheetByName_(book,'Сопоставления')), header=(grid[0] || []).map(norm_);
-    const bind=attTaskGrid_(sheetByName_(book,CONFIG.KPI_BIND_SHEET)), staff=attTaskGrid_(sheetByName_(book,CONFIG.KPI_SHEET));
+    const bind=attTaskGrid_(sheetByName_(book,CONFIG.KPI_BIND_SHEET)), staff=attTaskGrid_(sheetByName_(book,CONFIG.KPI_SHEET),2);
     const hasHeader=header.indexOf('салон')>=0 && header.some(function(h){return h.indexOf('рдо')===0||/(^|\s)тм(\s|$)/.test(h);});
     if (!hasHeader && !bind.some(function(r){return r.some(Boolean);}) && staff.length<2) return null;
     return attTaskShopBindings_(access,grid,bind,staff,staff.slice(1).map(function(r){return r[1];}).filter(Boolean));
@@ -4025,7 +4030,33 @@ function receiptQualityBindings_(ss,access) {
 }
 const RECEIPT_SNAPSHOT_TTL_ = 60;
 const RECEIPT_SNAPSHOT_MAX_PARTS_ = 4;
-function receiptQualitySnapshotKey_(id) { return 'rq-page-v1:'+id; }
+const RECEIPT_SHEET_EDIT_KEY_ = 'receipt_quality_sheet_edit_v1';
+function receiptQualityNoteSheetEdit_(e) {
+  try {
+    if (!e || !e.range || !e.source || e.source.getId()!==CONFIG.SPREADSHEET_ID) return;
+    if (e.range.getColumn()>11 || e.range.getSheet().getName()!==RAW_.SHEET) return;
+    PropertiesService.getScriptProperties().setProperty(RECEIPT_SHEET_EDIT_KEY_,Utilities.getUuid());
+  } catch (e) { /* Drive revision and a fresh read remain available. */ }
+}
+function receiptQualitySheetRevision_(source,sh,kpiId) {
+  if (!source || !kpiId) return '';
+  try {
+    // The edit trigger covers interactive changes quickly; Drive catches
+    // structural changes, API writes and changes in the separate KPI book.
+    // Missing Drive metadata never makes a snapshot reusable.
+    const bookTime=+DriveApp.getFileById(source).getLastUpdated();
+    const kpiTime=kpiId===source ? bookTime : +DriveApp.getFileById(kpiId).getLastUpdated();
+    const sheetId=sh.getSheetId();
+    if (!(bookTime>0 && kpiTime>0 && Number.isInteger(sheetId))) return '';
+    return tariffRevision_([sheetId,bookTime,kpiId,kpiTime]);
+  } catch (e) { return ''; }
+}
+function receiptQualitySnapshotKey_(id) { return 'rq-page-v2:'+id; }
+function receiptQualityLatestKey_(actor,source) { return 'rq-latest-v2:'+tariffRevision_([actor,source]); }
+function receiptQualityLatest_(actor,source) {
+  try { return CacheService.getScriptCache().get(receiptQualityLatestKey_(actor,source)) || ''; }
+  catch (e) { return ''; }
+}
 function receiptQualitySnapshotOpen_(id, actor, source, roster, refresh) {
   try {
     const cache=CacheService.getScriptCache(), key=receiptQualitySnapshotKey_(id);
@@ -4041,7 +4072,7 @@ function receiptQualitySnapshotOpen_(id, actor, source, roster, refresh) {
     return {head:head,payload:JSON.parse(body)};
   } catch (e) { return null; }
 }
-function receiptQualitySnapshotSave_(actor,source,roster,auditRevision,model,meta,captured) {
+function receiptQualitySnapshotSave_(actor,source,roster,revision,model,meta,captured) {
   try {
     const now=Date.now(), until=captured+RECEIPT_SNAPSHOT_TTL_*1000;
     const seconds=Math.floor((until-now)/1000);
@@ -4053,16 +4084,17 @@ function receiptQualitySnapshotSave_(actor,source,roster,auditRevision,model,met
     if (!pieces || pieces>RECEIPT_SNAPSHOT_MAX_PARTS_) return '';
     const id=Utilities.getUuid(), key=receiptQualitySnapshotKey_(id), cache=CacheService.getScriptCache(), entries={};
     for (let i=0;i<pieces;i++) entries[key+':'+i]=packed.slice(i*90000,(i+1)*90000);
-    entries[key]=JSON.stringify({actor:actor,source:source,roster:roster,auditRevision:auditRevision,parts:pieces,until:until});
+    entries[key]=JSON.stringify({actor:actor,source:source,roster:roster,revision:revision,parts:pieces,until:until});
+    entries[receiptQualityLatestKey_(actor,source)]=id;
     cache.putAll(entries,seconds);
     return id;
   } catch (e) { return ''; }
 }
 function receiptQualityReport_(req) {
-  const ss=ss_(), u=sessionUser_(ss,req.token);
+  const ss=ss_(), session={}, u=sessionUser_(ss,req.token,session);
   if (!u) return {error:'auth'};
   if (!u.manager || u.roleTitle!=='ТМ') return {error:'forbidden'};
-  const access=readAccessRaw_(ss);
+  const access=session.access || readAccessRaw_(ss);
   if (access.filter(function(a){return a.key===u.key;}).length!==1) return {error:'forbidden'};
   const filter=RECEIPT_QUALITY_ISSUES_.indexOf(req.filter)>=0?req.filter:'all';
   const page=Number.isInteger(req.page)&&req.page>0?req.page:1;
@@ -4073,42 +4105,63 @@ function receiptQualityReport_(req) {
   } catch (e) {}
   const requested=typeof req.snapshotId==='string' && req.snapshotId;
   if (requested && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requested)) return {error:'bad_request'};
-  const cached=requested && source && roster ? receiptQualitySnapshotOpen_(requested,u.key,source,roster,req.refreshSnapshot===true) : null;
+  const refresh=req.refreshSnapshot===true;
+  const snapshot=requested || (!refresh && source && roster && receiptQualityLatest_(u.key,source));
+  const cached=snapshot && source && roster ? receiptQualitySnapshotOpen_(snapshot,u.key,source,roster,refresh) : null;
   if (cached && cached.error) return cached;
+  let raw, tz, truncated, info, history, legacy=null, captured, revision='', sheetRevision='', editRevision='', sh, kpiId, props;
+  try {
+    props=PropertiesService.getScriptProperties();
+    sh=sheetByName_(ss,RAW_.SHEET);
+    if (!sh) return {error:'source_missing'};
+  } catch (e) { return {error:'source_unavailable'}; }
+  // Do not hold the import lock while obtaining Drive and KPI metadata.
+  if (source && roster) {
+    try {
+      kpiId=kpiSpreadsheetIdRaw_(ss);
+      sheetRevision=receiptQualitySheetRevision_(source,sh,kpiId);
+    } catch (e) {}
+  }
   const lock=LockService.getScriptLock();
   if (!lock.tryLock(750)) return {error:'busy'};
-  let raw, tz, truncated, info, history, legacy=null, captured, auditRevision='';
   try {
-    const props=PropertiesService.getScriptProperties(), audit=receiptQualityAuditRead_(props);
+    const audit=receiptQualityAuditRead_(props);
     info=receiptQualityAuditSummary_(audit.active); history=audit.history;
-    if (info && info.status==='complete' && roster) {
-      try { auditRevision=tariffRevision_(audit); } catch (e) {}
-    }
-    const sh=sheetByName_(ss,RAW_.SHEET);
-    if (!sh) return {error:'source_missing'};
-    if (cached && auditRevision && cached.head.auditRevision===auditRevision && cached.head.until>Date.now()) {
-      return Object.assign(receiptQualityPage_(cached.payload.model,filter,page),cached.payload.meta,
-        {filter:filter,snapshotId:requested,reusedSnapshot:true});
-    }
-    const n=Math.max(0,sh.getLastRow()-1);
-    raw=n?sh.getRange(2,1,Math.min(RECEIPT_QUALITY_MAX_,n),11).getValues():[];
-    captured=Date.now();
-    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow'; truncated=n>RECEIPT_QUALITY_MAX_;
     if (!info) {
       try {
         const v=JSON.parse(props.getProperty('import_checks_last') || '{}');
         if (/^\d{4}-\d{2}-\d{2}T/.test(v.at || '') && Number.isInteger(v.rows) && v.rows>0) legacy={at:v.at,total:v.rows,status:'legacy'};
       } catch (e) {}
     }
+    // Without an active import, the sheet (not the historical marker) is the
+    // authority for this dated snapshot. A known partial import stays uncached.
+    if (sheetRevision && !audit.invalid && (!info || info.status==='complete')) {
+      try {
+        editRevision=props.getProperty(RECEIPT_SHEET_EDIT_KEY_) || '';
+        revision=tariffRevision_([sheetRevision,editRevision,audit,legacy]);
+      } catch (e) {}
+    }
+    if (cached && revision && cached.head.revision===revision && cached.head.until>Date.now()) {
+      return Object.assign(receiptQualityPage_(cached.payload.model,filter,page),cached.payload.meta,
+        {filter:filter,snapshotId:snapshot,reusedSnapshot:true});
+    }
+    const n=Math.max(0,sh.getLastRow()-1);
+    raw=n?sh.getRange(2,1,Math.min(RECEIPT_QUALITY_MAX_,n),11).getValues():[];
+    captured=Date.now();
+    tz=ss.getSpreadsheetTimeZone() || 'Europe/Moscow'; truncated=n>RECEIPT_QUALITY_MAX_;
   } catch (e) { return {error:'source_unavailable'}; }
   finally {lock.releaseLock();}
-  const binding=receiptQualityBindings_(ss,access);
+  const binding=receiptQualityBindings_(ss,access,kpiId);
   const model=receiptQualityCachedIndex_(raw,tz,access,binding,info,truncated);
-  const meta={at:new Date(captured).toISOString(),tz:tz,truncated:truncated,bindings:!!binding,importStatus:info || legacy,history:history};
-  const snapshotId=source && roster && auditRevision && binding && !truncated && model.rawCount===info.total ?
-    receiptQualitySnapshotSave_(u.key,source,roster,auditRevision,model,meta,captured) : '';
+  const meta={at:new Date(captured).toISOString(),tz:tz,truncated:truncated,bindings:!!binding,importStatus:info || legacy,history:history,sourceView:'sheet'};
+  const cacheable=revision && binding && !truncated && (!info || model.rawCount===info.total);
+  let snapshotId='';
+  if (cacheable) try {
+    const currentSheet=receiptQualitySheetRevision_(source,sh,kpiId);
+    if (currentSheet===sheetRevision && editRevision===(props.getProperty(RECEIPT_SHEET_EDIT_KEY_) || ''))
+      snapshotId=receiptQualitySnapshotSave_(u.key,source,roster,revision,model,meta,captured);
+  } catch (e) {}
   return Object.assign(receiptQualityPage_(model,filter,page),meta,{filter:filter},snapshotId?{snapshotId:snapshotId}:{});
-
 }
 
 /* ---------- Аватары: частный Drive, фото возвращается только защищённым POST ---------- */

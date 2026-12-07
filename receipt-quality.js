@@ -69,7 +69,7 @@
       const run=++seq;
       refresh.disabled=true;
       const usingSnapshot=!!snapshotId&&!refreshSnapshot;
-      const note=usingSnapshot?'Открываем страницу журнала…':'Проверяем выгрузку и привязки…';
+      const note=usingSnapshot?'Открываем страницу журнала…':'Читаем лист и проверяем привязки…';
       const loader=globalThis.SiteBootLoader;
       const wait=run===1?loader?.wait?.('receiptquality',note):null;
       const done=run>1?loader?.track?.(layout,'receiptquality',note):null;
@@ -98,11 +98,18 @@
     function draw(data){
       const period=data.first?(day(data.first)+(data.last===data.first?'':' — '+day(data.last))):'Даты не найдены';
       const health=dom('section','',body,'card rq-block');
-      dom('h3','Состояние выгрузки',health);
-      const [tag,desc]=importText(data.importStatus);
+      const sheet=data.sourceView==='sheet';
+      const historicalSheet=sheet&&(!data.importStatus||data.importStatus.status==='legacy');
+      dom('h3',sheet?'Источник чеков':'Состояние выгрузки',health);
+      if(sheet)dom('p','Лист «Группа товаров» · проверено '+stamp(data.at,data.tz)+'.',health,'sub');
+      const [tag,desc]=historicalSheet
+        ? ['Проверены строки в таблице', 'При ручном обновлении отметка DataLens не меняется. Журнал проверяет строки в листе, но не подтверждает полноту исходной выгрузки.']
+        : importText(data.importStatus);
       const status=dom('strong',tag,health,'rq-label');status.dataset.state=data.importStatus?.status||'unknown';
       dom('p',desc,health);
-      if(data.importStatus?.at)dom('p','Последнее событие: '+stamp(data.importStatus.at,data.tz)+'.',health,'sub');
+      if(data.importStatus?.at)dom('p',historicalSheet
+        ? 'Старая отметка DataLens: '+stamp(data.importStatus.at,data.tz)+' · '+n(data.importStatus.total)+' строк.'
+        : 'Последнее событие DataLens: '+stamp(data.importStatus.at,data.tz)+'.',health,'sub');
       if(data.truncated)dom('p','Проверены первые 60 000 строк. Фактический размер всей выгрузки не подтверждён.',health,'rq-alert');
       else if(data.importStatus?.status==='complete' && data.importStatus.total!==data.rawCount)
         dom('p','Строк в листе сейчас '+n(data.rawCount)+', по журналу последней выгрузки '+n(data.importStatus.total)+'. Сверьте источник и ручные правки.',health,'rq-alert');
@@ -114,7 +121,7 @@
       }
       const findings=dom('section','',body,'card rq-block');
       dom('h3','Чеки и строки на проверку',findings);
-      dom('p',period+' · Строк в выгрузке: '+n(data.rawCount)+' · Чеков с номером, салоном и датой: '+n(data.receiptCount),findings,'sub');
+      dom('p',period+(sheet?' · Строк в листе: ':' · Строк в выгрузке: ')+n(data.rawCount)+' · Чеков с номером, салоном и датой: '+n(data.receiptCount),findings,'sub');
       const totals=dom('div','',findings,'rq-totals');
       for(const [number,label] of [[data.knownIssues,'чеков с расхождениями'],[data.unknownIssues,'строк без полного ключа чека']]){
         const item=dom('div','',totals);dom('strong',n(number),item);dom('span',label,item);

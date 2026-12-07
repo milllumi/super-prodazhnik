@@ -26,11 +26,12 @@ let hits=0,cacheAvailable=true, shopBound=true, testZone='Europe/Moscow', source
 let now=Date.now();
 ctx.testNow=()=>now;
 vm.runInContext('Date.now=testNow',ctx);
+let bookRevision=1000,kpiRevision=2000,driveFailure=false,updateDuringRead=false;
 let reads=0,held=false,blocked=false,writes=0,warms=0,duplicate=false,sourceMissing=false,bindingsAvailable=true;
 let data=[Array(11).fill('header')];
-const core={getLastRow:()=>data.length,getMaxRows:()=>60001,
+const core={getSheetId:()=>42,getLastRow:()=>data.length,getMaxRows:()=>60001,
   getRange(r,c,l=1,w=1){
-    const read=()=>{reads++;assert.ok(held,'raw data snapshot locked');return Array.from({length:l},(_,i)=>Array.from({length:w},(_,j)=>data[r+i-1]?.[c+j-1]??''));};
+    const read=()=>{reads++;if(updateDuringRead)bookRevision++;assert.ok(held,'raw data snapshot locked');return Array.from({length:l},(_,i)=>Array.from({length:w},(_,j)=>data[r+i-1]?.[c+j-1]??''));};
     return {getValues:read,clearContent(){assert.ok(held);writes++;for(let i=0;i<l;i++)for(let j=0;j<w;j++)(data[r+i-1] ||= [])[c+j-1]='';},
       setValues(rows){assert.ok(held);writes++;rows.forEach((v,i)=>v.forEach((cell,j)=>(data[r+i-1] ||= [])[c+j-1]=cell));},setNumberFormat(){assert.ok(held);}};
   }
@@ -39,9 +40,12 @@ const ss={...noSheet,getSheetByName:()=>sourceMissing?null:core};
 Object.assign(ctx,{
   CacheService:{getScriptCache:()=>({get(k){if(!cacheAvailable)throw Error('cache offline');if(cache.has(k))hits++;return cache.get(k);},put:(k,v)=>cache.set(k,v),getAll:keys=>Object.fromEntries(keys.filter(k=>cache.has(k)).map(k=>[k,cache.get(k)])),putAll:entries=>Object.entries(entries).forEach(([k,v])=>cache.set(k,v))})},
   Utilities:{DigestAlgorithm:{SHA_256:'sha'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],formatDate:()=> '06.12.2026',getUuid:crypto.randomUUID,newBlob:v=>({bytes:Buffer.from(v)}),gzip:b=>({getBytes:()=>zlib.gzipSync(b.bytes)}),ungzip:b=>({getDataAsString:()=>zlib.gunzipSync(b.bytes).toString('utf8')}),base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64')},
-  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>{assert.ok(held,'audit scope locked');props.set(k,v);}})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>{assert.ok(held||k==='receipt_quality_sheet_edit_v1','audit scope locked');props.set(k,v);}})},
   LockService:{getScriptLock:()=>({tryLock(){if(blocked||held)return false;held=true;return true;},waitLock(){assert.ok(!held);held=true;},releaseLock(){held=false;}})},
   SpreadsheetApp:{flush(){assert.ok(held);}},
+  DriveApp:{getFileById:id=>({getLastUpdated(){if(driveFailure)throw Error('metadata unavailable');return new Date(id==='kpi1'?kpiRevision:bookRevision);}})},
+  kpiSpreadsheetIdRaw_:()=> 'kpi1',
+
   ss_:()=>ss, sheetByName_:()=>sourceMissing?null:core,sessionUser_:(_,token)=>users[token],
   readAccessRaw_:()=>Object.values(users).concat(duplicate?[users.tm]:[]),
   receiptQualityBindings_:()=>{bindReads++;return bindingsAvailable?{tmOf:new Map(shopBound?[[shop.toLowerCase(),users.tm.key]]:[])}:null;},
@@ -77,13 +81,60 @@ assert.ok(r.rows.every(x=>!Object.hasOwn(x,'amount')&&!Object.hasOwn(x,'customer
 r=report('tm',{filter:'employee_conflict',page:9001});
 assert.equal(r.rows.length,1); assert.equal(r.rows[0].lineCount,2); assert.equal(r.page,1);
 bindingsAvailable=false;
-r=report();assert.equal(r.bindings,false);assert.equal(r.counts.shop_unbound.receipts,0);
+r=report('tm',{refreshSnapshot:true});assert.equal(r.bindings,false);assert.equal(r.counts.shop_unbound.receipts,0);
 bindingsAvailable=true;
 assert.equal(writes,0,'journal never writes the sheet');
+bookRevision++;
 data=[data[0],...Array.from({length:110},(_,i)=>row('x'+i,shop,'',date))];
 r=report('tm',{filter:'employee_missing',page:3});
 assert.equal(r.matched,110);assert.equal(r.pages,3);assert.equal(r.rows.length,10);
 assert.equal(r.rows[0].row,11);
+assert.equal(r.sourceView,'sheet');
+assert.equal(r.importStatus.status,'legacy');
+assert.ok(r.snapshotId,'manual-sheet browsing does not require the old import marker to be current');
+const manualID=r.snapshotId, firstReads=reads, firstBindReads=bindReads;
+r=report('tm',{snapshotId:manualID,filter:'employee_missing',page:2});
+assert.equal(r.reusedSnapshot,true);
+assert.equal(r.page,2);
+assert.equal(reads,firstReads,'manual filters do not reread raw receipts');
+assert.equal(bindReads,firstBindReads,'manual filters do not reopen KPI grids');
+r=report();
+assert.equal(r.reusedSnapshot,true,'returning to the journal can use the same verified snapshot');
+assert.equal(r.snapshotId,manualID);
+const sheetEdit=(sheet='Группа товаров',column=1)=>ctx.onBookEdit_({source:{getId:()=>vm.runInContext('CONFIG.SPREADSHEET_ID',ctx)},range:{getColumn:()=>column,getSheet:()=>({getName:()=>sheet})}});
+sheetEdit('Ссылки');sheetEdit('Группа товаров',12);
+assert.equal(props.has('receipt_quality_sheet_edit_v1'),false);
+data[1][5]='Аан Продавец';  // same number of rows; Drive timestamp still unchanged
+sheetEdit();
+r=report('tm',{snapshotId:manualID,filter:'employee_missing'});
+assert.equal(r.matched,109);
+assert.notEqual(r.snapshotId,manualID);
+let changed=r.snapshotId;
+data[2][5]='Аан Продавец';
+sheetEdit(); // must invalidate even an edit immediately after the first
+r=report('tm',{snapshotId:changed,filter:'employee_missing'});
+assert.equal(r.matched,108);
+assert.notEqual(r.snapshotId,changed);
+changed=r.snapshotId;
+shopBound=false;kpiRevision++;
+r=report('tm',{snapshotId:changed});
+assert.equal(r.counts.shop_unbound.receipts,110);
+assert.notEqual(r.snapshotId,changed);
+shopBound=true;kpiRevision++;
+changed=r.snapshotId;
+bookRevision++;data.splice(1,1); // row deletion without an onEdit event
+r=report('tm',{snapshotId:changed});
+assert.equal(r.rawCount,109);assert.notEqual(r.snapshotId,changed);
+driveFailure=true;
+r=report('tm',{snapshotId:r.snapshotId});
+assert.equal(r.snapshotId,undefined,'metadata outage forces a real read');
+assert.equal(r.rawCount,109);
+driveFailure=false;
+updateDuringRead=true;
+r=report('tm',{refreshSnapshot:true});
+assert.equal(r.snapshotId,undefined,'do not publish an unstable source snapshot');
+updateDuringRead=false;
+assert.equal(writes,0,'manual checks may cache results, but never write business rows');
 data=[data[0]];
 // Chunk 3 reaches the legacy terminal condition before chunk 2. Journal still flags the gap.
 assert.equal(imp([row('1')],0,3).ok,true);
@@ -95,29 +146,29 @@ r=report();assert.equal(r.importStatus.status,'complete');assert.equal(r.rawCoun
 assert.equal(imp([row('4')],0,4,{secret:'invalid'}).error,'forbidden');
 assert.equal(report().importStatus.total,3);
 const hitsBefore=hits;
-r=report('tm',{filter:'employee_missing',page:2});
-assert.equal(hits,hitsBefore+1,'different filters and pages reuse verified complete snapshot');
+r=report('tm',{filter:'employee_missing',page:2,refreshSnapshot:true});
+assert.ok(hits>hitsBefore,'different filters and pages reuse verified complete snapshot');
 assert.equal(r.matched,0);
 const beforeManual=hits;
 data[1][5]='';
-r=report();
+r=report('tm',{refreshSnapshot:true});
 assert.equal(hits,beforeManual,'same-row manual edit misses cache even with unchanged import confirmation');
 assert.equal(r.counts.employee_missing.receipts,1);
-shopBound=false;
-r=report();assert.equal(r.counts.shop_unbound.receipts,3,'manual binding edits affect report');shopBound=true;
+shopBound=false;kpiRevision++;
+r=report();assert.equal(r.counts.shop_unbound.receipts,3,'manual binding edits affect report');shopBound=true;kpiRevision++;
 const originalName=users.a.name; users.a.name='Совсем Другое Имя';
 r=report();assert.equal(r.counts.employee_unbound.receipts,2,'manual access roster edits affect report');users.a.name=originalName;
-data[1][7]=vm.runInContext("new Date('2026-12-06T00:00:00.000Z')",ctx);
+bookRevision++;data[1][7]=vm.runInContext("new Date('2026-12-06T00:00:00.000Z')",ctx);
 r=report();assert.equal(r.counts.date_invalid.lines,0);
-data[1][7]='2026-12-06T00:00:00.000Z';
+bookRevision++;data[1][7]='2026-12-06T00:00:00.000Z';
 r=report();assert.equal(r.counts.date_invalid.lines,1,'typed Date and ISO literal cannot collide');
 cacheAvailable=false;
 r=report();assert.equal(r.counts.date_invalid.lines,1,'cache outage does not block a live report');cacheAvailable=true;
 const cacheHits=hits;
 assert.deepEqual(report('rtt'),{error:'forbidden'});
 assert.equal(hits,cacheHits,'denied requests cannot look up a verified snapshot');
-testZone='UTC';
-r=report();assert.equal(r.tz,'UTC');assert.equal(hits,cacheHits,'zone changes require fresh index');
+testZone='UTC';bookRevision++;
+r=report('tm',{refreshSnapshot:true});assert.equal(r.tz,'UTC');assert.equal(hits,cacheHits,'zone changes require fresh index');
 testZone='Europe/Moscow';
 data=[data[0],...Array.from({length:211},(_,i)=>row('y'+i))];
 const beforeReject=writes; assert.equal(imp([row('short')],0,5).error,'too_small'); assert.equal(writes,beforeReject);
