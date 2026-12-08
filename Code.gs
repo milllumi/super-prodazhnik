@@ -146,6 +146,7 @@ function doPost(e) {
     else if (req.action === 'vmr_coach_assign') out = vmrCoachAssign_(req);
     else if (req.action === 'attach') out = attachReport_(req);
     else if (req.action === 'attach_tasks') out = attTaskReport_(req);
+    else if (req.action === 'receipt_dashboard') out = receiptDashReport_(req);
     else if (req.action === 'receipt_quality') out = receiptQualityReport_(req);
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
@@ -2860,7 +2861,7 @@ function attTaskKey_(c, s, d) { return JSON.stringify([c, s, d]); }
 function attTaskPhone_(r) {
   const name = norm_(r.n), group = norm_(r.g);
   if (!name || /планшет|\bipad\b|\btab\b|\bmatepad\b|\bsurface\b|^(?:чехол|накладка|стекло|пленка|адаптер|заряд|кабель|гарнитура|держатель|роутер|модем|часы|смарт[- ]часы)(?:\s|$)/.test(name)) return false;
-  if (group === 'телефоны и планшеты' || group === 'телефоны' || group === 'смартфоны') return true;
+  if (group === 'телефоны и планшеты' || group === 'телефоны' || group === 'смартфоны' || group === 'кнопочные телефоны' || group === 'кнопочный телефон') return true;
   if (group && group !== 'нет') return false;
   return /^(?:(?:кнопочный|мобильный|сотовый)\s+телефон|смартфон|телефон)(?=\s|$|[,:()/-])|^(?:apple\s+)?iphone\b/.test(name);
 }
@@ -2935,7 +2936,7 @@ function attTaskShopBindings_(access, main, bind, staff, catalog) {
     const shop = norm_(r[1]), person = attTaskPerson_(access,r[0],false);
     if (shop && person && /^(ТМ|РТТ|УТТ)$/.test(person.roleTitle)) add(shop,norm_(person.roleTitle),1,person);
   });
-  const allowed = new Map(), tmOf = new Map();
+  const allowed = new Map(), tmOf = new Map(), managerByShop = new Map();
   entries.forEach(function (buckets, shop) {
     buckets.forEach(function (x, role) {
       if (x.unclear || x.users.size !== 1) return;     // конфликт/неоднозначная запись не расширяет доступ
@@ -2943,11 +2944,12 @@ function attTaskShopBindings_(access, main, bind, staff, catalog) {
       if (!allowed.has(key)) allowed.set(key,new Set());
       allowed.get(key).add(shop);
       if (role==='тм') tmOf.set(shop,key);
+      else { if (!managerByShop.has(shop)) managerByShop.set(shop,[]); managerByShop.get(shop).push(key); }
     });
   });
-  return { allowed:allowed, tmOf:tmOf };
+  return { allowed:allowed, tmOf:tmOf, managerByShop:managerByShop };
 }
-function attTaskBindings_(ss, access) {
+function attTaskBindings_(ss, access, strict) {
   const none = function () { return { allowed:new Map(), tmOf:new Map() }; };
   try {
     const id = kpiSpreadsheetIdRaw_(ss);
@@ -2958,7 +2960,7 @@ function attTaskBindings_(ss, access) {
       attTaskGrid_(sheetByName_(book,CONFIG.KPI_BIND_SHEET)),
       attTaskGrid_(sheetByName_(book,CONFIG.KPI_SHEET)),
       Object.keys(readSalonSheet_(ss).salons || {}));
-  } catch (e) { return none(); }
+  } catch (e) { if (strict) throw e; return none(); }
 }
 function attTaskAccess_(ss, session, checkedAccess) {
   const access = checkedAccess || readAccessRaw_(ss);
@@ -3027,7 +3029,7 @@ function attSnapshot_(kind, data, identity, compute) {
   // Older raw caches lack an identity; continue to compute rather than guess.
   if (!data || !data.generation) return compute();
   const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify([data.generation, identity]));
-  const key = 'att:' + kind + ':3:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  const key = 'att:' + kind + ':4:' + digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
   return cached_(key, 300, compute);
 }
 function attachReport_(req) {
@@ -3092,33 +3094,35 @@ function attTaskEnvelope_(ss, u, data, legacyChecks, checkedAccess) {
   return out;
 }
 /* ---------- комментарии к чекам со смартфоном без допов: один раз, подтверждает ТМ, после подтверждения не меняются ---------- */
-const ATT_COM_HEAD = ['Чек', 'Ключ', 'Автор', 'Роль', 'Салон', 'Комментарий', 'Отправлен', 'Статус', 'Подтвердил', 'Подтверждён'];
+const ATT_COM_HEAD = ['Чек', 'Ключ', 'Автор', 'Роль', 'Салон', 'Комментарий', 'Отправлен', 'Статус', 'Подтвердил', 'Подтверждён', 'Причина разбора', 'Итог разбора', 'Обоснование решения'];
 function attComSheet_(ss) {
   let sh = ss.getSheetByName(CONFIG.SHEET_ATT_COM);
-  if (!sh) { sh = ss.insertSheet(CONFIG.SHEET_ATT_COM); sh.getRange(1, 1, 1, 10).setValues([ATT_COM_HEAD]); sh.setFrozenRows(1); }
+  if (!sh) { sh = ss.insertSheet(CONFIG.SHEET_ATT_COM); sh.getRange(1, 1, 1, ATT_COM_HEAD.length).setValues([ATT_COM_HEAD]); sh.setFrozenRows(1); }
   return sh;
 }
-function attComAll_(ss) { return cached_('att:com2', 300, function () { return attComAllRaw_(ss); }); }
+function attComAll_(ss) { return cached_('att:com3', 300, function () { return attComAllRaw_(ss); }); }
 function attComAllRaw_(ss) {
   const v = attComSheet_(ss).getDataRange().getDisplayValues(), out = Object.create(null);
-  for (let i = 1; i < v.length; i++) if (v[i][0]) out[String(v[i][0])] = { by: short_(v[i][2]), role: v[i][3], s: v[i][4], text: v[i][5], at: v[i][6], ok: norm_(v[i][7]) === 'подтвержден', by2: short_(v[i][8]), at2: v[i][9] };
+  for (let i = 1; i < v.length; i++) if (v[i][0]) out[String(v[i][0])] = { by: short_(v[i][2]), role: v[i][3], s: v[i][4], text: v[i][5], at: v[i][6], ok: norm_(v[i][7]) === 'подтвержден', by2: short_(v[i][8]), at2: v[i][9], reason: v[i][10] || '', decision: v[i][11] || '', evidence: v[i][12] || '' };
   return out;
 }
 function attComment_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   const id = String(req.check || '').trim(), text = String(req.text || '').trim();
-  if (!id || text.length < 3 || text.length > 500) return { error: 'bad_value' };
+  const reason = String(req.reason || '');
+  if (!id || text.length < 3 || text.length > 500 || (reason && RECEIPT_DASH_REASONS_.indexOf(reason)<0)) return { error: 'bad_value' };
   const ch = attTaskMatch_(ss, u, id);
   if (!ch) return { error: 'forbidden' };   // только доступный чек, в котором проданы только телефоны
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = attComSheet_(ss), v = sh.getDataRange().getDisplayValues();
     for (let i = 1; i < v.length; i++) if (attTaskCommentMatch_(ch, String(v[i][0]), v[i][4])) return { error: 'exists' };
-    const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'), rg = sh.getRange(sh.getLastRow() + 1, 1, 1, 10);
-    rg.setNumberFormat('@'); rg.setValues([[ch.id, u.key, u.name, u.roleTitle, ch.s, safeCell_(text), when, 'на проверке', '', '']]); cacheDrop_('att:com2');
+    if (reason) receiptDashEnsureColumns_(sh);
+    const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'), rg = sh.getRange(sh.getLastRow() + 1, 1, 1, 11);
+    rg.setNumberFormat('@'); rg.setValues([[ch.id, u.key, u.name, u.roleTitle, ch.s, safeCell_(text), when, 'на проверке', '', '', reason]]); cacheDrop_('att:com3');
     try { if (ch.territoryOwner) notifyMany_(ss,[{ to:ch.territoryOwner, kind:'attc', title:'💬 Комментарий к чеку без допов', text:short_(u.name)+': '+(ch.ph ? ch.ph.n : '')+'. Нужно подтвердить.', tab:'attach' }]); } catch (e) {}
-    return { ok: true, comment: { by: short_(u.name), role: u.roleTitle, text: text, at: when, ok: false, by2: '', at2: '' } };
+    return { ok: true, comment: { by: short_(u.name), role: u.roleTitle, text: text, at: when, ok: false, by2: '', at2: '', reason: reason } };
   } finally { lock.releaseLock(); }
 }
 function attConfirm_(req) {
@@ -3126,6 +3130,8 @@ function attConfirm_(req) {
   if (!u) return { error: 'auth' };
   if (u.roleTitle !== 'ТМ') return { error: 'forbidden' };
   const id = String(req.check || '').trim(), ch = attTaskMatch_(ss,u,id);
+  const decision=String(req.decision || ''), evidence=String(req.evidence || '').trim();
+  if ((decision && decision!=='closed' && decision!=='violation') || evidence.length>500 || (decision==='violation' && evidence.length<3)) return {error:'bad_value'};
   if (!ch) return { error: 'forbidden' };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -3133,9 +3139,12 @@ function attConfirm_(req) {
     for (let i = 1; i < v.length; i++) if (attTaskCommentMatch_(ch, String(v[i][0]), v[i][4])) {
       if (norm_(v[i][7]) === 'подтвержден') return { error: 'locked' };
       const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
-      sh.getRange(i + 1, 8, 1, 3).setValues([['подтверждён', u.name, when]]); cacheDrop_('att:com2');
+      if (decision==='violation' && !receiptDashSeller_(ss,u,ch)) return {error:'seller_ambiguous'};
+      if (decision) { receiptDashEnsureColumns_(sh); const rg=sh.getRange(i+1,8,1,6); rg.setNumberFormat('@'); rg.setValues([['подтверждён',safeCell_(u.name),when,v[i][10]||'',decision,safeCell_(evidence)]]); }
+      else sh.getRange(i+1,8,1,3).setValues([['подтверждён',u.name,when]]);
+      cacheDrop_('att:com3');
       try { notifyMany_(ss, [{ to: String(v[i][1]), kind: 'attc', title: '✅ Комментарий подтверждён', text: 'ТМ подтвердил комментарий к чеку.', tab: 'attach' }]); } catch (e) {}
-      return { ok: true, comment: { by: short_(v[i][2]), role: v[i][3], text: v[i][5], at: v[i][6], ok: true, by2: short_(u.name), at2: when } };
+      return { ok: true, comment: { by: short_(v[i][2]), role: v[i][3], text: v[i][5], at: v[i][6], ok: true, by2: short_(u.name), at2: when, reason:v[i][10]||'', decision:decision, evidence:evidence } };
     }
     return { error: 'not_found' };
   } finally { lock.releaseLock(); }
@@ -4803,4 +4812,101 @@ function releaseNoticeBell_(ss, limit) {
       title:String(r[4]),text:String(r[5]),tab:'news'};
   });
   return item && item.t >= limit ? item : null;
+}
+
+/* Контроль допродаж — независимая выборка полных чеков. */
+const RECEIPT_DASH_REASONS_ = ['refuse','stock','terms','notOffered','other'];
+function receiptDashEnsureColumns_(sh) {
+  const idx=11, head=ATT_COM_HEAD.slice(10);
+  if (sh.getMaxColumns()<13) sh.insertColumnsAfter(sh.getMaxColumns(),13-sh.getMaxColumns());
+  const range=sh.getRange(1,idx,1,head.length), values=range.getDisplayValues()[0];
+  if (values.some(function (v,i) { return v && v!==head[i]; })) throw new Error('receipt_review_headers');
+  if (values.some(function (v) { return !v; })) range.setValues([head]);
+}
+function receiptDashType_(r) {
+  const n=norm_(r.n), g=norm_(r.g);
+  if (/кнопочн|feature phone/.test(n) || /^кнопочн/.test(g)) return 'key';
+  if (/смартфон|\biphone\b/.test(n) || g==='смартфоны') return 'smart';
+  return 'unknown';
+}
+function receiptDashDate_(str) {
+  const m=/^(\d\d)\.(\d\d)\.(\d{4})$/.exec(str);
+  if (!m) return '';
+  const iso=m[3]+'-'+m[2]+'-'+m[1], time=new Date(iso+'T00:00:00Z');
+  return isNaN(time.getTime()) || time.toISOString().slice(0,10)!==iso ? '' : iso;
+}
+function receiptDashStatus_(comment) {
+  if (!comment) return 'pending';
+  if (!comment.ok) return 'review';
+  return ['closed','violation'].indexOf(comment.decision)>=0 ? comment.decision : 'legacy';
+}
+function receiptDashSeller_(ss,u,ch) {
+  const data=salesRows_(ss), shop=norm_(ch.s), people=new Set();
+  (data.rows||[]).forEach(function(r) {
+    if(r.c===ch.c && norm_(r.s)===shop && r.d===ch.d && r.q>0 && attTaskPhone_(r)) people.add(norm_(r.e));
+  });
+  return people.size===1 && !!attTaskPerson_(readAccessRaw_(ss),Array.from(people)[0],false);
+}
+function receiptDashRollup_(rows, shops, allowedTasks, access, comments) {
+  const all=new Map(), buckets=new Map(), byId=new Map(), names=new Map();
+  allowedTasks.forEach(function (c) { byId.set(attTaskKey_(c.c,norm_(c.s),c.d),c); });
+  rows.forEach(function (r) {
+    const shop=norm_(r.s), day=receiptDashDate_(r.d);
+    if (!shops.has(shop)||!r.c||!day||(!(r.q>0)&&!(r.q>=0&&r.k>0))) return;
+    const k=attTaskKey_(r.c,shop,r.d);
+    if (!all.has(k)) all.set(k,{shop:shop,day:day,parts:new Set(),id:attTaskKey_(r.c,r.s,r.d),people:new Set()});
+    const z=all.get(k);
+    if (!(r.q>0)||!attTaskPhone_(r)) return;
+    z.parts.add(receiptDashType_(r));
+    z.people.add(norm_(r.e));
+  });
+  const result=[];
+  all.forEach(function (z,keyId) {
+    if (!z.parts.size) return;
+    const type=z.parts.size>1?'mixed':Array.from(z.parts)[0];
+    const key=JSON.stringify([z.shop,z.day,type]);
+    if (!buckets.has(key)) buckets.set(key,{s:z.shop,d:z.day,t:type,n:0});
+    buckets.get(key).n++;
+    const c=byId.get(keyId);
+    if (!c) return;
+    const cm=comments[c.id] || (comments[c.c]&&attTaskCommentMatch_(c,c.c,comments[c.c].s)?comments[c.c]:null);
+    const sellerName=z.people.size===1 ? Array.from(z.people)[0] : '';
+    if (sellerName && !names.has(sellerName)) names.set(sellerName,attTaskPerson_(access,sellerName,false));
+    const seller=names.get(sellerName);
+    result.push(Object.assign({},c,{sKey:z.shop,iso:z.day,type:type,status:receiptDashStatus_(cm),reason:cm&&cm.reason||'',promo:'unknown',
+      employeeKey:seller?seller.key:'',employeeName:seller?seller.name:'',legacy:undefined,rawUnique:undefined,comment:cm||null}));
+  });
+  return {counts:Array.from(buckets.values()),checks:result};
+}
+function receiptDashReport_(req) {
+  const ss=ss_(), auth={}, u=sessionUser_(ss,req.token,auth);
+  if (!u) return {error:'auth'};
+  if (!/^(ТМ|РТТ|УТТ)$/.test(u.roleTitle)) return {error:'forbidden'};
+  const access=auth.access||readAccessRaw_(ss), own=attTaskPerson_(access,u.name||u.key,false);
+  if (!own || own.key!==u.key || own.roleTitle!==u.roleTitle) return {error:'forbidden'};
+  const bindings=attTaskBindings_(ss,access,true), shops=bindings.allowed.get(u.key)||new Set();
+  if (!shops.size) return {error:'no_bindings'};
+  const data=salesRows_(ss);
+  if (!data || data.missing) return {error:'missing'};
+  const catalog=Object.keys(readSalonSheet_(ss).salons||{}), labels=new Map(catalog.map(function (s) { return [norm_(s),s]; }));
+  const people=new Map(access.map(function (p) { return [p.key,p]; }));
+  const all=(data.rows||[]).concat(data.unnamed||[]);
+  const latest=all.reduce(function (a,r) { const d=receiptDashDate_(r.d); return d>a?d:a; },'');
+  if (!latest) return {error:'missing'};
+  const date=new Date(latest+'T00:00:00Z');
+  const first=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()-2,1)).toISOString().slice(0,10);
+  const rows=all.filter(function (r) { const d=receiptDashDate_(r.d); return shops.has(norm_(r.s))&&d>=first; });
+  rows.forEach(function (r) { const k=norm_(r.s); if (!labels.has(k)) labels.set(k,r.s); });
+  const taskAccess={scope:'tt',shops:shops,access:access};
+  // Legacy receipt keys must be reconciled over the whole source footprint, not the restricted date window.
+  const allowedTasks=attTaskChecks_(all,u,taskAccess).filter(function (c) { return receiptDashDate_(c.d)>=first; });
+  const raw=ss.getSheetByName(CONFIG.SHEET_ATT_COM);
+  // A read-only report never creates the comments sheet.
+  const comments=raw&&allowedTasks.length?attComAll_(ss):Object.create(null);
+  const report=receiptDashRollup_(rows,shops,allowedTasks,access,comments);
+  const allowed=Array.from(shops).map(function (k) {
+    const managers=u.roleTitle==='ТМ' ? (bindings.managerByShop.get(k)||[]).map(function (id) { const m=people.get(id); return m?{id:m.key,n:m.name,role:m.roleTitle}:null; }).filter(Boolean) : [];
+    return {id:k,n:labels.get(k)||k,managers:managers};
+  });
+  return Object.assign({version:1,role:u.roleTitle,salons:allowed,first:first,latest:latest,promoSource:false},report);
 }
