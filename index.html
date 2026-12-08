@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -1373,13 +1373,13 @@ html #login .login-card::before{background:conic-gradient(from var(--a,0deg),#ff
 @keyframes lgSpin{to{--a:360deg}}
 html #login .login-card::after{display:none}
 #login .logo{width:88px;height:88px;margin:0 auto 12px;border-radius:26px;box-shadow:0 14px 40px rgba(139,92,246,.6);transform:rotate(-6deg)}
-#login .logo svg{width:88px;height:88px}
+#login .logo > svg:not(.entry-burst){width:88px;height:88px}
 #login .wm-h{margin:0 0 4px}
 #login .wm-h .wm{font-size:34px;color:#fff;letter-spacing:-.04em}
 #login .wm b{background:linear-gradient(90deg,#ffb020,#ff2d87 60%,#b46bff);-webkit-background-clip:text;background-clip:text;color:transparent}
 #login .byline{background:none;-webkit-background-clip:initial;background-clip:initial;color:#c9b8ff;filter:none;font-size:12px;letter-spacing:.3em}
 #login .lg-tag{margin:10px 0 2px;font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
-#login .lg-tag em{font-style:normal;background:linear-gradient(90deg,#00e0ff,#b6ff3b);-webkit-background-clip:text;background-clip:text;color:transparent}
+#login .lg-tag .entry-tag-accent{font-style:normal;background:linear-gradient(90deg,#00e0ff,#b6ff3b);-webkit-background-clip:text;background-clip:text;color:transparent}
 #login .login-card p#loginLead{color:#cfc9ea;margin:6px 0 20px;font-size:14.5px;line-height:1.4}
 #login .login-card .field{height:58px;padding:0 18px 0 52px;font-size:17px;font-weight:600;color:#fff;border-radius:20px;background-color:rgba(255,255,255,.08)!important;background-image:none;border:1.5px solid rgba(255,255,255,.16);box-shadow:none;margin-bottom:12px;transition:border-color .2s,box-shadow .25s,background-color .2s,transform .2s}
 #login .login-card .field::placeholder{color:rgba(230,225,255,.55);font-weight:500}
@@ -1401,7 +1401,6 @@ html #login .login-card::after{display:none}
 #login .login-card .demo-roles .btn small{color:#cfc9ea}
 #login .demo-roles .btn:nth-child(1){border-left:5px solid #00e0ff}#login .demo-roles .btn:nth-child(2){border-left:5px solid #b6ff3b}#login .demo-roles .btn:nth-child(3){border-left:5px solid #ff2d87}
 #login .linkbtn,#login .login-card .linkbtn{color:#9ee7ff}
-#login #btnPinHelp{min-height:44px;max-width:100%;margin:2px auto 0;padding:6px 12px;line-height:1.25;white-space:normal}
 #login .err{color:#ff8fb0;font-weight:600}
 #login .login-card #stepDemo p{color:#fff}
 #login .lg-chips{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:420px}
@@ -1411,15 +1410,13 @@ html #login .login-card::after{display:none}
 /* логичная компоновка входа: бренд → форма → дополнительные действия → преимущества; всё одной колонкой по центру экрана */
 html #login{align-content:center;justify-items:center;grid-auto-rows:min-content;row-gap:16px}
 #login .login-card{max-width:400px}
-#login .logo{width:76px;height:76px;margin-bottom:10px}#login .logo svg{width:76px;height:76px}
+#login .logo{width:76px;height:76px;margin-bottom:10px}#login .logo > svg:not(.entry-burst){width:76px;height:76px}
 #login .lg-tag{margin:8px 0 0;font-size:18px}
 #login .login-card p#loginLead{margin:22px 0 12px;font-size:15px;font-weight:600;color:#e6e1ff}
 #login .login-card .field{margin-bottom:10px}
 #login .login-card .err,#login .err{min-height:0;margin:0}
 #login .err:not(:empty){margin:10px 0 0}
 #login .demo-or{margin:18px 0 12px}
-#login #btnInstall{margin:14px auto 0!important;font-size:14px}
-#login .login-card:has(#stepDemo:not([hidden])) #btnInstall,#login .login-card:has(#stepDemo:not([hidden])) #installHint{display:none!important}
 #login #stepDemo{margin-top:6px}
 #login .lg-chips{flex-wrap:wrap;gap:6px;width:100%;max-width:400px;justify-content:space-between}
 #login .lg-chips span{flex:1 1 auto;text-align:center;padding:7px 6px;font-size:12px;animation:none;background:#27244a;color:#fff}
@@ -2099,7 +2096,7 @@ html[data-ny] #login .lg-blobs i{opacity:.42}
 html[data-ny] #login .lg-blobs i:nth-child(1){background:#1fa86a}html[data-ny] #login .lg-blobs i:nth-child(2){background:#d4152f}html[data-ny] #login .lg-blobs i:nth-child(3){background:#2b6fe0}html[data-ny] #login .lg-blobs i:nth-child(4){background:#ffc94d}
 html[data-ny] #login .login-card::before{background:conic-gradient(from var(--a,0deg),#e5243b,#ffd60a,#30d158,#3aa0ff,#e5243b)!important}
 html[data-ny] #login .login-card .btn:not(.ghost){background-image:linear-gradient(100deg,#d4152f,#f0503a 55%,#e8a317)!important}
-html[data-ny] #login .lg-tag em{background-image:linear-gradient(90deg,#ffd86b,#ff9a6b)}
+html[data-ny] #login .lg-tag .entry-tag-accent{background-image:linear-gradient(90deg,#ffd86b,#ff9a6b)}
 html[data-ny] #login .login-card{overflow:visible}
 #nyDeco{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
 #nyDeco .nyd-st{position:absolute;inset:0;background-image:radial-gradient(1.6px 1.6px at 8% 12%,#fff,transparent),radial-gradient(1.2px 1.2px at 18% 28%,#fff,transparent),radial-gradient(1.5px 1.5px at 27% 8%,#fff,transparent),radial-gradient(1.2px 1.2px at 38% 20%,#fff,transparent),radial-gradient(1.6px 1.6px at 52% 6%,#fff,transparent),radial-gradient(1.2px 1.2px at 63% 24%,#fff,transparent),radial-gradient(1.5px 1.5px at 74% 10%,#fff,transparent),radial-gradient(1.2px 1.2px at 91% 30%,#fff,transparent),radial-gradient(1.4px 1.4px at 96% 14%,#fff,transparent),radial-gradient(1.2px 1.2px at 13% 46%,#fff,transparent),radial-gradient(1.2px 1.2px at 88% 52%,#fff,transparent)}
@@ -2475,6 +2472,453 @@ html #login #nyDeco .b{filter:none}
 @keyframes lgMotionEnter{from{transform:translate3d(0,10px,0);opacity:.83}to{transform:none;opacity:1}}
 @keyframes lgMotionDrift{from{transform:translate3d(-12px,-12px,0)}to{transform:translate3d(20px,28px,0)}}
 @keyframes lgMotionSnow{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,144px,0)}}
+
+/* Brand-only login. Static colour, animated small highlights; no filters or repaint loops. */
+html[data-entry] #login{
+  background:radial-gradient(ellipse at 9% 12%,#371b70 0%,transparent 55%),
+    radial-gradient(ellipse at 94% 76%,#123358 0%,transparent 52%),#070819!important;
+  color-scheme:dark;isolation:isolate;
+}
+html[data-entry][data-ny] #login{
+  background:radial-gradient(ellipse at 9% 12%,#352271 0%,transparent 54%),
+    radial-gradient(ellipse at 94% 76%,#0b5b79 0%,transparent 55%),#081028!important;
+}
+html[data-entry] #login .lg-blobs{
+  background:radial-gradient(ellipse at 50% 6%,#9255ff29,transparent 55%),
+    repeating-linear-gradient(115deg,#9792ff12 0 1px,transparent 1px 78px);
+}
+html[data-entry] #login .lg-blobs i:nth-child(1){--lg-glow:#a33aff;opacity:.73}
+html[data-entry] #login .lg-blobs i:nth-child(2){--lg-glow:#09dbfa;opacity:.46}
+html[data-entry] #login .login-card{
+  background:linear-gradient(155deg,#1d1b3d 0%,#111631 48%,#100e23 100%)!important;
+  border:1px solid #aa7ef479!important;
+  box-shadow:0 12px 40px #020413a8,0 0 26px #8f45ff54,0 0 3px #a5baff97 inset!important;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+html[data-entry] #login .login-card::before{
+  display:block!important;
+  background:linear-gradient(136deg,#bc8dff,#765cf8 27%,#ee7fdf 54%,#23dff0 88%)!important;
+  opacity:.86;
+}
+html[data-entry] #login .logo{
+  background:linear-gradient(150deg,#302355,#151c38)!important;
+  box-shadow:0 0 0 1px #b580ff9e,0 0 29px #b55bff91,0 0 15px #8f61ff4d inset;
+}
+html[data-entry] #login .logo::after{
+  content:"";position:absolute;inset:-5px;border:1px solid #dcafff;border-radius:26px;
+  pointer-events:none;opacity:.25;
+}
+html[data-entry] #login .lg-tag .entry-tag-accent{
+  background-image:linear-gradient(90deg,#61edff,#cb9aff);
+}
+html[data-entry] #login .login-card .field:focus{
+  border-color:#c899ff;box-shadow:0 0 0 3px #aa66ff46,0 0 17px #9c58f75c;
+}
+html[data-entry] #login .login-card #btnLogin{
+  background:#8837d1!important;
+  background-image:linear-gradient(100deg,#a432d3,#763ad5 58%,#225bb2)!important;
+  box-shadow:0 0 0 1px #e6affc91 inset,0 0 19px #b953f67b;
+}
+html[data-entry] #login .login-card #btnLogin::before{
+  content:"";top:0;left:-42%;width:42%;height:100%;
+  background:linear-gradient(100deg,transparent,#f4fbff66,transparent);
+  transform:translateX(0) skewX(-20deg);pointer-events:none;
+}
+/* Small, transform-only accents. Do not animate the full-screen backdrop. */
+html[data-entry] #login .logo::before{
+  content:"";position:absolute;inset:-9px;border-radius:50%;pointer-events:none;
+  border:2px solid transparent;
+  border-top-color:#6bf1ff;border-right-color:#ce9bff;
+  opacity:.38;
+}
+html[data-entry] #login .logo > svg:not(.entry-burst){position:relative}
+html[data-entry] #login .lg-tag{position:relative}
+html[data-entry] #login .lg-tag::after{
+  position:absolute;content:"";height:2px;width:62px;left:calc(50% - 31px);bottom:-7px;
+  pointer-events:none;background:linear-gradient(90deg,transparent,#60ecff,#cf96ff,transparent);
+  box-shadow:0 0 10px #9d83ff;opacity:.5;
+}
+html[data-entry] #login .entry-streak{
+  position:absolute;top:36%;left:0;--streak-in:-95px;--streak-out:95px;width:10px;height:68px;border-radius:12px;
+  background:linear-gradient(transparent,#c88aff,#65deff,transparent);
+  box-shadow:0 0 13px #986dff;opacity:0;pointer-events:none;
+}
+html[data-entry] #login .entry-streak + .entry-streak{left:auto;right:0;top:59%;--streak-in:95px;--streak-out:-95px}
+@media (max-width:640px){
+  html[data-entry] #login .lg-blobs{background:none}
+  html[data-entry] #login:not([hidden]) .lg-blobs i:nth-child(n){animation:none!important}
+  html[data-entry][data-ny] #login:not([hidden]) .lg-snow::before,
+  html[data-entry][data-ny] #login:not([hidden]) .lg-snow::after{animation:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .logo::before{animation:lgNeonOrbit .72s ease-out .80s 1 both}
+  html[data-entry] #login:not([hidden]) .logo::after{animation:lgNeonHalo .38s ease-out .30s 1 both}
+  html[data-entry] #login:not([hidden]) .logo > svg:not(.entry-burst){animation:lgNeonLogo .46s cubic-bezier(.15,.83,.25,1) .29s 1 both}
+  html[data-entry] #login:not([hidden]) .login-card #btnLogin::before{animation:lgNeonGlint 6s ease-in-out 1.55s infinite both}
+  html[data-entry] #login:not([hidden]) .lg-tag::after{animation:lgNeonTag .58s cubic-bezier(.12,.7,.25,1) 2.3s 1 both}
+  html[data-entry] #login:not([hidden]) .entry-streak{animation:lgNeonStreak 6s ease-in-out 2.95s infinite both!important}
+  html[data-entry] #login:not([hidden]) .entry-streak + .entry-streak{animation-delay:4.15s!important;animation-fill-mode:both!important}
+}
+@keyframes lgNeonOrbit{0%{transform:rotate(0turn);opacity:.38}45%{opacity:1}100%{transform:rotate(1turn);opacity:.38}}
+@keyframes lgNeonLogo{0%{transform:scale(.76) rotate(-13deg);opacity:.62}65%{transform:scale(1.06) rotate(4deg);opacity:1}100%{transform:none;opacity:1}}
+@keyframes lgNeonHalo{
+  0%,100%{transform:scale(1);opacity:.25}
+  38%{transform:scale(1.24);opacity:.85}
+}
+@keyframes lgNeonGlint{
+  0%{transform:translateX(0) skewX(-20deg);opacity:0}
+  2%{opacity:1}
+  12%,100%{transform:translateX(345%) skewX(-20deg);opacity:0}
+}
+@keyframes lgNeonTag{from{transform:scaleX(.15);opacity:.1}to{transform:none;opacity:.5}}
+@keyframes lgNeonStreak{
+  0%{transform:translate3d(0,var(--streak-in),0);opacity:0}
+  7%{opacity:.82}
+  14%,100%{transform:translate3d(0,var(--streak-out),0);opacity:0}
+}
+
+html[data-entry] #login .lg-tag{
+  font-size:clamp(14px,4.1vw,20px);line-height:1.28;text-wrap:balance;
+}
+html[data-entry] #login .lg-tag .entry-tag-part{
+  display:inline-block;white-space:nowrap;font:inherit;letter-spacing:inherit;
+}
+/* Soft edge light, once per opening; the text and input area are never crossed. */
+html[data-entry] #login .login-card .entry-frame-trace{
+  position:absolute;inset:0;pointer-events:none;z-index:4;
+  overflow:hidden;border-radius:inherit;
+}
+html[data-entry] #login .entry-frame-trace::before,
+html[data-entry] #login .entry-frame-trace::after{
+  position:absolute;content:"";left:0;top:3%;width:2px;height:33%;opacity:0;
+  background:linear-gradient(180deg,transparent 0%,#a68cff 48%,#c2bbff 59%,transparent 100%);
+  box-shadow:0 0 6px #ad98ff75;border-radius:4px;
+}
+html[data-entry] #login .entry-frame-trace::after{
+  left:auto;right:0;top:auto;bottom:3%;
+  background:linear-gradient(180deg,transparent 0%,#95edff 41%,#648fe8 56%,transparent 100%);
+  box-shadow:0 0 6px #76d7f875;
+}
+@media(prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .entry-frame-trace::before{
+    animation:entryTraceDown 1.14s cubic-bezier(.27,.58,.35,1) 1.54s 1 both;
+  }
+  html[data-entry] #login:not([hidden]) .entry-frame-trace::after{
+    animation:entryTraceUp 1.14s cubic-bezier(.27,.58,.35,1) 1.66s 1 both;
+  }
+}
+@keyframes entryTraceDown{
+  0%{transform:translateY(-85%);opacity:0}
+  29%{opacity:.94}
+  82%,100%{transform:translateY(253%);opacity:0}
+}
+@keyframes entryTraceUp{
+  0%{transform:translateY(85%);opacity:0}
+  29%{opacity:.82}
+  82%,100%{transform:translateY(-253%);opacity:0}
+}
+/* Calm input panels, independent of the dashboard theme. */
+html[data-entry] #login .login-card p#loginLead{
+  margin:20px auto 10px;padding:4px 10px;width:fit-content;max-width:100%;
+  color:#d5e0fc;font-size:13px;font-weight:650;line-height:1.35;
+}
+html[data-entry] #login .login-card .entry-field{margin:0 0 9px;text-align:left}
+html[data-entry] #login .login-card #loginLead[hidden]+#stepName{margin-top:19px}
+html[data-entry] #login .entry-field-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+  padding-inline:2px;margin:0 0 5px;
+  color:#f0edff;font-size:12px;line-height:1.35;font-weight:720;
+}
+html[data-entry] #login .entry-field-head small{
+  color:#bccce7;font-size:11px;white-space:nowrap;letter-spacing:.04em;
+}
+html[data-entry] #login .entry-input{position:relative}
+html[data-entry] #login .entry-input>svg{
+  position:absolute;z-index:1;left:13px;top:50%;width:21px;height:21px;
+  transform:translateY(-50%);color:#ae9eec;pointer-events:none;transition:none!important;
+}
+html[data-entry] #login .login-card .entry-input .field{
+  width:100%;height:52px;margin:0;padding:0 13px 0 45px;
+  border:1px solid #7366a6;border-radius:15px;
+  background:#13182e!important;color:#f5f4ff!important;
+  font-size:16px;line-height:1.2;font-family:inherit;font-weight:600;
+  text-align:left;letter-spacing:normal;box-shadow:none;
+  caret-color:#7befff;
+}
+html[data-entry] #login .login-card .entry-input .field::placeholder{
+  color:#b6b9d1;opacity:1;font-size:16px;font-weight:450;letter-spacing:normal;
+}
+html[data-entry] #login .login-card .entry-input .pin:not(:placeholder-shown){
+  letter-spacing:.34em;font-size:19px;
+}
+html[data-entry] #login .login-card .entry-input .field:focus{
+  border-color:#83edff;outline:2px solid #83edff;outline-offset:1px;
+  box-shadow:0 0 11px #3885bc4d;
+}
+html[data-entry] #login .entry-input:focus-within>svg{color:#8cf0ff}
+html[data-entry] #login .login-card .entry-input .field[aria-invalid="true"]{
+  border-color:#ff9abe;outline-color:#ff9abe;
+}
+html[data-entry] #login .login-card .entry-input .field:-webkit-autofill{
+  -webkit-text-fill-color:#f5f4ff;box-shadow:0 0 0 1000px #13182e inset;
+}
+html[data-entry] #login .login-card #btnLogin:active:not(:disabled){transform:scale(.982)}
+html[data-entry] #login .login-card .logo .entry-burst{
+  position:absolute;inset:-22px;width:calc(100% + 44px);height:calc(100% + 44px);
+  opacity:.22;pointer-events:none;
+}
+@media (prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .logo .entry-burst{
+    animation:lgNeonBurst .59s cubic-bezier(.16,.72,.24,1) .93s 1 both;
+  }
+}
+@keyframes lgNeonBurst{
+  0%{transform:scale(.55);opacity:0}
+  40%{opacity:1}
+  100%{transform:scale(1.23);opacity:.22}
+}
+
+/* Each entrance sequence uses its own motion, without changing form availability. */
+html[data-entry] #login .logo::before,
+html[data-entry] #login .logo::after{display:none!important}
+html[data-entry] #login:not([hidden]) .logo > svg:not(.entry-burst),
+html[data-entry] #login:not([hidden]) .entry-streak,
+html[data-entry] #login:not([hidden]) .lg-tag::after,
+html[data-entry] #login:not([hidden]) .login-card #btnLogin::before{animation:none!important}
+html[data-entry] #login:not([hidden]) .login-card #btnLogin::before{opacity:0}
+html[data-entry] #login .entry-streak{display:none}
+html[data-entry] #login .logo{
+  display:grid;place-items:center;overflow:visible;
+}
+html[data-entry] #login .logo > svg:not(.entry-burst){overflow:visible}
+
+html[data-entry] #login .logo{
+  border-radius:17px;
+  background:linear-gradient(150deg,#241a43,#151b37 73%)!important;
+  box-shadow:0 0 0 1px #986bdb80,0 0 28px #ad58ff57!important;
+}
+html[data-entry] #login .entry-assembly .entry-corner{
+  stroke:url(#entryCornerGradient);stroke-width:7;stroke-linecap:round;fill:none;
+}
+html[data-entry] #login .entry-assembly .entry-core{
+  fill:#acfb45;transform-origin:center;transform-box:fill-box;
+}
+html[data-entry] #login .logo .entry-checkpoint{
+  position:absolute;left:8px;right:8px;bottom:-6px;height:2px;
+  background:linear-gradient(90deg,transparent,#a2fd5e,#68e6ff,transparent);
+  opacity:.48;pointer-events:none;
+}
+html[data-entry] #login .logo .entry-lock-halo{
+  position:absolute;inset:-9px;border-radius:22px;border:1px solid #b5fe66;
+  box-shadow:0 0 13px #b5fe664f;opacity:0;pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .entry-corner{
+    animation:entryAssemble .69s cubic-bezier(.16,.76,.22,1) var(--slot) both;
+  }
+  html[data-entry] #login:not([hidden]) .entry-core{
+    animation:entryLock .54s cubic-bezier(.18,.78,.26,1) 1.02s both;
+  }
+  html[data-entry] #login:not([hidden]) .entry-lock-halo{
+    animation:entryLatch .46s ease-out 1.29s 1 both!important;
+  }
+  html[data-entry] #login:not([hidden]) .entry-checkpoint{
+    animation:entryCheckpoint .52s ease-out 1.54s both;
+  }
+}
+@keyframes entryAssemble{
+  0%{transform:translate(-23px,-23px);opacity:.28}
+  40%{opacity:1}
+  78%{transform:translate(1.6px,1.6px);opacity:1}
+  90%{transform:translate(-.65px,-.65px);opacity:1}
+  100%{transform:none;opacity:1}
+}
+@keyframes entryLock{
+  0%{transform:translateY(-13px) rotate(-35deg) scale(.24);opacity:0}
+  27%{opacity:1}
+  65%{transform:translateY(1.4px) rotate(4deg) scale(1.14);opacity:1}
+  100%{transform:none;opacity:1}
+}
+@keyframes entryLatch{
+  0%{transform:scale(.91);opacity:0}
+  32%{opacity:.68}
+  100%{transform:scale(1.36);opacity:0}
+}
+@keyframes entryCheckpoint{
+  0%{transform:scaleX(.12);opacity:0}
+  55%{transform:scaleX(1.18);opacity:.86}
+  100%{transform:none;opacity:.48}
+}
+/* The assembled badge floats independently, after the edge light fades. */
+@media(prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .login-card .logo.entry-lockup{
+    animation:entryLevitate 4.2s ease-in-out 2.85s infinite!important;
+  }
+}
+@keyframes entryLevitate{
+  0%,100%{transform:translate3d(0,0,0) rotate(-6deg)}
+  50%{transform:translate3d(0,-8px,0) rotate(-6deg)}
+}
+
+html[data-entry] #login .wm-h{
+  display:block;margin:4px auto 0;max-width:100%;
+  color:#f2effe;text-align:center;line-height:1;
+}
+html[data-entry] #login .wm-h .wm{
+  display:block;font-family:inherit;font-weight:840;line-height:1.04;
+  color:#f6f3ff;text-wrap:nowrap;letter-spacing:-.043em;
+}
+html[data-entry] #login .wm-h b{
+  font:inherit;letter-spacing:inherit;
+  background:linear-gradient(112deg,#bb9bff 8%,#8fe6fb 98%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+html[data-entry] #login .wm-h .byline{
+  display:block;margin:6px auto 0;font-weight:650;font-size:10px;
+  line-height:1.12;letter-spacing:.23em;color:#cbc1e1;
+}
+
+html[data-entry] #login .wm-h .wm{font-size:clamp(23px,6.65vw,37px)}
+html[data-entry] #login .wm-h .byline{
+  display:inline-flex;align-items:center;gap:8px;
+}
+html[data-entry] #login .wm-h .byline::before,
+html[data-entry] #login .wm-h .byline::after{
+  content:"";width:13px;height:1px;background:#a189cd7a;
+}
+
+/* A restrained accent on the wordmark, independent of the form. */
+html[data-entry] #login .wm-h .wm{white-space:nowrap}
+html[data-entry] #login .wm-h .wm b{position:relative}
+html[data-entry] #login .wm-h .entry-pro-glow{
+  position:absolute;inset:0;pointer-events:none;opacity:0;
+  color:#e4fbff;text-shadow:0 0 8px #b1e9ffad,0 0 15px #ae8bff94;
+}
+html[data-entry] #login .wm-h .entry-pro-glow::before{content:"PRO"}
+@media(prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .wm-h .wm{
+    animation:entryWordmarkLift .42s cubic-bezier(.22,.6,.35,1) 1.59s 1 both;
+  }
+  html[data-entry] #login:not([hidden]) .wm-h .entry-pro-glow{
+    animation:entryProGlow .71s ease-out 1.74s 1 both;
+  }
+}
+@keyframes entryWordmarkLift{
+  0%,100%{transform:none}
+  46%{transform:translateY(-3px)}
+}
+@keyframes entryProGlow{
+  0%{opacity:0}
+  26%{opacity:.83}
+  100%{opacity:0}
+}
+/* Center the single sign-in card when there is room; never center overflowing content. */
+html[data-entry] #login{
+  justify-content:flex-start;box-sizing:border-box;gap:0;
+  padding-block-start:max(28px,calc(env(safe-area-inset-top) + 14px));
+  padding-block-end:max(28px,calc(env(safe-area-inset-bottom) + 14px));
+  padding-inline-start:max(16px,calc(env(safe-area-inset-left) + 10px));
+  padding-inline-end:max(16px,calc(env(safe-area-inset-right) + 10px));
+}
+html[data-entry] #login .login-card{
+  margin-block:auto;flex:0 0 auto;max-width:440px;
+}
+@media(min-height:720px){
+  html[data-entry] #login .login-card{padding-block:34px 30px}
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/unbounded-brand.woff2") format('woff2');
+  unicode-range: U+20, U+45, U+4f-50, U+52-53, U+55, U+430, U+434, U+436, U+438, U+43a, U+43d;
+}
+
+html[data-entry] #login .wm-h .wm{
+  font-family:Unbounded,system-ui,sans-serif;
+  font-size:clamp(18px,5.55vw,34px);font-weight:700;letter-spacing:-.047em;
+}
+/* One sign-in form, with separate brand/access areas on desktop only. */
+html[data-entry] #login .entry-brand,html[data-entry] #login .entry-access{display:contents}
+html[data-entry] #login .entry-brand>*,html[data-entry] #login .entry-access>*{
+  position:relative;z-index:1;
+}
+@media(min-width:960px){
+  html[data-entry] #login .login-card{
+    display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    gap:0;align-items:stretch;width:100%;max-width:928px;min-height:396px;
+    padding:0;
+  }
+  html[data-entry] #login .entry-brand{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:44px 26px;min-width:0;
+    border-radius:33px 0 0 33px;
+    border-inline-end:1px solid #9385c039;
+    background:
+      radial-gradient(ellipse at 52% 25%,#613eb44c,transparent 58%),
+      linear-gradient(147deg,#26234b 0%,#1b2549 58%,#141930 100%);
+  }
+  html[data-entry] #login .entry-brand .logo{
+    width:106px;height:106px;margin:0 auto 18px;
+  }
+  html[data-entry] #login .entry-brand .logo > svg{
+    width:106px;height:106px;
+  }
+  html[data-entry] #login .entry-brand .wm-h .wm{
+    font-size:clamp(23px,2.4vw,31px);
+  }
+  html[data-entry] #login .entry-brand .lg-tag{
+    margin:17px 0 0;max-width:100%;
+  }
+  html[data-entry] #login .entry-access{
+    display:flex;flex-direction:column;justify-content:center;
+    padding:46px clamp(36px,4.1vw,56px);
+    min-width:0;
+  }
+  html[data-entry] #login .login-card #loginLead[hidden]+#stepName{margin-top:0}
+  html[data-entry] #login .entry-access #btnLogin{flex:none}
+  html[data-entry] #login .entry-access #demoEntry{width:100%}
+}
+/* Desktop motion follows the two columns; inputs never move. */
+@media(min-width:960px){
+  html[data-entry] #login:not([hidden]) .login-card{animation:none!important}
+  html[data-entry] #login:not([hidden]) .entry-frame-trace::before,
+  html[data-entry] #login:not([hidden]) .entry-frame-trace::after,
+  html[data-entry] #login:not([hidden]) .lg-blobs i:nth-child(n){animation:none!important}
+  html[data-entry] #login .entry-brand::after{
+    content:"";position:absolute;inset:auto -1px 78% auto;width:2px;height:24%;
+    border-radius:3px;pointer-events:none;opacity:0;
+    background:linear-gradient(180deg,transparent,#a280ec 43%,#8fe7ff 62%,transparent);
+    box-shadow:0 0 7px #9ca1ff80;
+  }
+}
+@media(min-width:960px) and (prefers-reduced-motion:no-preference){
+  html[data-entry] #login:not([hidden]) .entry-brand::after{
+    animation:entryDesktopDivider 10s ease-in-out 1.94s infinite both;
+  }
+  html[data-entry] #login:not([hidden]) .login-card .entry-access #btnLogin::before{
+    content:"";left:-44%;width:40%;pointer-events:none;
+    background:linear-gradient(100deg,transparent,#f3f6ff72,transparent);
+    animation:entryDesktopSubmit .61s cubic-bezier(.27,.58,.35,1) 2.45s 1 both!important;
+  }
+}
+html[data-entry] #login[data-entry-paused] .login-card .logo.entry-lockup,
+html[data-entry] #login[data-entry-paused] .entry-brand::after{
+  animation-play-state:paused!important;
+}
+@keyframes entryDesktopDivider{
+  0%{transform:translateY(-42%);opacity:0}
+  2.23%{opacity:.94}
+  5.08%{opacity:.80}
+  7.7%,100%{transform:translateY(296%);opacity:0}
+}
+@keyframes entryDesktopSubmit{
+  0%{transform:translateX(0) skewX(-20deg);opacity:0}
+  29%{opacity:.72}
+  62%{opacity:.62}
+  100%{transform:translateX(371%) skewX(-20deg);opacity:0}
+}
 </style>
 </head>
 <body>
@@ -2488,24 +2932,34 @@ html #login #nyDeco .b{filter:none}
 <div class="lg-blobs" aria-hidden="true"><i></i><i></i></div><div class="lg-snow" aria-hidden="true"></div>
 <div class="zf" aria-hidden="true"><span style="--x:0%;--s:26px;--d:11s;--dl:-0.0s">💸</span><span style="--x:53%;--s:33px;--d:14s;--dl:-2.3s">🔥</span><span style="--x:10%;--s:40px;--d:17s;--dl:-4.6s">😎</span><span style="--x:63%;--s:47px;--d:11s;--dl:-6.9s">🚀</span><span style="--x:20%;--s:28px;--d:14s;--dl:-9.2s">📱</span><span style="--x:73%;--s:35px;--d:17s;--dl:-11.5s">✨</span><span style="--x:30%;--s:42px;--d:11s;--dl:-1.8s">🤑</span><span style="--x:83%;--s:49px;--d:14s;--dl:-4.1s">💅</span><span style="--x:40%;--s:30px;--d:17s;--dl:-6.4s">🫶</span><span style="--x:93%;--s:37px;--d:11s;--dl:-8.7s">🧃</span><span style="--x:50%;--s:44px;--d:14s;--dl:-11.0s">😜</span><span style="--x:7%;--s:51px;--d:17s;--dl:-1.3s">💥</span><span style="--x:60%;--s:32px;--d:11s;--dl:-3.6s">🎧</span><span style="--x:17%;--s:39px;--d:14s;--dl:-5.9s">💎</span><span style="--x:70%;--s:46px;--d:17s;--dl:-8.2s">🦄</span><span style="--x:27%;--s:27px;--d:11s;--dl:-10.5s">🤯</span><span style="--x:80%;--s:34px;--d:14s;--dl:-0.8s">🍓</span><span style="--x:37%;--s:41px;--d:17s;--dl:-3.1s">⚡</span><span style="--x:90%;--s:48px;--d:11s;--dl:-5.4s">🥳</span><span style="--x:47%;--s:29px;--d:14s;--dl:-7.7s">🛍️</span></div><div class="zs" style="top:9%;left:7%" aria-hidden="true">😎</div><div class="zs" style="top:14%;right:8%;animation-delay:-1s" aria-hidden="true">🤑</div><div class="zs" style="bottom:12%;left:10%;animation-delay:-2s" aria-hidden="true">🔥</div><div class="zs" style="bottom:10%;right:9%;animation-delay:-3s" aria-hidden="true">🚀</div>
   <form class="login-card" id="loginForm" autocomplete="off" aria-busy="false">
-    <div class="logo"><svg viewBox="0 0 64 64"><use href="#lg"/></svg></div>
-    <h1 class="wm-h"><span class="wm">SUPER <b>PRO</b>дажник</span><span class="byline">by Miller</span></h1>
-    <div class="lg-tag">Продавай. <em>Расти.</em> Побеждай.</div>
-    <p id="loginLead">Войдите, чтобы увидеть личные результаты</p>
-    <div id="stepName">
-      <input class="field" id="inLogin" aria-label="Фамилия и имя" placeholder="Фамилия и имя" autocapitalize="words" autocomplete="name" required>
+    <span class="entry-streak" aria-hidden="true"></span><span class="entry-streak" aria-hidden="true"></span>
+    <span class="entry-frame-trace" aria-hidden="true"></span>
+    <div class="entry-brand">
+    <div class="logo entry-lockup"><svg class="entry-assembly" viewBox="0 0 64 64" aria-hidden="true">
+  <defs><linearGradient id="entryCornerGradient" x2="1" y2="1"><stop stop-color="#b58cff"/><stop offset="1" stop-color="#8339f7"/></linearGradient></defs><g transform="rotate(0 32 32)"><path class="entry-corner" style="--slot:.06s" d="M10 23v-7a6 6 0 0 1 6-6h7"/></g><g transform="rotate(90 32 32)"><path class="entry-corner" style="--slot:.16s" d="M10 23v-7a6 6 0 0 1 6-6h7"/></g><g transform="rotate(180 32 32)"><path class="entry-corner" style="--slot:.26s" d="M10 23v-7a6 6 0 0 1 6-6h7"/></g><g transform="rotate(270 32 32)"><path class="entry-corner" style="--slot:.36s" d="M10 23v-7a6 6 0 0 1 6-6h7"/></g><path class="entry-core" d="m32 16 16 16-16 16-16-16z"/></svg><i class="entry-lock-halo" aria-hidden="true"></i><i class="entry-checkpoint" aria-hidden="true"></i></div>
+    <h1 class="wm-h"><span class="wm">SUPER <b>PRO<span class="entry-pro-glow" aria-hidden="true"></span></b>дажник</span><span class="byline">by Miller</span></h1>
+    <div class="lg-tag"><span class="entry-tag-part">Видеть результат.</span> <span class="entry-tag-part entry-tag-accent">Знать следующий шаг.</span></div>
+    </div>
+    <div class="entry-access">
+    <p id="loginLead" hidden></p>
+    <div id="stepName" class="entry-field">
+      <div class="entry-field-head"><label for="inLogin">Фамилия и имя</label></div>
+      <div class="entry-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.3"/><path d="M5 19v-1a7 5 0 0 1 14 0v1"/></svg><input class="field" id="inLogin" placeholder="Например, Иванов Иван" autocapitalize="words" autocomplete="name" required></div>
     </div>
     <div id="stepPin">
       <div class="who" id="loginWho" hidden><span id="whoLine"></span><button type="button" class="linkbtn" id="btnBack">Изменить</button></div>
-      <input class="field pin" id="inPin" aria-label="PIN-код (4 цифры)" placeholder="PIN-код (4 цифры)" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required>
-      <input class="field pin" id="inPin2" aria-label="Повторите PIN" placeholder="Повторите PIN" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" hidden>
+      <div class="entry-field">
+        <div class="entry-field-head"><label for="inPin" id="entryPinTitle">PIN-код</label><small aria-hidden="true">4 цифры</small></div>
+        <div class="entry-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg><input class="field pin" id="inPin" placeholder="••••" aria-description="4 цифры" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required></div>
+      </div>
+      <div class="entry-field" id="entryPinConfirm" hidden>
+        <div class="entry-field-head"><label for="inPin2">Повторите PIN</label></div>
+        <div class="entry-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"/></svg><input class="field pin" id="inPin2" placeholder="••••" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" hidden></div>
+      </div>
     </div>
     <button class="btn" id="btnLogin" type="submit">Войти</button>
     <div class="err" id="loginErr" role="alert"></div>
-    <button class="linkbtn" id="btnPinHelp" type="button">Первый вход или сброс PIN</button>
     <div id="demoEntry"><div class="demo-or"><span>или</span></div><button class="btn ghost" id="btnIntranet" type="button">Я из интранета</button></div>
-    <button type="button" class="linkbtn" id="btnInstall" style="display:block;margin:16px auto 0" hidden>Установить приложение</button>
-    <p id="installHint" hidden style="font-size:13px;margin:10px 0 0;line-height:1.45;text-align:left"></p>
     <div id="stepDemo" hidden>
       <p style="margin:0 0 4px;font-weight:600">Демо-доступ: выберите роль</p>
       <div class="demo-roles">
@@ -2515,8 +2969,9 @@ html #login #nyDeco .b{filter:none}
       </div>
       <button class="linkbtn" type="button" id="btnDemoBack" style="margin-top:12px">← Назад ко входу</button>
     </div>
+    </div>
   </form>
-<div class="lg-chips" aria-hidden="true"><span>🔥 Бонус каждый день</span><span>🏆 Рейтинг</span><span>📈 Прогноз онлайн</span></div>
+
 </section>
 
 <!-- ПРИЛОЖЕНИЕ -->
@@ -4467,37 +4922,46 @@ function showLogin(msg){
     document.querySelectorAll('.vm-modal').forEach(modal=>modal.dispatchEvent(new Event('close')));
   }catch(e){}
   try{ WP_UI.vmr = {}; }catch(e){}
-  try{ THEME = Object.assign({}, THEME_DEF, store.get('ios16')==='1' ? {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, ios:16} : store.get('ios16')==='px' ? {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'} : {}); themeApply(false); }catch(e){}
+  resetEntryTheme_();
   if(API_URL&&DEMO){store.del('demoMode');DEMO=false;}
   store.del('token');
   $('#tabnav').hidden=true;
   TABSET='';$('#tabseg').replaceChildren();
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
 }
-/* Обычный вход использует login напрямую; start нужен только для настройки PIN. */
+/* Обычный вход использует login; need_pin открывает настройку нового PIN. */
 let LMODE = 'direct', loginFocusGeneration=0;
-const onlyDigits = e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); };
+function clearLoginFields_(){
+  for(const id of ['inLogin','inPin','inPin2']){
+    const el=$('#'+id);el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');
+  }
+}
+function loginEdit_(e){
+  if(e.target.hasAttribute('aria-invalid')){
+    clearLoginFields_();$('#loginErr').textContent='';
+  }
+}
+const onlyDigits = e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4);loginEdit_(e); };
 $('#inPin').addEventListener('input', onlyDigits); $('#inPin2').addEventListener('input', onlyDigits);
 function loginStep(mode, who){
   const generation=++loginFocusGeneration, setup=mode==='set';
-  LMODE=mode; $('#loginErr').textContent='';
-  $('#stepName').hidden=setup; $('#stepPin').hidden=false; $('#loginWho').hidden=!setup; $('#btnPinHelp').hidden=setup;
-  $('#inPin2').hidden=!setup; $('#inPin').value=''; $('#inPin2').value='';
+  LMODE=mode; $('#loginErr').textContent=''; clearLoginFields_();
+  $('#stepName').hidden=setup; $('#stepPin').hidden=false; $('#loginWho').hidden=!setup;
+  $('#entryPinConfirm').hidden=!setup; $('#inPin2').hidden=!setup; $('#inPin').value=''; $('#inPin2').value='';
   $('#inLogin').required=!setup; $('#inPin').required=true; $('#inPin2').required=setup;
   $('#btnLogin').textContent=setup?'Сохранить PIN и войти':'Войти';
-  $('#loginLead').textContent=setup?'Придумайте новый PIN из 4 цифр. Он будет нужен при каждом входе.'
-    :'Введите фамилию и имя, затем PIN';
-  $('#inPin').placeholder=setup?'Придумайте PIN (4 цифры)':'PIN-код (4 цифры)';
-  $('#inPin').setAttribute('aria-label',$('#inPin').placeholder);
+  $('#loginLead').hidden=!setup;
+  $('#loginLead').textContent=setup?'Придумайте новый PIN из 4 цифр. Он будет нужен при каждом входе.':'';
+  $('#entryPinTitle').textContent=setup?'Новый PIN':'PIN-код';
   $('#whoLine').textContent=setup?(who||''):'';
   setTimeout(()=>{if(loginFocusGeneration===generation&&!$('#login').hidden&&$('#stepDemo').hidden&&
     !$('#loginForm').contains(document.activeElement))shellFocus(setup?$('#inPin'):$('#inLogin'));},30);
 }
 $('#btnBack').onclick=()=>{loginStep('direct');shellFocus($('#inLogin'));};
 function demoStep(on){
-  if(on){loginFocusGeneration++;['stepName','stepPin','btnPinHelp'].forEach(i=>{$('#'+i).hidden=true;});}
+  if(on){loginFocusGeneration++;['stepName','stepPin'].forEach(i=>{$('#'+i).hidden=true;});}
   $('#stepDemo').hidden=!on; $('#demoEntry').hidden=on; $('#btnLogin').hidden=on; $('#loginErr').textContent='';
-  if(on)$('#loginLead').textContent='Это демонстрационный доступ: данные условные, ничего не сохраняется в таблицу.';
+  if(on){$('#loginLead').hidden=false;$('#loginLead').textContent='Это демонстрационный доступ: данные условные, ничего не сохраняется в таблицу.';}
   else loginStep('direct');
 }
 $('#btnIntranet').onclick = ()=>demoStep(true);
@@ -4522,51 +4986,67 @@ function loginDenied(login){
   if(/^ТМ(?:\s|[.:-])/iu.test(login))return 'Доступ не выдан. Попробуйте ввести свою фамилию и имя без приставки «ТМ».';
   return 'Доступ не выдан для «'+login+'». Проверьте написание или попросите руководителя добавить вас в список «Доступ».';
 }
-$('#inLogin').addEventListener('input',()=>{ $('#loginErr').textContent=''; });
-$('#loginForm').addEventListener('submit',e=>{e.preventDefault();submitLogin_(false);});
-$('#btnPinHelp').onclick=()=>submitLogin_(true);
-async function submitLogin_(checkSetup){
+$('#inLogin').addEventListener('input',e=>{loginEdit_(e);$('#loginErr').textContent='';});
+// Pause only the ambient loops; input and one-shot branding are independent.
+(()=>{
+  const screen=$('#login'), idleMs=1600, reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let typingTimer=0, composing=false;
+  const sync=()=>screen.toggleAttribute('data-entry-paused',document.hidden||composing||!!typingTimer);
+  const defer=()=>{
+    if(reduced.matches)return;
+    clearTimeout(typingTimer);
+    typingTimer=setTimeout(()=>{typingTimer=0;sync();},idleMs);sync();
+  };
+  const relevant=e=>['inLogin','inPin','inPin2'].includes(e.target.id);
+  screen.addEventListener('input',e=>{if(relevant(e))defer();});
+  screen.addEventListener('compositionstart',e=>{
+    if(relevant(e)&&!reduced.matches){composing=true;sync();}
+  });
+  screen.addEventListener('compositionend',e=>{if(relevant(e)){composing=false;defer();sync();}});
+  screen.addEventListener('focusout',e=>{if(composing&&relevant(e)){composing=false;defer();sync();}});
+  document.addEventListener('visibilitychange',sync);sync();
+})();
+$('#loginForm').addEventListener('submit',e=>{e.preventDefault();submitLogin_();});
+async function submitLogin_(){
   const form=$('#loginForm'), b=$('#btnLogin');
-  if(b.disabled||!$('#stepDemo').hidden||checkSetup&&LMODE!=='direct')return;
+  if(b.disabled||!$('#stepDemo').hidden)return;
   const mode=LMODE, login=$('#inLogin').value.trim(), pin=$('#inPin').value;
-  const err=$('#loginErr');err.textContent='';
-  const reject=(message,field)=>{err.textContent=message;if(field)field.focus();};
+  const err=$('#loginErr');err.textContent='';clearLoginFields_();
+  const reject=(message,field,invalid=true)=>{
+    err.textContent=message;
+    if(field){
+      if(invalid){field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','loginErr');}
+      field.focus();
+    }
+  };
   if(!login)return reject('Введите фамилию и имя.',$('#inLogin'));
-  if(!checkSetup&&!/^\d{4}$/.test(pin))return reject(LERR.bad_pin_format,$('#inPin'));
+  if(!/^\d{4}$/.test(pin))return reject(LERR.bad_pin_format,$('#inPin'));
   if(mode==='set'&&pin!==$('#inPin2').value)return reject('PIN-коды не совпадают.',$('#inPin2'));
-  const idleLabel=b.textContent, help=$('#btnPinHelp'), idleHelp=help.textContent;
-  const controls=[b,$('#btnBack'),$('#btnIntranet'),help], fields=[$('#inLogin'),$('#inPin'),$('#inPin2')];
+  const idleLabel=b.textContent;
+  const controls=[b,$('#btnBack'),$('#btnIntranet')], fields=[$('#inLogin'),$('#inPin'),$('#inPin2')];
   controls.forEach(x=>{x.disabled=true;});fields.forEach(x=>{x.readOnly=true;});
-  form.setAttribute('aria-busy','true');(checkSetup?help:b).textContent='Проверяем…';
+  form.setAttribute('aria-busy','true');b.textContent='Проверяем…';
   let entered=false;
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),25000);
   try{
-    if(checkSetup){
-      const r=await api({action:'start',login},{signal:controller.signal});
-      if(r?.status==='set'){loginStep('set',login);shellFocus($('#inPin'));}
-      else if(r?.status==='enter')reject(LERR.already_set,$('#inPin'));
-      else reject(r?.error==='no_access'?loginDenied(login):LERR[r?.error]||'Не удалось проверить доступ. Попробуйте ещё раз.',$('#inLogin'));
+    const r=await api({action:mode==='set'?'setpin':'login',login,pin},{signal:controller.signal});
+    if(r?.token){
+      store.set('token',r.token);store.set('login',login.toLowerCase());DATA=null;entered=true;start();
+    }else if(r?.error==='already_set'||r?.error==='need_pin'){
+      loginStep(r.error==='already_set'?'direct':'set',login);reject(LERR[r.error],$('#inPin'),false);
     }else{
-      const r=await api({action:mode==='set'?'setpin':'login',login,pin},{signal:controller.signal});
-      if(r?.token){
-        store.set('token',r.token);store.set('login',login.toLowerCase());DATA=null;entered=true;start();
-      }else if(r?.error==='already_set'||r?.error==='need_pin'){
-        loginStep(r.error==='already_set'?'direct':'set',login);reject(LERR[r.error],$('#inPin'));
-      }else{
-        const checkName=['locked','no_access','ambiguous'].includes(r?.error);
-        if(checkName)loginStep('direct');
-        reject(r?.error==='no_access'?loginDenied(login):LERR[r?.error]||'Не удалось войти. Попробуйте ещё раз.',checkName?$('#inLogin'):$('#inPin'));
-        if(r?.error==='bad_credentials')$('#inPin').select();
-      }
+      const checkName=['locked','no_access','ambiguous'].includes(r?.error);
+      if(checkName)loginStep('direct');
+      reject(r?.error==='no_access'?loginDenied(login):LERR[r?.error]||'Не удалось войти. Попробуйте ещё раз.',checkName?$('#inLogin'):$('#inPin'),['no_access','ambiguous','bad_credentials','bad_pin_format'].includes(r?.error));
+      if(r?.error==='bad_credentials')$('#inPin').select();
     }
   }catch(err){
-    reject('Сервер не ответил. Проверьте интернет и попробуйте ещё раз.',checkSetup?$('#inLogin'):$('#inPin'));
+    reject('Сервер не ответил. Проверьте интернет и попробуйте ещё раз.',$('#inPin'),false);
   }finally{
     clearTimeout(timer);
     form.setAttribute('aria-busy','false');fields.forEach(x=>{x.readOnly=false;});controls.forEach(x=>{x.disabled=false;});
     if(entered)loginStep('direct');
     else if(b.textContent==='Проверяем…')b.textContent=idleLabel;
-    if(help.textContent==='Проверяем…')help.textContent=idleHelp;
   }
 }
 $('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
@@ -4831,7 +5311,10 @@ $('#btnNews').onclick = ()=>{
 /* ---------- загрузка ---------- */
 let timer;
 function start(){
-  $('#login').hidden = true; $('#app').hidden = false; $('#demoTag').hidden = !DEMO; applyDemoUI(); try{ menuApply(); }catch(e){}
+  $('#login').hidden=true;$('#app').hidden=false;
+  delete document.documentElement.dataset.entry;
+  try{themeLoad();}catch(e){}
+  $('#demoTag').hidden=!DEMO;applyDemoUI();try{menuApply();}catch(e){}
   if(!DATA){
     const loading=$('#loading');
     loading.hidden=false;loading.textContent='Загружаем данные…';
@@ -8214,33 +8697,8 @@ try { if (store.get('cacheRev') !== CACHE_REV) { rpClear(); store.set('cacheRev'
 /* старт */
 if (store.get('token')) start(); else showLogin();
 
-/* --- установка как приложение (PWA): нативная кнопка там, где браузер её даёт, иначе — инструкция для текущего браузера --- */
-let INSTALL_EVT = null;
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-function installHintText(){
-  if (!/^https?:$/.test(location.protocol)) return 'Сайт открыт локально (файл на компьютере) — установка так не работает. Откройте https://milllumi.github.io/super-prodazhnik/ в браузере и добавьте приложение оттуда.';
-  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua);
-  if (/Firefox|FxiOS/i.test(ua)) return 'Firefox не ставит веб-приложения на рабочий стол. Откройте сайт в Chrome (Android) или Safari (iPhone) и добавьте оттуда.';
-  if (ios) return /(Telegram|Instagram|FBAN|FBAV|VK|OKApp|WhatsApp|Snapchat|YaBrowser)/i.test(ua)
-    ? 'Сайт открыт во встроенном браузере — установка в нём не работает. Откройте ссылку в Safari, нажмите «Поделиться» → «На экран «Домой»».'
-    : 'В Safari нажмите «Поделиться» (квадрат со стрелкой) → «На экран «Домой»» → «Добавить». Значок появится на рабочем столе и сайт откроется без адресной строки.';
-  if (/Android/i.test(ua)) return 'В Chrome откройте меню ⋮ → «Установить приложение» (на некоторых версиях — «Добавить на главный экран»). Приложение откроется без адресной строки.';
-  if (/Edg\//.test(ua)) return 'В Edge откройте меню … → «Приложения» → «Установить этот сайт как приложение».';
-  return 'В Chrome нажмите значок установки справа в адресной строке или меню ⋮ → «Установить приложение». В Safari на Mac — «Файл» → «Добавить в Dock».';
-}
-function initInstall(){
-  const btn = $('#btnInstall'), hint = $('#installHint');
-  if (!btn || !hint) return;
-  if (isStandalone()) return;
-  btn.hidden = false;
-  btn.onclick = async () => {
-    if (INSTALL_EVT) { INSTALL_EVT.prompt(); try { await INSTALL_EVT.userChoice; } catch(e){} INSTALL_EVT = null; btn.hidden = true; hint.hidden = true; return; }
-    hint.textContent = installHintText(); hint.hidden = false;
-  };
-  addEventListener('appinstalled', () => { btn.hidden = true; hint.hidden = true; });
-}
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); INSTALL_EVT = e; });
-initInstall();
+/* Установка по-прежнему доступна в меню браузера, без кнопки на форме входа. */
+addEventListener('beforeinstallprompt', e => e.preventDefault());
 
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>{ const hi = ()=>{ try{ navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('hello'); }catch(e){} }; hi(); setTimeout(hi, 4000); });
@@ -8976,7 +9434,16 @@ function themeLoad(){ let p = {}; try{ p = JSON.parse(store.get(themeKey())||'{}
   THEME = Object.assign({}, THEME_DEF, {a:x.a, b:x.b, lo:x.lo, mid:x.mid, hi:x.hi, amb:x.amb, ios:x.ios, pre:id, scheme, layout});
   themeApply(false); }
 function themeSave(){ try{ store.set('ios16', THEME.ios===16?'1':THEME.ios==='px'?'px':THEME.ios==='bk'?'bk':THEME.ios==='cm'?'cm':''); store.set('prefx', THEME.pre||'classic'); }catch(e){} try{ store.set(themeKey(), JSON.stringify({pre:THEME.pre||'classic',scheme:THEME.scheme||'system',layout:THEME.layout===true})); }catch(e){} }
+function resetEntryTheme_(){
+  const de=document.documentElement;
+  de.dataset.entry='';
+  ['pre','theme','design','ios'].forEach(key=>delete de.dataset[key]);
+  document.getElementById('themeCss')?.remove();
+  document.querySelectorAll('link[data-renewed-style]').forEach(l=>{if(l.media!=='not all')l.media='not all';});
+  try{bkDotsSync();}catch(_){}
+}
 function themeApply(repaint){
+  if($('#app')?.hidden){resetEntryTheme_();return;}
   const T = THEME, [r,g,b] = th2rgb(T.a), [r2,g2,b2] = th2rgb(T.b), mid = thMix(T.a, T.b, .55), [r3,g3,b3] = th2rgb(T.mid);
   let st = document.getElementById('themeCss'); if (!st){ st = document.createElement('style'); st.id = 'themeCss'; document.head.appendChild(st); }
   st.textContent = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
