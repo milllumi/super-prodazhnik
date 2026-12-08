@@ -7,13 +7,16 @@ const read = f => fs.readFileSync(path.join(root,f),'utf8');
 
 const day = '06.12.2026', shop = 'Тестовый салон А', shopB = 'Тестовый салон Б';
 const req = (fio, comment, extra={}) => ({action:'vmr_manual_save', token:'tm', date:day, tt:shop, fio, comment, answers:{'1':1,'2':0}, ...extra});
-const personA = 'Петров Семён', personB = 'Иванова Анна';
+const personA = 'Петров Семён', personB = 'Иванова Анна', personC = 'Сидоров Антон';
+const shopC = 'Тестовый салон В';
 const img = 'data:image/png;base64,AAAA';
 
 function backend() {
   const users = {
     tm: {roleTitle:'ТМ', manager:true, key:'test-tm', name:'Тестовый ТМ'},
     manager: {roleTitle:'РТТ', manager:true, key:'test-manager', name:'Тестовый РТТ'},
+    utt: {roleTitle:'УТТ', manager:true, key:'test-utt', name:'Тестовый УТТ'},
+    other: {roleTitle:'ПТТ', manager:false, key:'сидоров антон', name:personC},
     seller: {roleTitle:'ПТТ', manager:false, key:'петров семен', name:personA}
   };
   const notices = [], rows = [['header']];
@@ -29,7 +32,8 @@ function backend() {
   const mocks = {
     ss_:()=>({getSheetByName:name=>name==='ВМР: очередь сводок'?{getLastRow:()=>1,getRange:()=>({setNumberFormat(){return this;},setValues(){}})}:sheet}),
     sessionUser_:(_,token)=>users[token],
-    kpiShops_:()=>({'test-manager':[shop]}),
+    kpiShops_:()=>({'test-manager':[shop], 'test-utt':[shopB]}),
+    readSalonSheet_:()=>({salons:{[shop]:{},[shopB]:{},[shopC]:{}}}),
     readAccess_:()=>Object.values(users),
     readAccessRaw_:()=>Object.values(users),
     findUser_:(_,fio)=>fio===personA?{status:'ok',user:users.seller}:{status:'none'},
@@ -116,7 +120,7 @@ async function common(api) {
   assert.equal(b.rows.length,before);
   assert.equal(b.api(req(personA,'Нет прав',{token:'seller'})).error,'forbidden');
   assert.equal(b.api(req(personA,'Нет входа',{token:'unknown'})).error,'auth');
-  assert.equal(b.api(req('', 'Не свой салон',{token:'manager',tt:shopB})).error,'forbidden');
+  assert.equal(b.api(req('', 'Неизвестный салон',{token:'manager',tt:'Несуществующий ТТ'})).error,'bad_target');
   for(const comment of ['Отчёт руководителя','Исправленный отчёт руководителя']) assert.equal(b.api(req('',comment,{token:'manager'})).ok,true);
   const mine = b.api({action:'vmr_manual_get',token:'manager'}).items;
   assert.equal(mine.filter(r=>r.key==='test-manager').length,1);
@@ -124,6 +128,37 @@ async function common(api) {
   assert.ok(mine.every(r=>r.tt===shop));
   assert.equal(b.api(req('', 'Замер другого сотрудника',{token:'manager',date:'09.12.2026',requestId:'0123456789abcdef0123456789abcdef'})).duplicate,undefined);
   assert.ok(b.notices.some(n=>n.to==='петров семен'));
+  // Каталог отправки и доступ к самим анкетам различаются.
+  const managerView=b.api({action:'vmr_manual_get',token:'manager'});
+  assert.deepEqual(new Set(managerView.sendTargets.salons),new Set([shop,shopB,shopC]));
+  assert.ok(managerView.sendTargets.employees.includes(personC));
+  assert.equal(b.api({action:'vmr_manual_get',token:'seller'}).sendTargets,undefined);
+  assert.equal(b.api({action:'vmr_manual_get',token:'manager',statsOnly:true}).sendTargets,undefined);
+  const remote1=b.api(req(personA,'РТТ в чужой точке',{token:'manager',tt:shopB}));
+  const remote2=b.api(req(personC,'РТТ проверил ещё сотрудника',{token:'manager',tt:shopB}));
+  const remote3=b.api(req(personA,'Замер в салоне без привязки',{token:'manager',tt:shopC}));
+  const unboundOut=b.api(req(personC,'УТТ в точке РТТ',{token:'utt',tt:shop}));
+  const salonOnly=b.api(req('','Салон целиком вне привязки',{token:'utt',tt:shopC}));
+  assert.equal(salonOnly.ok,true);
+  assert.equal(salonOnly.item.fio,'');
+  assert.equal(items('manager').some(r=>r.id===salonOnly.item.id),false);
+  assert.ok(items('utt').some(r=>r.id===salonOnly.item.id && r.mine && !r.inSalon));
+
+  for(const entry of [remote1,remote2,remote3,unboundOut]) assert.equal(entry.ok,true,JSON.stringify(entry));
+  assert.equal(new Set([remote1,remote2,remote3,unboundOut].map(r=>r.item.id)).size,4);
+  assert.equal(b.api(req(personA,'Правка РТТ',{token:'manager',tt:shopB})).item.id,remote1.item.id);
+  assert.equal(b.api(req('Нет Такого','Нет сотрудника',{token:'utt',tt:shop})).error,'bad_target');
+  assert.equal(b.api(req(personA,'Нет салона',{token:'manager',tt:'Несуществующий ТТ'})).error,'bad_target');
+  const get=(token,id)=>items(token).find(r=>r.id===id);
+  assert.equal(get('manager',remote1.item.id).mine,true);
+  assert.equal(get('manager',remote1.item.id).inSalon,false);
+  assert.equal(get('manager',unboundOut.item.id).inSalon,true);
+  assert.equal(get('utt',remote1.item.id).inSalon,true);
+  assert.equal(get('utt',remote3.item.id),undefined,'catalog access does not grant history access');
+  assert.equal(get('seller',remote1.item.id).received,true);
+  assert.equal(get('seller',remote2.item.id),undefined);
+  assert.ok(b.notices.some(n=>n.to==='сидоров антон' && n.tab==='vmr_manual:'+remote2.item.id));
+  assert.ok(b.notices.some(n=>n.to==='test-utt' && n.tab==='vmr_manual:'+remote2.item.id));
   b.rows.push(['legacy','test-tm','ТМ','ТМ',shop,'08.12.2026','50','{broken','Старая строка','','']);
   assert.equal(b.api(req(personA,'Не затираем старую строку',{date:'08.12.2026'})).ok,true);
   assert.equal(b.rows.filter(r=>r[5]==='08.12.2026').length,2);

@@ -3180,7 +3180,7 @@ function vmrMine_(req) {
   return vmrDelivery_({ name: rep.name, at: rep.at, truncated: rep.truncated, scope: u.manager ? 'tt' : 'me', grid: g.slice(0, hi + 1).concat(g.slice(hi + 1).filter(pred)) },req);
 }
 
-/* ---------- Ручные замеры ВМР по чек-листу: РТТ/УТТ заполняют каждый день, ТМ — на сотрудника, ТМ видит все ---------- */
+/* ---------- Ручные замеры ВМР: каталог отправки не определяет доступ к истории ---------- */
 const MANUAL_VMR_HEAD = ['ID', 'Ключ', 'ФИО', 'Роль', 'ТТ', 'Дата', 'Оценка', 'Критерии', 'Комментарий', 'Отправлен', 'Картинка'];
 const MANUAL_VMR_SCORED = ['1', '2', '3', '5', '5.1', '6', '6.2', '7', '11'];   // формула из таблицы «Общее» (Билайн)
 function manualVmrSheet_(ss) {
@@ -3219,11 +3219,24 @@ function manualVmrSalonKey_(shop, assignments) {
   const matches = keys.filter(function (key) { return sameSalon_(shop, choices[key]); });
   return matches.length === 1 ? matches[0] : '';
 }
+function manualVmrTargetSalons_(ss, assignments) {
+  const choices = new Map();
+  const add = function (label) { const key = norm_(label); if (key && !choices.has(key)) choices.set(key, label); };
+  Object.keys(assignments).forEach(function (key) { (assignments[key] || []).forEach(add); });
+  Object.keys(readSalonSheet_(ss).salons || {}).forEach(add);
+  return Array.from(choices.values()).sort(function (a,b) { return a.localeCompare(b, 'ru'); });
+}
+function manualVmrTargetEmployees_(access) {
+  const counts = new Map();
+  access.forEach(function (a) { counts.set(a.key, (counts.get(a.key) || 0) + 1); });
+  return access.filter(function (a) { return a.name && counts.get(a.key) === 1; })
+    .map(function (a) { return a.name; }).sort(function (a,b) { return a.localeCompare(b, 'ru'); });
+}
 function vmrManualGet_(req) {
-  const ss = ss_(), u = sessionUser_(ss, req.token);
+  const ss = ss_(), authContext = {}, u = sessionUser_(ss, req.token, authContext);
   if (!u) return { error: 'auth' };
   const tm = u.roleTitle === 'ТМ';
-  const access = readAccessRaw_(ss);
+  const access = authContext.access || readAccessRaw_(ss);
   const assignments = u.manager && !tm ? kpiShops_(ss, access) : {};
   const shops = assignments[u.key] || [], ownShops = shops.map(norm_);
   // У старых анкет до записи targetKey только однозначное полное совпадение даёт доступ.
@@ -3245,12 +3258,18 @@ function vmrManualGet_(req) {
     if (req.statsOnly === true) { delete item.img; delete item.comment; }
     items.push(item);
   });
-  return { items: items, tm: tm, canSend: u.manager, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: snapshot.at || null, snapshotAt: snapshot.at || null };
+  const result = { items: items, tm: tm, canSend: u.manager, name: u.name, key: u.key, role: u.roleTitle, shops: shops, at: snapshot.at || null, snapshotAt: snapshot.at || null };
+  if (req.statsOnly !== true && manualVmrDigestManager_(u)) {
+    const namedTargets = manualVmrTargetEmployees_(access);
+    try { result.sendTargets = {salons: manualVmrTargetSalons_(ss, assignments), employees: namedTargets}; }
+    catch (e) { result.sendTargetsError = true; }  // история доступна при сбое каталога
+  }
+  return result;
 }
 function vmrManualSave_(req) {
-  const ss = ss_(), u = sessionUser_(ss, req.token);
+  const ss = ss_(), authContext = {}, u = sessionUser_(ss, req.token, authContext);
   if (!u) return { error: 'auth' };
-  if (!u.manager) return { error: 'forbidden' };                       // РТТ/УТТ — замер по своей ТТ, ТМ — замер на сотрудника
+  if (!u.manager) return { error: 'forbidden' };
   const isTm = u.roleTitle === 'ТМ';
   const requestId = req.requestId == null ? '' : req.requestId;
   if (typeof requestId !== 'string' || (requestId && !/^[a-f0-9]{32}$/.test(requestId))) return { error: 'bad_request' };
@@ -3275,17 +3294,21 @@ function vmrManualSave_(req) {
   let score = done / total * 100;
   if (clean['12'] === 1) score += 7;                       // «Бонус блок» — +7 п.п. из формулы таблицы
   score = Math.round(score * 100) / 100;
-  const access = readAccessRaw_(ss), assignments = kpiShops_(ss, access);
+  const access = authContext.access || readAccessRaw_(ss), assignments = kpiShops_(ss, access);
   const shops = assignments[u.key] || [];
-  const targetMatches = isTm ? access.filter(function (a) { return a.key === norm_(fio); }) : [];
+  const targetMatches = fio ? access.filter(function (a) { return a.key === norm_(fio); }) : [];
   const targetKey = targetMatches.length === 1 ? targetMatches[0].key : '';
   if (!isTm) {
-    const exact = shops.find(function (sh) { return norm_(tt) === norm_(sh); });
-    const matches = exact ? [exact] : shops.filter(function (sh) { return sameSalon_(tt, sh); });
-    if (matches.length !== 1) return { error: 'forbidden' };
-    tt = matches[0];
+    // Можно проверить весь салон или конкретного сотрудника, в том числе на подмене.
+    if (fio && !targetKey) return { error: 'bad_target' };
+    const exactOwn = shops.find(function (sh) { return norm_(tt) === norm_(sh); });
+    const exact = exactOwn || manualVmrTargetSalons_(ss, assignments).find(function (sh) { return norm_(tt) === norm_(sh); });
+    const legacy = !exact && !fio ? shops.filter(function (sh) { return sameSalon_(tt, sh); }) : [];
+    if (!exact && legacy.length !== 1) return { error: 'bad_target' };
+    tt = exact || legacy[0];
   }
   const salonKey = manualVmrSalonKey_(tt, assignments);
+  const recipientMatched = !fio || Boolean(targetKey);
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const sh = manualVmrSheet_(ss), v = sh.getDataRange().getDisplayValues();
@@ -3298,19 +3321,18 @@ function vmrManualSave_(req) {
       for (let i = 1; i < v.length; i++) {
         if (String(v[i][1]) !== u.key || String(v[i][5]) !== date) continue;
         if (manualVmrRequestIds_(v[i][7]).indexOf(requestId) >= 0) {
-          return { ok: true, duplicate: true, recipientMatched: !isTm || Boolean(targetKey) };
+          return { ok: true, duplicate: true, recipientMatched: recipientMatched };
         }
       }
     }
     const targetName = norm_(fio), targetSalon = norm_(tt);
     for (let i = 1; i < v.length; i++) {
       if (String(v[i][1]) !== u.key || String(v[i][5]) !== date) continue;
-      if (isTm) {  // ТМ может за день сохранить замеры разных сотрудников.
-        if (norm_(v[i][4]) !== targetSalon) continue;
-        let previous;
-        try { previous = JSON.parse(String(v[i][7] || '{}')); } catch (e) { continue; }
-        if (!previous || norm_(previous.fio) !== targetName) continue;
-      }
+      // Замеры автора за один день не перезаписывают другого сотрудника или салон.
+      let previous;
+      try { previous = JSON.parse(String(v[i][7] || '{}')); } catch (e) { continue; }
+      if (!previous || norm_(previous.fio) !== targetName) continue;
+      if (norm_(v[i][4]) !== targetSalon || (targetKey && previous.targetKey && previous.targetKey !== targetKey)) continue;
       oldIds = manualVmrRequestIds_(v[i][7]);
       row = i + 1;
       break;
@@ -3328,7 +3350,7 @@ function vmrManualSave_(req) {
       try { manualVmrNotifyChanged_(ss, item, targetKey, access, assignments, salonKey, row < 0); }
       catch (e) { console.error('Manual VMR notification: ' + e.message); }
     }
-    return { ok: true, item: item, recipientMatched: !isTm || Boolean(targetKey) };
+    return { ok: true, item: item, recipientMatched: recipientMatched };
   } finally { lock.releaseLock(); }
 }
 

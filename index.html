@@ -2272,6 +2272,8 @@ html[data-ny]:not([data-ios="cm"]) div.hero::after{content:"";position:absolute;
 .mvm-opts .chipb[aria-pressed="true"][data-v="1"]{background:linear-gradient(180deg,rgba(48,209,88,.95),rgba(38,178,74,.94));color:#fff;border-color:rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(48,209,88,.38),inset 0 1px 0 rgba(255,255,255,.5)}
 .mvm-opts .chipb[aria-pressed="true"][data-v="0"]{background:linear-gradient(180deg,rgba(255,55,95,.96),rgba(232,42,80,.94));color:#fff;border-color:rgba(255,255,255,.45);box-shadow:0 8px 22px rgba(255,55,95,.36),inset 0 1px 0 rgba(255,255,255,.5)}
 .mvm-opts .chipb[aria-pressed="true"][data-v="-"]{background:linear-gradient(180deg,rgba(120,120,135,.92),rgba(100,100,114,.9));color:#fff;border-color:rgba(255,255,255,.4)}
+.vm-l.mvm-target{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:12px 0 4px}
+#mvmFields .mvm-target .vm-sel{width:100%;min-width:0;min-height:44px}
 .mvm-ta{width:100%;min-height:96px;resize:vertical;box-sizing:border-box;border:1px solid var(--g-bd);background:var(--g-bg);background-image:var(--g-hi);border-radius:14px;padding:12px 13px;font:inherit;font-size:14px;line-height:1.5;color:var(--text)}
 .mvm-ta:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}
 .mvm-ta::placeholder{color:var(--muted)}
@@ -4651,7 +4653,7 @@ window.TMBonus={
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
-<script src="vmr-offline.js"></script>
+<script src="vmr-offline.js?v=role-targets1"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
 <link rel="stylesheet" href="dropdown-theme.css?v=select-theme1">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
@@ -4711,7 +4713,7 @@ let DATA = null, SEL = 'all', DIRSEL = 'all', ROLE = 'seller';
 const MVM_LOCAL = window.VmrOffline?.make(()=>window.sessionStorage);
 let MVM_STATUS = '', MVM_SEND = null, MVM_FORM = null, MVM_RETRY = 0, MVM_FAILS = 0, MVM_TOKEN = '';
 const mvmScope = () => store.get('token') && store.get('login') ? (DEMO?'demo:':'live:')+store.get('login') : '';
-const mvmErr = {bad_comment:'Комментарий должен содержать от 3 до 1000 символов.', bad_image:'Картинка не подходит по формату или размеру.', bad_target:'Выберите торговую точку и сотрудника.', forbidden:'Доступ к салону изменился. Проверьте привязку.', bad_date:'Неверная дата.', bad_value:'Отметьте хотя бы один пункт чек-листа.', bad_request:'Сервер отклонил запрос. Проверьте анкету и повторите.'};
+const mvmErr = {bad_comment:'Комментарий должен содержать от 3 до 1000 символов.', bad_image:'Картинка не подходит по формату или размеру.', bad_target:'Проверьте выбранный салон и сотрудника, если он указан.', forbidden:'У вашей роли нет доступа к отправке этого замера.', bad_date:'Неверная дата.', bad_value:'Отметьте хотя бы один пункт чек-листа.', bad_request:'Сервер отклонил запрос. Проверьте анкету и повторите.'};
 const mvmRecord = () => MVM_LOCAL?.get(mvmScope());
 function mvmBanner(){
   const root = $('#mvmOfflineBanner'); if (!root) return;
@@ -6480,7 +6482,11 @@ function demoManualGet(req){
   const items = all.map(r=>Object.assign({}, r, {mine:r.key===key, received:!!r.fio && norm(r.fio)===norm(key), inSalon:shops.includes(r.tt)}))
     .filter(r=>tm || r.mine || r.received || r.inSalon);
   if (req?.statsOnly===true) items.forEach(item=>{delete item.comment;delete item.img;});
-  return { items, tm, canSend, name:store.get('demoName')||'', key, role:tm?'ТМ':canSend?'РТТ':'ПТТ', shops, at:new Date().toISOString() };
+  const sendTargets = canSend && !tm && req?.statsOnly!==true ? {
+    salons:[...new Set([...shops,'КЗН Ершова 62 БЛН',...all.map(r=>r.tt).filter(Boolean)])],
+    employees:[...new Set(['Иванов Демо','Петрова Демо',...all.map(r=>r.fio).filter(Boolean)])]
+  } : undefined;
+  return { items, tm, canSend, name:store.get('demoName')||'', key, role:tm?'ТМ':canSend?'РТТ':'ПТТ', shops, sendTargets, at:new Date().toISOString() };
 }
 function demoManualNotices(){
   try { const notes=JSON.parse(store.get('demoManualNotices')||'[]'); return Array.isArray(notes)?notes:[]; } catch(e) { return []; }
@@ -6494,6 +6500,7 @@ function demoManualDigestNotices(tm){
     text:'Замеров за день: '+rows.length+'. Откройте ручные замеры в «Заданиях».',tab:'vmr_manual_digest:'+day}];
 }
 function demoManualSave(b){
+  if (typeof ROLE !== 'undefined' && ROLE !== 'manager') return {error:'forbidden'};
   const all = demoManualAll(), key = demoManualKey();
   const requestId = b.requestId == null ? '' : b.requestId;
   if (typeof requestId!=='string' || (requestId && !/^[a-f0-9]{32}$/.test(requestId))) return {error:'bad_request'};
@@ -6511,7 +6518,7 @@ function demoManualSave(b){
   const normTarget = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
   if (isTm && (!item.tt || !item.fio)) return { error:'bad_target' };
   const idx = all.findIndex(r => r.key === key && r.date === date &&
-    (!isTm || (normTarget(r.tt) === normTarget(item.tt) && normTarget(r.fio) === normTarget(item.fio))));
+    normTarget(r.tt) === normTarget(item.tt) && normTarget(r.fio) === normTarget(item.fio));
   const previous = all[idx], substantive = !previous || ['tt','scen','fio','act','comment','img','answers']
     .some(field=>JSON.stringify(previous[field])!==JSON.stringify(item[field]));
   item.alertDay=substantive ? new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date()) : previous.alertDay;
@@ -10138,17 +10145,20 @@ function manualCard(){
   const avg = sc.length ? sc.reduce((a,b)=>a+b,0)/sc.length : null;
   const today = manualDate(), todayN = cur.filter(i=>i.date===today).length;
   const comb = mvStat(cur, mvCombo), cred = mvStat(cur, mvCredit);
-  const title = tm ? 'Ручные замеры по чек-листу' : 'Ручные замеры · мои салоны';
+  const crossSalon = !!MANUAL?.sendTargets;
+  const title = tm || crossSalon ? 'Ручные замеры по чек-листу' : 'Ручные замеры · мои салоны';
   let actBtn;
-  if (tm){
-    actBtn = `<div class="mvm-h"><button type="button" class="btn" id="mvmStart">Провести замер</button><span class="sub">Замер на сотрудника — уведомление придёт ему и РТТ/УТТ салона</span></div>`;
+  if (MANUAL?.sendTargetsError){
+    actBtn = '<div class="mvm-h"><button type="button" class="chipb" id="mvmReload">Повторить загрузку</button><span class="sub">Каталог салонов не загрузился.</span></div>';
+  } else if (tm || crossSalon){
+    actBtn = `<div class="mvm-h"><button type="button" class="btn" id="mvmStart">Провести замер</button><span class="sub">${crossSalon?'Можно проверить весь салон или конкретного сотрудника, даже вне вашей привязки.':'Замер на сотрудника — уведомление придёт ему и РТТ/УТТ салона'}</span></div>`;
   } else {
     const ti = mvOwnToday();
     actBtn = ti
       ? `<div class="mvm-h"><button type="button" class="btn" id="mvmEdit">Изменить мой замер</button><span class="sub">Сегодня: ${mvFmt(ti.score)}% · можно править в течение дня</span></div>`
       : `<div class="mvm-h"><button type="button" class="btn" id="mvmStart">Пройти чек-лист</button><span class="sub">Замер за ${esc(today)}</span></div>`;
   }
-  return `<div class="card fade"><div class="eyebrow">ВМР · ручные замеры</div><h2>${title}</h2>${tm?'':'<div class="sub" style="margin-top:2px">Замеры по вашим торговым точкам: ваши и замеры ТМ на ваших сотрудников.</div>'}${actBtn}
+  return `<div class="card fade"><div class="eyebrow">ВМР · ручные замеры</div><h2>${title}</h2>${tm?'':'<div class="sub" style="margin-top:2px">Ваши отправленные замеры и замеры по привязанным салонам.</div>'}${actBtn}
   <div class="vm-ks">${manualKp('Замеров', fmt(cur.length)+(cur.length!==MVLIST.length?' из '+fmt(MVLIST.length):''), 'по фильтрам')}${manualKp('Средняя оценка', vmrScoreText(avg,2), vmrState(avg), vmrColor(avg))}${manualKp('Сегодня', fmt(todayN), 'замеров за сегодня')}</div>
   <div class="vm-ks" style="margin-top:10px">${manualKp('🎁 Комбо', comb.p==null?'—':fmt(comb.p)+'%', comb.n+' упоминаний в '+comb.total+' замерах')}${manualKp('💳 Кредит/рассрочка', cred.p==null?'—':fmt(cred.p)+'%', cred.total?cred.n+' из '+cred.total+' с ответом':'нет ответов по пункту 6.3')}</div>
   ${manualFilters()}${cur.length?manualRows(cur,true):'<div class="empty" style="margin-top:12px">Ручных замеров пока нет.</div>'}</div>`;
@@ -10156,6 +10166,7 @@ function manualCard(){
 function manualBind(root){
   const host = root || $('#anManual'); if (!host) return;
   host.querySelectorAll('[data-mvm]').forEach(b=>b.onclick=()=>{ const r = MVLIST[+b.dataset.mvm]; if (r) manualOpenView(r); });
+  const retry = host.querySelector('#mvmReload'); if (retry) retry.onclick=()=>loadManualVmr(true,host);
   const st = host.querySelector('#mvmStart'); if (st) st.onclick = ()=>manualOpenForm();
   const ed = host.querySelector('#mvmEdit'); if (ed) ed.onclick = ()=>manualOpenForm();
   host.querySelectorAll('[data-mvf]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mvf, v=b.dataset.v; MVF[k]=v; host.innerHTML = manualCard(); manualBind(host); });
@@ -10183,19 +10194,31 @@ function manualOpenForm(resume = false){
   if (DATA ? (ROLE!=='manager' || MVM_TOKEN!==store.get('token')) : (!resume || !local)) return;
   if (TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close'));
   const tm = DATA ? !!(MANUAL && MANUAL.tm) || DATA.roleTitle==='ТМ' || DEMO_TM() : local.context.tm;
-  const salons = DATA ? (!tm && MANUAL?.shops?.length ? MANUAL.shops.map(name=>({name})) : DATA.salons||[]) : local.context.salons.map(name=>({name}));
-  if (!tm && !salons.length && !local){ xToast('За вами не закреплена торговая точка.'); return; }
+  const targets = DATA ? MANUAL?.sendTargets : null;
+  const crossSalon = !tm && (!!targets || !!local?.context.crossSalon);
+  const directed = tm || crossSalon;
+  if (MANUAL?.sendTargetsError && !local) { xToast('Каталог салонов не загрузился. Повторите загрузку ручных замеров.'); return; }
+  const salonNames = targets?.salons || (local && crossSalon ? local.context.salons : null);
+  const salons = salonNames ? salonNames.map(name=>({name})) : DATA ? (!tm && MANUAL?.shops?.length ? MANUAL.shops.map(name=>({name})) : DATA.salons||[]) : local.context.salons.map(name=>({name}));
+  if (!tm && !salons.length && !local){ xToast(crossSalon?'В каталоге пока нет салонов.':'За вами не закреплена торговая точка.'); return; }
   const today = local?.payload.date || manualDate();
-  const prev = local ? local.payload : (!tm ? mvOwnToday() : null);
-  const scope = mvmScope(), formContext={tm,salons:salons.map(s=>s.name)};
-  const st = { tt: prev && (local || !salons.length || salons.some(x=>x.name===prev.tt)) ? prev.tt : (salons[0] ? salons[0].name : ''), scen: prev ? (prev.scen||MV_SC[0]) : MV_SC[0], fio: prev ? (prev.fio||'') : '', act: prev ? (prev.act||'') : '', answers: (prev && prev.answers) ? Object.assign({}, prev.answers) : {}, comment: prev ? (prev.comment||'') : '', img: prev ? (prev.img||'') : '', imagePending:false };
+  const prev = local ? local.payload : (!directed ? mvOwnToday() : null);
+  const scope = mvmScope(), formContext={tm,crossSalon,salons:salons.map(s=>s.name)};
+  const startSalon = crossSalon
+    ? (MANUAL?.shops?.length===1 && salons.some(s=>s.name===MANUAL.shops[0]) ? MANUAL.shops[0] : '')
+    : (salons[0]?.name || '');
+  const st = { tt: prev && (local || !salons.length || salons.some(x=>x.name===prev.tt)) ? prev.tt : startSalon, scen: prev ? (prev.scen||MV_SC[0]) : MV_SC[0], fio: prev ? (prev.fio||'') : '', act: prev ? (prev.act||'') : '', answers: (prev && prev.answers) ? Object.assign({}, prev.answers) : {}, comment: prev ? (prev.comment||'') : '', img: prev ? (prev.img||'') : '', imagePending:false };
   const m = document.createElement('div'); m.className='vm-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Ручной замер ВМР');
   const score = () => manualScoreOf(st.answers, st.tt);
-  const ttSel = salons.length>1 || (salons.length && local && !salons.some(s=>s.name===st.tt))
-    ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<select class="vm-sel" id="mvmTt">${!salons.some(s=>s.name===st.tt)?`<option value="${esc(st.tt)}" selected>${esc(st.tt||'Выберите салон')}</option>`:''}${salons.map(s=>`<option value="${esc(s.name)}"${s.name===st.tt?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`
+  const ttSel = crossSalon || salons.length>1 || (salons.length && local && !salons.some(s=>s.name===st.tt))
+    ? `<label class="vm-l${crossSalon?' mvm-target':''}"${crossSalon?'':' style="margin:12px 0 4px"'}>Торговая точка<select class="vm-sel" id="mvmTt">${!salons.some(s=>s.name===st.tt)?`<option value="${esc(st.tt)}" selected>${esc(st.tt||'Выберите салон')}</option>`:''}${salons.map(s=>`<option value="${esc(s.name)}"${s.name===st.tt?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>`
     : (st.tt && (!tm || salons.length) ? `<div class="sub" style="margin:12px 0 4px">Торговая точка: <b>${esc(vmrTT(st.tt))}</b></div>` : (tm ? `<label class="vm-l" style="margin:12px 0 4px">Торговая точка<input class="mvm-ta" style="min-height:auto;margin-top:6px" id="mvmTtTxt" placeholder="Название салона…" value="${esc(st.tt)}"></label>` : ''));
   const helloHint = `<div class="note-s" id="mvmHello" style="margin:4px 0 0;color:var(--orange);display:${mvIsHello(st.tt)?'':'none'}">⭐ Салон проекта hello: оценка салона за неделю — средний балл проверок («Отчёт ММБ»).</div>`;
-  const empSel = tm ? `<label class="vm-l" style="margin:12px 0 4px">Сотрудник <em style="color:var(--pink)">обязательно</em><input class="mvm-ta" style="min-height:auto;margin-top:6px" id="mvmFio" list="mvEmpList" placeholder="Фамилия Имя сотрудника…" value="${esc(st.fio)}"><datalist id="mvEmpList">${(MV_EMP_CACHE||[]).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>` : '';
+  const targetNames = crossSalon ? targets?.employees : null;
+  const empSel = targetNames
+    ? `<label class="vm-l mvm-target">Сотрудник (необязательно)<select class="vm-sel" id="mvmFio"><option value="">Без сотрудника · замер салона</option>${targetNames.map(n=>`<option value="${esc(n)}"${mvUserKey(n)===mvUserKey(st.fio)?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`
+    : directed ? `<label class="vm-l" style="margin:12px 0 4px">Сотрудник <em style="color:${crossSalon?'var(--muted)':'var(--pink)'}">${crossSalon?'необязательно':'обязательно'}</em><input class="mvm-ta" style="min-height:auto;margin-top:6px" id="mvmFio" maxlength="400" list="mvEmpList" placeholder="Фамилия Имя сотрудника…" value="${esc(st.fio)}"><datalist id="mvEmpList">${(crossSalon ? [] : MV_EMP_CACHE || []).map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>` : '';
+  if (targetNames) st.fio = targetNames.find(n=>mvUserKey(n)===mvUserKey(st.fio)) || '';
   const critRow = ([k,l],tag) => { const v = st.answers[k];
     const opt = (val,label)=>`<button type="button" class="chipb" data-mv="${esc(k)}" data-v="${val}" aria-pressed="${val==='1'?v===1:val==='0'?v===0:v===null}">${label}</button>`;
     return `<div class="mvm-cr"><div class="mvm-l">${esc(l)}<small>пункт ${esc(k)}${tag?` · ${tag}`:''}</small></div><div class="mvm-opts">${opt('1','✅ Выполнено')}${opt('0','❌ Не выполнено')}${opt('-','— Не применимо')}</div></div>`;
@@ -10208,6 +10231,9 @@ function manualOpenForm(resume = false){
     const sEl = m.querySelector('#mvmScore'); if (sEl){ sEl.style.color = vmrColor(sc); sEl.innerHTML = vmrScoreText(sc,2)+'<small> · '+vmrState(sc)+'</small>'; }
     m.querySelectorAll('[data-mv]').forEach(b=>{ const k=b.dataset.mv, v=b.dataset.v, val=st.answers[k]; b.setAttribute('aria-pressed', String(v==='1'?val===1:v==='0'?val===0:val===null)); });
     const fields = m.querySelector('#mvmFields'); if(fields){ fields.inert=waiting; fields.style.opacity=waiting?'.75':''; }
+    const previousHint = m.querySelector('#mvmPreviousTarget');
+    if (previousHint) previousHint.hidden = !st.tt || !MVLIST.some(x=>
+      (x.mine || x.key===MANUAL?.key) && x.date===today && mvUserKey(x.tt)===mvUserKey(st.tt) && mvUserKey(x.fio)===mvUserKey(st.fio));
     const status = m.querySelector('#mvmLocalState');
     if(status) status.textContent = waiting
       ? 'Ожидает отправки. '+(sending?'Связываемся с сервером…':navigator.onLine===false?'Отправим при восстановлении связи.':'Подтверждения сервера пока нет. Можно повторить отправку.')
@@ -10242,7 +10268,7 @@ function manualOpenForm(resume = false){
     document.removeEventListener('keydown', onk); document.body.style.overflow='';
   };
   const onk = e=>{ if (e.key==='Escape') close(); };
-  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:var(--blue)">📋</i><div><b>Ручной замер ВМР${tm?' · на сотрудника':''}</b><small>${esc(today)} · чек-лист Билайн · формула из таблицы</small></div><button type="button" class="icon-btn" id="mvmX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="vm-mb"><div id="mvmFields"><div class="sub" style="margin:0 0 4px">Отметьте пункты чек-листа. «Не применимо» не входит в знаменатель оценки.</div>${ttSel}${helloHint}${empSel}<label class="vm-l" style="margin:12px 0 4px">Сценарий<select class="vm-sel" id="mvmSc">${MV_SC.map(s=>`<option value="${s}"${s===st.scen?' selected':''}>${s}</option>`).join('')}</select></label><div class="mvm-h"><span class="mvm-score" id="mvmScore">—</span><span class="sub">текущая оценка</span></div><div class="mvm-f">${critHTML()}</div><label class="vm-l" style="margin:14px 0 4px">6.1 Какую акцию предлагали</label><input class="mvm-ta" style="min-height:auto" id="mvmAct" placeholder="Например: комбо, скидка на аксессуары…" value="${esc(st.act)}"><label class="vm-l" style="margin:14px 0 4px">Комментарий <em style="color:var(--pink)">обязательно</em></label><textarea class="mvm-ta" id="mvmCm" maxlength="1000" placeholder="Что проверили, что не получилось, что сделаете завтра… (можно вставить картинку Ctrl+V)">${esc(st.comment)}</textarea><div id="mvmImg" style="margin-top:8px;display:${st.img?'block':'none'}"><img src="${esc(st.img)}" alt="Картинка к замеру" style="max-width:100%;max-height:260px;border-radius:12px;display:block"><button type="button" class="chipb" id="mvmImgX" style="margin-top:6px">✕ Убрать картинку</button></div></div><p class="sub" id="mvmLocalState" role="status"></p><div class="mvm-foot"><button type="button" class="btn" id="mvmSave" disabled>Сохранить замер</button><button type="button" class="chipb" id="mvmDiscard" hidden>Удалить черновик</button><span class="sub">Замер за ${esc(today)}</span></div></div></div>`;
+  m.innerHTML = `<div class="vm-mc"><div class="vm-mh"><i style="background:var(--blue)">📋</i><div><b>Ручной замер ВМР${tm?' · на сотрудника':''}</b><small>${esc(today)} · чек-лист Билайн · формула из таблицы</small></div><button type="button" class="icon-btn" id="mvmX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="vm-mb"><div id="mvmFields"><div class="sub" style="margin:0 0 4px">Отметьте пункты чек-листа. «Не применимо» не входит в знаменатель оценки.</div>${ttSel}${helloHint}${empSel}${crossSalon?'<div class="sub" id="mvmPreviousTarget" hidden>Вы уже проводили такой замер в этом салоне за эту дату. Сохранение обновит его.</div>':''}<label class="vm-l" style="margin:12px 0 4px">Сценарий<select class="vm-sel" id="mvmSc">${MV_SC.map(s=>`<option value="${s}"${s===st.scen?' selected':''}>${s}</option>`).join('')}</select></label><div class="mvm-h"><span class="mvm-score" id="mvmScore">—</span><span class="sub">текущая оценка</span></div><div class="mvm-f">${critHTML()}</div><label class="vm-l" style="margin:14px 0 4px">6.1 Какую акцию предлагали</label><input class="mvm-ta" style="min-height:auto" id="mvmAct" placeholder="Например: комбо, скидка на аксессуары…" value="${esc(st.act)}"><label class="vm-l" style="margin:14px 0 4px">Комментарий <em style="color:var(--pink)">обязательно</em></label><textarea class="mvm-ta" id="mvmCm" maxlength="1000" placeholder="Что проверили, что не получилось, что сделаете завтра… (можно вставить картинку Ctrl+V)">${esc(st.comment)}</textarea><div id="mvmImg" style="margin-top:8px;display:${st.img?'block':'none'}"><img src="${esc(st.img)}" alt="Картинка к замеру" style="max-width:100%;max-height:260px;border-radius:12px;display:block"><button type="button" class="chipb" id="mvmImgX" style="margin-top:6px">✕ Убрать картинку</button></div></div><p class="sub" id="mvmLocalState" role="status"></p><div class="mvm-foot"><button type="button" class="btn" id="mvmSave" disabled>Сохранить замер</button><button type="button" class="chipb" id="mvmDiscard" hidden>Удалить черновик</button><span class="sub">Замер за ${esc(today)}</span></div></div></div>`;
   m.onclick = e=>{ if (e.target===m) close(); };
   m.querySelector('#mvmX').onclick = close; m.addEventListener('close',close);
   m.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{ const k=b.dataset.mv, v=b.dataset.v; st.answers[k] = v==='1'?1:v==='0'?0:null; changed(); });
@@ -10360,7 +10386,7 @@ function taskVmrHistoryFilters(rows, f, canSend, review = false, hideSalon = fal
 function tasksCounts(){
   const tm = !!(MANUAL && MANUAL.tm) || !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   let vmrN = 0;
-  if (ROLE==='manager' && MANUAL && !tm && !mvOwnToday()) vmrN = 1;   // РТТ/УТТ: незаполненный замер дня = задание
+  if (ROLE==='manager' && MANUAL && !tm && !MANUAL.sendTargets && !MANUAL.sendTargetsError && !mvOwnToday()) vmrN = 1;   // РТТ/УТТ: незаполненный замер дня = задание
   const receiptData = TASK_RECEIPTS || (typeof ATTR?.taskBound==='boolean' ? ATTR : null);
   const attN = (receiptData?.taskChecks || []).filter(c=>{
     const cm = receiptData.taskComments?.[c.id];
@@ -10529,10 +10555,12 @@ async function tasksBodyVmr(host){
   if (!MANUAL){ host.innerHTML='<div class="tk-empty">Не удалось загрузить замеры. <button type="button" class="chipb">Повторить</button></div>'; host.querySelector('button').onclick=()=>tasksBodyVmr(host); return; }
   const tm = !!MANUAL.tm;
   const canSend = typeof MANUAL.canSend==='boolean' ? MANUAL.canSend : ROLE==='manager';
-  const ti=!tm && canSend ? mvOwnToday() : null;
-  const label=tm ? 'Провести замер на сотрудника' : ti ? 'Изменить сегодняшний замер' : 'Пройти чек-лист';
-  const stat=ti ? `<div class="sub">Ваш сегодняшний замер: <b>${mvFmt(ti.score)}%</b></div>` : canSend && !tm ? '<div class="sub">Вы ещё не отправили сегодняшний замер.</div>' : '';
-  host.innerHTML=`${canSend ? `${stat}<button type="button" class="btn" id="tkDoVmr">${label}</button>` : ''}<section data-vmr-history aria-label="История ручных замеров"></section>`;
+  const directed = tm || !!MANUAL.sendTargets;
+  const ti=!directed && canSend ? mvOwnToday() : null;
+  const label=tm ? 'Провести замер на сотрудника' : directed ? 'Провести замер' : ti ? 'Изменить сегодняшний замер' : 'Пройти чек-лист';
+  const stat=MANUAL.sendTargets ? '<div class="sub">Выберите салон. Для персонального замера укажите сотрудника. Все ваши замеры доступны в «Отправленные мной».</div>' : ti ? `<div class="sub">Ваш сегодняшний замер: <b>${mvFmt(ti.score)}%</b></div>` : canSend && !tm ? '<div class="sub">Вы ещё не отправили сегодняшний замер.</div>' : '';
+  host.innerHTML=`${canSend ? MANUAL.sendTargetsError ? '<div class="sub">Каталог салонов не загрузился. <button type="button" class="chipb" id="tkReloadVmr">Повторить</button></div>' : `${stat}<button type="button" class="btn" id="tkDoVmr">${label}</button>` : ''}<section data-vmr-history aria-label="История ручных замеров"></section>`;
+  const retry=host.querySelector('#tkReloadVmr'); if (retry) retry.onclick=async()=>{ retry.disabled=true; await manualEnsure(true); if (taskActive(host,'vmr',token)) tasksBodyVmr(host); };
   const b=host.querySelector('#tkDoVmr'); if (b) b.onclick=()=>manualOpenForm();
   vmrCoachMount(host);
   showTaskVmrList(host,taskVmrScopes(MANUAL,ROLE,store.get('login')),canSend);

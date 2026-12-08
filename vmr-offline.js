@@ -11,7 +11,7 @@
     answers: Object.fromEntries(Object.entries(p.answers || {}).filter(([k,v])=>/^\d{1,2}(?:\.\d)?$/.test(k) && (v===1 || v===0 || v===null))),
     img: typeof p.img === 'string' && p.img.length<=45000 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(p.img) ? p.img : ''
   });
-  const cleanContext = ctx => ({ tm: !!ctx.tm, salons: (Array.isArray(ctx.salons) ? ctx.salons : []).map(x=>String(x).slice(0,400)).filter(Boolean).slice(0,200) });
+  const cleanContext = ctx => ({ tm: !!ctx.tm, ...(ctx.crossSalon ? {crossSalon: true} : {}), salons: (Array.isArray(ctx.salons) ? ctx.salons : []).map(x=>String(x).slice(0,400)).filter(Boolean).slice(0,200) });
   function make(storage, clock = Date.now, crypto = root.crypto) {
     let memory = null, active = null, durable = true;
     const write = r => {
