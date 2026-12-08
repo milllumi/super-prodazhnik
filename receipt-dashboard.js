@@ -48,7 +48,11 @@ function base(filterSalon=true){
  const s=new Set(currentScope().filter(x=>!filterSalon||!$('salon').value||x.id===$('salon').value).map(x=>x.id));
  return data.filter(c=>s.has(c.s)&&c.d.startsWith($('period').value)&&(!$('week').value||c.w===$('week').value)&&currentTypes().includes(c.t));
 }
-function selectDrill(next, jump=true){sel=next;limit=12;drillStatus='';pointDetail='';render();if(jump){$('drill').scrollIntoView({block:'start'});$('clearDrill').focus({preventScroll:true});}}
+function clearDrillFilters(){for(const key of ['employee','reason','promo','search'])$(key).value='';}
+function selectDrill(next,{jump=true,status='',detail=''}={}){
+ clearDrillFilters();sel=next;limit=12;drillStatus=status;pointDetail=detail;render();
+ if(jump){$('drill').scrollIntoView({block:'start'});$('clearDrill').focus({preventScroll:true});}
+}
 function trend(arr){
  const ws=currentWeeks(),ts=currentTypes(), coordinates=ws.map((w,i)=>ws.length===1?50:9+i*82/(ws.length-1));
  const points=ts.map(t=>ws.map(w=>sum(arr.filter(c=>c.w===w&&c.t===t))));
@@ -63,11 +67,60 @@ function trend(arr){
   line.forEach((p,j)=>{if(!p.n){seen=false;return;}d+=(seen?' L':' M')+coordinates[j]+' '+y(p);seen=true});
   return '<path d="'+d+'" stroke="'+(({smart:'#245ad2',key:'#6e5395',mixed:'#8c561e',unknown:'#278471'})[ts[i]])+'" stroke-width="2.4" vector-effect="non-scaling-stroke" fill="none"/>';
  }).join('');
- const btns=points.flatMap((line,i)=>line.map((p,j)=>p.n?'<button class="point '+ts[i]+'" style="left:'+coordinates[j]+'%;top:'+y(p)+'%" data-w="'+ws[j]+'" data-t="'+ts[i]+'" aria-pressed="'+(sel.w===ws[j]&&sel.t===ts[i])+'" title="'+weekLabel(ws[j])+' · '+types[ts[i]]+' · '+p.empty+' из '+p.n+' ('+pct(p.empty,p.n)+')" aria-label="'+weekLabel(ws[j])+' · '+types[ts[i]]+' · '+p.empty+' из '+p.n+'"><i></i></button>':'')).join('');
- $('trend').innerHTML='<div class="line"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+grid+lines+'</svg>'+[0,max/2,max].map((p,i)=>'<span class="axis" style="top:calc('+(94-i*44)+'% - 8px)">'+p+'%</span>').join('')+btns+'</div><div class="weekaxis">'+ws.map((w,i)=>'<span style="left:'+coordinates[i]+'%">'+weekLabel(w)+'</span>').join('')+'</div><p class="rd-caption" id="trace"></p>';
- function setTrace(txt){const a=$('trace');if(a)a.textContent=txt||'Наведите на точку, чтобы увидеть количество чеков.'}
+ const groups=new Map();
+ points.forEach((line,i)=>line.forEach((p,j)=>{
+   if(!p.n)return;
+   const yy=y(p),key=j+'-'+yy.toFixed(5),v={t:ts[i],w:ws[j],x:coordinates[j],y:yy,p};
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(v);
+ }));
+ const list=[...groups.values()];
+ const pointText=v=>weekLabel(v.w)+' · '+types[v.t]+' · '+v.p.empty+' из '+v.p.n+' ('+pct(v.p.empty,v.p.n)+')';
+ const btns=list.map((items,id)=>{
+   const v=items[0], multi=items.length>1;
+   const title=multi?weekLabel(v.w)+' · На точке несколько типов телефонов':pointText(v);
+   const pin=items.some(v=>sel.w===v.w&&sel.t===v.t);
+   return '<button type="button" class="point '+(multi?'shared-point':v.t)+'" style="left:'+v.x+'%;top:'+v.y+'%" data-point="'+id+'" data-w="'+v.w+'" '+(multi?'aria-expanded="false" aria-controls="rd-point-choices"':'data-t="'+v.t+'"')+' aria-pressed="'+pin+'" title="'+h(title)+'" aria-label="'+h(title)+'"><i aria-hidden="true">'+(multi?items.length:'')+'</i></button>';
+ }).join('');
+ $('trend').innerHTML='<div class="line"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+grid+lines+'</svg>'+[0,max/2,max].map((p,i)=>'<span class="axis" style="top:calc('+(94-i*44)+'% - 8px)">'+p+'%</span>').join('')+btns+'</div><div class="weekaxis">'+ws.map((w,i)=>'<span style="left:'+coordinates[i]+'%">'+weekLabel(w)+'</span>').join('')+'</div><p class="rd-caption" id="trace"></p><div id="rd-point-choices" class="rd-point-choices" hidden></div>';
+ const choices=$('rd-point-choices');
+ function setTrace(txt){const a=$('trace');if(a)a.textContent=txt||'Наведите на точку или нажмите, чтобы увидеть количество чеков.'}
  setTrace(pointDetail);
- $('trend').querySelectorAll('button').forEach(b=>{b.onmouseenter=b.onfocus=()=>setTrace(b.title);b.onmouseleave=b.onblur=()=>setTrace(pointDetail);b.onclick=()=>{sel={w:b.dataset.w,t:b.dataset.t};drillStatus='';pointDetail=b.title;render();$('trend').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});};});
+ const buttons=[...$('trend').querySelectorAll('[data-point]')];
+ let opener=null;
+ function closeChoice(restore=false){
+  if(opener)opener.setAttribute('aria-expanded','false');
+  choices.hidden=true;choices.replaceChildren();
+  if(restore)opener?.focus({preventScroll:true});
+  opener=null;
+ }
+ function pin(v){
+   selectDrill({w:v.w,t:v.t},{jump:false,detail:pointText(v)});
+   $('trend').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+ }
+ buttons.forEach(b=>{
+   b.onmouseenter=b.onfocus=()=>setTrace(b.title);
+   b.onmouseleave=b.onblur=()=>setTrace(pointDetail);
+   b.onkeydown=e=>{if(e.key==='Escape'&&b===opener){e.preventDefault();closeChoice(true);}};
+   b.onclick=()=>{
+     const items=list[Number(b.dataset.point)];
+     if(items.length===1){pin(items[0]);return;}
+     if(opener===b){closeChoice(true);return;}
+     closeChoice();opener=b;b.setAttribute('aria-expanded','true');
+     choices.hidden=false;
+     const caption=document.createElement('span');caption.textContent='Выберите тип телефона · '+weekLabel(items[0].w);
+     choices.append(caption);
+     items.forEach(v=>{
+       const item=document.createElement('button');item.type='button';
+       item.dataset.t=v.t;item.textContent=types[v.t]+' · '+v.p.empty+' из '+v.p.n;
+       item.onclick=()=>pin(v);choices.append(item);
+     });
+     choices.querySelector('button').focus({preventScroll:true});
+     if(choices.getBoundingClientRect().bottom>innerHeight)choices.scrollIntoView({block:'nearest'});
+   };
+ });
+ choices.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeChoice(true);}};
+
 }
 function bars(id,rows,max,tag,colors={}){
  $(id).innerHTML=rows.length?rows.map(([k,n,v])=>'<button data-k="'+k+'" '+(sel[tag]===k?'aria-pressed="true"':'')+'><span><b>'+n+'</b><small>'+v+'</small></span><i class="rail" aria-hidden="true"><em class="'+(colors[k]||'muted')+'" style="width:'+100*v/max+'%"></em></i></button>').join(''):'<p class="sub">Нет чеков без допов в этой выборке.</p>';
@@ -125,13 +178,13 @@ for(const id of ['employee','reason','promo','search'])$(id).addEventListener(id
 $('reset').onclick=()=>{$('type').value='all';sel={};drillStatus='';pointDetail='';limit=12;sync(true);
  for(const id of ['employee','reason','promo','search'])$(id).value='';
  render();};
-$('salons').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('salon').value=$('salon').value===b.dataset.s?'':b.dataset.s;selectDrill({},false);[...$('salons').querySelectorAll('button')].find(x=>x.dataset.s===b.dataset.s)?.focus();};
-$('kpis').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel={};pointDetail='';limit=12;drillStatus=b.dataset.m==='rate'?'':b.dataset.m;render();$('drill').scrollIntoView();$('clearDrill').focus({preventScroll:true});};
+$('salons').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('salon').value=$('salon').value===b.dataset.s?'':b.dataset.s;selectDrill({},{jump:false});[...$('salons').querySelectorAll('button')].find(x=>x.dataset.s===b.dataset.s)?.focus();};
+$('kpis').onclick=e=>{const b=e.target.closest('button');if(b)selectDrill({},{status:b.dataset.m==='rate'?'':b.dataset.m});};
 $('reasons').onclick=e=>{const b=e.target.closest('button');if(b)selectDrill({reason:b.dataset.k});};
 $('promos').onclick=e=>{const b=e.target.closest('button');if(b)selectDrill({promo:b.dataset.k});};
-$('people').onclick=e=>{const b=e.target.closest('button');if(b){sel={e:b.dataset.person,s:b.dataset.salon};drillStatus='violation';pointDetail='';limit=12;render();$('drill').scrollIntoView();$('clearDrill').focus({preventScroll:true});}};
+$('people').onclick=e=>{const b=e.target.closest('button');if(b)selectDrill({e:b.dataset.person,s:b.dataset.salon},{status:'violation'});};
 $('states').onclick=e=>{const b=e.target.closest('button');if(b){limit=12;drillStatus=b.dataset.state;drillOnly();$('states').querySelector('[aria-pressed=true]').focus();}};
-$('clearDrill').onclick=()=>{ for(const k of ['employee','reason','promo','search'])$(k).value='';selectDrill({},false); };
+$('clearDrill').onclick=()=>{ for(const k of ['employee','reason','promo','search'])$(k).value='';selectDrill({},{jump:false}); };
 $('receipts').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-more')){limit+=12;drillOnly();$('receipts').querySelector('button[data-more]')?.focus();return;}
  const c=base().find(c=>c.state&&c.row.id===b.dataset.key);if(!c)return;
  open(c.row,b,comment=>{

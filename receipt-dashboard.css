@@ -35,3 +35,9 @@
 .receipt-reason-option[aria-pressed=true]::after{content:"✓";font-weight:750}
 :where(#atq,#rdash-host) .receipt-reason-picker :is(summary,button):focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:1px}
 @media (forced-colors:active){.receipt-reason-menu{background:Canvas;color:CanvasText;border:1px solid CanvasText;box-shadow:none}}
+
+.rdash .point.shared-point i{display:grid;place-items:center;min-inline-size:20px;min-block-size:20px;border-radius:50%;background:var(--card);color:var(--text);border:2px solid var(--accent,var(--blue));font-size:11px;font-style:normal;font-weight:800;line-height:1}
+.rdash .rd-point-choices[hidden]{display:none}
+.rdash .rd-point-choices{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:var(--ct-menu-r,12px);background:var(--ct-menu-surface,var(--card))}
+.rdash .rd-point-choices span{flex-basis:100%;font-size:12px;color:var(--muted)}
+.rdash .rd-point-choices button{min-block-size:44px}
