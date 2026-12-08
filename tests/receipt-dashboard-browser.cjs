@@ -30,16 +30,25 @@ const root=path.resolve(__dirname,'..');
     if(params.action==='att_confirm'){apiRequests.push(params);return {ok:true,comment:{ok:true,text:'Условия',by:'Тестов',at:'09.12.2026',decision:params.decision,reason:'terms',evidence:params.evidence}};}
     return oldApi(params,opts);
    };
-   tasksOpen();
+   window.lastRequest=null;
+   const guarded=api;api=(params,opts)=>{if(params.action==='receipt_dashboard')window.lastRequest=params.action;return guarded(params,opts);};
+   setTab('attach');
   },role);
-  const tab=p.locator('[data-tk=attdash]');
-  if(role==='СП'){assert.equal(await tab.count(),0);await context.close();continue;}
+  const tab=p.locator('#m-attach [data-attach-subpage=analytics]');
+  if(role==='СП'){
+    assert.equal(await tab.count(),0);await p.evaluate(()=>setTab('attach-analytics'));
+    assert.equal(await p.evaluate(()=>lastRequest),null);await context.close();continue;
+  }
   await tab.click();
+  assert.equal(await tab.getAttribute('aria-current'),'page');
+  assert.match(p.url(),/#receipt-analytics$/);
+  assert.equal(await p.locator('#tasksModal').count(),0);
   const host=p.locator('#rdash-host');
   await host.locator('.kpi').first().waitFor().catch(async e=>{console.error(await p.locator('#tkBody').innerText());throw e});
   assert.match(await host.locator('.kpi').first().innerText(),/13,3%/);
   assert.equal(await host.locator('.salon').count(),role==='ТМ'?2:1);
   assert.equal(await host.locator('#group').isVisible(),role==='ТМ');
+  if(process.env.RECEIPT_PREVIEW&&role==='ТМ')await p.screenshot({path:process.env.RECEIPT_PREVIEW,animations:'disabled'});
   assert.deepEqual(await host.evaluate(x=>{const edge=x.getBoundingClientRect().right;return x.scrollWidth<=x.clientWidth+1?[]:[x.scrollWidth,x.clientWidth,...[...x.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>edge+1).slice(0,20).map(e=>[e.tagName,e.id,e.className,e.getBoundingClientRect().right,e.textContent.slice(0,100),getComputedStyle(e).width,getComputedStyle(e).whiteSpace,e.parentElement.className])]},),[]);
   await host.locator('#trend button').first().click();assert.match(await host.locator('#context').innerText(),/Кнопочные/);
   await host.locator('#receipts button').first().click();
@@ -56,6 +65,15 @@ const root=path.resolve(__dirname,'..');
   await modal.locator('#atqX').click();
   await host.locator('#clearDrill').click();
   assert.match(await host.locator('#promos').innerText(),/Нет данных об акции/);
+  await p.evaluate(()=>tasksOpen());
+  assert.equal(await p.locator('#tasksModal [data-tk=attdash]').count(),0);
+  await p.locator('#tkX').click();
+  await p.locator('#m-attach [data-attach-subpage=overview]').click();
+  await host.waitFor({state:'detached'});
+  assert.match(p.url(),/#attachment$/);
+  await p.goBack();
+  await host.locator('.kpi').first().waitFor();
+  assert.equal(await tab.getAttribute('aria-current'),'page');
   assert.deepEqual(error,[]);
   console.log('PASS',width,role,'scope, draw, pin, comment, guard, decisions');
   await context.close();

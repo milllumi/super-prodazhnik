@@ -38,11 +38,15 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       assert.equal(await reportArt.locator('.sl-job').textContent(),'Карточки');
       assert.match(await reportArt.getAttribute('class'),new RegExp('sl-'+preset+'$'));
       assert.equal((await cards.getAttribute('class'))==='sl-dark',scheme==='dark');
-      assert.equal(await reportArt.locator('.sl-route svg:visible').count(),1);
+      assert.equal(await reportArt.locator('.sl-route svg:visible').count(),0);
+      const geometry=await reportArt.evaluate(e=>{const c=getComputedStyle(e),title=getComputedStyle(e.querySelector('.sl-job'));return [c.minBlockSize,c.borderRadius,title.fontSize]});
       const animations=await reportArt.evaluate(e=>e.getAnimations({subtree:true}).map(a=>a.animationName));
       if(reduce)assert.deepEqual(animations,[]);else{
         assert.ok(animations.includes(({classic:'sl4-classic-aurora',pixel:'sl4-material-swell',style:'sl4-style-scan',comic:'sl4-comic-paper'}[preset])));
-        assert.ok(animations.includes('sl4-report-grid'));
+        assert.equal(animations.some(n=>n.startsWith('sl4-report-')),false);
+        await p.evaluate(()=>document.documentElement.setAttribute('data-sl-paused',''));
+        assert.ok(await reportArt.evaluate(e=>e.getAnimations({subtree:true}).every(a=>a.playState==='paused')));
+        await p.evaluate(()=>document.documentElement.removeAttribute('data-sl-paused'));
       }
       const art=await reportArt.evaluate(el=>{
         const stage=el.querySelector('.sl4-stage'),r=el.getBoundingClientRect(),s=stage.getBoundingClientRect();
@@ -64,10 +68,13 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       const toggle=p.locator('#m-cards [data-cpg="emp"]');
       await toggle.focus();await p.keyboard.press('Space');
       assert.equal(await cards.count(),1,'Uncached employee tab is a real fetch and shows its own loader');
-      assert.equal(await cards.getAttribute('data-sl-compact'),'');
+      assert.equal(await cards.getAttribute('data-sl-progress'),null);
+      assert.deepEqual(await reportArt.evaluate(e=>{const c=getComputedStyle(e),title=getComputedStyle(e.querySelector('.sl-job'));return [c.minBlockSize,c.borderRadius,title.fontSize]}),geometry);
       assert.equal(await toggle.evaluate(e=>e===document.activeElement),true);
+      await p.waitForFunction(()=>waitForFixture.cards_get?.length>0);
       await p.evaluate(()=>resume('cards_get','error'));
-      await p.locator('#m-cards').getByText('Нет связи. Нажмите «Обновить».').waitFor();
+      await p.locator('#m-cards [data-scoped-report-feedback] button').getByText('Повторить').waitFor();
+      await cards.waitFor({state:'detached'});
       await visit('forecast');
       assert.equal(await p.locator('#anRisk [data-sl-report]').count(),0,'Preloaded forecast is never blocked');
       await visit('dl');

@@ -70,7 +70,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await release('news_list','reject');await waiting('news').waitFor({state:'hidden'});
       await p.locator('#newsView').getByRole('button',{name:'Повторить'}).click();
       await waiting('news').waitFor();
-      assert.equal(await waiting('news').getAttribute('data-sl-compact'),'','In-place retry uses a compact loader, not fullscreen');
+      assert.equal(await waiting('news').getAttribute('data-sl-progress'),null,'A cold retry uses the same pane as opening the report');
       await release('news_list',{items:[]});
       assert.equal(await p.locator('.sl-screen').isVisible(),false);
       assert.deepEqual(error,[]);

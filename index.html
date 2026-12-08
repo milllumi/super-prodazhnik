@@ -2920,6 +2920,7 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
   100%{transform:translateX(371%) skewX(-20deg);opacity:0}
 }
 </style>
+<style>.sl-fallback{box-sizing:border-box;min-block-size:220px;display:grid;align-content:center;justify-items:center;gap:12px;padding:18px 14px;text-align:center;border:1px solid var(--line,#bdcbe4);border-radius:20px;background:var(--card,#edf3ff);color:var(--text,#17243f);overflow-wrap:anywhere}.sl-fallback svg{width:48px;height:48px}</style>
 </head>
 <body>
 <canvas id="bkDots" aria-hidden="true"></canvas>
@@ -3013,7 +3014,7 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
       <button type="button" class="chipb" data-mvm-open>Продолжить замер</button>
       <button type="button" class="chipb" data-mvm-dismiss>Скрыть</button>
     </div>
-    <div id="loading" class="loading">Загружаем данные…</div>
+    <div id="loading" class="loading"><div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>Загружаем данные…</span></div></div>
 
     <!-- новости -->
     <div class="stack" id="newsView" hidden></div>
@@ -4403,7 +4404,7 @@ function pageOverview(T,V,R){
   if(T&&!D.rdo)miss.push('лист «Операторские РДО ММБ» не найден. Показатели операторского блока недоступны');
   else if(T&&Object.values(T.opCounts).some(c=>c.applicable>c.known))miss.push('в операторских прогнозах есть пропуски: проверьте покрытие перед сверкой выплаты');
   if(miss.length)notes+=`<div class="banner">${miss.map(esc).join('. ')}.</div>`;
-  if(!T)return notes || '<div class="tmb-surface tmb-empty">Загружаем данные для расчёта…</div>';
+  if(!T)return notes || reportWait('tmbonus','Загружаем данные для расчёта…');
   const zo=!!ST.zoneOpen;
   const zone=`<section class="tmb-surface tmb-zone" aria-label="Моя зона">
     <button type="button" class="tmb-zone-toggle" data-act="zoneToggle" aria-expanded="${zo}"><span class="tmb-entry">Моя зона</span><span class="tmb-tag">${T.stores.length} ТТ · ${T.citiesAuto ?? '—'} гор.</span></button>
@@ -4635,8 +4636,8 @@ window.TMBonus={
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
-<link rel="stylesheet" href="receipt-dashboard.css?v=1">
-<script src="receipt-dashboard.js?v=1" defer></script>
+<link rel="stylesheet" href="receipt-dashboard.css?v=attachment2">
+<script src="receipt-dashboard.js?v=attachment2" defer></script>
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css?v=action-rails1">
 <link rel="stylesheet" href="dl-protection.css?v=1">
@@ -4668,9 +4669,9 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-auth.css?v=mobile-controls1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
-<link rel="stylesheet" href="site-loader.css?v=sl-report-all1">
+<link rel="stylesheet" href="site-loader.css?v=sl-standard1">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=sl-report-all1"></script>
+<script src="site-loader.js?v=sl-standard1"></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
@@ -4910,7 +4911,7 @@ function showLogin(msg){
   resetNewsGate();
   try{SLICE_SEEN='';SLICE_RECEIPTS={};SLICE_VMR_NEXT=null;DYP={salon:'',metric:'phones',under:false,full:false};DAYTOP='sum';DAYMODE='day';DAYSEL=PLSEL=null;}catch(_){}
   mvmReset();
-  try{ ATTR=null; TASK_RECEIPTS=null; ATT_UI={f:'all',per:'',salon:'',wk:'',listWeek:'',listMgr:'',listLimit:0}; DLSRC=null; DLV='rate'; DLB=DLBG=null; DL_GENERATION++; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
+  try{ ATTR=null; TASK_RECEIPTS=null; ATTACH_PAGE='overview'; ATT_UI={f:'all',per:'',salon:'',wk:'',listWeek:'',listMgr:'',listLimit:0}; DLSRC=null; DLV='rate'; DLB=DLBG=null; DL_GENERATION++; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
@@ -5221,14 +5222,24 @@ sellerDesktop.addEventListener('change',()=>{
     globalThis.ThemeAvatars?.refresh(card,true);
   }
 });
-function reportWait(key,text,explicit=false){
-  return globalThis.SiteBootLoader?.wait?.(key,text,explicit) ?? '<div class="card empty" role="status">'+esc(text)+'</div>';
+function reportWait(key,text){
+  return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
 function setTab(t){
   const legacyRisk=t==='forecast'||t==='analytics-risk';
   const openRisk=legacyRisk&&ROLE==='manager';
   if(legacyRisk)t=openRisk?'analytics':'main';
-  const previousReportRoute=WRAP.dataset.tab, previousGuest=GV;
+  const previousReportRoute=WRAP.dataset.tab;
+  const receiptPage=t==='attach-analytics'&&receiptDashVisible();
+  if(receiptPage)t='attach';
+  else if(t==='attach-analytics')return;
+  if(t!=='attach'&&/^#(?:attachment|receipt-analytics)$/.test(location.hash)){
+    try{history.replaceState(null,'',location.pathname+location.search);}catch(_){}
+  }else if(t==='attach'&&!receiptPage&&location.hash==='#receipt-analytics'){
+    try{history.replaceState(null,'','#attachment');}catch(_){}
+  }
+  if(ATTACH_PAGE==='analytics'&&(!receiptPage||t!=='attach'))$('#atq[data-receipt-dashboard]')?.dispatchEvent(new Event('close'));
+  ATTACH_PAGE=receiptPage?'analytics':'overview';
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
   WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
@@ -5250,8 +5261,7 @@ function setTab(t){
     else if(target.bottom>bottom)activeRail.scrollTop+=target.bottom-bottom;
   });
   document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
-  globalThis.SiteBootLoader?.route?.(previousReportRoute,t,previousGuest!==GV);
-  try {
+  {
     if (t==='bonus') ensureCalc();
     if (t==='tmbonus') ensureTmb();
     { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='dayres'); }
@@ -5276,7 +5286,7 @@ function setTab(t){
     else if ($('#m-receiptquality')?.childElementCount) $('#m-receiptquality').replaceChildren();
     if (t==='news'){ applyView(); loadNews(); }
     else if ($('#newsView') && !$('#newsView').hidden){ $('#newsView').hidden = true; if (DATA){ if (ROLE==='manager') $('#mgrView').hidden=false; else $('#content').hidden=false; } }
-  } finally { globalThis.SiteBootLoader?.closeRoute?.(); }
+  }
   if(ROLE==='seller')globalThis.ThemeAvatars?.refresh($('#ratingCard'),true);
   globalThis.ReportMotion?.show(previousReportRoute,t,ROLE);
 }
@@ -5319,8 +5329,8 @@ function start(){
   $('#demoTag').hidden=!DEMO;applyDemoUI();try{menuApply();}catch(e){}
   if(!DATA){
     const loading=$('#loading');
-    loading.hidden=false;loading.textContent='Загружаем данные…';
-    globalThis.SiteBootLoader?.begin($('#app'),store.get,loading);
+    loading.hidden=false;loading.innerHTML=reportWait('boot','Загружаем данные…');
+    globalThis.SiteBootLoader?.begin($('#app'),store.get);
   }
   mvmBanner(); mvmFlush();
   load(); clearInterval(timer); timer = setInterval(()=>load(true), 30*60*1000);
@@ -5349,7 +5359,7 @@ function paint(d){
   DATA = d; LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
   if (d.role==='manager') renderManager(d); else renderSeller(d);
   applyView();
-  if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active);}
+  if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active==='attach'&&ATTACH_PAGE==='analytics'?'attach-analytics':active);}
   { const lc=lcFor(d); $('#upd').textContent = lc ? 'чек '+lc.d.slice(0,5)+(lc.t?' '+lc.t:'') : 'обновлено '+new Date(d.updated).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); } updLine(d);
 }
 let dataLoadJob=null;
@@ -5368,10 +5378,16 @@ function load(silent, fresh, afterSave){
 async function loadData(silent,fresh,token,identity){
   const sequence=load.sequence=(load.sequence||0)+1;
   const initial=!DATA||!$('#loading').hidden;
-  if(initial&&fresh)$('#loading').innerHTML=reportWait('boot','Загружаем данные…',true);
+  if(initial&&fresh)$('#loading').innerHTML=reportWait('boot','Загружаем данные…');
   if (!load.once) bootNewsFetch().catch(()=>{});            // новости запрашиваем параллельно с данными, а не после них
   const btn = $('#btnRefresh'); btn.classList.add('spin');
-  const slowT = (!silent && !DATA) ? setTimeout(()=>{ if (!DATA && !$('#loading').hidden) ($('#loading .sl-status')||$('#loading')).textContent='Сервер собирает данные заново (так бывает, когда кэш устарел) — подождите до минуты…'; }, 7000) : 0;
+  const slowT = (!silent && !DATA) ? setTimeout(()=>{
+    if(DATA || $('#loading').hidden)return;
+    const note='Сервер собирает данные заново. Это может занять до минуты.';
+    const inline=$('#loading .sl-status, #loading .sl-fallback span');
+    if(inline)inline.textContent=note;
+    globalThis.SiteBootLoader?.setBootStatus?.(note);
+  },7000) : 0;
   let startupName='';
   const startupAvatar=initial&&!DEMO?globalThis.ThemeAvatars?.prefetchStartup?.(token,identity):null;
   const current=()=>store.get('token')===token&&store.get('login')===identity&&load.sequence===sequence&&!$('#app').hidden;
@@ -5381,7 +5397,7 @@ async function loadData(silent,fresh,token,identity){
     if (d.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
     if (d.error) throw new Error(d.error);
     LAST = Date.now();
-    const inlinePending=$('#loading [data-sl-report=boot]');if(inlinePending)inlinePending.remove();
+    const inlinePending=$('#loading [data-sl-report=boot],#loading .sl-fallback');if(inlinePending)inlinePending.remove();
     paint(d); store.del('dc');
     startupName=d.name;
     if(d.warningDeferred===true&&d.roleTitle==='ТМ')void updateDeferredDataWarning(d,token,current);
@@ -5776,7 +5792,7 @@ function renderManager(d){
     bindDays();
   }
   $('#loading').hidden = true;
-  if (WRAP.dataset.tab==='bonus') ensureCalc(true);
+  if (WRAP.dataset.tab==='bonus') ensureCalc();
   homeBind(); tasksRefresh(); nyTimerSync();
   animate();
 }
@@ -5943,7 +5959,7 @@ function ensureTmb(){
   } else window.TMBonus.show();
 }
 let calcReady=false;
-function ensureCalc(explicit=false){
+function ensureCalc(){
   if(!DATA||DATA.role!=='manager')return;
   const pane=$('#m-bonus'),calc=$('#calc');
   if(!window.Chart){
@@ -5951,7 +5967,7 @@ function ensureCalc(explicit=false){
     if(!target){target=document.createElement('div');target.dataset.calcPending='';pane.prepend(target);}
     calc.hidden=true;
     const live=reportRequest(target,()=>pane.querySelector('[data-calc-pending]')===target);
-    target.innerHTML=reportWait('calc','Подготавливаем графики…',explicit||WRAP.dataset.tab==='bonus'&&!calcReady);
+    target.innerHTML=reportWait('calc','Подготавливаем графики…');
     lib('chart').then(()=>{
       if(!live())return;
       if(!window.Chart){delete _lp.chart;throw new Error('Chart unavailable');}
@@ -5959,7 +5975,7 @@ function ensureCalc(explicit=false){
     }).catch(()=>{
       if(!live())return;
       target.innerHTML='<div class="card empty" role="status">Не удалось загрузить графики калькулятора. <button type="button" class="chipb">Повторить</button></div>';
-      target.querySelector('button').onclick=()=>ensureCalc(true);
+      target.querySelector('button').onclick=()=>ensureCalc();
     });
     return;
   }
@@ -7963,7 +7979,7 @@ function dayComboDraw(d){
   async function loadLegacyMonth(){
     const node=legacyPanel?.querySelector('#dayMonth');
     if(!node||monthPending||mode!=='month'||d.summary||!current()||WRAP.dataset.tab!=='dayres')return;
-    monthPending=true; node.innerHTML=reportWait('dayres','Готовим полный отчёт за месяц…',true);let r;
+    monthPending=true; node.innerHTML=reportWait('dayres','Готовим полный отчёт за месяц…');let r;
     try{r=await api({action:'tm_report',name:'summary',token});}catch(_){}
     if(!node.isConnected||$('#dayMonth')!==node||!current()||WRAP.dataset.tab!=='dayres')return;
     monthPending=false;
@@ -8014,7 +8030,7 @@ function canXl(){ return !!(DATA && DATA.role==='manager'); }
 function decorate(root=document){
   root.querySelectorAll(XSEL).forEach(el=>{
     if (el.classList.contains('hx') || el.classList.contains('empty')) return;
-    if (el.closest('#calc,#tmb,#login,#newsView,#m-receiptquality') || renewedDesign()&&el.closest('#anVmr,.vmr-extra,#m-dayres')) return;
+    if (el.closest('#calc,#tmb,#login,#newsView,#m-receiptquality,#rdash-host .drill,#rdash-host .filters') || renewedDesign()&&el.closest('#anVmr,.vmr-extra,#m-dayres')) return;
     const hasT = !!el.querySelector(XHAS);
     if (!hasT && el.parentElement && el.parentElement.closest('.hx')) return;
     el.classList.add('hx');
@@ -8654,7 +8670,7 @@ async function loadUnifiedVmr(force,role){
   const pair=await vmrSources(role,token,force,p=>{
     if(!live())return;
     if(vmrDenied(p)){
-      invalidateView();box.innerHTML=(renewedDesign()?vmrTitle():'')+'<div class="card vmr-block empty">Перепроверяем доступ к источникам ВМР.</div>';
+      invalidateView();box.innerHTML=(renewedDesign()?vmrTitle():'')+reportWait('vmr','Перепроверяем доступ к источникам ВМР…');
     }
     status(p,!!prior&&!vmrDenied(p));
   });
@@ -8757,6 +8773,13 @@ function mountVmrSlices(host,box){
 function applySliceLink(e){
   if(!DATA||$('#app').hidden||$('#newsGate'))return;
   if(ROLE==='manager'){
+    if(receiptDashVisible()&&/^#(?:attachment|receipt-analytics)$/.test(location.hash)){
+      const mode=location.hash==='#receipt-analytics'?'analytics':'overview';
+      if(WRAP.dataset.tab!=='attach'||mode!==ATTACH_PAGE){
+        setTab(mode==='analytics'?'attach-analytics':'attach');scrollTo({top:0});
+      }
+      return;
+    }
     const url=new URL(location.href), old=/^#(?:section=)?(?:forecast|analytics-risk)$/.test(url.hash);
     const params=['tab','section'].filter(k=>['forecast','analytics-risk'].includes(url.searchParams.get(k)));
     if((old||params.length)&&(!old||SLICE_SEEN!==url.hash||e?.type==='hashchange')){
@@ -10413,13 +10436,12 @@ async function tasksOpen(){
   const m = document.createElement('div'); m.id='tasksModal'; m.className='tk-modal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-labelledby','tkTitle');
   const fresh=renewedDesign();
   const tabs=[...(fresh?[['att','Чеки'],['vmr','Замеры ВМР']]:[['vmr','Замеры'],['att','Комментарии']]),['rev','На разбор'],...(tasksCanModerate()?[['news','Модерация']]:[])];
-  if(receiptDashVisible()) tabs.splice(tabs.findIndex(x=>x[0]==='att')+1,0,['attdash','Аналитика чеков']);
   if(!tabs.some(([key])=>key===TASK_TAB)) TASK_TAB=tabs[0][0];
   const counts=tasksCounts();
   const scope=vmrRole()==='tm'?'Все доступные салоны':ROLE==='manager'?'Закреплённые салоны':'Ваши задания';
   const contextual=ROLE==='seller'&&(TASK_TAB==='vmr'||TASK_TAB==='att');
   const contextTitle=TASK_TAB==='vmr'?'История ручных замеров':'Чеки без допов';
-  m.innerHTML = contextual?`<div class="tk-mc"><div class="tk-h"><div><h2 id="tkTitle">${contextTitle}</h2></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-b" id="tkBody" role="region" aria-label="${contextTitle}"></div></div>`:fresh?`<div class="tk-mc"><div class="tk-h"><div><small class="tk-eyebrow">Работа по салонам</small><h2 id="tkTitle">Задания</h2><small>${scope}</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вид задания">${tabs.map(([key,label])=>`<button type="button" class="tk-tab" data-tk="${key}" aria-controls="tkBody" aria-pressed="${key===TASK_TAB}">${label}${key==='attdash'?'':`<span aria-hidden="true" data-tk-count="${key}">${tasksBadgeValue(key,counts)}</span>`}</button>`).join('')}</div><div class="tk-b" id="tkBody" role="region" aria-label="Список заданий"></div></div>`:`<div class="tk-mc"><div class="tk-h"><div><b id="tkTitle">📋 Задания</b><small>ручные замеры ВМР, комментарии, анкеты на разбор и модерация</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вкладки заданий">${tabs.map(([k,label])=>`<button type="button" class="chipb" data-tk="${k}" aria-pressed="${TASK_TAB===k}">${label}</button>`).join('')}</div><div class="tk-b" id="tkBody"></div></div>`;
+  m.innerHTML = contextual?`<div class="tk-mc"><div class="tk-h"><div><h2 id="tkTitle">${contextTitle}</h2></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-b" id="tkBody" role="region" aria-label="${contextTitle}"></div></div>`:fresh?`<div class="tk-mc"><div class="tk-h"><div><small class="tk-eyebrow">Работа по салонам</small><h2 id="tkTitle">Задания</h2><small>${scope}</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вид задания">${tabs.map(([key,label])=>`<button type="button" class="tk-tab" data-tk="${key}" aria-controls="tkBody" aria-pressed="${key===TASK_TAB}">${label}<span aria-hidden="true" data-tk-count="${key}">${tasksBadgeValue(key,counts)}</span></button>`).join('')}</div><div class="tk-b" id="tkBody" role="region" aria-label="Список заданий"></div></div>`:`<div class="tk-mc"><div class="tk-h"><div><b id="tkTitle">📋 Задания</b><small>ручные замеры ВМР, комментарии, анкеты на разбор и модерация</small></div><button type="button" class="icon-btn" id="tkX" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tk-tabs" role="group" aria-label="Вкладки заданий">${tabs.map(([k,label])=>`<button type="button" class="chipb" data-tk="${k}" aria-pressed="${TASK_TAB===k}">${label}</button>`).join('')}</div><div class="tk-b" id="tkBody"></div></div>`;
   document.body.appendChild(m);
   const close=taskModalControls(m,focusBack,()=>{
     TASK_OPEN=false;
@@ -10434,14 +10456,12 @@ async function tasksOpen(){
     tasksBody(body);
   });
   m.querySelector('#tkX').focus({preventScroll:true});
-  globalThis.SiteBootLoader?.route?.(null,'tasks');
-  try { tasksBody(body); } finally { globalThis.SiteBootLoader?.closeRoute?.(); }
+  tasksBody(body);
 }
 function tasksBody(host){
   if (!host) return;
   if (TASK_TAB==='vmr') return tasksBodyVmr(host);
   if (TASK_TAB==='att') return tasksBodyAtt(host);
-  if (TASK_TAB==='attdash') return tasksBodyReceiptDashboard(host);
   if (TASK_TAB==='rev') return tasksBodyRev(host);
   tasksBodyNews(host);
 }
@@ -10493,7 +10513,7 @@ function showTaskVmrList(host, scopes, canSend) {
 }
 async function tasksBodyVmr(host){
   const token=store.get('token');
-  if (!MANUAL) host.innerHTML=reportWait('tasks','Загружаем…');
+  if (!MANUAL) host.innerHTML=reportWait('vmrmanual','Загружаем ручные замеры…');
   const r=await manualEnsure();
   if (!taskActive(host,'vmr',token)) return;
   if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
@@ -10521,12 +10541,35 @@ async function manualVmrFromNotification(id) {
 }
 const receiptDashVisible = () => ROLE==='manager' && /^(ТМ|РТТ|УТТ)$/.test(DATA?.roleTitle||'');
 const ATT_REVIEW_CAUSES = Object.freeze({refuse:'Клиент отказался',stock:'Не было в наличии',terms:'Условия акции',notOffered:'Допы не предложили',other:'Другое'});
-async function tasksBodyReceiptDashboard(host){
+let ATTACH_PAGE='overview';
+const receiptDashboardActive = () => receiptDashVisible() && WRAP.dataset.tab==='attach' && ATTACH_PAGE==='analytics';
+function attachmentContent(root){
+  if(!receiptDashVisible())return root;
+  if(!root.querySelector('[data-attach-content]')){
+    root.innerHTML=`<nav class="attachment-subnav" aria-label="Разделы Attachment"><a class="chipb" href="#attachment" data-attach-subpage="overview">Допродажи</a><a class="chipb" href="#receipt-analytics" data-attach-subpage="analytics">Аналитика чеков</a></nav><div data-attach-content></div>`;
+    root.querySelectorAll('[data-attach-subpage]').forEach(a=>a.onclick=e=>{
+      if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();
+      if(ATTACH_PAGE===a.dataset.attachSubpage)return;
+      try{history.pushState(null,'',a.getAttribute('href'));}catch(_){}
+      setTab(a.dataset.attachSubpage==='analytics'?'attach-analytics':'attach');
+      scrollTo({top:0});
+    });
+  }
+  root.querySelectorAll('[data-attach-subpage]').forEach(a=>{
+    const active=a.dataset.attachSubpage===ATTACH_PAGE;
+    a.classList.toggle('on',active);
+    if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  return root.querySelector('[data-attach-content]');
+}
+async function loadReceiptDashboard(host){
+  if(!receiptDashboardActive())return;
   const token=store.get('token');
-  if(!receiptDashVisible()) return;
-  host.innerHTML=reportWait('tasks','Загружаем аналитику чеков…');
+  const current=reportRequest(host,receiptDashboardActive);
+  host.innerHTML=reportWait('attdash','Загружаем аналитику чеков…');
   let r; try{r=await api({action:'receipt_dashboard',token});}catch(e){r=null;}
-  if(!taskActive(host,'attdash',token))return;
+  if(!current())return;
   if(r?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
   if(r?.error==='no_bindings' || r?.error==='forbidden'){
     host.innerHTML='<div class="tk-empty">Нет подтверждённой привязки к салонам.</div>';
@@ -10534,11 +10577,11 @@ async function tasksBodyReceiptDashboard(host){
   }
   if(r?.error || r?.version!==1 || r.role!==DATA?.roleTitle || !Array.isArray(r.salons)||!Array.isArray(r.counts)||!Array.isArray(r.checks)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(r.latest)||!window.ReceiptDashboard){
     host.innerHTML='<div class="tk-empty">Аналитика чеков пока недоступна. <button type="button" class="chipb">Повторить</button></div>';
-    host.querySelector('button').onclick=()=>tasksBodyReceiptDashboard(host);
+    host.querySelector('button').onclick=()=>loadReceiptDashboard(host);
     return;
   }
   host.innerHTML='<section id="rdash-host" class="rdash" aria-label="Аналитика чеков"></section>';
-  const safe = {dashboard:true,taskBound:true,structuredReview:true,canConfirm:r.role==='ТМ', taskChecks:r.checks, taskComments:Object.create(null)};
+  const safe = {dashboard:true,current,taskBound:true,canConfirm:r.role==='ТМ', taskChecks:r.checks, taskComments:Object.create(null)};
   r.checks.forEach(c=>{if(c.comment)safe.taskComments[c.id]=c.comment;});
   ReceiptDashboard.mount(host.firstElementChild,r,(c,b,update)=>attQuick(c,()=>update(safe.taskComments[c.id]),safe,b));
 }
@@ -10547,7 +10590,7 @@ async function tasksBodyAtt(host, limit = 80, reuse = false){
   const token = store.get('token');
   let d = reuse ? TASK_RECEIPTS : null;
   if (!d || !Array.isArray(d.taskChecks)){
-    host.innerHTML = reportWait('tasks','Загружаем чеки только с телефонами…');
+    host.innerHTML = reportWait('receipts','Загружаем чеки только с телефонами…');
     try { d = await api({action:'attach_tasks', token}); }catch(e){ d = null; }
   }
   if (!taskActive(host,'att',token)) return;
@@ -10590,7 +10633,7 @@ async function tasksBodyRev(host,force=false){
   const scope=vmrScopeKey(role);
   let rows=!force?taskReviewCache():null;
   if (!rows){
-    host.innerHTML=reportWait('tasks','Загружаем анкеты…');
+    host.innerHTML=reportWait('vmrreview','Загружаем анкеты…');
     const pair=await vmrSources(role,token,force);
     if (!taskActive(host,'rev',token) || login!==store.get('login') || scope!==vmrScopeKey(role)) return;
     if (pair.official?.error==='auth' && pair.manual?.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
@@ -10642,7 +10685,7 @@ async function tasksBodyRev(host,force=false){
 }
 async function tasksBodyNews(host){
   const token = store.get('token');
-  if(!NEWS||Date.now()-NEWS_T>=20000)host.innerHTML=reportWait('tasks','Загружаем новости…');
+  if(!NEWS||Date.now()-NEWS_T>=20000)host.innerHTML=reportWait('moderation','Загружаем новости для проверки…');
   let feed;
   try { feed = await newsFetch(); } catch(e) {}
   if (!taskActive(host,'news',token)) return;
@@ -10710,13 +10753,15 @@ function demoAttach(){
   return Object.assign(attBuild(rows), {scope, taskScope, taskBound, taskChecks});
 }
 async function loadAttach(force){
-  const host = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!host) return;
+  const root = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!root) return;
+  const host=attachmentContent(root);
+  if(receiptDashboardActive())return loadReceiptDashboard(host);
   if (!ATTR || force){
     host.innerHTML = reportWait('attach','Считаем чеки со смартфонами…');
     const token=store.get('token'), who=store.get('login'), role=ROLE, sequence=++ATT_LOAD;
     let r;
     try{r=await api({action:'attach',token,fresh:!!force});}catch(_){r={error:'net'};}
-    if(sequence!==ATT_LOAD||!token||token!==store.get('token')||who!==store.get('login')||role!==ROLE||$('#app').hidden)return;
+    if(sequence!==ATT_LOAD||!host.isConnected||!token||token!==store.get('token')||who!==store.get('login')||role!==ROLE||$('#app').hidden||ATTACH_PAGE!=='overview')return;
     ATTR = r && r.tot ? r : {err:r&&r.error||'x',missing:r&&r.missing};
   }
   if (!ATTR.tot){
@@ -10874,7 +10919,7 @@ function attReceiptPane(r,view={}){
 /* быстрый просмотр чека со смартфоном: данные + комментарий (один раз, подтверждает ТМ) */
 function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document.activeElement){
   const scoped = data===TASK_RECEIPTS, dashboard=data?.dashboard===true, token = store.get('token'), login=store.get('login');
-  const current = ()=>token===store.get('token') && login===store.get('login') && !$('#app').hidden && (dashboard ? TASK_OPEN && TASK_TAB==='attdash' && receiptDashVisible() : scoped ? data===TASK_RECEIPTS : data===ATTR);
+  const current = ()=>token===store.get('token') && login===store.get('login') && !$('#app').hidden && (dashboard ? data.current() : scoped ? data===TASK_RECEIPTS : data===ATTR);
   const syncStatus = comment=>{
     (data.taskComments ||= {})[id] = comment;
     [ATTR,TASK_RECEIPTS].filter(x=>x&&x!==data).forEach(other=>{if(other.taskChecks?.some(x=>x.id===id))(other.taskComments ||= {})[id]=comment;});
@@ -10887,10 +10932,10 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
   const old = $('#atq'); if (old) old.dispatchEvent(new Event('close'));
   const q = () => id && data.taskComments?.[id], tmv = !!data.canConfirm;
   const reasonOptions=Object.entries(ATT_REVIEW_CAUSES).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
-  const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq'; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек с телефоном');
+  const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq';if(dashboard)g.dataset.receiptDashboard=''; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек с телефоном');
   document.body.appendChild(g);
   const close=taskModalControls(g,opener,null,()=>opener?.isConnected?opener:
-    Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]')||document.querySelector((ROLE==='manager'?'#m-attach':'#attc')+' [data-atf][aria-pressed=true]'));
+    (dashboard?Array.from(document.querySelectorAll('#rdash-host [data-key]')).find(el=>el.dataset.key===c.id)||$('#m-attach [data-attach-subpage=analytics]'):null)||Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]')||document.querySelector((ROLE==='manager'?'#m-attach':'#attc')+' [data-atf][aria-pressed=true]'));
   const draw = () => {
     const cm = q(), none = !!task;
     const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : (none ? '<span class="at-pill" style="--c:#ff375f">Только телефон</span>' : '<span class="sub">Нет допов, учитываемых в аналитике</span>');
@@ -12026,6 +12071,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
 <script src="chart-copy.js?v=chart-pointer1" defer></script>
 <script src="pivot-core.js"></script>
-<script src="tm-tools.js?v=mobile-controls1"></script>
+<script src="tm-tools.js?v=sl-standard1"></script>
 </body>
 </html>

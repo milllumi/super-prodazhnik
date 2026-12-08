@@ -22,7 +22,6 @@
 .sl-pixel{--bg:#edf5ee;--ink:#122c23;--sub:#36574a;--key:#2b775a;--key2:#ade0bb;--panel:#f6fff8;--line:#4779594a;background:radial-gradient(ellipse at 55% 40%,#c9eacb,transparent 58%),var(--bg)}.sl-pixel .sl-ornament{inset:1px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;transform:rotate(-7deg)}.sl-pixel .sl-ornament i{background:color-mix(in srgb,var(--key2) 76%,var(--panel));border-radius:26%;animation:sl-tile 1.85s ease-in-out infinite alternate}.sl-pixel .sl-ornament i:nth-child(3n){background:#a4c7f7}.sl-pixel .sl-ornament i:nth-child(2n){animation-delay:-.65s}.sl-pixel .sl-ornament i:nth-child(4n){background:#f2d89e}.sl-pixel .sl-ornament i:nth-child(5n){animation-delay:-1.25s}.sl-pixel .sl-mark{border-radius:24px;box-shadow:0 2px 6px #1c3c1840}.sl-pixel .sl-prog i{width:5px;height:5px;border-radius:2px;animation-timing-function:ease-in-out}@keyframes sl-tile{55%{transform:scale(.76);border-radius:48%;opacity:.58}}
 .sl-style{--bg:#f4efff;--ink:#291754;--sub:#593f88;--key:#633ce4;--key2:#bfaffe;--panel:#faf6ff;--line:#6846954d;background:radial-gradient(circle at center,color-mix(in srgb,var(--key) 22%,transparent) 1px,transparent 1.3px) center/14px 14px,var(--bg)}.sl-style .sl-ornament{inset:13px -2px;background:#4f2dc0;box-shadow:5px 5px 0 #8965ed;border-radius:9px;transform:rotate(-12deg);overflow:hidden}.sl-style .sl-ornament:before{content:'';height:5px;position:absolute;top:3%;left:-10%;width:120%;background:#c9f855;box-shadow:0 0 15px #ceff58;animation:sl-scan 1.7s ease-in-out infinite alternate}.sl-style .sl-signal{width:13px;height:13px;border-radius:50%;background:#c5f84b;right:-5px;top:2px;box-shadow:0 0 0 3px #8a67eb;animation:sl-float 1.7s ease-in-out infinite}.sl-style .sl-mark{transform:rotate(-8deg);border-radius:13px;box-shadow:4px 4px 0 #2c1468}.sl-style .sl-prog i{border-radius:1px;transform:skewX(-20deg);width:9px}@keyframes sl-scan{to{transform:translateY(63px)}}@keyframes sl-float{50%{transform:translate(-3px,8px)}}
 .sl-comic{--bg:#fff0cd;--ink:#291c28;--sub:#63413a;--key:#c32b3b;--panel:#fff8df;--line:#572b4059;background:radial-gradient(circle at center,#a55b3a43 1.2px,transparent 1.6px) center/12px 12px,var(--bg)}.sl-comic .sl-job{text-transform:uppercase;font-weight:950;letter-spacing:-.045em}.sl-comic .sl-ornament{inset:3px;background:#ffc740;clip-path:polygon(50% 1%,60% 19%,78% 6%,80% 29%,99% 27%,87% 45%,100% 58%,80% 65%,91% 87%,69% 81%,56% 100%,45% 80%,26% 96%,27% 76%,2% 83%,15% 59%,0 45%,19% 34%,9% 12%,37% 22%);animation:sl-burst 1.55s ease-in-out infinite}.sl-comic .sl-signal{inset:11px;border:2px dashed #ee614b;border-radius:31%;transform:rotate(-18deg)}.sl-comic .sl-mark{border:3px solid #1e1724;border-radius:15px;box-shadow:4px 4px 0 #1e1724;animation:sl-stamp 1.55s ease-in-out infinite}.sl-comic .sl-prog i{height:5px;border-radius:0;border:1px solid currentColor}@keyframes sl-stamp{50%{transform:rotate(-6deg) scale(1.09)}}@keyframes sl-burst{50%{transform:scale(1.08) rotate(7deg)}}
-.sl-report .sl-art{transform:scale(.83);margin:-7px 0 -7px}.sl-route{position:absolute;display:none;right:1px;bottom:5px;width:33px;height:33px;place-items:center;z-index:4;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--key);box-shadow:0 2px 6px #17112533;animation:sl-pop .38s cubic-bezier(.15,.74,.38,1.3) both}.sl-route svg{width:19px;height:19px}.sl-report .sl-route{display:grid}.sl-style .sl-route{transform:rotate(7deg);border-radius:5px;background:#c5f84b;color:#301163}.sl-comic .sl-route{border:2px solid #1e1724;border-radius:4px;color:#391627;box-shadow:2px 2px #1e1724;background:#ffca4c}@keyframes sl-pop{from{opacity:0;translate:0 7px;scale:.76}to{opacity:1;translate:0;scale:1}}
 .sl-dark .sl-classic{--bg:#15192d;--ink:#f2f5ff;--sub:#ccd7f5;--key:#9cb7ff;--key2:#bf9fff;--panel:#fbf6ff;--line:#b6c4ff55;background:radial-gradient(ellipse at 30% 46%,#2d4388,transparent 58%),radial-gradient(ellipse at 78% 66%,#4b296b,transparent 55%),var(--bg)}.sl-dark .sl-classic .sl-ornament{background:#bac7ff16;box-shadow:0 9px 24px #0205158a,inset 0 1px 4px #9ca9e881}.sl-dark .sl-pixel{--bg:#13261e;--ink:#effff4;--sub:#bcdacb;--key:#85d4ab;--key2:#396d53;--panel:#e5f7ea;--line:#70998588;background:radial-gradient(ellipse at 55% 42%,#2b593c,transparent 58%),var(--bg)}.sl-dark .sl-pixel .sl-ornament i:nth-child(3n){background:#538cba}.sl-dark .sl-pixel .sl-ornament i:nth-child(4n){background:#b69b4c}.sl-dark .sl-style{--bg:#1b102d;--ink:#f6efff;--sub:#d5c3f1;--key:#bc9cff;--key2:#a582ff;--panel:#f9f0ff;--line:#ad85ed88}.sl-dark .sl-comic{--bg:#291b2e;--ink:#fff5da;--sub:#edd5eb;--key:#ff9291;--line:#fe9d836f;background:radial-gradient(circle at center,#f480734d 1.2px,transparent 1.6px) center/12px 12px,var(--bg)}
 .sl-surface .sl-art :is(.sl-ornament,.sl-ornament i,.sl-signal,.sl-mark), .sl-surface .sl-ornament::before, .sl-surface .sl-prog i{animation-iteration-count:2}
 @media(max-height:360px){.sl-screen .sl-art{scale:1.1;margin-bottom:12px}}
@@ -258,34 +257,6 @@ html[data-theme-wipe] :is(.sl-report,.sl-report::before,.sl-report::after,.sl-re
 }
 html[data-theme-wipe] .sl-report :is(.sl4-stage,.sl4-stage *){animation:none!important}
 
-/* Each report family adds a secondary, abstract edge motif, not data progress. */
-.sl4-report-motif{display:none;pointer-events:none;position:absolute;inset:0;opacity:.34}
-.sl-report .sl4-report-motif{display:block;color:var(--key)}
-:is([data-sl-report=cards],[data-sl-report=pivot],[data-sl-report=recon],[data-sl-report=details],[data-sl-report=sim]) .sl4-report-motif{
-  background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/19px 19px,linear-gradient(0deg,currentColor 1px,transparent 1px) 0 0/19px 19px;
-  mask-image:radial-gradient(ellipse at 9% 80%,#000 0,transparent 30%),radial-gradient(ellipse at 93% 20%,#000 0,transparent 29%);
-  inset:-19px;opacity:.22;animation:sl4-report-grid 6.1s linear infinite
-}
-:is([data-sl-report=vmr],[data-sl-report=receiptquality],[data-sl-report=tasks],[data-sl-report=attach],[data-sl-report=vmrmanual],[data-sl-report=vmraction]) .sl4-report-motif{
-  background:repeating-radial-gradient(ellipse at 3% 56%,transparent 0 12px,currentColor 13px 14px,transparent 15px 25px);
-  mask-image:linear-gradient(90deg,#000 0,transparent 27%);
-  opacity:.24;animation:sl4-report-rings 6.7s ease-in-out infinite
-}
-:is([data-sl-report=analytics],[data-sl-report=forecast],[data-sl-report=days],[data-sl-report=dayres],[data-sl-report=dayplan],[data-sl-report=results],[data-sl-report=diag],[data-sl-report=summary]) .sl4-report-motif{
-  background:repeating-linear-gradient(145deg,transparent 0 17px,currentColor 19px 20px,transparent 22px 40px);
-  mask-image:linear-gradient(90deg,#000 0,transparent 21% 79%,#000 100%);
-  opacity:.17;animation:sl4-report-traces 6.7s ease-in-out infinite
-}
-:is([data-sl-report=dl],[data-sl-report=dlbonus],[data-sl-report=teambonus],[data-sl-report=tmbonus],[data-sl-report=rating],[data-sl-report=access]) .sl4-report-motif{
-  background:repeating-linear-gradient(0deg,transparent 0 10px,currentColor 11px 13px,transparent 14px 22px);
-  mask-image:linear-gradient(90deg,#000 0,transparent 26% 75%,#000 100%);
-  opacity:.20;animation:sl4-report-lines 5.9s ease-in-out infinite
-}
-@keyframes sl4-report-grid{to{transform:translate3d(19px,19px,0)}}
-@keyframes sl4-report-rings{0%,100%{transform:translateX(-1%) scale(.98)}50%{transform:translateX(2%) scale(1.055)}}
-@keyframes sl4-report-traces{0%,100%{translate:-3% -1%}50%{translate:3% 1%}}
-@keyframes sl4-report-lines{0%,100%{transform:translateY(-3%);opacity:.12}51%{transform:translateY(3%);opacity:.27}}
-
 /* Startup only. The report-pane loader keeps its own visual sequence. */
 .sl-screen.sl5-running{isolation:isolate;overflow:hidden}
 .sl-screen .sl5-cover{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:6;overflow:hidden}
@@ -330,13 +301,26 @@ html[data-theme-wipe] .sl-report :is(.sl4-stage,.sl4-stage *){animation:none!imp
 @keyframes sl5-avatar-in{from{opacity:0;transform:translateY(9px) scale(.96)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.sl-screen.sl5-greeting,.sl5-avatar{animation:none!important}}
 
-/* Subtabs, filter requests and refreshes stay in-flow and leave navigation accessible. */
-[data-sl-compact]>.sl-report{min-height:84px;padding:8px 10px;border-radius:var(--site-card-r,14px)}
-[data-sl-compact] .sl-center{grid-template-columns:58px minmax(0,1fr);justify-items:start;gap:3px 8px;inline-size:max-content;max-inline-size:100%;text-align:start}
-[data-sl-compact] .sl-art{width:72px;height:72px;transform:scale(.62);margin:-7px;grid-row:span 3}
-[data-sl-compact] .sl-route{display:none}
-[data-sl-compact] .sl-ornament{inset:0}
-[data-sl-compact] .sl-job{font-size:clamp(15px,3vw,19px);line-height:1.13}
-[data-sl-compact] .sl-status{font-size:12px;line-height:1.25}
-[data-sl-compact] .sl-prog{margin:0}
+/* One component for cold waits, regardless of tab, dialog, theme or retry. */
+[data-sl-report]{min-inline-size:0;max-inline-size:100%}
+.sl-report{min-block-size:220px;padding:18px 14px;border:1px solid var(--line);border-radius:20px}
+.sl-report .sl-center{max-inline-size:min(100%,36rem);gap:7px;overflow-wrap:anywhere}
+.sl-report .sl-art{transform:scale(.8);margin:-9px 0 -7px}
+.sl-report .sl-job{font-size:clamp(20px,4.2vw,27px);line-height:1.13}
+.sl-report .sl-status{font-size:13px;line-height:1.33;max-inline-size:100%}
+.sl-report .sl-prog{margin:0}
+/* A refresh of visible data is an in-flow notice, never a blocking overlay. */
 [data-sl-progress]{margin-block-end:var(--site-section-gap,10px)}
+[data-sl-progress]>.sl-report{min-block-size:76px;padding:8px 13px;border-radius:20px}
+[data-sl-progress] .sl-center{grid-template-columns:52px minmax(0,1fr);justify-items:start;gap:3px 9px;width:max-content;max-width:100%;text-align:start}
+[data-sl-progress] .sl-art{width:72px;height:72px;transform:scale(.55);margin:-9px;grid-row:span 3}
+[data-sl-progress] .sl-job{font-size:16px;line-height:1.15}
+[data-sl-progress] .sl-status{font-size:12px}
+@media(max-height:480px){.sl-report{min-block-size:194px}[data-sl-progress]>.sl-report{min-block-size:76px}}
+/* Freeze the wait loop offscreen without forcing a restart. Startup handoffs keep their own lifecycle. */
+html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting),
+html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting)::before,
+html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting)::after,
+html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *,
+html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *::before,
+html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *::after{animation-play-state:paused!important}

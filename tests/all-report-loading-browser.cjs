@@ -130,8 +130,23 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   }
   await held(['vmr_manual_get']);
   await p.evaluate(()=>{TASK_TAB='vmr';MANUAL=null;tasksOpen();});
-  await settle(await inspect('tasks','#tasksModal'));
+  await settle(await inspect('vmrmanual','#tasksModal'));
+  if(role!=='seller'){
+    await held(['attach_tasks']);
+    await p.locator('#tasksModal [data-tk=att]').click();
+    const load=await inspect('receipts','#tasksModal');
+    assert.equal(await load.locator('.sl-surface').evaluate(e=>getComputedStyle(e).minBlockSize),'220px');
+    assert.equal(await p.locator('#tkX').isVisible(),true);
+    await settle(load);
+  }
   await p.locator('#tkX').click();
+  if(role!=='seller'){
+    await held(['receipt_dashboard']);await visit('attach-analytics');
+    const card=await inspect('attdash','#m-attach');
+    assert.equal(await card.locator('.sl-surface').evaluate(e=>getComputedStyle(e).minBlockSize),'220px');
+    assert.equal(await p.locator('#m-attach [data-attach-subpage=overview]').isVisible(),true);
+    await settle(card);
+  }
   await held(['news_list']);await p.evaluate(()=>{NEWS=null;setTab('news');});await settle(await inspect('news','#newsView'));
   assert.deepEqual(errors,[]);
   console.log('PASS coverage',role,'network vs already available routes');
