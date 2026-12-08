@@ -10,7 +10,7 @@ const fmt=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:
 const fmtMonth=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
 const weekLabel=k=>fmt.format(new Date(k+'T00:00:00Z')).replaceAll('.','');
 const monthLabel=k=>fmtMonth.format(new Date(k+'-01T00:00:00Z'));
-const VIEW="<header class=\"rdash-heading\">\n  <p class=\"rdash-kicker\">Аналитика чеков</p>\n  <h1>Контроль допродаж</h1>\n  <p class=\"rdash-context\">Чеки с телефонами <span class=\"rdash-context-separator\" aria-hidden=\"true\">·</span> <span id=\"scope\" class=\"rdash-scope\"></span></p>\n</header>\n<section class=\"card filters\" aria-label=\"Основные фильтры\">\n<label>Период<select id=\"period\"></select></label>\n<label id=\"groupBox\">РТТ / УТТ<select id=\"group\"></select></label><label>Салон<select id=\"salon\"></select></label>\n<label>Неделя<select id=\"week\"></select></label><label>Тип телефона<select id=\"type\"><option value=\"all\">Все телефоны</option><option value=\"smart\">Смартфоны</option><option value=\"key\">Кнопочные</option><option value=\"mixed\">Смешанные</option><option value=\"unknown\">Тип не определён</option></select></label><button id=\"reset\">Сбросить</button>\n</section>\n<section class=\"kpis\" id=\"kpis\" aria-label=\"Ключевые показатели\"></section>\n<div class=\"major\"><section class=\"card panel\"><div class=\"panelhead\"><h2>Доля без допов по неделям</h2><span class=\"tag\">Доля, %</span></div><p class=\"sub\">Сравнение типов телефонов. Нажмите на точку, чтобы выбрать неделю.</p><div class=\"legend\" id=\"trendLegend\"></div><div id=\"trend\"></div></section>\n<section class=\"card panel\"><div class=\"panelhead\"><h2 id=\"salonTitle\">Сравнение салонов</h2><span class=\"tag\" id=\"salonCount\"></span></div><p class=\"sub\">Сортировка по доле без допов. Справа количество / все чеки с телефоном.</p><div class=\"legend\"><span><i class=\"dot p\"></i>Без комментария</span><span><i class=\"dot r\"></i>На проверке</span><span><i class=\"dot c\"></i>Без нарушения</span><span><i class=\"dot v\"></i>Нарушение</span><span><i class=\"dot l\"></i>Старое решение без классификации</span></div><div id=\"salons\"></div></section></div>\n<div class=\"minor\"><section class=\"card panel\"><h2>Почему без допов</h2><p class=\"sub\">Причины со слов сотрудника, не решение ТМ.</p><div id=\"reasons\" class=\"bars\"></div></section>\n<section class=\"card panel\"><h2>Акции в чеках</h2><p class=\"sub\">По данным кассы, не по совпадению с периодом акции.</p><div id=\"promos\" class=\"bars\"></div></section>\n<section class=\"card panel\"><h2>Повторные нарушения</h2><p class=\"sub\">От двух разных чеков, подтверждённых ТМ.</p><div id=\"people\"></div></section></div>\n<section class=\"card panel drill\" id=\"drill\"><div class=\"panelhead\"><div><h2>Расшифровка до чека</h2><p class=\"sub\">Нажмите на показатель, точку графика или салон.</p></div><button id=\"clearDrill\">Снять выбор</button></div><p class=\"filtercontext\" id=\"context\" role=\"status\"></p><div class=\"btns\" id=\"states\"></div><details class=\"rfilters\"><summary>Фильтры чеков</summary><div><label>Сотрудник<select id=\"employee\"></select></label><label>Причина<select id=\"reason\"></select></label><label>Акция<select id=\"promo\"></select></label><label>Поиск по чеку или модели<input id=\"search\" type=\"search\" placeholder=\"Номер или модель\"></label></div></details><div id=\"receipts\"></div></section>\n<details class=\"method\"><summary>Как считаются показатели и работает доступ</summary><p>Доля без допов = число чеков, где проданы только телефоны / все чеки с телефоном в той же выборке. Чек считается один раз. В чеке с телефонами разных типов выбирается группа «Смешанные». Если тип не определён, чек остаётся в общем итоге.</p><p>Нулевой объём = «Нет продаж», не 0%. Если источник не загрузился, показываем «Нет данных», а не ноль. Салоны с выполненной привязкой остаются в списке.</p><p>Сервер сначала ограничивает перечень салонов по действующим привязкам. Фильтры и расшифровка никогда не расширяют доступ. Жалоба или отсутствие комментария сами по себе не считаются нарушением. Итог фиксирует ТМ.</p></details>\n";
+const VIEW="<header class=\"rdash-heading\">\n  <p class=\"rdash-kicker\">Аналитика чеков</p>\n  <h1>Контроль допродаж</h1>\n  <p class=\"rdash-context\"><span id=\"rdDeviceContext\">Смартфоны · допродажи</span> <span class=\"rdash-context-separator\" aria-hidden=\"true\">·</span> <span id=\"scope\" class=\"rdash-scope\"></span></p>\n</header>\n<div class=\"rd-device-select\" id=\"rdDeviceSelect\" role=\"group\" aria-label=\"Тип телефона\"><button class=\"chipb\" type=\"button\" data-device=\"smart\" aria-pressed=\"true\">Смартфоны</button><button class=\"chipb\" type=\"button\" data-device=\"key\" aria-pressed=\"false\">Кнопочные телефоны</button></div>\n<section class=\"card filters\" aria-label=\"Основные фильтры\">\n<label>Период<select id=\"period\"></select></label>\n<label id=\"groupBox\">РТТ / УТТ<select id=\"group\"></select></label><label>Салон<select id=\"salon\"></select></label>\n<label>Неделя<select id=\"week\"></select></label><button id=\"reset\">Сбросить</button>\n</section>\n<div id=\"rdPhonePromo\" hidden></div><div id=\"rdSmartReport\">\n<section class=\"kpis\" id=\"kpis\" aria-label=\"Ключевые показатели\"></section>\n<div class=\"major\"><section class=\"card panel\"><div class=\"panelhead\"><h2>Доля без допов по неделям</h2><span class=\"tag\">Доля, %</span></div><p class=\"sub\">Сравнение типов телефонов. Нажмите на точку, чтобы выбрать неделю.</p><div class=\"legend\" id=\"trendLegend\"></div><div id=\"trend\"></div></section>\n<section class=\"card panel\"><div class=\"panelhead\"><h2 id=\"salonTitle\">Сравнение салонов</h2><span class=\"tag\" id=\"salonCount\"></span></div><p class=\"sub\">Сортировка по доле без допов. Справа количество / все чеки с телефоном.</p><div class=\"legend\"><span><i class=\"dot p\"></i>Без комментария</span><span><i class=\"dot r\"></i>На проверке</span><span><i class=\"dot c\"></i>Без нарушения</span><span><i class=\"dot v\"></i>Нарушение</span><span><i class=\"dot l\"></i>Старое решение без классификации</span></div><div id=\"salons\"></div></section></div>\n<div class=\"minor\"><section class=\"card panel\"><h2>Почему без допов</h2><p class=\"sub\">Причины со слов сотрудника, не решение ТМ.</p><div id=\"reasons\" class=\"bars\"></div></section>\n<section class=\"card panel\"><h2>Акции в чеках</h2><p class=\"sub\">По данным кассы, не по совпадению с периодом акции.</p><div id=\"promos\" class=\"bars\"></div></section>\n<section class=\"card panel\"><h2>Повторные нарушения</h2><p class=\"sub\">От двух разных чеков, подтверждённых ТМ.</p><div id=\"people\"></div></section></div>\n<section class=\"card panel drill\" id=\"drill\"><div class=\"panelhead\"><div><h2>Расшифровка до чека</h2><p class=\"sub\">Нажмите на показатель, точку графика или салон.</p></div><button id=\"clearDrill\">Снять выбор</button></div><p class=\"filtercontext\" id=\"context\" role=\"status\"></p><div class=\"btns\" id=\"states\"></div><details class=\"rfilters\"><summary>Фильтры чеков</summary><div><label>Сотрудник<select id=\"employee\"></select></label><label>Причина<select id=\"reason\"></select></label><label>Акция<select id=\"promo\"></select></label><label>Поиск по чеку или модели<input id=\"search\" type=\"search\" placeholder=\"Номер или модель\"></label></div></details><div id=\"receipts\"></div></section>\n<details class=\"method\"><summary>Как считаются показатели и работает доступ</summary><p>Доля без допов = число чеков, где проданы только смартфоны / все чеки со смартфонами этого типа. Чек считается один раз. Чеки со смешанными или неопределёнными типами не включаются в оценку этих двух режимов.</p><p>Нулевой объём = «Нет продаж», не 0%. Если источник не загрузился, показываем «Нет данных», а не ноль. Салоны с выполненной привязкой остаются в списке.</p><p>Сервер сначала ограничивает перечень салонов по действующим привязкам. Фильтры и расшифровка никогда не расширяют доступ. Жалоба или отсутствие комментария сами по себе не считаются нарушением. Итог фиксирует ТМ.</p></details>\n\n</div>";
 function mount(host,result,open){
  host.innerHTML=VIEW;
  const $=id=>host.querySelector('#'+id), salons=result.salons, role=result.role==='ТМ'?'tm':result.role;
@@ -26,16 +26,16 @@ function mount(host,result,open){
   for(let day=new Date(m);day<=to&&day<=end;day.setUTCDate(day.getUTCDate()+1))weeks.add(weekStart(day.toISOString().slice(0,10)));
   months.set(key,Array.from(weeks));
  }
- const data=result.counts.map(c=>({s:c.s,d:c.d,t:c.t,n:c.n,w:weekStart(c.d)})).concat(result.checks.map(row=>({row,s:row.sKey,d:row.iso,t:row.type,state:row.status,reason:reasonGroup(row.reason),promo:row.promo||'unknown',e:row.employeeKey,employeeName:row.employeeName,w:weekStart(row.iso)})));
+ const data=result.counts.map(c=>({s:c.s,d:c.d,t:c.t,n:c.n,promoAudit:c.promoAudit,w:weekStart(c.d)})).concat(result.checks.map(row=>({row,s:row.sKey,d:row.iso,t:row.type,state:row.status,reason:reasonGroup(row.reason),promo:row.promo||'unknown',e:row.employeeKey,employeeName:row.employeeName,w:weekStart(row.iso)})));
 
-let sel={}, drillStatus='', pointDetail='', limit=12;
+let sel={}, drillStatus='', pointDetail='', limit=12, device='smart';
 const pill=(c,t)=>'<span class="tag '+c+'">'+t+'</span>';
 const pct=(x,y)=>y?(Math.round(x/y*1000)/10).toLocaleString('ru-RU')+'%':'—';
 const sum=arr=>{const r={n:0,empty:0,pending:0,review:0,closed:0,violation:0,legacy:0}; arr.forEach(c=>{if(c.state){r.empty++;r[c.state]++}else r.n+=c.n});return r};
 const assigned=()=>salons;
 const currentScope=()=>salons.filter(s=>role!=='tm'||!$('group').value||(s.managers||[]).some(m=>m.id===$('group').value));
 const currentWeeks=()=> $('week').value?[$('week').value]:months.get($('period').value)||[];
-const currentTypes=()=>$('type').value==='all'?Object.keys(types):[$('type').value];
+const currentTypes=()=>[device];
 const salonName=id=>salons.find(x=>x.id===id)?.n||'';
 function options(id,values,keep=true){const t=$(id),prev=keep?t.value:'';t.replaceChildren(...values.map(([k,n])=>new Option(n,k)));if(keep&&values.some(([k])=>k===prev))t.value=prev;}
 function sync(reset=false){
@@ -44,9 +44,9 @@ function sync(reset=false){
  options('group',[['','Все РТТ / УТТ'],...Array.from(groups).map(([k,v])=>[k,v])],!reset);$('groupBox').classList.toggle('hidden',role!=='tm');
  options('salon',[['','Все закреплённые'],...currentScope().map(s=>[s.id,s.n])],!reset);
 }
-function base(filterSalon=true){
+function base(filterSalon=true,filterType=true){
  const s=new Set(currentScope().filter(x=>!filterSalon||!$('salon').value||x.id===$('salon').value).map(x=>x.id));
- return data.filter(c=>s.has(c.s)&&c.d.startsWith($('period').value)&&(!$('week').value||c.w===$('week').value)&&currentTypes().includes(c.t));
+ return data.filter(c=>s.has(c.s)&&c.d.startsWith($('period').value)&&(!$('week').value||c.w===$('week').value)&&(!filterType||currentTypes().includes(c.t)));
 }
 function clearDrillFilters(){for(const key of ['employee','reason','promo','search'])$(key).value='';}
 function selectDrill(next,{jump=true,status='',detail=''}={}){
@@ -125,11 +125,52 @@ function trend(arr){
 function bars(id,rows,max,tag,colors={}){
  $(id).innerHTML=rows.length?rows.map(([k,n,v])=>'<button data-k="'+k+'" '+(sel[tag]===k?'aria-pressed="true"':'')+'><span><b>'+n+'</b><small>'+v+'</small></span><i class="rail" aria-hidden="true"><em class="'+(colors[k]||'muted')+'" style="width:'+100*v/max+'%"></em></i></button>').join(''):'<p class="sub">Нет чеков без допов в этой выборке.</p>';
 }
+function promoNumbers(arr){
+ // Count only explicitly classified cash-register records. A blank is unknown,
+ // never a missed promotion. Never infer eligibility from the handset or price.
+ const total={n:0,applied:0,missed:0,excluded:0,unknown:0};
+ arr.forEach(c=>{
+   if(c.state||!Number.isSafeInteger(c.n)||c.n<0)return;
+   total.n+=c.n;
+   const source=result.promoSource===true?c.promoAudit:null;
+   const valid=source&&['applied','missed','excluded'].every(k=>Number.isSafeInteger(source[k])&&source[k]>=0)
+    &&source.applied+source.missed+source.excluded<=c.n;
+   if(!valid){total.unknown+=c.n;return;}
+   for(const k of ['applied','missed','excluded'])total[k]+=source[k];
+   total.unknown+=c.n-source.applied-source.missed-source.excluded;
+ });
+ return total;
+}
+function renderPhonePromo(arr,allowed){
+ const num=promoNumbers(arr), denominator=num.applied+num.missed, panel=$('rdPhonePromo');
+ const byShop=base(false);
+ const shops=allowed.filter(s=>!$('salon').value||s.id===$('salon').value).map(s=>[s,promoNumbers(byShop.filter(c=>c.s===s.id))]).sort((a,b)=>b[1].missed-a[1].missed||b[1].n-a[1].n);
+ const metrics=[
+  ['Применение акции',pct(num.applied,denominator),denominator?'Из чеков, где акция подтверждённо подходила':'Нет подтверждённых данных'],
+  ['Акция применена',denominator?num.applied:'—','Подтверждено кассой'],
+  ['Акция не применена',denominator?num.missed:'—','Только если акция подходила'],
+  ['Нет данных об акции',num.unknown,num.n+' чеков с кнопочным телефоном в выборке']
+ ];
+ function tabRows(data){
+  return data.map(([name,p])=>'<tr><th scope="row">'+h(name)+'</th><td>'+p.n+'</td><td>'+((p.applied+p.missed)?p.applied:'—')+'</td><td>'+((p.applied+p.missed)?p.missed:'—')+'</td><td>'+p.unknown+'</td></tr>').join('');
+ }
+ const table=(title,rows)=>'<section class="card panel rd-promo-panel"><h2>'+title+'</h2><div class="rd-promo-table" tabindex="0" role="region" aria-label="'+title+'"><table><thead><tr><th scope="col">Группа</th><th scope="col">Всего</th><th scope="col">Применена</th><th scope="col">Не применена</th><th scope="col">Нет данных</th></tr></thead><tbody>'+tabRows(rows)+'</tbody></table></div></section>';
+ const uncovered=promoNumbers(base(true,false).filter(c=>c.t==='unknown'||c.t==='mixed')).n;
+ panel.innerHTML='<div class="kpis">'+metrics.map(([n,v,d])=>'<div class="kpi"><span>'+n+'</span><b>'+v+'</b><small>'+d+'</small></div>').join('')+'</div>'
+   +(!result.promoSource?'<p class="rd-promo-note" role="status">В текущей выгрузке нет признака применения акции. Эти чеки не считаются нарушениями.</p>':'<p class="rd-promo-note">Доля считается только по чекам, где акция подходила и её результат известен. Чеки без подходящей акции: '+num.excluded+'.</p>')
+   +'<div class="rd-promo-grid">'+table('Акции по салонам',shops.map(([s,p])=>[s.n,p]))+table('Акции по неделям',currentWeeks().map(w=>[weekLabel(w),promoNumbers(arr.filter(c=>c.w===w))]))+'</div>'
+   +(uncovered?'<p class="rd-caption">Чеков со смешанным или неопределённым типом телефона, не включённых в эту оценку: '+uncovered+'.</p>':'');
+}
 function render(){
  const arr=base(),a=sum(arr),allowed=currentScope(),current=allowed.filter(s=>!$('salon').value||s.id===$('salon').value), subset=arr.filter(c=>c.state), unverified=subset.filter(c=>c.promo==='unknown').length;
  $('scope').textContent=(role==='tm'?'Территория ТМ':result.role)+' · '+current.length+' из '+assigned().length+' закреплённых';
+ $('rdDeviceContext').textContent=device==='key'?'Кнопочные телефоны · применение акций':'Смартфоны · допродажи';
+ $('rdPhonePromo').hidden=device!=='key';$('rdSmartReport').hidden=device!=='smart';
+ for(const b of $('rdDeviceSelect').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.device===device));
+ if(device==='key'){renderPhonePromo(arr,allowed);return;}
+
  $('kpis').innerHTML=[
- ['rate','Доля без допов',pct(a.empty,a.n),a.empty+' из '+a.n+' чеков с телефоном',''],
+ ['rate','Доля без допов',pct(a.empty,a.n),a.empty+' из '+a.n+' чеков со смартфонами',''],
  ['pending','Без комментария',a.pending,'Требуется ответ сотрудника','warn'],
  ['review','На проверке',a.review,'Комментарий уже отправлен',''],
  ['violation','Подтверждено ТМ',a.violation,'Не равно числу чеков без допов','bad']
@@ -168,14 +209,14 @@ function renderDrill(subset){
 }
 
 function drillOnly(){renderDrill(base().filter(c=>c.state));}
-for(const id of ['period','week','group','salon','type'])$(id).onchange=()=>{
+for(const id of ['period','week','group','salon'])$(id).onchange=()=>{
  if(id==='group'||id==='period')sync();
  sel={};drillStatus='';pointDetail='';limit=12;
  for(const k of ['employee','reason','promo','search'])$(k).value='';
  render();
 };
 for(const id of ['employee','reason','promo','search'])$(id).addEventListener(id==='search'?'input':'change',()=>{limit=12;drillOnly()});
-$('reset').onclick=()=>{$('type').value='all';sel={};drillStatus='';pointDetail='';limit=12;sync(true);
+$('reset').onclick=()=>{sel={};drillStatus='';pointDetail='';limit=12;sync(true);
  for(const id of ['employee','reason','promo','search'])$(id).value='';
  render();};
 $('salons').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('salon').value=$('salon').value===b.dataset.s?'':b.dataset.s;selectDrill({},{jump:false});[...$('salons').querySelectorAll('button')].find(x=>x.dataset.s===b.dataset.s)?.focus();};
@@ -192,6 +233,11 @@ $('receipts').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.h
    c.state=c.row.status=!comment?'pending':!comment.ok?'review':comment.decision||'legacy';
    render();
  });
+};
+$('rdDeviceSelect').onclick=e=>{
+ const b=e.target.closest('button');
+ if(!b||b.dataset.device===device)return;
+ device=b.dataset.device;selectDrill({},{jump:false});
 };
 sync();render();
 }

@@ -41,3 +41,24 @@
 .rdash .rd-point-choices{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:var(--ct-menu-r,12px);background:var(--ct-menu-surface,var(--card))}
 .rdash .rd-point-choices span{flex-basis:100%;font-size:12px;color:var(--muted)}
 .rdash .rd-point-choices button{min-block-size:44px}
+
+
+.rd-device-select{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.rdash .rd-device-select button{min-block-size:44px}
+.rdash #rdPhonePromo[hidden],.rdash #rdSmartReport[hidden]{display:none}
+.rdash .rd-promo-note{margin:0 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--ct-menu-r,12px);background:var(--card);color:var(--text);font-size:13px}
+.rdash .rd-promo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rdash .rd-promo-table{overflow:auto;max-inline-size:100%;margin-top:7px}
+.rdash .rd-promo-table table{inline-size:100%;border-collapse:collapse;font-size:12px}
+.rdash .rd-promo-table :is(td,th){padding:6px;border-bottom:1px solid var(--line);text-align:end}
+.rdash .rd-promo-table th[scope=row],.rdash .rd-promo-table th:first-child{text-align:start}
+.rdash .rd-promo-table tr:last-child td{border-block-end:0}
+@media(max-width:850px){.rdash .rd-promo-grid{grid-template-columns:minmax(0,1fr)}}
+
+.rd-comments-list{display:grid;gap:8px;margin-block:8px}
+.rdash .rd-comment-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px;min-width:0}
+.rd-comment-row h2{margin:0 0 4px;font-size:16px}
+.rd-comment-row p{margin:3px 0}
+.rd-comment-row .rd-comment-text{overflow-wrap:anywhere;white-space:pre-wrap}
+.rd-comment-action{display:grid;gap:6px;justify-items:end;flex:none}
+@media(max-width:600px){.rdash .rd-comment-row{display:grid}.rd-comment-action{justify-items:start;grid-template-columns:1fr;}}

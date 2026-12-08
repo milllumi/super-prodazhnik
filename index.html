@@ -4636,9 +4636,9 @@ window.TMBonus={
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
-<link rel="stylesheet" href="receipt-dashboard.css?v=drill-points5">
+<link rel="stylesheet" href="receipt-dashboard.css?v=device-split6">
 <script src="receipt-reasons.js?v=1" defer></script>
-<script src="receipt-dashboard.js?v=drill-points5" defer></script>
+<script src="receipt-dashboard.js?v=device-split6" defer></script>
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css?v=action-rails1">
 <link rel="stylesheet" href="dl-protection.css?v=1">
@@ -5232,15 +5232,17 @@ function setTab(t){
   if(legacyRisk)t=openRisk?'analytics':'main';
   const previousReportRoute=WRAP.dataset.tab;
   const receiptPage=t==='attach-analytics'&&receiptDashVisible();
-  if(receiptPage)t='attach';
-  else if(t==='attach-analytics')return;
-  if(t!=='attach'&&/^#(?:attachment|receipt-analytics)$/.test(location.hash)){
+  const commentsPage=t==='attach-comments'&&receiptDashVisible();
+  if(receiptPage||commentsPage)t='attach';
+  else if(t==='attach-analytics'||t==='attach-comments')return;
+  if(t!=='attach'&&/^#(?:attachment|receipt-analytics|receipt-comments)$/.test(location.hash)){
     try{history.replaceState(null,'',location.pathname+location.search);}catch(_){}
-  }else if(t==='attach'&&!receiptPage&&location.hash==='#receipt-analytics'){
+  }else if(t==='attach'&&!receiptPage&&!commentsPage&&/^#receipt-(?:analytics|comments)$/.test(location.hash)){
     try{history.replaceState(null,'','#attachment');}catch(_){}
   }
-  if(ATTACH_PAGE==='analytics'&&(!receiptPage||t!=='attach'))$('#atq[data-receipt-dashboard]')?.dispatchEvent(new Event('close'));
-  ATTACH_PAGE=receiptPage?'analytics':'overview';
+  const nextAttachPage=receiptPage?'analytics':commentsPage?'comments':'overview';
+  if(ATTACH_PAGE!==nextAttachPage)$('#atq[data-receipt-dashboard]')?.dispatchEvent(new Event('close'));
+  ATTACH_PAGE=nextAttachPage;
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
   WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
@@ -5360,7 +5362,7 @@ function paint(d){
   DATA = d; LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
   if (d.role==='manager') renderManager(d); else renderSeller(d);
   applyView();
-  if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active==='attach'&&ATTACH_PAGE==='analytics'?'attach-analytics':active);}
+  if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active==='attach'&&ATTACH_PAGE!=='overview'?'attach-'+ATTACH_PAGE:active);}
   { const lc=lcFor(d); $('#upd').textContent = lc ? 'чек '+lc.d.slice(0,5)+(lc.t?' '+lc.t:'') : 'обновлено '+new Date(d.updated).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); } updLine(d);
 }
 let dataLoadJob=null;
@@ -8031,7 +8033,7 @@ function canXl(){ return !!(DATA && DATA.role==='manager'); }
 function decorate(root=document){
   root.querySelectorAll(XSEL).forEach(el=>{
     if (el.classList.contains('hx') || el.classList.contains('empty')) return;
-    if (el.closest('#calc,#tmb,#login,#newsView,#m-receiptquality,#rdash-host .drill,#rdash-host .filters') || renewedDesign()&&el.closest('#anVmr,.vmr-extra,#m-dayres')) return;
+    if (el.closest('#calc,#tmb,#login,#newsView,#m-receiptquality,#rdash-comments,#rdash-host .drill,#rdash-host .filters') || renewedDesign()&&el.closest('#anVmr,.vmr-extra,#m-dayres')) return;
     const hasT = !!el.querySelector(XHAS);
     if (!hasT && el.parentElement && el.parentElement.closest('.hx')) return;
     el.classList.add('hx');
@@ -8774,10 +8776,10 @@ function mountVmrSlices(host,box){
 function applySliceLink(e){
   if(!DATA||$('#app').hidden||$('#newsGate'))return;
   if(ROLE==='manager'){
-    if(receiptDashVisible()&&/^#(?:attachment|receipt-analytics)$/.test(location.hash)){
-      const mode=location.hash==='#receipt-analytics'?'analytics':'overview';
+    if(receiptDashVisible()&&/^#(?:attachment|receipt-analytics|receipt-comments)$/.test(location.hash)){
+      const mode=location.hash==='#receipt-analytics'?'analytics':location.hash==='#receipt-comments'?'comments':'overview';
       if(WRAP.dataset.tab!=='attach'||mode!==ATTACH_PAGE){
-        setTab(mode==='analytics'?'attach-analytics':'attach');scrollTo({top:0});
+        setTab(mode==='overview'?'attach':'attach-'+mode);scrollTo({top:0});
       }
       return;
     }
@@ -10552,13 +10554,13 @@ const receiptDashboardActive = () => receiptDashVisible() && WRAP.dataset.tab===
 function attachmentContent(root){
   if(!receiptDashVisible())return root;
   if(!root.querySelector('[data-attach-content]')){
-    root.innerHTML=`<nav class="attachment-subnav" aria-label="Разделы Attachment"><a class="chipb" href="#attachment" data-attach-subpage="overview">Допродажи</a><a class="chipb" href="#receipt-analytics" data-attach-subpage="analytics">Аналитика чеков</a></nav><div data-attach-content></div>`;
+    root.innerHTML=`<nav class="attachment-subnav" aria-label="Разделы Attachment"><a class="chipb" href="#attachment" data-attach-subpage="overview">Допродажи</a><a class="chipb" href="#receipt-analytics" data-attach-subpage="analytics">Аналитика чеков</a><a class="chipb" href="#receipt-comments" data-attach-subpage="comments">Комментарии к чекам</a></nav><div data-attach-content></div>`;
     root.querySelectorAll('[data-attach-subpage]').forEach(a=>a.onclick=e=>{
       if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
       e.preventDefault();
       if(ATTACH_PAGE===a.dataset.attachSubpage)return;
       try{history.pushState(null,'',a.getAttribute('href'));}catch(_){}
-      setTab(a.dataset.attachSubpage==='analytics'?'attach-analytics':'attach');
+      setTab(a.dataset.attachSubpage==='overview'?'attach':'attach-'+a.dataset.attachSubpage);
       scrollTo({top:0});
     });
   }
@@ -10590,6 +10592,42 @@ async function loadReceiptDashboard(host){
   const safe = {dashboard:true,current,taskBound:true,canConfirm:r.role==='ТМ', taskChecks:r.checks, taskComments:Object.create(null)};
   r.checks.forEach(c=>{if(c.comment)safe.taskComments[c.id]=c.comment;});
   ReceiptDashboard.mount(host.firstElementChild,r,(c,b,update)=>attQuick(c,()=>update(safe.taskComments[c.id]),safe,b));
+}
+async function loadAttachmentComments(host){
+ const token=store.get('token'),current=reportRequest(host,()=>receiptDashVisible()&&WRAP.dataset.tab==='attach'&&ATTACH_PAGE==='comments');
+ host.innerHTML=reportWait('receipts','Загружаем отправленные комментарии…');
+ let r;try{r=await api({action:'attach_tasks',token});}catch(_){}
+ if(!current())return;
+ if(r?.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
+ if(!r||r.error||r.taskScope!=='tt'||!Array.isArray(r.taskChecks)){
+  host.innerHTML='<div class="card empty">Не удалось загрузить отправленные комментарии. <button class="chipb" type="button">Повторить</button></div>';
+  host.querySelector('button').onclick=()=>loadAttachmentComments(host);return;
+ }
+ if(!r.taskBound){host.innerHTML='<div class="card empty">Нет подтверждённой привязки к салонам.</div>';return;}
+ const data={...r,dashboard:true,current,canConfirm:r.canConfirm===true&&DATA?.roleTitle==='ТМ'};
+ const states={all:'Все отправленные',review:'На проверке',confirmed:'Решение принято'};
+ let selected='all',limit=30;
+ function draw(){
+  if(!current())return;
+  const comments=data.taskChecks.filter(c=>data.taskComments?.[c.id]).sort((a,b)=>mvDateKey(data.taskComments[b.id].at).localeCompare(mvDateKey(data.taskComments[a.id].at))||mvDateKey(b.d).localeCompare(mvDateKey(a.d))||atTime(b).localeCompare(atTime(a)));
+  const counts={all:comments.length,review:comments.filter(c=>!data.taskComments[c.id].ok).length};
+  counts.confirmed=counts.all-counts.review;
+  const shown=comments.filter(c=>selected==='all'||data.taskComments[c.id].ok===(selected==='confirmed'));
+  host.innerHTML=`<section class="rdash" id="rdash-comments" aria-label="Комментарии к чекам"><header class="rdash-heading"><p class="rdash-kicker">Attachment</p><h1>Комментарии к чекам</h1><p class="rdash-context">Отправленные комментарии по закреплённым салонам</p></header>
+   <div class="rd-device-select" role="group" aria-label="Статус комментария">${Object.entries(states).map(([k,t])=>`<button class="chipb" type="button" data-rc="${k}" aria-pressed="${selected===k}">${t} · ${fmt(counts[k])}</button>`).join('')}<button class="chipb" type="button" data-rc-refresh>Обновить</button></div>
+   <div role="status" class="sub">Найдено: ${fmt(shown.length)}</div><div class="rd-comments-list">${shown.slice(0,limit).map(c=>{
+    const cm=data.taskComments[c.id],status=!cm.ok?'На проверке':cm.decision==='violation'?'Нарушение подтверждено':cm.decision==='closed'?'Без нарушения':'Комментарий подтверждён';
+    return `<article class="card rd-comment-row"><div><h2>${esc(c.ph.n)}</h2><p class="sub">Чек № ${esc(c.c)} · ${esc(c.d)} · ${esc(rpShort(c.s))}</p><p><b>${esc(cm.by||'Сотрудник')}</b> · <span class="sub">${esc(cm.at||'')}</span></p><p class="rd-comment-text">${esc(cm.text||'')}</p></div><div class="rd-comment-action"><span class="tag ${cm.ok?'closed':'review'}">${status}</span><button class="chipb" type="button" data-rc-open="${esc(c.id)}">${!cm.ok&&data.canConfirm?'Проверить комментарий':'Открыть чек'}</button></div></article>`;
+   }).join('')||'<div class="card empty">В этой выборке пока нет отправленных комментариев.</div>'}</div>
+   ${shown.length>limit?'<button class="chipb" type="button" data-rc-more>Показать ещё</button>':''}</section>`;
+  host.querySelector('[data-rc-refresh]').onclick=()=>loadAttachmentComments(host);
+  host.querySelector('[data-rc-more]')?.addEventListener('click',()=>{limit+=30;draw();});
+  host.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{selected=b.dataset.rc;limit=30;draw();host.querySelector('[aria-pressed=true]')?.focus();});
+  host.querySelectorAll('[data-rc-open]').forEach(b=>b.onclick=()=>{
+   const row=shown.find(c=>c.id===b.dataset.rcOpen);if(row)attQuick(row,draw,data,b);
+  });
+ }
+ draw();
 }
 async function tasksBodyAtt(host, limit = 80, reuse = false){
   const scroll = host.scrollTop;
@@ -10762,6 +10800,7 @@ async function loadAttach(force){
   const root = $(ROLE==='manager' ? '#m-attach' : '#attc'); if (!root) return;
   const host=attachmentContent(root);
   if(receiptDashboardActive())return loadReceiptDashboard(host);
+  if(receiptDashVisible()&&ATTACH_PAGE==='comments')return loadAttachmentComments(host);
   if (!ATTR || force){
     host.innerHTML = reportWait('attach','Считаем чеки со смартфонами…');
     const token=store.get('token'), who=store.get('login'), role=ROLE, sequence=++ATT_LOAD;
@@ -10941,7 +10980,7 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
   const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq';if(dashboard)g.dataset.receiptDashboard=''; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек с телефоном');
   document.body.appendChild(g);
   const close=taskModalControls(g,opener,null,()=>opener?.isConnected?opener:
-    (dashboard?Array.from(document.querySelectorAll('#rdash-host [data-key]')).find(el=>el.dataset.key===c.id)||$('#m-attach [data-attach-subpage=analytics]'):null)||Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]')||document.querySelector((ROLE==='manager'?'#m-attach':'#attc')+' [data-atf][aria-pressed=true]'));
+    (dashboard?Array.from(document.querySelectorAll('#rdash-host [data-key],#rdash-comments [data-rc-open]')).find(el=>(el.dataset.key||el.dataset.rcOpen)===c.id)||$('#m-attach [data-attach-subpage][aria-current=page]'):null)||Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]')||document.querySelector((ROLE==='manager'?'#m-attach':'#attc')+' [data-atf][aria-pressed=true]'));
   const draw = () => {
     const cm = q(), none = !!task;
     const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : (none ? '<span class="at-pill" style="--c:#ff375f">Только телефон</span>' : '<span class="sub">Нет допов, учитываемых в аналитике</span>');

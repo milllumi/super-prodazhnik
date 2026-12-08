@@ -18,8 +18,8 @@ const source=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    const shops=[{id:'a',n:'Тест А',managers:[{id:'m1',n:'Руководитель А',role:'РТТ'}]},{id:'b',n:'Тест Б',managers:[{id:'m1',n:'Руководитель А',role:'РТТ'}]}];
    const day='2026-12-07',zeroDay='2026-12-14';
    ReceiptDashboard.mount(document.querySelector('#rdash-host'),{role:'ТМ',first:'2026-12-01',latest:zeroDay,promoSource:false,salons:shops,
-    checks:[row('REF','refuse','b','smart',day),row('FORGOT','promoForgot','a','key',day)],
-    counts:[{s:'a',d:day,t:'key',n:2},{s:'b',d:day,t:'smart',n:2},{s:'a',d:zeroDay,t:'key',n:2},{s:'b',d:zeroDay,t:'smart',n:2}]},()=>{});
+    checks:[row('REF','refuse','b','smart',day),row('FORGOT','promoForgot','a','smart',day)],
+    counts:[{s:'a',d:day,t:'smart',n:2},{s:'b',d:day,t:'smart',n:2},{s:'a',d:zeroDay,t:'smart',n:2},{s:'b',d:zeroDay,t:'smart',n:2}]},()=>{});
   });
   const click=async l=>mobile?l.tap():l.click();
   const filters=p.locator('.rfilters > summary');
@@ -32,26 +32,17 @@ const source=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.match(await p.locator('#receipts').innerText(),/REF/);
   assert.equal(await p.locator('#reason').inputValue(),'');
   await click(p.locator('#clearDrill'));
-  const first=p.locator('.point.shared-point[data-w="2026-12-07"]');
-  assert.equal(await first.count(),1);
-  await click(first);
-  const choice=p.locator('#rd-point-choices');
-  assert.deepEqual(await choice.locator('button').allTextContents(),['Смартфоны · 1 из 2','Кнопочные · 1 из 2']);
-  await click(choice.locator('[data-t=key]'));
-  assert.match(await p.locator('#receipts').innerText(),/FORGOT/);
-  await click(first);await click(choice.locator('[data-t=smart]'));
+  assert.equal(await p.locator('.point.shared-point').count(),0);
+  await click(p.locator('.point[data-t=smart][data-w="2026-12-07"]'));
   assert.match(await p.locator('#receipts').innerText(),/REF/);
-  await click(p.locator('.point.shared-point[data-w="2026-12-14"]'));
-  assert.deepEqual(await choice.locator('button').allTextContents(),['Смартфоны · 0 из 2','Кнопочные · 0 из 2']);
-  await p.keyboard.press('Escape');assert.equal(await choice.isVisible(),false);
-  assert.equal(await p.evaluate(()=>document.activeElement?.dataset.w),'2026-12-14');
-  await p.selectOption('#salon','a');await click(p.locator('#reasons [data-k=promoForgot]'));
-  assert.equal(await p.locator('#salon').inputValue(),'a');
-  assert.match(await p.locator('#receipts').innerText(),/FORGOT/);
-  // Rule intentionally unchanged: cross-salon repeat is a product decision.
+  await click(p.locator('.point[data-t=smart][data-w="2026-12-14"]'));
+  assert.match(await p.locator('#context').innerText(),/Смартфоны · 0/);
+  await p.selectOption('#salon','b');await click(p.locator('#reasons [data-k=refuse]'));
+  assert.equal(await p.locator('#salon').inputValue(),'b');
+  assert.match(await p.locator('#receipts').innerText(),/REF/);
   assert.match(await p.locator('#people').innerText(),/Нет повторов/);
   assert.deepEqual(error,[]);
-  console.log('PASS',width,mobile?'touch':'desktop','summary/hidden filters; exact tie 50% and 0%; focus; salon scope');
+  console.log('PASS',width,mobile?'touch':'desktop','summary/hidden filters; smartphone trend; salon scope');
   await ctx.close();
  }
  }finally{await browser.close();}

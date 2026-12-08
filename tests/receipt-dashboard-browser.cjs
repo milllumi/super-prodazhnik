@@ -19,13 +19,14 @@ const root=path.resolve(__dirname,'..');
   if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
   await p.evaluate(role=>{
    DATA.roleTitle=role;
-   const pending={id:'a01',c:'2001',s:'Салон А',d:'02.12.2026',iso:'2026-12-02',h:13,mi:10,ph:{n:'Кнопочный телефон AA',k:590,q:1},it:[],sKey:'a',e:'Кассовый Тестов',employeeKey:'e1',employeeName:'Кассовый Тестов',type:'key',status:'pending',promo:'unknown'};
+   const pending={id:'a01',c:'2001',s:'Салон А',d:'02.12.2026',iso:'2026-12-02',h:13,mi:10,ph:{n:'Смартфон AA',k:590,q:1},it:[],sKey:'a',e:'Кассовый Тестов',employeeKey:'e1',employeeName:'Кассовый Тестов',type:'smart',status:'pending',promo:'unknown'};
    const old={...pending,id:'a02',c:'2002',d:'09.12.2026',iso:'2026-12-09',status:'review',reason:'terms',comment:{ok:false,text:'Условия',reason:'terms',by:'Тестов',at:'09.12.2026'}};
    const a={id:'a',n:'Салон А',managers:role==='ТМ'?[{id:'m1',n:'Первый Тестов',role:'РТТ'}]:[]}, b={id:'b',n:'Салон Б',managers:[]};
-   const example={version:1,role,first:'2026-10-01',latest:'2026-12-09',promoSource:false,salons:role==='ТМ'?[a,b]:[a],checks:[pending,old],counts:[{s:'a',d:pending.iso,t:'key',n:10},{s:'a',d:old.iso,t:'key',n:5}]};
-   const oldApi=api;window.apiRequests=[];
+   const example={version:1,role,first:'2026-10-01',latest:'2026-12-09',promoSource:false,salons:role==='ТМ'?[a,b]:[a],checks:[pending,old],counts:[{s:'a',d:pending.iso,t:'smart',n:10},{s:'a',d:old.iso,t:'smart',n:5}]};
+   const oldApi=api;window.apiRequests=[]; window.commentFetches=0;
    api=async(params,opts)=>{
     if(params.action==='receipt_dashboard')return example;
+    if(params.action==='attach_tasks'){commentFetches++;return {taskScope:role==='СП'?'me':'tt',taskBound:true,canConfirm:role==='ТМ',taskChecks:[pending,old],taskComments:commentFetches===1?{a02:old.comment}:{a01:{ok:true,text:'Старый комментарий',by:'Тестов',at:'09.12.2026',decision:'closed'},a02:old.comment}};}
     if(params.action==='att_comment'){apiRequests.push(params);return {ok:true,comment:{ok:false,text:params.text,reason:params.reason,by:'Тестов',at:'09.12.2026'}};}
     if(params.action==='att_confirm'){apiRequests.push(params);return {ok:true,comment:{ok:true,text:'Условия',by:'Тестов',at:'09.12.2026',decision:params.decision,reason:'terms',evidence:params.evidence}};}
     return oldApi(params,opts);
@@ -65,9 +66,9 @@ const root=path.resolve(__dirname,'..');
 
   if(process.env.RECEIPT_PREVIEW&&role==='ТМ')await p.screenshot({path:process.env.RECEIPT_PREVIEW,animations:'disabled'});
   assert.deepEqual(await host.evaluate(x=>{const edge=x.getBoundingClientRect().right;return x.scrollWidth<=x.clientWidth+1?[]:[x.scrollWidth,x.clientWidth,...[...x.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>edge+1).slice(0,20).map(e=>[e.tagName,e.id,e.className,e.getBoundingClientRect().right,e.textContent.slice(0,100),getComputedStyle(e).width,getComputedStyle(e).whiteSpace,e.parentElement.className])]},),[]);
-  await host.locator('#trend button').first().click();assert.match(await host.locator('#context').innerText(),/Кнопочные/);
+  await host.locator('#trend button').first().click();assert.match(await host.locator('#context').innerText(),/Смартфоны/);
   await host.locator('#receipts button').first().click();
-  const modal=p.locator('#atq');await modal.waitFor();assert.match(await modal.innerText(),/Кнопочный телефон AA/);
+  const modal=p.locator('#atq');await modal.waitFor();assert.match(await modal.innerText(),/Смартфон AA/);
   await modal.locator('#atqT').fill('Клиенту предложили услугу');
   await modal.locator('#atqSend').click();assert.match(await modal.locator('#atqMsg').innerText(),/Выберите причину/);
   const picker=modal.locator('.receipt-reason-picker');
@@ -116,6 +117,24 @@ const root=path.resolve(__dirname,'..');
   await host.locator('#clearDrill').click();
 
   assert.match(await host.locator('#promos').innerText(),/Нет данных об акции/);
+  const ct=p.locator('#m-attach [data-attach-subpage=comments]');
+  await ct.click();
+  const commentPage=p.locator('#rdash-comments');
+  await commentPage.waitFor();
+  assert.match(p.url(),/#receipt-comments$/);
+  assert.match(await commentPage.innerText(),/Условия/);
+  assert.match(await commentPage.locator('[data-rc=review]').innerText(),/1/);
+  await commentPage.locator('[data-rc-open=a02]').click();
+  assert.match(await modal.innerText(),/Условия/);
+  assert.equal(await modal.locator('[data-att-verdict]').count(),role==='ТМ'?2:0);
+  await modal.locator('#atqX').click();
+  await commentPage.locator('[data-rc-refresh]').click();
+  assert.match(await commentPage.innerText(),/Старый комментарий/);
+  assert.match(await commentPage.locator('[data-rc=confirmed]').innerText(),/1/);
+  await commentPage.locator('[data-rc=confirmed]').click();
+  assert.match(await commentPage.innerText(),/Старый комментарий/);
+  assert.doesNotMatch(await commentPage.innerText(),/Условия/);
+  await tab.click();await host.locator('.kpi').first().waitFor();
   await p.evaluate(()=>tasksOpen());
   assert.equal(await p.locator('#tasksModal [data-tk=attdash]').count(),0);
   await p.locator('#tkX').click();
