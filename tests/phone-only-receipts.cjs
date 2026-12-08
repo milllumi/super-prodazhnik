@@ -60,6 +60,9 @@ assert.equal(c.attComment_({token:'alice',check:'sim',text:'Чек с допол
 assert.equal(c.attConfirm_({token:'rtt',check:historic.id}).error,'forbidden');
 assert.equal(c.attConfirm_({token:'tm',check:historic.id}).comment.ok,true);
 assert.equal(c.attComment_({token:'alice',check:fresh.id,text:'Тест причины',reason:'invalid-promo'}).error,'bad_value');
+const beforeMissing=comments.length;
+assert.equal(c.attComment_({token:'alice',check:fresh.id,text:'Старый клиент без причины'}).error,'reason_required');
+assert.equal(comments.length,beforeMissing);
 assert.equal(c.attComment_({token:'alice',check:fresh.id,text:'Отправлен комментарий',reason:'promoUnaware'}).comment.reason,'promoUnaware');
 assert.equal(report('alice').taskComments[fresh.id].reason,'promoUnaware');
 assert.deepEqual(notices.filter(x=>x.kind==='attc').map(x=>x.to),[alice.key,tm.key]);

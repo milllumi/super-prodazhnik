@@ -4636,8 +4636,8 @@ window.TMBonus={
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
-<link rel="stylesheet" href="receipt-dashboard.css?v=device-split6">
-<script src="receipt-reasons.js?v=1" defer></script>
+<link rel="stylesheet" href="receipt-dashboard.css?v=receipt-review7">
+<script src="receipt-reasons.js?v=2" defer></script>
 <script src="receipt-dashboard.js?v=device-split6" defer></script>
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css?v=action-rails1">
@@ -10549,6 +10549,7 @@ async function manualVmrFromNotification(id) {
 }
 const receiptDashVisible = () => ROLE==='manager' && /^(ТМ|РТТ|УТТ)$/.test(DATA?.roleTitle||'');
 const receiptReasonChoices = () => globalThis.ReceiptReasons?.choices || {promoUnaware:'Не знал про акцию',promoForgot:'Забыл про акцию',refuse:'Клиент отказался'};
+const receiptSavedReason = code => code ? (globalThis.ReceiptReasons?.label(code) || receiptReasonChoices()[code] || 'Прежняя причина') : 'Не сохранена в записи';
 let ATTACH_PAGE='overview';
 const receiptDashboardActive = () => receiptDashVisible() && WRAP.dataset.tab==='attach' && ATTACH_PAGE==='analytics';
 function attachmentContent(root){
@@ -10617,7 +10618,7 @@ async function loadAttachmentComments(host){
    <div class="rd-device-select" role="group" aria-label="Статус комментария">${Object.entries(states).map(([k,t])=>`<button class="chipb" type="button" data-rc="${k}" aria-pressed="${selected===k}">${t} · ${fmt(counts[k])}</button>`).join('')}<button class="chipb" type="button" data-rc-refresh>Обновить</button></div>
    <div role="status" class="sub">Найдено: ${fmt(shown.length)}</div><div class="rd-comments-list">${shown.slice(0,limit).map(c=>{
     const cm=data.taskComments[c.id],status=!cm.ok?'На проверке':cm.decision==='violation'?'Нарушение подтверждено':cm.decision==='closed'?'Без нарушения':'Комментарий подтверждён';
-    return `<article class="card rd-comment-row"><div><h2>${esc(c.ph.n)}</h2><p class="sub">Чек № ${esc(c.c)} · ${esc(c.d)} · ${esc(rpShort(c.s))}</p><p><b>${esc(cm.by||'Сотрудник')}</b> · <span class="sub">${esc(cm.at||'')}</span></p><p class="rd-comment-text">${esc(cm.text||'')}</p></div><div class="rd-comment-action"><span class="tag ${cm.ok?'closed':'review'}">${status}</span><button class="chipb" type="button" data-rc-open="${esc(c.id)}">${!cm.ok&&data.canConfirm?'Проверить комментарий':'Открыть чек'}</button></div></article>`;
+    return `<article class="card rd-comment-row"><div><h2>${esc(c.ph.n)}</h2><p class="sub">Чек № ${esc(c.c)} · ${esc(c.d)} · ${esc(rpShort(c.s))}</p><p><b>${esc(cm.by||'Сотрудник')}</b> · <span class="sub">${esc(cm.at||'')}</span></p><p class="rd-saved-reason"><b>Причина:</b> ${esc(receiptSavedReason(cm.reason))}</p><p class="rd-comment-text">${esc(cm.text||'')}</p></div><div class="rd-comment-action"><span class="tag ${cm.ok?'closed':'review'}">${status}</span><button class="chipb" type="button" data-rc-open="${esc(c.id)}">${!cm.ok&&data.canConfirm?'Проверить комментарий':'Открыть чек'}</button></div></article>`;
    }).join('')||'<div class="card empty">В этой выборке пока нет отправленных комментариев.</div>'}</div>
    ${shown.length>limit?'<button class="chipb" type="button" data-rc-more>Показать ещё</button>':''}</section>`;
   host.querySelector('[data-rc-refresh]').onclick=()=>loadAttachmentComments(host);
@@ -10982,35 +10983,60 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
   const close=taskModalControls(g,opener,null,()=>opener?.isConnected?opener:
     (dashboard?Array.from(document.querySelectorAll('#rdash-host [data-key],#rdash-comments [data-rc-open]')).find(el=>(el.dataset.key||el.dataset.rcOpen)===c.id)||$('#m-attach [data-attach-subpage][aria-current=page]'):null)||Array.from(document.querySelectorAll('#tasksModal [data-atc]')).find(el=>el.dataset.atc===c.c)||document.querySelector('#tasksModal [data-tk="att"]')||document.querySelector((ROLE==='manager'?'#m-attach':'#attc')+' [data-atf][aria-pressed=true]'));
   const draw = () => {
-    const cm = q(), none = !!task;
-    const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : (none ? '<span class="at-pill" style="--c:#ff375f">Только телефон</span>' : '<span class="sub">Нет допов, учитываемых в аналитике</span>');
+    const cm=q(),none=!!task;
+    const items=c.it.length?c.it.map(i=>`<span class="rd-receipt-tag">${esc(i.n)} · ${rub(i.k)}</span>`).join(''):(none?'<span class="rd-receipt-tag">Только телефон</span>':'<span class="rd-receipt-muted">Нет допов, учитываемых в аналитике</span>');
     let com;
-    if (cm) com = `<div class="atq-c ${cm.ok?'ok':'wait'}"><div class="atq-ch"><b>${cm.decision==='violation'?'Нарушение подтверждено':cm.decision==='closed'?'Без нарушения':cm.ok?'Комментарий подтверждён ранее':'На проверке у ТМ'}</b><small>${esc(cm.by)} · ${esc(cm.role||'')} · ${esc(cm.at)}</small></div>
-      <p><b>Причина:</b> ${esc(globalThis.ReceiptReasons?.label(cm.reason)||'Не указана')}</p><p>${esc(cm.text)}</p>
-      ${cm.ok?`<small class="sub">Решение: ${esc(cm.by2||'ТМ')}${cm.at2?' · '+esc(cm.at2):''}.</small>${cm.evidence?`<p><b>Обоснование:</b> ${esc(cm.evidence)}</p>`:''}`:(tmv?`<label for="atqEvidence">Обоснование решения (обязательно для нарушения)</label><textarea id="atqEvidence" maxlength="500" rows="2"></textarea><div class="atq-actions"><button type="button" class="btn" data-att-verdict="closed">Без нарушения</button> <button type="button" class="btn" data-att-verdict="violation">Подтвердить нарушение</button></div><p class="sub" id="atqVerdictMsg" role="status"></p>`:'<small class="sub">Ждёт решения ТМ.</small>')}</div>`;
-    else if (none) com = `<div class="atq-c"><label for="atqReason"><b>Причина</b></label><select id="atqReason"><option value="" disabled selected>Выберите причину</option>${reasonOptions}</select><label for="atqT"><b>Почему не продали допы?</b></label><textarea id="atqT" maxlength="500" rows="4" placeholder="Что предложили клиенту?"></textarea><div class="sub">После отправки комментарий уйдёт на проверку ТМ.</div><button type="button" class="btn" id="atqSend">Отправить на проверку</button><span class="sub" id="atqMsg" role="status"></span></div>`;
-    else com = '<div class="atq-c"><div class="sub">Комментарии добавляются только к чекам, в которых проданы только телефоны.</div></div>';
-    g.innerHTML = `<div class="atq-in"><div class="atq-h"><div><div class="eyebrow">${esc(c.d.slice(0,5))} ${atTime(c)} · ${esc(rpShort(c.s))}</div><h3>${esc(c.ph.n)}</h3></div><button type="button" class="icon-btn" id="atqX" aria-label="Закрыть">✕</button></div>
-      <div class="atq-k"><div><span>Цена</span><b>${rub(c.ph.k)}</b></div><div><span>Сотрудник</span><b>${esc(short_(c.e))}</b></div><div><span>Оплата</span><b>${esc(c.p||'—')}</b></div></div>
-      <div class="atq-p">${items}</div>${c.promo==='unknown'?'<p class="sub">Нет данных об акции</p>':''}${com}<div class="at-no">Чек ${esc(c.c)}</div></div>`;
+    if(cm){
+      const result=cm.decision==='violation'?'Нарушение подтверждено':cm.decision==='closed'?'Без нарушения':cm.ok?'Комментарий подтверждён ранее':'На проверке у ТМ';
+      const tone=cm.decision==='violation'?'danger':cm.ok?'resolved':'pending';
+      const meta=[cm.by,cm.role,cm.at].filter(Boolean).join(' · ');
+      com=`<section class="rd-receipt-comment" aria-labelledby="atqCommentTitle">
+        <div class="rd-receipt-comment-head"><h3 id="atqCommentTitle">Комментарий к чеку</h3><span class="rd-receipt-status" data-tone="${tone}">${result}</span></div>
+        ${meta?`<p class="rd-receipt-muted">${esc(meta)}</p>`:''}
+        <p class="rd-saved-reason"><strong>Причина:</strong> ${esc(receiptSavedReason(cm.reason))}</p><p class="rd-receipt-text">${esc(cm.text)}</p>
+      </section>
+      ${cm.ok?`<section class="rd-receipt-decision"><h3>Решение по чеку</h3><p class="rd-receipt-muted">${esc(cm.by2||'ТМ')}${cm.at2?' · '+esc(cm.at2):''}</p>${cm.evidence?`<p class="rd-receipt-text">${esc(cm.evidence)}</p>`:''}</section>`:(tmv?`<section class="rd-receipt-decision" aria-labelledby="atqDecisionTitle">
+        <h3 id="atqDecisionTitle">Решение ТМ</h3>
+        <label for="atqEvidence">Обоснование решения</label>
+        <p class="rd-receipt-muted" id="atqEvidenceHint">Обязательно, если подтверждаете нарушение</p>
+        <textarea id="atqEvidence" maxlength="500" rows="2" aria-describedby="atqEvidenceHint atqVerdictMsg" placeholder="Что подтверждает ваше решение?"></textarea>
+        <div class="rd-receipt-verdicts"><button type="button" data-att-verdict="closed">Без нарушения</button><button type="button" data-att-verdict="violation">Подтвердить нарушение</button></div>
+        <p id="atqVerdictMsg" class="rd-receipt-message" role="status"></p>
+      </section>`:'')}`;
+    }else if(none)com=`<section class="rd-receipt-decision"><h3>Комментарий к чеку</h3>
+      <label for="atqReason">Причина</label><select required id="atqReason"><option value="" disabled selected>Выберите причину</option>${reasonOptions}</select>
+      <label for="atqT">Почему не продали допы?</label><textarea id="atqT" maxlength="500" rows="3" placeholder="Что предложили клиенту?" aria-describedby="atqMsg"></textarea>
+      <p class="rd-receipt-muted">После отправки комментарий уйдёт на проверку ТМ.</p>
+      <button type="button" class="btn" id="atqSend">Отправить на проверку</button><p class="rd-receipt-message" id="atqMsg" role="status"></p></section>`;
+    else com='<p class="rd-receipt-muted">Комментарии добавляются только к чекам, в которых проданы только телефоны.</p>';
+    g.innerHTML=`<div class="atq-in rd-receipt-dialog"><header class="rd-receipt-header">
+      <div><p class="rd-receipt-meta">${esc(c.d)} ${atTime(c)} · ${esc(rpShort(c.s))}</p><h2 id="rdReceiptTitle">${esc(c.ph.n)}</h2><p class="rd-receipt-muted">Чек № ${esc(c.c)}</p></div>
+      <button type="button" class="icon-btn" id="atqX" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </header><div class="rd-receipt-body">
+       <dl class="rd-receipt-facts"><div><dt>Цена</dt><dd>${rub(c.ph.k)}</dd></div><div><dt>Сотрудник</dt><dd>${esc(short_(c.e)||'—')}</dd></div><div><dt>Оплата</dt><dd>${esc(c.p||'—')}</dd></div></dl>
+       <div class="rd-receipt-items">${items}</div>${c.promo==='unknown'?'<p class="rd-receipt-muted">Нет данных об акции</p>':''}${com}
+      </div></div>`;
+    g.setAttribute('aria-labelledby','rdReceiptTitle');
     $('#atqX').onclick = close;
     const reasonField=$('#atqReason');
     const picker=globalThis.ReceiptReasons?.attach(reasonField);
     const focusReason=()=>picker?picker.focus():reasonField?.focus({preventScroll:true});
     if(reasonField)focusReason();else $('#atqX').focus({preventScroll:true});
+    const evidenceField=$('#atqEvidence');
+    if(evidenceField)evidenceField.oninput=()=>{if(evidenceField.getAttribute('aria-invalid')==='true'){evidenceField.removeAttribute('aria-invalid');$('#atqVerdictMsg').textContent='';}};
     const snd = $('#atqSend'); if (snd) snd.onclick = async () => {
-      const t = ($('#atqT').value||'').trim(), m = $('#atqMsg'); if (t.length<3){ m.textContent = 'Напишите хотя бы пару слов.'; return; }
+      const t = ($('#atqT').value||'').trim(), m = $('#atqMsg'); if (t.length<3){ m.textContent = 'Напишите хотя бы пару слов.'; $('#atqT').focus(); return; }
       const reason=reasonField.value;if(!reason){m.textContent='Выберите причину.';focusReason();return;}
       snd.disabled = true; m.textContent = '…';
       let x; try{ x = await api({action:'att_comment', token:store.get('token'), check:id, text:t, reason}); }catch(e){ x = null; }
       if (!current()) return;
       if (x && x.ok){ syncStatus(x.comment); if (g.isConnected) draw(); redraw(); tasksRefresh(); }
-      else { snd.disabled = false; m.textContent = x && x.error==='exists' ? 'Комментарий уже отправлен.' : x && x.error==='has_items' ? 'К чеку с допами комментарий не нужен.' : 'Не удалось отправить. Повторите.'; }
+      else { snd.disabled = false; m.textContent = x && x.error==='exists' ? 'Комментарий уже отправлен.' : x && x.error==='has_items' ? 'К чеку с допами комментарий не нужен.' : x?.error==='reason_required' ? 'Выберите причину. Если списка нет, обновите страницу.' : 'Не удалось отправить. Повторите.'; }
     };
     const options=Array.from(g.querySelectorAll('[data-att-verdict]'));
     options.forEach(button=>button.onclick=async()=>{
       const decision=button.dataset.attVerdict,evidence=($('#atqEvidence')?.value||'').trim(),m=$('#atqVerdictMsg');
-      if(decision==='violation'&&evidence.length<3){m.textContent='Укажите, какое правило нарушено и чем это подтверждается.';$('#atqEvidence').focus();return;}
+      if(decision==='violation'&&evidence.length<3){m.textContent='Укажите, какое правило нарушено и чем это подтверждается.';evidenceField.setAttribute('aria-invalid','true');evidenceField.focus();return;}
       options.forEach(b=>b.disabled=true);
       let result; try{result=await api({action:'att_confirm',token:store.get('token'),check:id,decision,evidence});}catch(e){result=null;}
       if(!current())return;

@@ -3110,7 +3110,7 @@ function attComment_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
   const id = String(req.check || '').trim(), text = String(req.text || '').trim();
-  const reason = String(req.reason || '');
+  const reason = String(req.reason || '').trim();
   if (!id || text.length < 3 || text.length > 500 || (reason && RECEIPT_DASH_REASONS_.indexOf(reason)<0)) return { error: 'bad_value' };
   const ch = attTaskMatch_(ss, u, id);
   if (!ch) return { error: 'forbidden' };   // только доступный чек, в котором проданы только телефоны
@@ -3118,7 +3118,8 @@ function attComment_(req) {
   try {
     const sh = attComSheet_(ss), v = sh.getDataRange().getDisplayValues();
     for (let i = 1; i < v.length; i++) if (attTaskCommentMatch_(ch, String(v[i][0]), v[i][4])) return { error: 'exists' };
-    if (reason) receiptDashEnsureColumns_(sh);
+    if (!reason) return { error: 'reason_required' };
+    receiptDashEnsureColumns_(sh);
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'), rg = sh.getRange(sh.getLastRow() + 1, 1, 1, 11);
     rg.setNumberFormat('@'); rg.setValues([[ch.id, u.key, u.name, u.roleTitle, ch.s, safeCell_(text), when, 'на проверке', '', '', reason]]); cacheDrop_('att:com3');
     try { if (ch.territoryOwner) notifyMany_(ss,[{ to:ch.territoryOwner, kind:'attc', title:'💬 Комментарий к чеку без допов', text:short_(u.name)+': '+(ch.ph ? ch.ph.n : '')+'. Нужно подтвердить.', tab:'attach' }]); } catch (e) {}

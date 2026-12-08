@@ -4,7 +4,7 @@
     promoUnaware:'Не знал про акцию', promoForgot:'Забыл про акцию', refuse:'Клиент отказался'
   });
   const archived=Object.freeze({stock:'Не было в наличии',terms:'Условия акции',notOffered:'Допы не предложили',other:'Другое'});
-  const groups=Object.freeze({...choices,legacy:'Прежние причины',unknown:'Не указана'});
+  const groups=Object.freeze({...choices,legacy:'Прежние причины',unknown:'Не сохранена в записи'});
   const normalize=code=>Object.hasOwn(choices,code)?code:code?'legacy':'unknown';
   const label=code=>Object.hasOwn(choices,code)?choices[code]:Object.hasOwn(archived,code)?archived[code]:groups[normalize(code)];
   const controls=new WeakMap();

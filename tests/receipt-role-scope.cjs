@@ -49,6 +49,7 @@ Object.assign(c,{ss_:()=>({}),sessionUser_:(_s,t,auth)=>{if(auth)auth.access=acc
   LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
   Utilities:{formatDate:()=> '06.12.2026 10:00'},cacheDrop_:()=>{}});
 let written=[['header']];
+c.receiptDashEnsureColumns_=()=>{};
 c.attComSheet_=()=>({getDataRange:()=>({getDisplayValues:()=>written}),getLastRow:()=>written.length,
   getRange:()=>({setNumberFormat(){return this;},setValues(arr){written=written.concat(arr);}})});
 const report = t=>c.attachReport_({token:t}), keys = t=>Array.from(report(t).taskChecks,c=>c.c).sort();
@@ -70,7 +71,7 @@ assert.deepEqual(keys('younger'),['b']);
 assert.deepEqual(keys('seller'),['abbr-unique','exact-seller','out']);
 const target = report('seller').taskChecks.find(x=>x.c==='abbr-unique').id;
 assert.equal(c.attComment_({token:'rtt',check:target,text:'Не моя точка'}).error,'forbidden');
-assert.equal(c.attComment_({token:'seller',check:target,text:'Комментарий продавца'}).ok,true);
+assert.equal(c.attComment_({token:'seller',check:target,text:'Комментарий продавца',reason:'refuse'}).ok,true);
 assert.deepEqual(notices.map(x=>x.to),[tmB.key]);
 assert.equal(c.attConfirm_({token:'tm',check:target}).error,'forbidden');
 assert.equal(c.attConfirm_({token:'tmNone',check:target}).error,'forbidden');

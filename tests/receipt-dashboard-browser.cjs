@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
  try{
- for(const [width,role,pref] of [[1440,'ТМ','light'],[390,'РТТ','dark'],[320,'УТТ','light'],[390,'СП','dark']]){
+ for(const [width,role,pref] of [[1440,'ТМ','light'],[390,'ТМ','light'],[390,'РТТ','dark'],[320,'УТТ','light'],[390,'СП','dark']]){
   const context=await browser.newContext({viewport:{width,height:900},colorScheme:pref,reducedMotion:'reduce',serviceWorkers:'block'});
   await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
   await context.addInitScript(()=>localStorage.setItem('ny','0'));
@@ -74,7 +74,7 @@ const root=path.resolve(__dirname,'..');
   const picker=modal.locator('.receipt-reason-picker');
   const trigger=picker.locator('summary');
   const reasons=['Не знал про акцию','Забыл про акцию','Клиент отказался'];
-  for(const [pre,scheme] of [['classic','light'],['pixel','dark'],['style','light'],['comic','dark']]){
+  for(const [pre,scheme] of [['classic','light'],['pixel','dark'],['comic','dark'],['style','light']]){
     await p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();},[pre,scheme]);
     await trigger.press('ArrowDown');
     assert.deepEqual(await picker.getByRole('button').allTextContents(),reasons);
@@ -99,7 +99,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await p.evaluate(()=>apiRequests[0].reason),code);
   await modal.getByText('Клиенту предложили услугу').waitFor();
   if(role==='ТМ'){
-   await modal.locator('[data-att-verdict=violation]').click();assert.match(await modal.locator('#atqVerdictMsg').innerText(),/чем это подтверждается/);
+   await modal.locator('[data-att-verdict=violation]').click();assert.match(await modal.locator('#atqVerdictMsg').innerText(),/чем это подтверждается/);assert.equal(await modal.locator('#atqEvidence').getAttribute('aria-invalid'),'true');
    await modal.locator('#atqEvidence').fill('Учебный пример доказательства');await modal.locator('[data-att-verdict=violation]').click();
    await modal.getByText('Нарушение подтверждено',{exact:true}).waitFor();
   }else assert.equal(await modal.locator('[data-att-verdict]').count(),0);
@@ -126,10 +126,24 @@ const root=path.resolve(__dirname,'..');
   assert.match(await commentPage.locator('[data-rc=review]').innerText(),/1/);
   await commentPage.locator('[data-rc-open=a02]').click();
   assert.match(await modal.innerText(),/Условия/);
+  assert.match(await modal.locator('.rd-saved-reason').innerText(),/Условия акции/);
+  assert.equal(await modal.locator('.rd-receipt-header h2').count(),1);
+  assert.equal(await modal.locator('.rd-receipt-facts dd').count(),3);
+  assert.equal(await modal.locator('.rd-receipt-body').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+  if(role==='ТМ'){
+   const geometry=await modal.locator('.rd-receipt-verdicts').evaluate(e=>{const [a,b]=e.querySelectorAll('button'),x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return [Math.min(x.height,y.height),Math.max(y.x-x.right,y.y-x.bottom),getComputedStyle(a).backgroundColor===getComputedStyle(b).backgroundColor];});
+   assert.ok(geometry[0]>=44); assert.ok(geometry[1]>=7); assert.equal(geometry[2],false);
+   if(process.env.MODAL_PREVIEW)await modal.locator('.rd-receipt-dialog').screenshot({path:process.env.MODAL_PREVIEW+'-'+width+'.png',animations:'disabled'});
+  }
+
   assert.equal(await modal.locator('[data-att-verdict]').count(),role==='ТМ'?2:0);
   await modal.locator('#atqX').click();
   await commentPage.locator('[data-rc-refresh]').click();
   assert.match(await commentPage.innerText(),/Старый комментарий/);
+  await commentPage.locator('[data-rc-open=a01]').click();
+  assert.match(await modal.locator('.rd-saved-reason').innerText(),/Не сохранена в записи/);
+  await modal.locator('#atqX').click();
+
   assert.match(await commentPage.locator('[data-rc=confirmed]').innerText(),/1/);
   await commentPage.locator('[data-rc=confirmed]').click();
   assert.match(await commentPage.innerText(),/Старый комментарий/);
