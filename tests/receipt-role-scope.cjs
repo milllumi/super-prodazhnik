@@ -43,7 +43,7 @@ const rows = [
  mk('mixed',A,seller.name), mk('mixed',A.toLowerCase(),younger.name,{g:'Сим-карты',n:'SIM'})
 ];
 const notices=[];
-Object.assign(c,{ss_:()=>({}),sessionUser_:(_s,t)=>({tm,tmB,tmNone,rtt,rttB,utt,unbound,older,younger,seller}[t]),
+Object.assign(c,{ss_:()=>({}),sessionUser_:(_s,t,auth)=>{if(auth)auth.access=access;return {tm,tmB,tmNone,rtt,rttB,utt,unbound,older,younger,seller}[t]},
   readAccess_:()=>access,readAccessRaw_:()=>access,kpiShops_:()=>({[rtt.key]:[A]}),
   attTaskBindings_:()=>shops,salesRows_:()=>({rows}),attComAll_:()=>({}),notifyMany_:(_s,list)=>notices.push(...list),
   LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},

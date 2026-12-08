@@ -35,11 +35,11 @@ vm.runInContext(backend,c);
 const notices=[];
 const scope = new Map([[tm.key,new Set([A.toLowerCase(),B.toLowerCase()])],[rtt.key,new Set([A.toLowerCase()])]]);
 Object.assign(c,{cached_:(_k,_t,fn)=>fn(),cacheDrop_:()=>{},notifyMany_:(_s,list)=>notices.push(...list),readAccess_:()=>access,readAccessRaw_:()=>access,
-  sessionUser_:(_s,t)=>({tm,rtt,alice,bob}[t]),kpiShops_:()=>({[rtt.key]:[A]}),salesRows_:()=>({rows,unnamed:[adjustment]}),
+  sessionUser_:(_s,t,auth)=>{if(auth)auth.access=access;return {tm,rtt,alice,bob}[t]},kpiShops_:()=>({[rtt.key]:[A]}),salesRows_:()=>({rows,unnamed:[adjustment]}),
   attTaskBindings_:()=>({allowed:scope,tmOf:new Map([[A.toLowerCase(),tm.key],[B.toLowerCase(),tm.key]])})});
 const comments=[[],['legacy',alice.key,alice.name,alice.roleTitle,A,'Старый комментарий','03.12.2026 13:15','на проверке','',''],['dupe',alice.key,alice.name,alice.roleTitle,A,'Нельзя приписывать обоим датам','03.12.2026 13:15','на проверке','','']];
-const sh={getDataRange:()=>({getDisplayValues:()=>comments.map(r=>r.slice())}), getLastRow:()=>comments.length,
-  getRange(r,i){return {setNumberFormat(){return this;},setValues(arr){arr.forEach((v,j)=>v.forEach((val,k)=>{(comments[r+j-1] ||= [])[i+k-1]=val;}));}};}};
+const sh={getMaxColumns:()=>26,getLastRow:()=>comments.length, getDataRange:()=>({getDisplayValues:()=>comments.map(r=>r.slice())}),
+  getRange(r,i,rows,cols){return {getDisplayValues:()=>comments.slice(r-1,r-1+rows).map(v=>Array.from({length:cols},(_,k)=>v[i+k-1]||'')),setNumberFormat(){return this;},setValues(arr){arr.forEach((v,j)=>v.forEach((val,k)=>{(comments[r+j-1] ||= [])[i+k-1]=val;}));}};}};
 c.ss_=()=>({getSheetByName:()=>sh});
 const report = t=>c.attachReport_({token:t});
 const tmRep=report('tm'), codes = new Set(tmRep.taskChecks.map(x=>x.c));
@@ -75,7 +75,7 @@ Object.defineProperty(host,'innerHTML',{set:x=>{rendered=x;},get:()=>rendered});
 const data={checks:[],scope:'all',taskScope:'tt',taskBound:true,taskChecks:Array.from({length:165},(_,i)=>({id:'r'+i,c:'r'+i,d:'02.12.2026',s:A,e:'Тест',ph:{n:'Телефон',k:1234,q:1}})),taskComments:{r0:{ok:true},r1:{ok:false}}};
 let response=data;
 const ui=vm.createContext({renewedDesign:()=>true,SavedSlices:require('../saved-slices'),SLICE_RECEIPTS:{},slicePeriodNames:{},sliceReceiptNames:{},localStorage:{},sliceIdentity:()=>'',attIso:()=>'',TASK_RECEIPTS:null,host,store:{get:()=>''},taskActive:()=>true,tasksRefresh:()=>{},
-  api:async()=>response,atTime:()=>'', mvDateKey:()=>'',fmt:String,rub:String,esc:String,rpShort:String,attQuick:()=>{}});
+  api:async()=>response,reportWait:()=>'',atTime:()=>'', mvDateKey:()=>'',fmt:String,rub:String,esc:String,rpShort:String,attQuick:()=>{}});
 vm.runInContext(source,ui);
 (async()=>{
   await vm.runInContext('tasksBodyAtt(host)',ui);

@@ -1,0 +1,64 @@
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+(async()=>{
+ const server=http.createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://127.0.0.1'), f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+'/'))throw Error();
+ res.setHeader('content-type',{'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.webmanifest':'application/manifest+json'}[path.extname(f)]||'application/octet-stream');res.end(await fs.readFile(f));}catch{res.statusCode=404;res.end();}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox']});
+ try{
+ for(const [width,role,pref] of [[1440,'ТМ','light'],[390,'РТТ','dark'],[320,'УТТ','light'],[390,'СП','dark']]){
+  const context=await browser.newContext({viewport:{width,height:900},colorScheme:pref,reducedMotion:'reduce',serviceWorkers:'block'});
+  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  await context.addInitScript(()=>localStorage.setItem('ny','0'));
+  const p=await context.newPage(),error=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>{error.push(e.message); console.error(e.stack)});
+  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await p.locator('#btnIntranet').click();await p.locator('[data-demo="'+(role==='ТМ'?'tm':role==='СП'?'seller':'manager')+'"]').click();
+  await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
+  if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
+  await p.evaluate(role=>{
+   DATA.roleTitle=role;
+   const pending={id:'a01',c:'2001',s:'Салон А',d:'02.12.2026',iso:'2026-12-02',h:13,mi:10,ph:{n:'Кнопочный телефон AA',k:590,q:1},it:[],sKey:'a',e:'Кассовый Тестов',employeeKey:'e1',employeeName:'Кассовый Тестов',type:'key',status:'pending',promo:'unknown'};
+   const old={...pending,id:'a02',c:'2002',d:'09.12.2026',iso:'2026-12-09',status:'review',reason:'terms',comment:{ok:false,text:'Условия',reason:'terms',by:'Тестов',at:'09.12.2026'}};
+   const a={id:'a',n:'Салон А',managers:role==='ТМ'?[{id:'m1',n:'Первый Тестов',role:'РТТ'}]:[]}, b={id:'b',n:'Салон Б',managers:[]};
+   const example={version:1,role,first:'2026-10-01',latest:'2026-12-09',promoSource:false,salons:role==='ТМ'?[a,b]:[a],checks:[pending,old],counts:[{s:'a',d:pending.iso,t:'key',n:10},{s:'a',d:old.iso,t:'key',n:5}]};
+   const oldApi=api;window.apiRequests=[];
+   api=async(params,opts)=>{
+    if(params.action==='receipt_dashboard')return example;
+    if(params.action==='att_comment'){apiRequests.push(params);return {ok:true,comment:{ok:false,text:params.text,reason:params.reason,by:'Тестов',at:'09.12.2026'}};}
+    if(params.action==='att_confirm'){apiRequests.push(params);return {ok:true,comment:{ok:true,text:'Условия',by:'Тестов',at:'09.12.2026',decision:params.decision,reason:'terms',evidence:params.evidence}};}
+    return oldApi(params,opts);
+   };
+   tasksOpen();
+  },role);
+  const tab=p.locator('[data-tk=attdash]');
+  if(role==='СП'){assert.equal(await tab.count(),0);await context.close();continue;}
+  await tab.click();
+  const host=p.locator('#rdash-host');
+  await host.locator('.kpi').first().waitFor().catch(async e=>{console.error(await p.locator('#tkBody').innerText());throw e});
+  assert.match(await host.locator('.kpi').first().innerText(),/13,3%/);
+  assert.equal(await host.locator('.salon').count(),role==='ТМ'?2:1);
+  assert.equal(await host.locator('#group').isVisible(),role==='ТМ');
+  assert.deepEqual(await host.evaluate(x=>{const edge=x.getBoundingClientRect().right;return x.scrollWidth<=x.clientWidth+1?[]:[x.scrollWidth,x.clientWidth,...[...x.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>edge+1).slice(0,20).map(e=>[e.tagName,e.id,e.className,e.getBoundingClientRect().right,e.textContent.slice(0,100),getComputedStyle(e).width,getComputedStyle(e).whiteSpace,e.parentElement.className])]},),[]);
+  await host.locator('#trend button').first().click();assert.match(await host.locator('#context').innerText(),/Кнопочные/);
+  await host.locator('#receipts button').first().click();
+  const modal=p.locator('#atq');await modal.waitFor();assert.match(await modal.innerText(),/Кнопочный телефон AA/);
+  await modal.locator('#atqT').fill('Клиенту предложили услугу');
+  await modal.locator('#atqSend').click();assert.match(await modal.locator('#atqMsg').innerText(),/Выберите причину/);
+  await modal.locator('#atqReason').selectOption('refuse');await modal.locator('#atqSend').click();
+  await modal.getByText('Клиенту предложили услугу').waitFor();
+  if(role==='ТМ'){
+   await modal.locator('[data-att-verdict=violation]').click();assert.match(await modal.locator('#atqVerdictMsg').innerText(),/чем это подтверждается/);
+   await modal.locator('#atqEvidence').fill('Учебный пример доказательства');await modal.locator('[data-att-verdict=violation]').click();
+   await modal.getByText('Нарушение подтверждено',{exact:true}).waitFor();
+  }else assert.equal(await modal.locator('[data-att-verdict]').count(),0);
+  await modal.locator('#atqX').click();
+  await host.locator('#clearDrill').click();
+  assert.match(await host.locator('#promos').innerText(),/Нет данных об акции/);
+  assert.deepEqual(error,[]);
+  console.log('PASS',width,role,'scope, draw, pin, comment, guard, decisions');
+  await context.close();
+ }
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+})().catch(err=>{console.error(err);process.exit(1)});
