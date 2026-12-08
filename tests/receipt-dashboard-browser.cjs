@@ -48,6 +48,21 @@ const root=path.resolve(__dirname,'..');
   assert.match(await host.locator('.kpi').first().innerText(),/13,3%/);
   assert.equal(await host.locator('.salon').count(),role==='ТМ'?2:1);
   assert.equal(await host.locator('#group').isVisible(),role==='ТМ');
+  const head=host.locator('.rdash-heading');
+  for(const [pre,scheme] of [['classic','light'],['pixel','dark'],['style','light'],['comic','dark'],['classic','dark'],['pixel','light'],['style','dark'],['comic','light']]){
+   await p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();document.documentElement.setAttribute('data-ny','');},[pre,scheme]);
+   await head.waitFor();
+   const appearance=await head.evaluate(el=>{
+    const css=getComputedStyle(el),t=el.querySelector('h1'),k=el.querySelector('.rdash-kicker'),ctx=el.querySelector('.rdash-context'),scope=ctx.querySelector('#scope');
+    const ink=document.createElement('span');ink.style.color='var(--text)';el.append(ink);
+    const themeText=getComputedStyle(ink).color;ink.remove();
+    return {image:css.backgroundImage,fill:css.backgroundColor,decor:getComputedStyle(el,'::after').content,title:getComputedStyle(t).color,themeText,fit:[t,k,ctx,scope].every(x=>x.scrollWidth<=x.clientWidth+1),hasScope:scope.textContent.includes('закреплённых')};
+   });
+   assert.deepEqual(appearance,{image:'none',fill:'rgba(0, 0, 0, 0)',decor:'none',title:appearance.themeText,themeText:appearance.themeText,fit:true,hasScope:true},pre+'/'+scheme);
+   if(process.env.HERO_PREVIEW&&pre==='style'&&scheme==='light')await p.locator('#m-attach').screenshot({path:process.env.HERO_PREVIEW+'-'+width+'.png',animations:'disabled'});
+  }
+  await p.evaluate(scheme=>{store.set(themeKey(),JSON.stringify({pre:'classic',scheme,layout:true}));themeLoad();document.documentElement.removeAttribute('data-ny');},pref);
+
   if(process.env.RECEIPT_PREVIEW&&role==='ТМ')await p.screenshot({path:process.env.RECEIPT_PREVIEW,animations:'disabled'});
   assert.deepEqual(await host.evaluate(x=>{const edge=x.getBoundingClientRect().right;return x.scrollWidth<=x.clientWidth+1?[]:[x.scrollWidth,x.clientWidth,...[...x.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>edge+1).slice(0,20).map(e=>[e.tagName,e.id,e.className,e.getBoundingClientRect().right,e.textContent.slice(0,100),getComputedStyle(e).width,getComputedStyle(e).whiteSpace,e.parentElement.className])]},),[]);
   await host.locator('#trend button').first().click();assert.match(await host.locator('#context').innerText(),/Кнопочные/);
@@ -55,7 +70,32 @@ const root=path.resolve(__dirname,'..');
   const modal=p.locator('#atq');await modal.waitFor();assert.match(await modal.innerText(),/Кнопочный телефон AA/);
   await modal.locator('#atqT').fill('Клиенту предложили услугу');
   await modal.locator('#atqSend').click();assert.match(await modal.locator('#atqMsg').innerText(),/Выберите причину/);
-  await modal.locator('#atqReason').selectOption('refuse');await modal.locator('#atqSend').click();
+  const picker=modal.locator('.receipt-reason-picker');
+  const trigger=picker.locator('summary');
+  const reasons=['Не знал про акцию','Забыл про акцию','Клиент отказался'];
+  for(const [pre,scheme] of [['classic','light'],['pixel','dark'],['style','light'],['comic','dark']]){
+    await p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();},[pre,scheme]);
+    await trigger.press('ArrowDown');
+    assert.deepEqual(await picker.getByRole('button').allTextContents(),reasons);
+    const colors=await picker.locator('.receipt-reason-menu').evaluate(el=>{
+      const t=document.createElement('span');t.style.background='var(--ct-menu-surface)';el.append(t);
+      const actual=getComputedStyle(el).backgroundColor,expected=getComputedStyle(t).backgroundColor;t.remove();
+      return [actual,expected,el.scrollWidth<=el.clientWidth+1];
+    });
+    assert.equal(colors[0],colors[1]);assert.equal(colors[2],true);assert.notEqual(colors[0],'rgba(0, 0, 0, 0)');
+    await p.keyboard.press('Escape');
+    assert.equal(await modal.isVisible(),true);assert.equal(await picker.locator('.receipt-reason-menu').isVisible(),false);
+  }
+  await modal.locator('#atqX').click();
+  await host.locator('#trend button').first().click();
+  await host.locator('#receipts button').first().click();
+  await modal.locator('#atqT').fill('Клиенту предложили услугу');
+  await trigger.click();
+  const code=role==='ТМ'?'promoUnaware':role==='РТТ'?'promoForgot':'refuse';
+  const picked=picker.locator('[data-reason-code="'+code+'"]');
+  await picked.click();assert.equal(await modal.locator('#atqReason').inputValue(),code);
+  await modal.locator('#atqSend').click();
+  assert.equal(await p.evaluate(()=>apiRequests[0].reason),code);
   await modal.getByText('Клиенту предложили услугу').waitFor();
   if(role==='ТМ'){
    await modal.locator('[data-att-verdict=violation]').click();assert.match(await modal.locator('#atqVerdictMsg').innerText(),/чем это подтверждается/);
@@ -64,6 +104,17 @@ const root=path.resolve(__dirname,'..');
   }else assert.equal(await modal.locator('[data-att-verdict]').count(),0);
   await modal.locator('#atqX').click();
   await host.locator('#clearDrill').click();
+  assert.match(await host.locator('#reasons').innerText(),/Не знал про акцию/);
+  assert.match(await host.locator('#reasons').innerText(),/Забыл про акцию/);
+  assert.match(await host.locator('#reasons').innerText(),/Клиент отказался/);
+  assert.match(await host.locator('#reasons').innerText(),/Прежние причины/);
+  await host.locator('.rfilters > summary').click();
+  const analyticsPicker=host.locator('.rfilters .receipt-reason-picker');
+  await analyticsPicker.locator('summary').click();
+  await analyticsPicker.locator('[data-reason-code=legacy]').click();
+  assert.match(await host.locator('#receipts').innerText(),/Условия акции/);
+  await host.locator('#clearDrill').click();
+
   assert.match(await host.locator('#promos').innerText(),/Нет данных об акции/);
   await p.evaluate(()=>tasksOpen());
   assert.equal(await p.locator('#tasksModal [data-tk=attdash]').count(),0);

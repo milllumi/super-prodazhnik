@@ -4815,7 +4815,8 @@ function releaseNoticeBell_(ss, limit) {
 }
 
 /* Контроль допродаж — независимая выборка полных чеков. */
-const RECEIPT_DASH_REASONS_ = ['refuse','stock','terms','notOffered','other'];
+// Accept legacy keys during cached-client rollover; the current form offers only these first three.
+const RECEIPT_DASH_REASONS_ = ['promoUnaware','promoForgot','refuse','stock','terms','notOffered','other'];
 function receiptDashEnsureColumns_(sh) {
   const idx=11, head=ATT_COM_HEAD.slice(10);
   if (sh.getMaxColumns()<13) sh.insertColumnsAfter(sh.getMaxColumns(),13-sh.getMaxColumns());

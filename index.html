@@ -4636,8 +4636,9 @@ window.TMBonus={
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
-<link rel="stylesheet" href="receipt-dashboard.css?v=attachment2">
-<script src="receipt-dashboard.js?v=attachment2" defer></script>
+<link rel="stylesheet" href="receipt-dashboard.css?v=promo-reasons4">
+<script src="receipt-reasons.js?v=1" defer></script>
+<script src="receipt-dashboard.js?v=promo-reasons4" defer></script>
 <script src="attach-receipt-card.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="theme-dl.css?v=action-rails1">
 <link rel="stylesheet" href="dl-protection.css?v=1">
@@ -10414,7 +10415,12 @@ function taskModalControls(modal, opener, onClose, focusAfter = ()=>opener){
   };
   const onKey = e=>{
     if(TASK_MODALS.at(-1)!==modal) return;
-    if(e.key==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if(e.key==='Escape'){
+      e.preventDefault();e.stopImmediatePropagation();
+      const picker=e.target?.closest?.('.receipt-reason-picker[open]');
+      if(picker&&modal.contains(picker)){picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});return;}
+      close();return;
+    }
     if(e.key!=='Tab')return;
     const items=Array.from(modal.querySelectorAll('button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]')).filter(el=>el.tabIndex>=0&&el.getClientRects().length&&!el.closest('[inert]'));
     const outside=!items.includes(document.activeElement);
@@ -10540,7 +10546,7 @@ async function manualVmrFromNotification(id) {
   manualOpenView(item,()=>{ if(token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
 }
 const receiptDashVisible = () => ROLE==='manager' && /^(ТМ|РТТ|УТТ)$/.test(DATA?.roleTitle||'');
-const ATT_REVIEW_CAUSES = Object.freeze({refuse:'Клиент отказался',stock:'Не было в наличии',terms:'Условия акции',notOffered:'Допы не предложили',other:'Другое'});
+const receiptReasonChoices = () => globalThis.ReceiptReasons?.choices || {promoUnaware:'Не знал про акцию',promoForgot:'Забыл про акцию',refuse:'Клиент отказался'};
 let ATTACH_PAGE='overview';
 const receiptDashboardActive = () => receiptDashVisible() && WRAP.dataset.tab==='attach' && ATTACH_PAGE==='analytics';
 function attachmentContent(root){
@@ -10931,7 +10937,7 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
   const task = data.taskBound===true ? AttachReceiptCard.taskIndex(data.taskChecks).get(c) : null, id = task?.id;
   const old = $('#atq'); if (old) old.dispatchEvent(new Event('close'));
   const q = () => id && data.taskComments?.[id], tmv = !!data.canConfirm;
-  const reasonOptions=Object.entries(ATT_REVIEW_CAUSES).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
+  const reasonOptions=Object.entries(receiptReasonChoices()).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
   const g = document.createElement('div'); g.id = 'atq'; g.className = 'atq';if(dashboard)g.dataset.receiptDashboard=''; g.setAttribute('role','dialog'); g.setAttribute('aria-modal','true'); g.setAttribute('aria-label','Чек с телефоном');
   document.body.appendChild(g);
   const close=taskModalControls(g,opener,null,()=>opener?.isConnected?opener:
@@ -10941,18 +10947,21 @@ function attQuick(receipt, redraw = tasksRefresh, data = ATTR, opener = document
     const items = c.it.length ? c.it.map(i=>`<span class="at-pill" style="--c:${ATT_COL[i.c]}">${esc(i.n)} · ${rub(i.k)}</span>`).join('') : (none ? '<span class="at-pill" style="--c:#ff375f">Только телефон</span>' : '<span class="sub">Нет допов, учитываемых в аналитике</span>');
     let com;
     if (cm) com = `<div class="atq-c ${cm.ok?'ok':'wait'}"><div class="atq-ch"><b>${cm.decision==='violation'?'Нарушение подтверждено':cm.decision==='closed'?'Без нарушения':cm.ok?'Комментарий подтверждён ранее':'На проверке у ТМ'}</b><small>${esc(cm.by)} · ${esc(cm.role||'')} · ${esc(cm.at)}</small></div>
-      <p><b>Причина:</b> ${esc(ATT_REVIEW_CAUSES[cm.reason]||'Не указана')}</p><p>${esc(cm.text)}</p>
+      <p><b>Причина:</b> ${esc(globalThis.ReceiptReasons?.label(cm.reason)||'Не указана')}</p><p>${esc(cm.text)}</p>
       ${cm.ok?`<small class="sub">Решение: ${esc(cm.by2||'ТМ')}${cm.at2?' · '+esc(cm.at2):''}.</small>${cm.evidence?`<p><b>Обоснование:</b> ${esc(cm.evidence)}</p>`:''}`:(tmv?`<label for="atqEvidence">Обоснование решения (обязательно для нарушения)</label><textarea id="atqEvidence" maxlength="500" rows="2"></textarea><div class="atq-actions"><button type="button" class="btn" data-att-verdict="closed">Без нарушения</button> <button type="button" class="btn" data-att-verdict="violation">Подтвердить нарушение</button></div><p class="sub" id="atqVerdictMsg" role="status"></p>`:'<small class="sub">Ждёт решения ТМ.</small>')}</div>`;
-    else if (none) com = `<div class="atq-c"><label for="atqReason"><b>Причина</b></label><select id="atqReason"><option value="">Выберите причину</option>${reasonOptions}</select><label for="atqT"><b>Почему не продали допы?</b></label><textarea id="atqT" maxlength="500" rows="4" placeholder="Что предложили клиенту?"></textarea><div class="sub">После отправки комментарий уйдёт на проверку ТМ.</div><button type="button" class="btn" id="atqSend">Отправить на проверку</button><span class="sub" id="atqMsg" role="status"></span></div>`;
+    else if (none) com = `<div class="atq-c"><label for="atqReason"><b>Причина</b></label><select id="atqReason"><option value="" disabled selected>Выберите причину</option>${reasonOptions}</select><label for="atqT"><b>Почему не продали допы?</b></label><textarea id="atqT" maxlength="500" rows="4" placeholder="Что предложили клиенту?"></textarea><div class="sub">После отправки комментарий уйдёт на проверку ТМ.</div><button type="button" class="btn" id="atqSend">Отправить на проверку</button><span class="sub" id="atqMsg" role="status"></span></div>`;
     else com = '<div class="atq-c"><div class="sub">Комментарии добавляются только к чекам, в которых проданы только телефоны.</div></div>';
     g.innerHTML = `<div class="atq-in"><div class="atq-h"><div><div class="eyebrow">${esc(c.d.slice(0,5))} ${atTime(c)} · ${esc(rpShort(c.s))}</div><h3>${esc(c.ph.n)}</h3></div><button type="button" class="icon-btn" id="atqX" aria-label="Закрыть">✕</button></div>
       <div class="atq-k"><div><span>Цена</span><b>${rub(c.ph.k)}</b></div><div><span>Сотрудник</span><b>${esc(short_(c.e))}</b></div><div><span>Оплата</span><b>${esc(c.p||'—')}</b></div></div>
       <div class="atq-p">${items}</div>${c.promo==='unknown'?'<p class="sub">Нет данных об акции</p>':''}${com}<div class="at-no">Чек ${esc(c.c)}</div></div>`;
     $('#atqX').onclick = close;
-    ($('#atqReason')||$('#atqX')).focus({preventScroll:true});
+    const reasonField=$('#atqReason');
+    const picker=globalThis.ReceiptReasons?.attach(reasonField);
+    const focusReason=()=>picker?picker.focus():reasonField?.focus({preventScroll:true});
+    if(reasonField)focusReason();else $('#atqX').focus({preventScroll:true});
     const snd = $('#atqSend'); if (snd) snd.onclick = async () => {
       const t = ($('#atqT').value||'').trim(), m = $('#atqMsg'); if (t.length<3){ m.textContent = 'Напишите хотя бы пару слов.'; return; }
-      const reason=$('#atqReason').value;if(!reason){m.textContent='Выберите причину.';$('#atqReason').focus();return;}
+      const reason=reasonField.value;if(!reason){m.textContent='Выберите причину.';focusReason();return;}
       snd.disabled = true; m.textContent = '…';
       let x; try{ x = await api({action:'att_comment', token:store.get('token'), check:id, text:t, reason}); }catch(e){ x = null; }
       if (!current()) return;
