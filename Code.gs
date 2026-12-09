@@ -123,6 +123,7 @@ function doPost(e) {
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
     else if (req.action === 'links_get') out = linksGet_(req);
     else if (req.action === 'tm_sheets') out = tmSheets_(req);
+    else if (req.action === 'daily_sheet_plan') out = dailySheetRequest_(req);
     else if (req.action === 'tm_report') out = tmReport_(req);
     else if (req.action === 'cards_get') out = cardsGet_(req);
     else if (req.action === 'recon_get') out = reconGet_(req);
@@ -1601,6 +1602,127 @@ function vmrDelivery_(rep,req) {
   });
   return Object.assign({},rep,{grid:grid});
 }
+/* «Итоги дня»: базовые цели и календарь из таблицы, отдельно от стартовой загрузки. */
+function dailySheetRequest_(req) {
+  const ss = ss_(), context = {}, u = sessionUser_(ss, req.token, context);
+  if (!u) return { error:'auth' };
+  const sec = req.section === 'dayplan' ? 'dayplan' : req.section === 'dayres' ? 'dayres' : '';
+  const access = context.access || readAccessRaw_(ss);
+  if (!sec || !u.manager || access.filter(function(a){return a.key===u.key;}).length !== 1) return {error:'forbidden'};
+  if ((sec === 'dayplan' || req.guest === true) && !grantHas_(ss,u,sec)) return {error:'forbidden'};
+  const actor = req.guest === true && u.roleTitle !== 'ТМ'
+    ? access.find(function(a){return a.manager && a.roleTitle === 'ТМ';}) : u;
+  if (!actor) return {error:'forbidden'};
+  const names = (kpiShops_(ss,access)[actor.key] || []).slice();
+  if (!names.length) return {status:'empty',shops:[]};
+  const book = {goals:sheetByName_(ss,'Цели'),summary:sheetByName_(ss,'общий свод'),details:sheetByName_(ss,'Детали продаж салоны')};
+  if (!book.goals || !book.summary || !book.details) return {error:'source_missing'};
+  const tz = ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
+  const summary=book.summary.getRange('A3:U16'), rows=summary.getValues();
+  return dailySheetModel_(names, book.goals.getRange('C2:U62').getValues(),
+    (rows[0]||[])[0], book.details.getRange('A1:N179').getValues(),
+    function(value){return value instanceof Date?Utilities.formatDate(value,tz,'dd.MM.yyyy'):String(value||'').trim();},
+    dailySheetOverrides_(rows,summary.getFormulas()));
+}
+function dailySheetDate_(value) {
+  if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return null;
+  const p=dateParts_(value);
+  if (!p || p.y<1900 || p.m<1 || p.m>12 || p.d<1 || p.d>new Date(p.y,p.m,0).getDate()) return null;
+  return {day:p.d,dim:new Date(p.y,p.m,0).getDate(),key:value.slice(3)};
+}
+function dailySheetNumber_(v, fraction) {
+  if (typeof v==='number') return Number.isFinite(v)?v:null;
+  const s=String(v==null?'':v).replace(/[\s\u00a0\u202f]/g,'').replace(',','.');
+  if (!/^[+-]?\d+(?:\.\d+)?%?$/.test(s) || (!fraction&&/%$/.test(s))) return null;
+  return Number(s.replace(/%$/,''))/(s.endsWith('%')?100:1);
+}
+function dailySheetMatch_(label, labels) {
+  const n=norm_(label);
+  if (!n) return -1;
+  const indices=labels.map(function(s,i){return [s,i];}).filter(function(r){return norm_(r[0]);});
+  const exact=indices.filter(function(r){return norm_(r[0])===n;});
+  if(exact.length) return exact.length===1?exact[0][1]:-1;
+  const relaxed=indices.filter(function(r){return sameSalon_(label,r[0]);});
+  return relaxed.length===1?relaxed[0][1]:-1;
+}
+function dailySheetOverrides_(rows,formulas) {
+  const keys={sim:[1,'сим'],phones:[5,'телефоны'],acc:[9,'аксессуары'],serv:[13,'услуги'],ins:[17,'страховки']};
+  const head=rows[0]||[], sub=rows[1]||[], overrides=[];
+  for(let i=3;i<rows.length;i++){
+    const row=rows[i], name=String(row[0]||'').trim();
+    if(!name||!formulas[i])continue;
+    const values={};
+    Object.keys(keys).forEach(function(k){
+      const [col,title]=keys[k], value=row[col];
+      if(norm_(head[col])===title && norm_(sub[col])==='план на день' && formulas[i][col]==='' &&
+        typeof value==='number' && Number.isFinite(value) && value>=0) values[k]=value;
+    });
+    overrides.push({name:name,values:values});
+  }
+  return overrides;
+}
+function dailySheetModel_(names,goals,rawDivisor,details,dateLabel,overrides) {
+  overrides=overrides||[];
+  const asOf=dateLabel((goals[0]||[])[0]), month=dailySheetDate_(asOf);
+  const divisor=dailySheetNumber_(rawDivisor);
+  if(!month || !divisor || divisor<1) return {error:'source_parameters'};
+  const cal=new Map();
+  goals.slice(30,61).forEach(function(r){
+    const stamp=dailySheetDate_(dateLabel(r[0])), weight=dailySheetNumber_(r[2],true);
+    if(!stamp||stamp.key!==month.key)return;
+    cal.set(stamp.day,cal.has(stamp.day)||weight===null||weight<0||weight>1?null:weight);
+  });
+  const targets=goals.slice(4,15); // «Цели» C6:U16: строки салонов, без строки ТМ C5
+  const labels=targets.map(function(r){return String(r[0]||'');});
+  const specs={
+    phones:{start:0, label:'телефоны', month:1, base:2},
+    acc:{start:36, label:'аксессуары', month:4, base:5},
+    serv:{start:72, label:'услуги', month:7, base:8},
+    sim:{start:108, label:'сим', month:13, base:14},
+    ins:{start:144, label:'страховки', month:10, base:11}
+  };
+  const distinct=new Set(), shops=[];
+  names.forEach(function(name){
+    const k=norm_(name); if(!k||distinct.has(k))return; distinct.add(k);
+    const gi=dailySheetMatch_(name,labels), goal=targets[gi];
+    if(!goal)return;
+    const directions={};
+    const manual=overrides[dailySheetMatch_(labels[gi],overrides.map(function(x){return x.name;}))];
+    Object.keys(specs).forEach(function(key){
+      const s=specs[key], monthly=dailySheetNumber_(goal[s.month]), base=dailySheetNumber_(goal[s.base]);
+      if(monthly===null||monthly<=0||base===null||base<0)return;
+      const start=details[s.start]||[], header=details[s.start+3]||[];
+      const sourceLabels=header.slice(3).map(function(x){return /^(итого|всего)$/.test(norm_(x))?'':x;});
+      const ci=norm_(start[2])===s.label ? dailySheetMatch_(labels[gi],sourceLabels) : -1;
+      const actual=new Map(), seen=new Set();
+      if(ci>=0){
+        details.slice(s.start+4,s.start+35).forEach(function(row){
+          const p=dailySheetDate_(dateLabel(row[2]));if(!p||p.key!==month.key)return;
+          if(seen.has(p.day)){actual.set(p.day,null);return;}
+          seen.add(p.day);
+          actual.set(p.day,dailySheetNumber_(row[ci+3]));
+        });
+      }
+      let cumulative=0, some=false;
+      const days=[];
+      for(let d=1;d<=month.dim;d++){
+        const observed=actual.get(d);
+        if(observed!==undefined&&observed!==null&&d<=month.day){cumulative+=observed;some=true;}
+        const fraction=cal.get(d), target=fraction!=null?monthly*fraction:null;
+        // «Должно быть» для SIM в таблице округляется вверх.
+        const expected=target===null?null:key==='sim'?Math.ceil(target):target;
+        // У страховок берём накопленную цель по страховкам в рублях, не колонку SIM.
+        const available=expected!==null&&some&&d<=month.day;
+        const overridden=d===month.day && manual && Object.prototype.hasOwnProperty.call(manual.values,key);
+        days.push(overridden?{value:manual.values[key],verified:true}:{value:available?base+Math.max(0,expected-cumulative)/divisor:base,verified:available});
+      }
+      directions[key]=days;
+    });
+    shops.push({name:name,label:labels[gi],directions:directions});
+  });
+  return {status:'ok',period:month.key,asOf:asOf,divisor:divisor,shops:shops};
+}
+
 function tmReport_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };

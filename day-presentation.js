@@ -176,18 +176,17 @@
     const shops=sal.filter(s=>!state.salon||s.name===state.salon);
     const metrics=(shop,key)=>{
       const x=(shop.dirs||[]).find(d=>d.key===key);
-      if(!x||!selected||state.hasMonth===false)return {plan:null,fact:null,pct:null,tone:'no-data'};
-      // Source grids leave days without recorded sales blank. Sum recorded same-month facts before, not on, the selected day.
-      const prior=(x.days||[]).reduce((a,w)=>{
-        const d=dateParts(w.d);
-        return sameMonth(d,selected)&&d.day<selected.day?a+(raw(w.v)??0):a;
-      },0);
-      const monthPlan=raw(x.plan);
-      // A fallback plan marked “на дату” is not a monthly plan.
-      const plan=monthPlan!==null&&monthPlan>0&&x.planSrc!=='на дату'?monthPlan*selected.day/selected.dim-prior:null;
-      const fact=raw((x.days||[]).find(w=>w.d===date)?.v);
+      if(!selected||state.hasMonth===false)return {plan:null,fact:null,pct:null,tone:'no-data',provisional:false};
+      const source=state.sheetPlan, keyName=value=>String(value||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
+      const monthMatch=source?.period===String(date).slice(3);
+      const norm=keyName(shop.name), entries=source?.shops||[];
+      const matches=entries.filter(row=>keyName(row.name)===norm);
+      const aliases=matches.length?matches:entries.filter(row=>keyName(row.label)===norm);
+      const sheet=monthMatch&&aliases.length===1?aliases[0].directions?.[key]?.[selected.day-1]:null;
+      const plan=raw(sheet?.value);
+      const fact=raw((x?.days||[]).find(w=>w.d===date)?.v);
       const status=grade(fact,plan);
-      return {plan,fact,pct:status.pct,tone:status.key};
+      return {plan,fact,pct:status.pct,tone:status.key,provisional:!!sheet&&!sheet.verified};
     };
     const rows=shops.map(s=>({name:s.name,values:Object.fromEntries(dirs.map(k=>[k,metrics(s,k)]))}));
     const total={name:'Итого',values:Object.fromEntries(dirs.map(k=>{
@@ -202,7 +201,7 @@
     }))};
     return {date,isPlan,dirs,rows,total};
   }
-  function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false}={}){
+  function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false,sourceLoading=false,sourceError=false}={}){
     if(!date||!rows.length)return null;
     const title=isPlan?'План на день':'Итоги за день', width=isPlan?1:3;
     const num=v=>v===null?'—':n(v,2);
@@ -219,8 +218,9 @@
     const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup span="${width}"></colgroup>`).join('');
     const noFact=!isPlan&&!rows.some(r=>dirs.some(k=>r.values[k].fact!==null));
     const hasPlan=rows.some(r=>dirs.some(k=>r.values[k].plan!==null));
-    const badge=!hasMonth?'Нет данных за этот месяц':noFact?'Факт за эту дату ещё не загружен':isPlan&&!hasPlan?'Нет месячного плана':isPlan&&preliminary?'Предварительный план: нет полного факта до этой даты':live&&!isPlan?'День ещё идёт: факт неполный':!isPlan&&dirs.some(k=>total.values[k].partialFact)?'Факт загружен не полностью':'';
-    const copyable=hasMonth&&(isPlan?hasPlan:!noFact);
+    const uncertain=preliminary||rows.some(r=>dirs.some(k=>r.values[k].provisional));
+    const badge=!hasMonth?'Нет данных за этот месяц':sourceLoading?'Загружаем план из таблицы…':sourceError?'Не удалось получить план из таблицы.':noFact?'Факт за эту дату ещё не загружен':isPlan&&!hasPlan?'Нет месячного плана':uncertain?'План предварительный: нет полного факта или календарной цели':live&&!isPlan?'День ещё идёт: факт неполный':!isPlan&&dirs.some(k=>total.values[k].partialFact)?'Факт загружен не полностью':'';
+    const copyable=hasMonth&&!sourceLoading&&!sourceError&&(isPlan?hasPlan:!noFact);
     const content=`<section class="card dm-card" data-day-matrix data-variant="${isPlan?'plan':'day'}"><header class="dm-capture-title"><h2>${title}</h2><p class="dy-note">${esc(date)}</p></header>
       ${badge?`<p class="dy-note dm-status" role="status">${badge}</p>`:''}
       <p class="dy-note dm-scrollhint" data-dm-hint data-nocap>Листайте таблицу вправо, чтобы увидеть все направления.</p>

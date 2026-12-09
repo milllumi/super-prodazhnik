@@ -6,11 +6,16 @@ const shopA=mk('Салон А',2900,[{d:y,v:60},{d:x,v:40},{d,v:220},{d:'31.01.2
 const shopB=mk('Салон Б',5800,[{d:y,v:410},{d:x,v:null},{d,v:0}]);
 const missing=mk('Неизвестно',100,[{d,v:null}],'на дату');
 const view={month:'Февраль 2028',salons:[shopA,shopB],daysPassed:3};
+const sheetPlan={period:'02.2028',shops:[
+ {name:'Салон А',directions:{phones:[{value:100,verified:true},{value:125,verified:true},{value:200,verified:true},{value:100,verified:false},{value:100,verified:false}]}},
+ {name:'Салон Б',directions:{phones:[{value:190,verified:true},{value:190,verified:true},{value:190,verified:true}]}},
+]};
+
 assert.deepEqual(D.matrixCalendar(view,true),['04.02.2028',d,x,y]);
 assert.deepEqual(D.matrixCalendar(view,false),[d,x,y]);
 assert.deepEqual(D.matrixCalendar({month:'Февраль 2028',salons:[]},true),[y]);
 assert.equal(D.matrixCalendar({month:'Февраль 2028',salons:[],daysPassed:29},true)[0],'29.02.2028');
-const out=D.matrix(view.salons,{mode:'day',date:d});
+const out=D.matrix(view.salons,{mode:'day',date:d,sheetPlan});
 assert.equal(out.rows[0].values.phones.plan,200);
 assert.ok(Math.abs(out.rows[0].values.phones.pct-110)<1e-10);
 assert.equal(out.rows[1].values.phones.plan,190);
@@ -18,10 +23,10 @@ assert.equal(out.rows[1].values.phones.fact,0);
 assert.equal(out.rows[1].values.phones.pct,0);
 assert.equal(out.total.values.phones.plan,390);
 assert.equal(out.total.values.phones.pct,220/390*100);
-const plan=D.matrix([shopA,shopB,missing],{mode:'plan',date:x});
-assert.equal(plan.rows[1].values.phones.plan,-10,'formula must not clamp a negative result');
+const plan=D.matrix([shopA,shopB,missing],{mode:'plan',date:x,sheetPlan});
+assert.equal(plan.rows[1].values.phones.plan,190,'base does not shrink when ahead');
 assert.equal(plan.rows[2].values.phones.plan,null,'as-of fallback is not the monthly plan');
-const sliced=D.matrix([shopA,shopB],{mode:'day',date:x,salon:'Салон Б'});
+const sliced=D.matrix([shopA,shopB],{mode:'day',date:x,sheetPlan,salon:'Салон Б'});
 assert.equal(sliced.rows.length,1);
 assert.equal(sliced.rows[0].values.phones.fact,null);
 assert.equal(sliced.total.values.phones.pct,null);
@@ -38,7 +43,7 @@ assert.deepEqual(D.workDates(clock),{today:'05.02.2028',yesterday:'04.02.2028'})
 const stale=D.matrixSelection(view,'plan',null,clock);
 assert.equal(stale.date,'05.02.2028');
 assert.equal(stale.preliminary,true);
-assert.match(D.renderMatrix(D.matrix(view.salons,{mode:'plan',date:stale.date}),stale).content,/Предварительный план/);
+assert.match(D.renderMatrix(D.matrix(view.salons,{mode:'plan',date:stale.date,sheetPlan}),stale).content,/План предварительный/);
 const missingDay=D.matrixSelection(view,'day',null,clock);
 assert.equal(missingDay.date,'04.02.2028');
 assert.equal(D.renderMatrix(D.matrix(view.salons,{mode:'day',date:missingDay.date}),missingDay).copyable,false);
@@ -49,4 +54,4 @@ const boundaryTable=D.matrix(view.salons,{mode:'plan',date:boundary.date,hasMont
 assert.equal(boundaryTable.rows[0].values.phones.plan,null);
 assert.equal(D.renderMatrix(boundaryTable,boundary).copyable,false);
 assert.equal(D.matrixSelection(view,'day',y,clock).date,y);
-console.log('PASS matrix: leap month, exact formula, prior month isolation, true zeros, fallback plan, totals, all groups and export');
+console.log('PASS matrix: leap month, sheet plan and prior month isolation, true zeros, fallback plan, totals, all groups and export');

@@ -59,10 +59,11 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       assert.notEqual(date,last);
       await pane.locator('#dyDate').selectOption(last);
       assert.equal(await pane.locator('#dyDate').inputValue(),last);
+      await pane.locator('[data-day-copy]:enabled').waitFor();
       const dayValues=await matrix.locator('tbody tr').first().locator('td[data-xl-number]').evaluateAll(t=>t.map(x=>+x.dataset.xlNumber));
       const expected=await p.evaluate(()=>{
         const x=DATA.salons[0].dirs.find(x=>x.key==='phones');
-        return [x.plan/30,x.days[0].v];
+        const base=x.plan/30*1.2; return [base+Math.max(0,x.plan/30-x.days[0].v)/4,x.days[0].v];
       });
       assert.deepEqual(dayValues.slice(0,2),expected);
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
@@ -109,6 +110,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         assert.equal(await pane.locator('[aria-label="Вкладки итогов дня"] button').count(),2);
         assert.equal(await matrix.locator('tbody tr').first().locator('td').count(),5);
         await pane.locator('#dyDate').selectOption(last);
+        await pane.locator('[data-day-copy]:enabled').waitFor();
         assert.equal(Number(await matrix.locator('tbody td').first().getAttribute('data-xl-number')),expected[0]);
         if(process.env.DAY_SCREENSHOTS&&width===390){
           await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,'day-plan-390.png')});

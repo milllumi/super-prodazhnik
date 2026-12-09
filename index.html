@@ -4649,7 +4649,7 @@ window.TMBonus={
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
 <link rel="stylesheet" href="day-presentation.css?v=day-matrix1">
-<script src="day-presentation.js?v=day-matrix1"></script>
+<script src="day-presentation.js?v=sheet-plan1"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
@@ -4795,7 +4795,7 @@ function lib(k){
     document.head.appendChild(script);
   }));
 }
-const APP_READS=new Set(['data','data_warning','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
+const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
 
 async function api(body, opts){
   if (DEMO) return demoApi(body);
@@ -6346,6 +6346,17 @@ function demoTariffs(request){
   return JSON.parse(JSON.stringify(result));
 }
 function demoApi(b){
+  if(b.action==='daily_sheet_plan'){
+    const view=demoManager(), D=globalThis.DayPresentation;
+    const date=D.matrixCalendar(view,false)[0], dim=view.daysInMonth;
+    return Promise.resolve({status:'ok',period:date?.slice(3),asOf:date,divisor:4,shops:view.salons.map(s=>({name:s.name,label:s.name,
+      directions:Object.fromEntries(s.dirs.map(x=>[x.key,Array.from({length:dim},(_,i)=>{
+        const dateN=i+1, actual=x.days.filter(r=>Number(r.d.slice(0,2))<=dateN).reduce((sum,r)=>sum+r.v,0);
+        const base=x.plan/dim*1.2;
+        return {value:base+Math.max(0,x.plan/dim*dateN-actual)/4,verified:dateN<=view.daysPassed};
+      })]))}))});
+  }
+
   if(b.action==='tariffs_get'||b.action==='tariffs_set') return Promise.resolve(demoTariffs(b));
   if (b.action==='vmr_manual_get') return Promise.resolve(demoManualGet(b));
   if (b.action==='vmr_manual_save') return Promise.resolve(demoManualSave(b));
@@ -7930,6 +7941,31 @@ function dayComboDrawClassic(d){
   if (DAYTOP==='sum' && DAYMODE==='month' && !d.summary) rpLoad('summary', false, '#dayMonth');
 }
 
+let DAY_SHEET_OWNER=null, DAY_SHEET_REQ=new Map();
+function daySheetPlan(d,view,section,retry=false){
+  if(DAY_SHEET_OWNER!==d){DAY_SHEET_OWNER=d;DAY_SHEET_REQ.clear();}
+  const key=section+':'+(view!==d);
+  if(retry)DAY_SHEET_REQ.delete(key);
+  if(DAY_SHEET_REQ.has(key))return DAY_SHEET_REQ.get(key);
+  const rec={loading:true,error:false,data:null};
+  DAY_SHEET_REQ.set(key,rec);
+  const token=store.get('token'), who=store.get('login');
+  api({action:'daily_sheet_plan',token,section,guest:view!==d}).then(result=>{
+    if(DAY_SHEET_REQ.get(key)!==rec||DATA!==d||token!==store.get('token')||who!==store.get('login'))return;
+    if(result?.error==='auth'){showLogin('Сессия истекла. Войдите снова.');return;}
+    rec.loading=false;rec.error=!result||!!result.error;rec.data=rec.error?null:result;
+    if(WRAP.dataset.tab==='dayres'&&!$('#app').hidden){
+      const mode=(DAYTOP==='plan'?'dayplan':DAYMODE==='month'?null:'dayres');
+      if(mode===section)dayComboDraw(d);
+    }
+  }).catch(()=>{
+    if(DAY_SHEET_REQ.get(key)!==rec||DATA!==d||token!==store.get('token')||who!==store.get('login'))return;
+    rec.loading=false;rec.error=true;
+    if(WRAP.dataset.tab==='dayres'&&!$('#app').hidden&&
+      (DAYTOP==='plan'?'dayplan':DAYMODE==='month'?null:'dayres')===section)dayComboDraw(d);
+  });
+  return rec;
+}
 function dayComboDraw(d){
   const el=$('#m-dayres'), D=globalThis.DayPresentation;
   if(!el||!D||!d||d.role!=='manager')return;
@@ -7941,11 +7977,12 @@ function dayComboDraw(d){
   for(const name of view.unmatched||[]){const key=mvUserKey(name);if(key&&!seen.has(key)){seen.add(key);dailySal.push({name,dirs:[]});}}
   const activeSal=mode==='month'?sal:dailySal;
   const month=mode==='month', selected=month?null:D.matrixSelection(view,mode,plan?PLSEL:DAYSEL,new Date(),DEMO);
-  const date=selected?.date||null;
+  const date=selected?.date||null, section=plan?'dayplan':'dayres';
+  const source=!month&&WRAP.dataset.tab==='dayres'?daySheetPlan(d,view,section):null;
   if(DYP.salon&&!activeSal.some(x=>x.name===DYP.salon))DYP.salon='';
-  const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth});
+  const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth,sheetPlan:source?.data});
   if(month)DYP.metric=model.metric||'phones';
-  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):D.renderMatrix(model,selected);
+  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):D.renderMatrix(model,{...selected,sourceLoading:source?.loading,sourceError:source?.error});
   const legacy=month&&!DYP.salon?dayMonthHTML(d):'';
   const txt=content?.copyable?content.text:null;
   const sel=(id,label,pairs,value,disabled=false)=>'<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'"'+(disabled?' disabled':'')+'>'+pairs.map(([v,name])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
@@ -7956,6 +7993,7 @@ function dayComboDraw(d){
     ${month?'':sel('dyDate','Дата',periods,date)}
     ${model.rows.length>1||DYP.salon?sel('dySalon','Салон',[['','Все салоны'],...activeSal.map(x=>[x.name,x.name])],DYP.salon):''}
     ${month?sel('dyMetric','Направление',model.dirs.map(k=>[k,D.labels[k]]),DYP.metric,!model.dirs.length):`<button type="button" class="dy-btn dm-copy" data-day-copy${!content?.copyable?' disabled':''}>Копировать карточку</button>`}
+    ${source?.error?'<button type="button" class="dy-btn" data-dm-retry>Повторить загрузку плана</button>':''}
    </div>`;
   el.innerHTML=frame+`<div data-dy-report>${content?.content||'<div class="card empty">Нет доступных данных за выбранный период.</div>'}</div>
     ${legacy?`<details class="dy-full"${DYP.full?' open':''}><summary>Полный отчёт по всем направлениям</summary><div id="dyLegacy">${legacy}</div></details>`:''}
@@ -8008,6 +8046,7 @@ function dayComboDraw(d){
     const modal=el.querySelector('#dyDetail');modal.querySelector('h2').textContent=row.name;
     modal.querySelector('.dy-details').innerHTML=content.detail(row);modal.showModal();
   });
+  const retry=el.querySelector('[data-dm-retry]');if(retry)retry.onclick=()=>{if(current()){daySheetPlan(d,view,section,true);dayComboDraw(d);}};
   const matrixCard=el.querySelector('[data-day-matrix]'), copy=el.querySelector('[data-day-copy]');
   if(copy)copy.onclick=()=>{if(current()&&matrixCard&&content?.copyable)copyCard(matrixCard,copy);};
   const button=el.querySelector('[data-dy-export]'),menu=el.querySelector('#dyExport');
