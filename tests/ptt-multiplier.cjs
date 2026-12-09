@@ -1088,7 +1088,7 @@ try{
 vm.runInContext(src.slice(src.indexOf('function rutCalculatorScenario_('),src.indexOf('function kpiGrades_(')),c);
 const date='08.12.2026',salons=[{code:'001',name:'A',brand:'т2',date}];
 const pair=(p,f=p)=>({plan:p,fact:f});
-const economic={phonesNet:pair(100000),creditApps:pair(10),accessories:pair(10000),services:pair(10000),insuranceShare:pair(.1),creditShare:pair(.2),attachment:2.5};
+const economic={phonesNet:pair(100000),creditApps:pair(10),accessories:pair(10000),services:pair(10000),insuranceShare:pair(.1),creditShare:pair(.2),attachment:2.5,combo:pair(4)};
 const operator={complete:true,earnedBeforeModifiers:15000,issues:[]};
 const blacklist={complete:true,coefficient:1,issues:[]};
 const snap={valid:true,snapshotOnly:true,date,salons,economic,operator,blacklist,issues:[]};
