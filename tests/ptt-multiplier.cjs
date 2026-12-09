@@ -84,6 +84,7 @@ eq(c.kpiResultIdentity_([['Наименование ТТ','ТМ','Бренд']],
 for(const value of ['',null,'#N/A','#REF!','nan','—']){
  eq(identities(identityPlan,[identityEco[1],[],[value,'A','tm','БЛН']],identityOp).eco,null);
 }
-eq(c.kpiResultRow_([identityEco[1],[],[0,'A','tm','БЛН']],c.kpiResultIdentity_(identityEco,'eco'),'A').code,'0');
+const zeroCodeGrid=[identityEco[0],identityEco[1],[],[0,'A','tm','БЛН']];
+eq(c.kpiResultRow_(zeroCodeGrid,c.kpiResultIdentity_(zeroCodeGrid,'eco'),'A').code,'0');
 eq(identities(identityPlan,identityEco,identityOp).plan,identityPlan[2]);
 console.log('PASS '+n+' PTT and shared KPI assertions');
