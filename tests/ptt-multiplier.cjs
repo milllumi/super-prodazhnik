@@ -755,45 +755,55 @@ const admInput={grade:'3',salons:[admShop('001','Т2')]};
 const adm=(x={})=>c.rutAdmin_({...admInput,...x});
 const manualAll=r=>Object.fromEntries(r.rows.map(x=>[x.id,x.budget]));
 let ar=adm();
-eq(ar.budget,12000);eq(ar.rows.length,7);eq(ar.complete,false);eq(ar.earnedBeforeModifiers,null);
+eq(ar.budget,14000);eq(ar.rows.length,8);eq(ar.complete,false);eq(ar.earnedBeforeModifiers,null);
 eq(ar.confirmedSubtotal,0);eq(ar.rows.every(x=>x.earned===null&&x.source==='manual'),true);
 eq(ar.source,'manual');eq(ar.budgetProvisional,true);
 for(const brand of ['Т2','МТС','МФ','БЛН']){
  const x={salons:[admShop('001',brand)]},r=adm(x);
- eq(r.budget,12000);eq(r.rows.length,7);eq(r.rows.filter(x=>x.id.startsWith('common:')).length,4);
- const paid=adm({...x,manual:manualAll(r)});eq(paid.complete,true);eq(paid.earnedBeforeModifiers,12000);
+ const total=brand==='Т2'?14000:12000;
+ eq(r.budget,total);eq(r.rows.length,brand==='Т2'?8:7);eq(r.rows.filter(x=>x.id.startsWith('common:')).length,4);
+ const paid=adm({...x,manual:manualAll(r)});eq(paid.complete,true);eq(paid.earnedBeforeModifiers,total);
  eq(paid.issues.length,0);
  const photo=r.rows.find(x=>x.id.endsWith(':photo'));
- eq(photo.allowed.join(','),brand==='БЛН'?'0,2000':'-1000,0,2000');
+ eq(photo.allowed.join(','),brand==='БЛН'?'0,2000':'-1000,2000');
  const loss=adm({...x,manual:{...manualAll(r),[photo.id]:-1000}});
- eq(loss.earnedBeforeModifiers,brand==='БЛН'?null:9000);
+ eq(loss.earnedBeforeModifiers,brand==='БЛН'?null:total-3000);
  const zero=adm({...x,manual:{...manualAll(r),[photo.id]:0}});
- eq(zero.earnedBeforeModifiers,10000);
+ eq(zero.earnedBeforeModifiers,brand==='БЛН'?10000:null);
+ const focus=r.rows.find(row=>row.id.endsWith(':focus'));
+ eq(Boolean(focus),brand==='Т2');
+ if(focus){
+  eq(focus.allowed.join(','),'0,2000');
+  const manual=manualAll(r);
+  delete manual[focus.id];
+  eq(adm({...x,manual,focus:2000}).earnedBeforeModifiers,null);
+  eq(adm({...x,manual:{...manual,[focus.id]:0}}).earnedBeforeModifiers,12000);
+ }
 }
 const pair={salons:[admShop('001','Т2'),admShop('002','МТС')]};
 const pairManual=manualAll(adm(pair));
 eq(pairManual['common:001:dov'],1000);
-eq(adm({...pair,manual:{...pairManual,'common:001:dov':0}}).earnedBeforeModifiers,16000);
+eq(adm({...pair,manual:{...pairManual,'common:001:dov':0}}).earnedBeforeModifiers,18000);
 eq(adm({...pair,manual:{'common:dov':2000}}).confirmedSubtotal,0);
 const three={salons:[admShop('001','Т2'),admShop('002','Т2'),admShop('003','МТС')]};
-ar=adm(three);eq(ar.budget,22000);eq(ar.rows.length,21);
-eq(new Set(ar.rows.map(x=>x.id)).size,21);eq(ar.rows.filter(x=>x.id.startsWith('common:')).length,12);
+ar=adm(three);eq(ar.budget,26000);eq(ar.rows.length,23);
+eq(new Set(ar.rows.map(x=>x.id)).size,23);eq(ar.rows.filter(x=>x.id.startsWith('common:')).length,12);
 const am=manualAll(ar);
 eq(am['common:001:dov'],2000/3);
-eq(adm({...three,manual:{...am,'common:001:dov':0}}).earnedBeforeModifiers,(66000-2000)/3);
-eq(adm({...three,manual:am}).earnedBeforeModifiers,22000);
+eq(adm({...three,manual:{...am,'common:001:dov':0}}).earnedBeforeModifiers,(78000-2000)/3);
+eq(adm({...three,manual:am}).earnedBeforeModifiers,26000);
 eq(adm({...three,grade:'Ф+',manual:am}).earnedBeforeModifiers,null);
-ar=adm({...three,grade:'Ф+'});eq(ar.budget,25000);eq(ar.rows.length,24);
-eq(adm({...three,grade:'Ф+',manual:manualAll(ar)}).earnedBeforeModifiers,25000);
-eq(adm({...three,manual:{...am,'common:training':3000}}).earnedBeforeModifiers,22000);
-eq(adm({...three,salons:three.salons.slice().reverse(),manual:am}).earnedBeforeModifiers,22000);
+ar=adm({...three,grade:'Ф+'});eq(ar.budget,29000);eq(ar.rows.length,26);
+eq(adm({...three,grade:'Ф+',manual:manualAll(ar)}).earnedBeforeModifiers,29000);
+eq(adm({...three,manual:{...am,'common:training':3000}}).earnedBeforeModifiers,26000);
+eq(adm({...three,salons:three.salons.slice().reverse(),manual:am}).earnedBeforeModifiers,26000);
 const missing={...am};delete missing['common:001:recommend'];
-ar=adm({...three,manual:missing});eq(ar.complete,false);eq(ar.confirmedSubtotal,21000);eq(ar.earnedBeforeModifiers,null);
+ar=adm({...three,manual:missing});eq(ar.complete,false);eq(ar.confirmedSubtotal,25000);eq(ar.earnedBeforeModifiers,null);
 for(const invalid of [1500,50,100,'3000',true,NaN,Infinity,-1000]){
  ar=adm({...three,manual:{...am,'common:001:recommend':invalid}});eq(ar.complete,false);eq(ar.earnedBeforeModifiers,null);
 }
-ar=adm({...three,manual:{...am,'common:001:recommend':0}});eq(ar.complete,true);eq(ar.earnedBeforeModifiers,21000);
-eq(adm({...three,manual:Object.fromEntries(Object.keys(am).map(k=>[k,0]))}).earnedBeforeModifiers,0);
+ar=adm({...three,manual:{...am,'common:001:recommend':0}});eq(ar.complete,true);eq(ar.earnedBeforeModifiers,25000);
+eq(adm({...three,manual:Object.fromEntries(Object.keys(am).map(k=>[k,k.endsWith(':photo')?-1000:0]))}).earnedBeforeModifiers,-3000);
 for(const salons of [[],null,[admShop('001','Unknown')],[admShop('001','Т2'),admShop('001','МТС')],[admShop('','Т2')],[admShop(1,'Т2')],[admShop('001','Т2','')],[...three.salons,admShop('004','БЛН')]]){
  ar=adm({salons,manual:am});eq(ar.complete,false);eq(ar.budget,null);eq(ar.earnedBeforeModifiers,null);
 }
@@ -802,7 +812,7 @@ eq(adm({...three,grade:null,manual:am}).budget,null);
 eq(adm({manual:null,creditApps:100,photo:100,autoFill:manualAll(adm())}).earnedBeforeModifiers,null);
 eq(adm({manual:{'common:001:recommend':3000},kpi:{photo:100}}).confirmedSubtotal,3000);
 eq(adm({...three,salons:[admShop('001','МТС'),...three.salons.slice(1)],manual:am}).earnedBeforeModifiers,null);
-eq(adm({...three,manual:{...am,blackList:.5,intensive:.8}}).earnedBeforeModifiers,22000);
+eq(adm({...three,manual:{...am,blackList:.5,intensive:.8}}).earnedBeforeModifiers,26000);
 }
 // RUT-4: exact brand KPI counts, strict HB share, unknown range and table tiers.
 {
@@ -1114,13 +1124,13 @@ const blacklist={complete:true,coefficient:1,issues:[]};
 const snap={valid:true,snapshotOnly:true,date,salons,economic,operator,blacklist,issues:[]};
 const input={date,grade:'3',category:'Стандарт',hours:160,normHours:160,salesGross:10000,intensiveApplicable:false,admin:{}};
 const schema=c.rutAdmin_({grade:'3',salons,manual:{}});
-const admin=Object.fromEntries(schema.rows.map(r=>[r.id,r.budget]));
+const admin=Object.fromEntries(schema.rows.map(r=>[r.id,r.id.endsWith(':focus')?0:r.budget]));
 const run=(s=snap,m={...input,admin})=>c.rutCalculatorScenario_(s,m);
 let q=run();eq(q.valid,true);eq(q.provisional,true);eq(q.payrollConfirmed,false);eq(q.scenarioComplete,true);eq(q.base.salary,25000);eq(q.base.sales,9000);eq(q.base.salesGross,undefined);eq(q.economic.earnedBeforeModifiers,18000);eq(q.administrative.earnedBeforeModifiers,12000);eq(q.scenarioTotal,79000);eq(q.blocks.length,5);
 q=run(snap,{...input,admin,intensiveApplicable:true,intensivePct:79});eq(q.scenarioTotal,70000);eq(q.totals.salary,25000);
 q=run({...snap,blacklist:{...blacklist,coefficient:.9}});eq(q.scenarioTotal,74500);
 q=run(snap,input);eq(q.administrative.complete,false);eq(q.scenarioTotal,null);eq(q.blocks.find(r=>r.id==='administrative').amount,null);
-q=run(snap,{...input,admin:Object.fromEntries(schema.rows.map(r=>[r.id,0])),salesGross:0});eq(q.base.sales,0);eq(q.administrative.earnedBeforeModifiers,0);eq(q.scenarioTotal,58000);
+q=run(snap,{...input,admin:Object.fromEntries(schema.rows.map(r=>[r.id,r.id.endsWith(':photo')?-1000:0])),salesGross:0});eq(q.base.sales,0);eq(q.administrative.earnedBeforeModifiers,-1000);eq(q.scenarioTotal,57000);
 for(const s of [null,{...snap,valid:false},{...snap,salons:[]},{...snap,salons:[...salons,...salons]},{...snap,salons:[{...salons[0],date:'07.12.2026'}]}]){q=run(s);eq(q.valid,false);eq(q.scenarioTotal,null);}
 q=run(snap,{...input,admin,date:'07.12.2026'});eq(q.valid,false);
 for(const partial of [{economic:{...economic,creditApps:null}},{operator:{complete:false,earnedBeforeModifiers:15000}},{blacklist:{complete:false,coefficient:1}}]){q=run({...snap,...partial});eq(q.valid,true);eq(q.scenarioComplete,false);eq(q.scenarioTotal,null);}
