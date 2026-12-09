@@ -762,6 +762,67 @@ function rutBasePay_(input){
  const total=salary!==null&&sales!==null&&Number.isFinite(salary+sales)?salary+sales:null;
  return {grade,category,fixed,cap,hours,normHours:norm,salary,salesGross:gross,sales,subtotalBeforeModifiers:total,issues};
 }
+// RUT-2. December 2026 motivation, slide 9. Detailed line budgets are
+// provisional because the slide's headline conflicts with their sum.
+// Inputs are confirmed facts or a separately labelled scenario.
+// Phone fact must already exclude buyback, not Trade-In.
+// Caller verifies salon, period, source dates and underlying denominators.
+function rutEcoBoundary_(v,edges){
+ if(!Number.isFinite(v))return null;
+ for(const edge of edges)if(Math.abs(v-edge)<=Number.EPSILON*8*Math.max(1,Math.abs(edge)))return edge;
+ return v;
+}
+function rutEcoEfficiency_(pct){
+ const p=rutEcoBoundary_(pct,[75,85,120]);
+ if(p===null)return null;
+ return p>=120?1.2:p>=85?p/100:p>=75?.75:0;
+}
+function rutEcoCreditFactor_(pct){
+ const p=rutEcoBoundary_(pct,[100,110]);
+ if(p===null)return null;
+ return p>=110?1.1:p>=100?1:.8;
+}
+function rutEcoAttachFactor_(ratio){
+ const v=rutEcoBoundary_(ratio,[2.3,3.6]);
+ if(v===null||v<0)return null;
+ return v>=3.6?1.1:v>=2.3?1:.8;
+}
+function rutEcoMetric_(pair,kind){
+ const p=pair?.plan,f=pair?.fact;
+ if(!Number.isFinite(p)||p<0||!Number.isFinite(f))return null;
+ if(kind==='units'&&(!Number.isSafeInteger(p)||!Number.isSafeInteger(f)||f<0))return null;
+ if(kind==='share'&&p>1)return null; // shares are fractions, not percentage points
+ const pct=p===0?100:f/p*100;
+ return Number.isFinite(pct)?pct:null;
+}
+function rutEconomy_(input){
+ const x=input||{},grade=rutGradeKey_(x.grade),issues=[];
+ const budgets={'3':[3000,2500,7000,3500],'2':[5000,2500,7500,4500],'1':[6000,3000,8500,5000],'Ф':[7500,3000,9500,5500],'Ф+':[8500,3500,11000,6500]};
+ const b=grade?budgets[grade]:null;
+ if(!b)issues.push('Экономика РТТ/УТТ: грейд не подтверждён');
+ const creditPct=rutEcoMetric_(x.creditShare,'share'),creditFactor=rutEcoCreditFactor_(creditPct),attachFactor=rutEcoAttachFactor_(x.attachment);
+ const pAcc=rutEcoMetric_(x.accessories,'money'),pServ=rutEcoMetric_(x.services,'money');
+ const accserv=pAcc!==null&&pServ!==null?{plan:x.accessories.plan+x.services.plan,fact:x.accessories.fact+x.services.fact}:null;
+ const specs=[
+   ['phones','Телефоны, руб',b?.[0]??null,rutEcoMetric_(x.phonesNet,'money'),creditFactor],
+   ['creditApps','Выполнение плана по заявкам на кредит',b?.[1]??null,rutEcoMetric_(x.creditApps,'units'),creditFactor],
+   ['accserv','Аксессуары + услуги, руб',b?.[2]??null,rutEcoMetric_(accserv,'money'),attachFactor],
+   ['insuranceShare','Страховки, %',b?.[3]??null,rutEcoMetric_(x.insuranceShare,'share'),attachFactor],
+   ['combo','Выполнение плана по Комбо, шт',2000,rutEcoMetric_(x.combo,'units'),1]
+ ];
+ const rows=specs.map(([id,label,budget,pct,factor])=>{
+   const efficiency=id==='combo'?(pct===null?null:pct>=100?1:0):rutEcoEfficiency_(pct);
+   const v=budget!==null&&efficiency!==null&&(factor!==null||efficiency===0)?(efficiency===0?0:budget*factor*efficiency):null;
+   const earned=Number.isFinite(v)?v:null;
+   if(earned===null)issues.push('Экономика РТТ/УТТ: не подтверждены данные — '+label);
+   return {id,label,budget,pct,factor,efficiency,earned};
+ });
+ const budget=b?b.reduce((a,v)=>a+v,2000):null;
+ const confirmedSubtotal=rows.reduce((a,r)=>a+(r.earned??0),0);
+ const complete=rows.every(r=>r.earned!==null);
+ // Black-list and intensive adjustments belong to the separate total.
+ return {grade,budget,creditPct,creditFactor,attachFactor,rows,complete,confirmedSubtotal,earnedBeforeModifiers:complete?confirmedSubtotal:null,issues};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
