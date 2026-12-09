@@ -77,13 +77,6 @@ html[data-pre]:root .dd-pop .dd-o:not(.on)::after {
   content:"";flex:none;width:6px;border-inline-end:2.4px solid transparent;
 }
 
-/* Let desktop Cards size the action track to the actual buttons. Cap it so
- * captions still wrap rather than crowding the heading at intermediate widths. */
-@media(min-width:871px) and (pointer:fine) {
-  #app #m-cards .rp-dir:not(.rp-emp).rd-with-toolbar {
-    grid-template-columns:minmax(0,1fr) fit-content(48%);
-  }
-}
 
 /* Standard report card: one frequently used action + disclosure. The menu
    is in the top layer; opening it never spends pixels on a new card row. */
@@ -158,14 +151,14 @@ html[data-pre]:root #app .rb-overflow-panel button:is(:hover,:focus-visible):not
 #app .rb-overflow-panel .chart-copy-actions {width:100%;margin:0}
 /* A sales heading can contain a large unbreakable sum. Give it the full
    width on a phone; the action rail still costs at most one short line. */
-@media(max-width:680px){
-  #app #m-reports .hx.rd-with-toolbar:has(>[data-rd-title].rp-dh) {
+@media(max-width:680px),(pointer:coarse){
+  #app :is(#m-cards,#m-reports) .hx.rd-with-toolbar {
     grid-template-columns:minmax(0,1fr)!important
   }
-  #app #m-reports .hx.rd-with-toolbar:has(>[data-rd-title].rp-dh)>[data-rd-title] {
+  #app :is(#m-cards,#m-reports) .hx.rd-with-toolbar>[data-rd-title] {
     grid-column:1/-1
   }
-  #app #m-reports .hx.rd-with-toolbar:has(>[data-rd-title].rp-dh)>.xt[data-rb-tools] {
+  #app :is(#m-cards,#m-reports) .hx.rd-with-toolbar>.xt[data-rb-tools] {
     grid-column:1/-1;grid-row:2
   }
 }
@@ -183,3 +176,10 @@ html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn 
 #app :is(.xt[data-rb-tools] button,.rb-daily-rail button,.rb-overflow-panel button){
   --rb-managed-min:var(--rb-action-h,var(--card-rail-height,34px))
 }
+
+/* Shared report rhythm. Geometry is common, surfaces and type families stay theme-owned. */
+#app :is(#m-cards,#m-reports){--sp-report-title:17px;--sp-report-kpi:22px;--sp-report-table:13px;--sp-report-row:29px}
+#app :is(#m-cards,#m-reports) .rp-dh h2{font-size:var(--sp-report-title);line-height:1.25;font-weight:650}
+#app :is(#m-cards,#m-reports) .rp-dh .rp-big{font-size:var(--sp-report-kpi);font-variant-numeric:tabular-nums}
+#app :is(#m-cards,#m-reports) :is(.rp-et,.rp-grid,.rp-t) td[data-xl-number]{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;text-align:end}
+@media(min-width:871px) and (pointer:fine){#app :is(#m-cards,#m-reports){--sp-report-title:18px;--sp-report-kpi:24px}}

@@ -128,8 +128,7 @@
 #m-cards :is(.rp-cap,.rp-dh,.rp-dh h2,.rp-dh .eyebrow,.rp-dh .rp-big,.rp-dh .rp-big small,.rp-sn,.rp-sv,.rp-sx,.chart-last,.chart-last b,.rp-et,.rp-grid,.rp-leg,.rp-tg,.note-s){
   font-family:var(--cards-body-font)!important;
 }
-#m-cards .rd-with-toolbar{grid-template-columns:minmax(0,1fr) calc(3 * var(--rd-control) + 6px)}
-#m-cards .rd-with-toolbar.rp-emp{grid-template-columns:minmax(0,1fr) calc(2 * var(--rd-control) + 3px)}
+/* Header tracks are owned by card-layout.css. */
 #m-cards .rp-dh{display:grid;grid-template-columns:minmax(0,1fr) clamp(110px,16vw,150px);align-items:start}
 #m-cards .rp-dh>div:first-child{min-width:0;width:100%}
 #m-cards .rp-dh>.rp-big{min-width:0}
