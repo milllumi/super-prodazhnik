@@ -927,8 +927,8 @@ function rutOperator_(input){
    earnedBeforeModifiers:complete?budget*tier:null,issues};
 }
 // RUT-5: December 2026 motivation, slide 15. Use only confirmed outcomes.
-// Provisional interpretation: one decade penalty per salon, denominator = all
-// managed salons, clamp to printed limits. Retain the raw result for review.
+// Q12–Q14: two independent decade penalties per salon, denominator = all
+// managed salons, clamp after summation. Retain raw result for review.
 function rutBlacklist_(input){
  const x=input||{},shops=Array.isArray(x.salons)?x.salons:[],n=shops.length,seen=new Set(),rows=[],issues=[];
  let valid=n>=1&&n<=3;
@@ -943,7 +943,10 @@ function rutBlacklist_(input){
    const p=pct(s.simPct),v=pct(s.vmrPct);
    const sim=p===null?null:p<90?-.15/n:p<100?-.10/n:0;
    add(code+':sim','План SIM',sim,-.15/n,0,code);
-   add(code+':dec','Невыполнение декады',choice(s.decadeFailed,-.025/n,0),-.025/n,0,code);
+   for(const d of [1,2]){
+     const failed=s['decade'+d+'Failed'];
+     add(code+':dec'+d,'Невыполнение '+d+' декады SIM',choice(failed,-.025/n,0),-.025/n,0,code);
+   }
    add(code+':vmr','ВМР',v===null?null:v<(brand==='мф'?90:80)?-.10/n:0,-.10/n,0,code);
    if(brand==='т2')add(code+':q2m','Q2М прошлого месяца',choice(s.q2mPassed,0,-.05/n),-.05/n,0,code);
    const field={ 'т2':'simConversionPct','мтс':'tnpsPct','мф':'mfYotaRevenuePct','блн':'active15Pct' }[brand];
@@ -1112,10 +1115,10 @@ function rutOperatorSourceRow_(plan,op,primary,salon,calendar){
  };
  const sims=kpiResultSim_(plan,op,p.row,o.row).values;
  const simPct=rutEcoMetric_(sims.simT,'units'),d1=rutEcoMetric_(sims.sim1,'units'),d2=rutEcoMetric_(sims.sim2,'units');
- const failed1=calendar.day>=10&&d1!==null&&d1<100,failed2=calendar.day>=20&&d2!==null&&d2<100;
- const decadeFailed=failed1||failed2?true:calendar.day>=20&&d1!==null&&d2!==null?false:null;
+ const decade1Failed=calendar.day>=10&&d1!==null?d1<100:null;
+ const decade2Failed=calendar.day>=20&&d2!==null?d2<100:null;
  // Current monthly percentages are observations; do not apply final penalties before closure.
- const blacklistSnapshot={code:o.code,brand,simPct:calendar.day===calendar.dim?simPct:null,decadeFailed,active15Pct:null,vmrPct:null,q2mPassed:null,simConversionPct:null,tnpsPct:null,mfYotaRevenuePct:null};
+ const blacklistSnapshot={code:o.code,brand,simPct:calendar.day===calendar.dim?simPct:null,decade1Failed,decade2Failed,active15Pct:null,vmrPct:null,q2mPassed:null,simConversionPct:null,tnpsPct:null,mfYotaRevenuePct:null};
  if(['т2','мтс','мф'].includes(brand)){
    const m=kpiResultMnp_(plan,op,p.row,o.row),v=brand==='т2'?rutOperatorPrimary_(primary?.t2Mnp,'t2Mnp',o.code,calendar):null;
    const linked=brand==='т2'?kpiOperatorDateDay_(op[0]?.[idx('MNP','Прогноз,%')],calendar):null;
