@@ -154,6 +154,7 @@ function doPost(e) {
     else if (req.action === 'notif_list') out = notifList_(req);
     else if (req.action === 'tariffs_get') out = tariffsGet_(req);
     else if (req.action === 'bonus_audit_get') out = bonusAuditGet_(req);
+    else if (req.action === 'rut_calculator_get' || req.action === 'rut_calculator_scenario') out = rutCalculatorRoute_(req);
     else if (req.action === 'tariffs_set') out = tariffsSet_(req);
     else out = { error: 'bad_request' };
   } catch (err) { out = { error: 'server', message: String(err) }; }
@@ -1294,7 +1295,25 @@ function rutCalculatorRequest_(req){
  const snapshot=rutSnapshotRequest_({token:req?.token});
  if(snapshot?.error)return snapshot;
  if(snapshot?.valid!==true)return {valid:false,provisional:true,payrollConfirmed:false,scenarioTotal:null,issues:Array.isArray(snapshot?.issues)?snapshot.issues:['РТТ/УТТ: источник недоступен']};
- return rutCalculatorScenario_(snapshot,req?.scenario);
+ const scope=rutCalculatorScope_(snapshot);
+ if(req?.scope!==undefined&&req.scope!==scope)return {error:'scope_changed',snapshotOnly:true};
+ return {...rutCalculatorScenario_(snapshot,req?.scenario),scope};
+}
+function rutCalculatorScope_(snapshot){
+ return JSON.stringify([snapshot.date,snapshot.salons.map(s=>[s.code,s.name,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+}
+function rutCalculatorGet_(req){
+ const snapshot=rutSnapshotRequest_({token:req?.token});
+ if(snapshot?.error||snapshot?.valid!==true)return snapshot;
+ const initial=rutCalculatorScenario_(snapshot,{date:snapshot.date});
+ return {...initial,scope:rutCalculatorScope_(snapshot),adminSchema:rutAdmin_({grade:'Ф+',salons:snapshot.salons,manual:{}}).rows.map(r=>({id:r.id,label:r.label,salon:r.salon,allowed:r.allowed}))};
+}
+function rutCalculatorRoute_(req){
+ // Opt-in only on the separate deployment. Default production is disabled.
+ if(PropertiesService.getScriptProperties().getProperty('RUT_CALCULATOR_ENABLED')!=='1')return {error:'feature_disabled'};
+ if(req.action==='rut_calculator_get')return rutCalculatorGet_(req);
+ if(req.action!=='rut_calculator_scenario'||typeof req.scope!=='string')return {error:'bad_request'};
+ return rutCalculatorRequest_(req);
 }
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
