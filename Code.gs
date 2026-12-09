@@ -1089,10 +1089,15 @@ function rutOperatorSourceRow_(plan,op,primary,salon,calendar){
  const h=os.start-2,ph=plan[ps.start-1],oh=op[h];
  const pi=kpiUniqueColumn_(ph,['Бренд']),oi=kpiUniqueColumn_(oh,['Бренд']),brand=pi===null?'':kpiBrand_(p.row[pi]);
  if(!brand||oi===null||brand!==kpiBrand_(o.row[oi])||(p.code&&p.code!==o.code))return null;
- const cols=kpiHeaderGroups_(op[h-1],oh),issues=[],metrics={},observed={};
+ // Brand section markers in the first report row disambiguate duplicated KPI titles.
+ const cols=kpiHeaderGroups_(op[h-1],oh,op[0]||[]),issues=[],metrics={},observed={};
  const number=i=>i!=null&&i>=0&&Number.isFinite(o.row[i])?o.row[i]:null;
  const idx=(group,leaf)=>{
-   const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+   let own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+   const blocks=new Set(own.map(c=>c.block));
+   if(blocks.size>1)own=own.filter(c=>c.operator===brand);
+   // Never select the other brand's section, even when it is the only one.
+   if(own.some(c=>c.operator&&c.operator!==brand)&&group==='Выручка 1М')return -1;
    return new Set(own.map(c=>c.block)).size===1?kpiGroupIndex_(own,[group],[leaf]):-1;
  };
  const reportPair=(group,pLeaf,fLeaf)=>({plan:number(idx(group,pLeaf)),fact:number(idx(group,fLeaf))});
