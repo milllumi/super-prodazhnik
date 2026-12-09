@@ -152,4 +152,23 @@ const soReport=g=>moneyRows(moneyReport(moneyPlan,g))['Sell out'];
 eq(soReport(soEco).plan,20);eq(soReport(soEco).fact,7);eq(soReport(soEco).pct,35);eq(soReport(soEco).rest,13);
 eq(soReport(soMoved).plan,20);eq(soReport(soMoved).fact,7);eq(soReport(soMissing).fact,null);eq(soReport(soMissing).pct,null);
 eq(soReport(soCombined),undefined);
+// 35.3.2.4: Combo units and share must never be conflated.
+const cbPlan=[['meta'],['ТМ','Бренд','Салон','План по доле Комбо','Комбо шт'],['T','БЛН','A',.15,20]];
+const cbEco=[['','','','','Комбо','','','',''],['ТМ','Бренд','Наименование ТТ','Код','План Доля %','Факт доля %','План шт Комбо','Факт шт Комбо','Прогноз вып плана Комбо шт'],[],['T','БЛН','A','001',.15,.12,20,7,.35]];
+const readCB=(p,e)=>c.kpiResultCombo_(p,e,p.at(-1),e.at(-1));
+eq(readCB(cbPlan,cbEco).plan,20);eq(readCB(cbPlan,cbEco).fact,7);eq(readCB(cbPlan,cbEco).issues.length,0);
+const cbMovedP=mperm(cbPlan,[4,2,0,3,1]),cbMovedE=mperm(cbEco,[2,3,0,1,4,7,8,6,5]);
+eq(readCB(cbMovedP,cbMovedE).plan,20);eq(readCB(cbMovedP,cbMovedE).fact,7);
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(cbEco);g[3][7]=v;eq(readCB(cbPlan,g).fact,x)}
+const cbDup=copyMoney(cbEco);cbDup[1][8]='Факт шт Комбо';eq(readCB(cbPlan,cbDup).fact,null);
+const cbMissing=copyMoney(cbEco);cbMissing[1][7]='Прогноз';eq(readCB(cbPlan,cbMissing).fact,null);eq(readCB(cbPlan,cbMissing).plan,20);
+const cbFallback=copyMoney(cbPlan);cbFallback[2][4]='';eq(readCB(cbFallback,cbEco).plan,20);eq(readCB(cbFallback,cbEco).issues.some(x=>x.includes('используется план KPI')),true);
+const cbMismatch=copyMoney(cbPlan);cbMismatch[2][4]=25;eq(readCB(cbMismatch,cbEco).plan,25);eq(readCB(cbMismatch,cbEco).issues.some(x=>x.includes('расходятся')),true);
+const cbZero=copyMoney(cbPlan);cbZero[2][4]=0;eq(readCB(cbZero,cbEco).plan,0);
+const cbLost=copyMoney(cbEco);cbLost[1][6]='План Доля %';eq(readCB(cbFallback,cbLost).plan,null);
+eq(c.kpiResultCombo_(cbPlan,cbEco,cbPlan.at(-1),null).fact,null);
+const cbReport=(p,e)=>moneyRows(moneyReport(p,e))['Комбо М, шт'];
+eq(cbReport(cbPlan,cbEco).plan,20);eq(cbReport(cbPlan,cbEco).fact,7);eq(cbReport(cbPlan,cbEco).pct,35);eq(cbReport(cbPlan,cbEco).rest,13);
+eq(cbReport(cbMovedP,cbMovedE).plan,20);eq(cbReport(cbMovedP,cbMovedE).fact,7);eq(cbReport(cbPlan,cbMissing).fact,null);eq(cbReport(cbPlan,cbMissing).pct,null);
+eq(cbReport(cbFallback,cbEco).plan,20);eq(cbReport(cbMismatch,cbEco).plan,25);
 console.log('PASS '+n+' PTT and shared KPI assertions');
