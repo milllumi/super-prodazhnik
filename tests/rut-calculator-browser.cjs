@@ -52,6 +52,18 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   await p.evaluate(()=>window.__rutChanged=true);await host.getByRole('button',{name:'Рассчитать сценарий'}).click();await host.getByText('Закрепления изменились. Обновите данные.').waitFor();assert.equal(await host.locator('.hero-big').count(),0);
   await host.getByRole('button',{name:'Повторить'}).click();await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();assert.equal(await field('hours').inputValue(),'');
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=false;ensureCalc();});assert.equal(await host.isVisible(),false);assert.equal(await host.locator('form').count(),0);
+  // A stalled request must expire even when the API ignores the abort signal.
+  await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;ensureCalc();});
+  await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  await p.evaluate(()=>{window.__rutPending=true;window.__rutFinish=null;const original=window.setTimeout;window.__rutRestoreTimer=()=>{window.setTimeout=original;};window.setTimeout=(fn,ms,...args)=>original(fn,ms===60000?100:ms,...args);});
+  await host.getByRole('button',{name:'Рассчитать сценарий'}).click();
+  assert.equal(await host.locator('.rut-summary').isVisible(),false);
+  await host.getByText('Сервер не ответил вовремя. Повторите запрос.').waitFor();
+  await p.evaluate(async()=>{window.__rutRestoreTimer();window.__rutFinish();await Promise.resolve();window.__rutPending=false;window.__rutFinish=null;});
+  assert.equal(await host.locator('.hero-big').count(),0);
+  await host.getByRole('button',{name:'Повторить'}).click();
+  await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=false;ensureCalc();});
   // Leaving the section discards manual values and invalidates outstanding responses.
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;window.__rutPending=true;ensureCalc();});
   await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
