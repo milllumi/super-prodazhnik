@@ -61,4 +61,22 @@ const rdocols=[['','Салоны'],['Факт SIM Gross (Активные)','П�
 const rc=c.rdoCols_(block(rdocols));eq(rc.salon,0);eq(rc.code,null);eq(rc.gi,1);eq(rc.act,3);eq(rc.rev,5);
 const rc2=c.rdoCols_(block([...rdocols.slice(2,4),...rdocols.slice(0,2),...rdocols.slice(4)]));eq(rc2.salon,2);eq(rc2.act,1);
 eq(c.kpiRowUnique_([['A',3],['B',4]],0,0,'A')[1],3);eq(c.kpiRowUnique_([['A',3],['A',4]],0,0,'A'),null);
+// 35.3.1: exact salon identity and cross-report TT code reconciliation.
+vm.runInContext(src.slice(src.indexOf('function kpiResultIdentity_('),src.indexOf('function salonResults_(')),c);
+const identityPlan=[['meta'],['Салон','Бренд','ТМ'],['A','БЛН','tm']];
+const identityEco=[['meta'],['Код','Наименование ТТ','ТМ','Бренд'],[],['001','A','tm','БЛН']];
+const identityOp=[['ТМ','Бренд','Код ТТ','Наименование ТТ'],[],['tm','БЛН','001','A']];
+const identities=(p,e,o,n='A')=>c.kpiResultRows_(p,e,o,n);
+eq(identities(identityPlan,identityEco,identityOp,'a').op,identityOp[2]);
+eq(identities(identityPlan,[[],...identityEco],identityOp).eco,identityEco[3]);
+eq(identities(identityPlan,[...identityEco,identityEco[3]],identityOp).eco,null);
+eq(identities(identityPlan,[...identityEco,['001','B','tm','БЛН']],identityOp).eco,null);
+const mismatch=identities(identityPlan,identityEco,[identityOp[0],[],['tm','БЛН','002','A']]);
+eq(mismatch.eco,null);eq(mismatch.op,null);
+eq(identities(identityPlan,identityEco,identityOp,'AA').plan,null);
+eq(identities(identityPlan,[...identityEco,identityEco[1]],identityOp).eco,null);
+eq(identities(identityPlan,identityEco,identityOp,'A другое').plan,null);
+eq(identities(identityPlan,identityEco,[identityOp[0],[],['tm','БЛН','1','A']]).op,null);
+eq(c.kpiResultIdentity_([['ТМ','Бренд','Наименование ТТ','Код ТТ','Код']],'eco'),null);
+eq(identities([...identityPlan,identityPlan[2]],identityEco,identityOp).plan,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
