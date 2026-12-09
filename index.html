@@ -4659,7 +4659,7 @@ window.TMBonus={
 <link rel="stylesheet" href="dropdown-theme.css?v=audit6">
 <link rel="stylesheet" href="seller-desktop.css?v=audit6">
 <link rel="stylesheet" href="report-density.css?v=audit4">
-<link rel="stylesheet" href="tm-bonus-overview.css?v=audit10">
+<link rel="stylesheet" href="tm-bonus-overview.css?v=audit11">
 <link rel="stylesheet" href="tm-analytics.css?v=audit5">
 <script src="analytics-kpi-forecast.js?v=audit1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
@@ -5648,6 +5648,7 @@ function renderSeller(d){
     </div>`;
   if(renewedDesign()&&globalThis.ThemeSellerBonus)ThemeSellerBonus.render($('#bonusc'),d);
   else $('#bonusc').innerHTML = `<div class="card hero fade"><div><div class="eyebrow">Бонус за месяц</div><div class="hero-big num" style="margin-top:8px">${fmt(d.bonus.total)}<small>₽</small></div></div><div class="hero-row num"><div><b>${d.bonus.shifts}</b><span>Отработано смен</span></div><div><b>${fmt(d.bonus.avgDaily)} ₽</b><span>В среднем за смену</span></div></div></div>`+bonusGroupsHTML(d)+`<div class="card fade"><h2>Бонус по дням</h2>${bars(d.bonus.days, d.bonus.avgDaily, 'среднее', rub)}</div>`;
+  if(d.pttMultiplier)$('#bonusc').insertAdjacentHTML('beforeend',pttMultiplierHTML(d.pttMultiplier));
   const salonSkin=renewedDesign()&&globalThis.ThemeSalon;
   const activeSalonGroup=salonSkin?$('#pointc [data-g][aria-selected=true]')?.dataset.g:null;
   $('#pointc').innerHTML = salonSkin?salonSkin.render(d.pointRes,fmt,ST_WARN,ST_OK):pointHTML(d);
@@ -6923,6 +6924,15 @@ const bonusDay = () => { const t = new Date(Date.now()-(8*60+30)*60000); return 
 function bonusStored(k){ try{ const o = JSON.parse(store.get('bonus:'+k)||'null'); return o && o.day===bonusDay() && o.r && !o.r.error ? o.r : null; }catch(e){ return null; } }
 function bonusKeep(k, r){ try{ if (r && !r.error) store.set('bonus:'+k, JSON.stringify({day:bonusDay(), r})); }catch(e){} }
 const BONUS_AUDIT_REASONS={missing_rate:'Нет ставки',missing_salon_category:'Нет категории салона',missing_tariff:'Тариф SIM не найден',conflicting_product:'Конфликт категорий',inferred_salon_category:'Категория определена косвенно',standard_unlisted:'Смартфон вне листинга'};
+function pttMultiplierHTML(m){
+ if(!m)return '';
+ const money=v=>Number.isFinite(v)?fmt(v,2)+' ₽':'—',pct=v=>Number.isFinite(v)?fmt(v,1)+'%':'—',coef=v=>Number.isFinite(v)?'×'+v.toFixed(2).replace('.',','):'—',delta=v=>Number.isFinite(v)?(v>0?'+':'')+fmt(v,1)+' п.п.':'—';
+ if(m.unavailable)return '<section class="card ba-card"><h2>Мультипликатор ПТТ</h2><p class="note-s">'+esc(m.unavailable)+'</p></section>';
+ const lines=(m.rows||[]).map(r=>'<div class="pttm-line"><div><b>'+esc(r.label)+'</b><small>'+ (r.pct===null||r.pct===undefined?'Нет подтверждённых данных':'Выполнение '+pct(r.pct)+' · '+fmt(r.fact,2)+' / '+fmt(r.plan,2))+'</small>'+(r.focus||[]).map(f=>'<small>'+esc(f.label)+': '+pct(f.metric?.pct)+'</small>').join('')+'</div><strong class="'+(r.delta>0?'good':r.delta<0?'bad':'')+'">'+delta(r.delta)+'</strong></div>').join('');
+ const tips=(m.recommendations||[]).map(r=>'<div class="pttm-line"><div><b>'+esc(r.label)+'</b><small>До следующего порога '+pct(r.target)+': '+fmt(r.gap,2)+' '+esc(r.unit)+'</small></div><strong>'+ (Number.isFinite(r.gain)?'+'+money(r.gain):'—')+'</strong></div>').join('');
+ return '<section class="card ba-card pttm-card"><h2>Мультипликатор ПТТ</h2><p class="note-s">Декабрь 2026 · '+esc(m.salon||'Салон не подтверждён')+' · '+esc(m.asOf||'Дата не подтверждена')+'</p><div class="ba-summary"><div><span>Базовый бонус</span><b>'+money(m.base)+'</b></div><div><span>'+ (m.complete?'Мультипликатор':'Возможный диапазон')+'</span><b>'+ (m.complete?coef(m.coefficient):coef(m.low)+' – '+coef(m.high))+'</b></div></div><p class="note-s">'+(m.complete?'Расчётный бонус: '+money(m.adjusted):'Итоговый коэффициент не определён: часть KPI не подтверждена. Начисления не изменены.')+'</p><div>'+lines+'</div><h2>Рекомендации</h2>'+(tips||'<p class="note-s">Нет подтверждённых целей для расчёта остатка.</p>')+(m.notes||[]).map(n=>'<p class="note-s">'+esc(n)+'</p>').join('')+'</section>';
+}
+
 function bonusAuditAllowed(){return ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&!!DATA?.canLinks&&!$('#app').hidden;}
 function bonusAuditTable(r,reason='',query=''){
   const money=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽':'—';

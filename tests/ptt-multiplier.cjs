@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),a=src.indexOf('const PTT_MULT_RULES_='),b=src.indexOf('function sellerData_',a);
+const c=vm.createContext({norm_:s=>String(s||'').trim().toLowerCase()});vm.runInContext(src.slice(a,b),c);
+const m=p=>({plan:100,fact:p,pct:p}),full=(p=100)=>({operator:'БЛН',sim:m(p),conversion:m(p),phones:m(p),accserv:m(p),insurance:m(p),creditClosed:false,focus:[m(p),m(p),m(p)]});
+let n=0;const eq=(a,b)=>{assert.equal(a,b);n++};
+for(const [p,d] of [[120,10],[119.99,5],[110,5],[109.99,0],[100,0],[99.99,-5],[90,-5],[89.99,-10],[75,-10],[74.99,-20]])eq(c.pttMultiplier_({...full(),sim:m(p)},10000).rows[0].delta,d);
+for(const [p,d] of [[110,5],[100,0],[85,-5],[84.99,-10]])eq(c.pttMultiplier_({...full(),conversion:m(p)},10000).rows[1].delta,d);
+eq(c.pttMultiplier_(full(120),10000).coefficient,1.4);eq(c.pttMultiplier_(full(0),10000).coefficient,.7);eq(c.pttMultiplier_(full(),10000).adjusted,11500);
+eq(c.pttMultiplier_({...full(),phones:m(69),creditClosed:true},10000).rows[2].delta,-2.5);eq(c.pttMultiplier_({...full(),phones:m(69),creditClosed:null},10000).coefficient,null);
+for(const [failed,d] of [[0,0],[1,-2.5],[2,-5],[3,-10]])eq(c.pttMultiplier_({...full(),focus:[0,1,2].map(i=>m(i<failed?99:100))},10000).rows.at(-1).delta,d);
+eq(c.pttMultiplier_({},10000).coefficient,null);eq(c.pttMultiplier_({},10000).low,.7);eq(c.pttMultiplier_({},10000).high,1.4);eq(c.pttMultiplier_({},10000).adjusted,null);
+eq(c.pttMetric_(0,0),null);eq(c.pttMetric_(100,0).pct,0);eq(c.pttMetric_(100,null),null);eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',20]],'test'),'B');eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',10]],'test'),null);
+console.log('PASS '+n+' PTT multiplier assertions');

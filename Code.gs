@@ -938,6 +938,73 @@ function summaryPage_(ss, salonNames, surname) {
 }
 
 /* ---------- продавец ---------- */
+// December 2026 PTT motivation, official presentation slide 11-12.
+// Inputs are percentages of plan (100 = plan complete), not forecasts.
+// Missing data stays null; bounds are indicative, not a payroll result.
+const PTT_MULT_RULES_={
+ sim:[[120,10],[110,5],[100,0],[90,-5],[75,-10],[0,-20]],
+ conversion:[[110,5],[100,0],[85,-5],[0,-10]],
+ phones:[[120,10],[100,5],[85,0],[70,-2.5],[0,-5]],
+ accserv:[[120,10],[100,5],[85,0],[70,-5],[0,-10]],
+ insurance:[[100,5],[85,0],[70,-5],[0,-10]]
+};
+const PTT_FOCUS_={'Т2':['ШПД Т2','ЦС × Подп','MNP × ПА'],'МФ':['Абон','ФТП','MNP'],'БЛН':['Актив 1–15','Выручка 1М','MNP'],'МТС':['tNPS','ФТП 1 × ФТП 2','Абон × MNP']};
+function pttMetric_(plan,fact){return Number.isFinite(plan)&&plan>0&&Number.isFinite(fact)&&fact>=0?{plan,fact,pct:fact/plan*100}:null;}
+function pttMultiplier_(input,base){
+ const labels={sim:'Личный план SIM',conversion:'Конверсия SIM салона',phones:'Телефоны, руб.',accserv:'Аксессуары + услуги, руб.',insurance:'Доля страхования'};
+ const rows=Object.keys(PTT_MULT_RULES_).map(key=>{
+   const m=input[key],pct=m&&Number.isFinite(m.pct)&&m.pct>=0?m.pct:null,scale=PTT_MULT_RULES_[key];
+   let delta=pct===null?null:scale.find(x=>pct>=x[0])[1];
+   // Credit-share exception applies below 70%; a missing credit share makes the result uncertain.
+   if(key==='phones'&&pct!==null&&pct<70){delta=input.creditClosed===true?-2.5:input.creditClosed===false?-5:null;}
+   const next=pct===null?null:scale.filter(x=>x[0]>pct&&x[1]>(delta??-Infinity)).at(-1)||null;
+   return {key,label:labels[key],plan:m?.plan??null,fact:m?.fact??null,pct,delta,min:scale.at(-1)[1],max:scale[0][1],next:next?next[0]:null,gap:next&&Number.isFinite(m?.plan)?Math.max(0,m.plan*next[0]/100-m.fact):null,nextDelta:next&&delta!==null?next[1]-delta:null};
+ });
+ const names=PTT_FOCUS_[input.operator]||[],focus=names.map((label,j)=>({label,metric:input.focus?.[j]??null}));
+ const failed=focus.filter(x=>x.metric&&x.metric.pct<100).length,unknown=3-focus.filter(x=>x.metric&&Number.isFinite(x.metric.pct)).length;
+ const penalty=n=>[0,-2.5,-5,-10][n];
+ rows.push({key:'focus',label:'Фокусные KPI оператора',delta:unknown===0?penalty(failed):null,min:penalty(Math.min(3,failed+unknown)),max:penalty(failed),focus});
+ const clamp=x=>Math.round(Math.max(.7,Math.min(1.4,1+x/100))*10000)/10000;
+ const complete=rows.every(r=>r.delta!==null),low=clamp(rows.reduce((a,r)=>a+(r.delta??r.min),0)),high=clamp(rows.reduce((a,r)=>a+(r.delta??r.max),0));
+ const coefficient=complete?low:null,validBase=Number.isFinite(base)?base:null;
+ const rec=rows.filter(r=>r.nextDelta>0&&r.gap!==null).map(r=>({label:r.label,target:r.next,gap:r.gap,gain:complete&&validBase!==null?Math.max(0,validBase*(clamp(rows.reduce((a,q)=>a+q.delta,0)+r.nextDelta)-coefficient)):null,unit:r.key==='phones'||r.key==='accserv'?'₽':r.key==='sim'?'шт.':'п.п.'})).sort((a,b)=>(b.gain??0)-(a.gain??0));
+ return {version:'2026-12',coefficient,low,high,complete,base:validBase,adjusted:complete&&validBase!==null?validBase*coefficient:null,rows,recommendations:rec};
+}
+function pttWorkedSalon_(rows,key){const sums={};rows.forEach(x=>{if(norm_(x[1])!==key||!x[0]||!Number.isFinite(x[2])||x[2]<=0)return;const s=String(x[0]).trim();sums[s]=(sums[s]||0)+x[2];});const sorted=Object.entries(sums).sort((a,b)=>b[1]-a[1]);return sorted.length&&(!sorted[1]||sorted[0][1]>sorted[1][1])?sorted[0][0]:null;}
+function pttLive_(ss,sess,base,cal){
+ if(sess.roleTitle!=='ПТТ')return null;
+ const input={},notes=[];
+ if(cal?.month!==12||cal?.year!==2026)return {version:'2026-12',complete:false,unavailable:'Для этого месяца правила мотивации ещё не подтверждены'};
+ try{
+  const time=sheetByName_(ss,'Рабочее время сотрудников'),eco=sheetByName_(ss,'Экономика'),op=sheetByName_(ss,'Оператор');
+  if(!time||!eco||!op)throw Error('missing source');
+  const hours=time.getRange(2,1,Math.max(1,time.getLastRow()-1),5).getValues();
+  const salon=pttWorkedSalon_(hours,sess.key);
+  if(!salon)return {...pttMultiplier_(input,base),notes:['Не определён салон с наибольшим фактом часов'],salon:null};
+  input.operator=/блн|билайн/i.test(salon)?'БЛН':/мтс/i.test(salon)?'МТС':/т2|теле2/i.test(salon)?'Т2':/мф|мегафон/i.test(salon)?'МФ':'';
+  const dateOK=x=>/\b\d{1,2}\.12\.2026\b/.test(String(x));
+  const eh=eco.getRange(4,1,2,75).getDisplayValues(),oh=op.getRange(5,1,2,218).getDisplayValues();
+  const ed=eh[0][0],od=op.getRange('H2').getDisplayValue();
+  const er=eco.getRange(6,1,Math.max(1,eco.getLastRow()-5),75).getValues().filter(x=>norm_(x[7])===norm_(salon));
+  const or=op.getRange(7,1,Math.max(1,op.getLastRow()-6),218).getValues().filter(x=>norm_(x[7])===norm_(salon));
+  if(dateOK(ed)&&er.length===1&&eh[0][29]==='Тел, руб'&&eh[1][29]==='План, руб'&&eh[1][30]==='Факт, руб'&&eh[0][35]==='Аксесс'&&eh[0][42]==='Услуги'&&eh[1][63]==='План доля, %'&&eh[1][64]==='Факт Доля,%'){
+    const x=er[0];input.phones=pttMetric_(x[29],x[30]);if([x[35],x[36],x[42],x[43]].every(Number.isFinite))input.accserv=pttMetric_(x[35]+x[42],x[36]+x[43]);
+    if(Number.isFinite(x[63])&&Number.isFinite(x[64]))input.insurance=pttMetric_(x[63]*100,x[64]*100);
+    if(eh[1][71]==='Доля План %'&&eh[1][74]==='Дол Факт, %'&&Number.isFinite(x[71])&&x[71]>0&&Number.isFinite(x[74]))input.creditClosed=x[74]>=x[71];
+  }else notes.push('Экономика: дата, заголовки или точное сопоставление салона не подтверждены');
+  if(dateOK(od)&&or.length===1){
+    const x=or[0];if(oh[0][44]==='Конв без Экстра план'&&oh[0][45]==='Конв без Экстра')input.conversion=pttMetric_(Number.isFinite(x[44])?x[44]*100:null,Number.isFinite(x[45])?x[45]*100:null);
+    const mnp=oh[0][57]==='MNP'&&oh[1][57]==='План'&&oh[1][59]==='Факт'?pttMetric_(x[57],x[59]):null;
+    if(input.operator==='БЛН')input.focus=[null,oh[0][216]==='Выручка 1М'&&oh[1][216]==='План всего'&&oh[1][217]==='Факт всего'?pttMetric_(x[216],x[217]):null,mnp];
+    if(input.operator==='МФ')input.focus=[oh[0][175]==='Абон МФ + Yota'?pttMetric_(x[175],x[176]):null,null,mnp];
+    if(input.operator==='МТС')input.focus=[oh[0][124]==='tNPS'?pttMetric_(x[124],x[125]):null,null,null];
+  }else notes.push('Оператор: дата или точное сопоставление салона не подтверждены');
+  // Do not equate registrations in receipts or unverified employee SIM count with eligible activated SIM.
+  notes.push('Личный SIM: требуется подтверждённый факт активаций без некорректных ПД и незавершённых MNP МТС.','Не все фокусные KPI и составные условия подтверждены источниками.');
+  return {...pttMultiplier_(input,base),salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes};
+ }catch(e){return {...pttMultiplier_(input,base),notes:['Не удалось подтвердить источники данных мультипликатора']};}
+}
+
 function sellerData_(ss, sess, access) {
   const allowed = {};
   access.forEach(function (a) { if (!a.manager) allowed[a.key] = true; });
@@ -979,6 +1046,7 @@ function sellerData_(ss, sess, access) {
     next3: next3_(sched, mySched, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     pointRes: salonResults_(ss, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     bonus: { total: total, shifts: shifts, avgDaily: shifts ? total / shifts : 0, days: worked, groups: inc.groups || null, groupsTotal: inc.gtotal === undefined ? null : inc.gtotal },
+    pttMultiplier: pttLive_(ss,sess,total,sched.cal),
     rating: rating, ratings: ratingsFor_(sellers, meKey, screenQty_(ss), avatarKeys),
   };
 }
