@@ -292,4 +292,22 @@ eq(readCv(cvPlan,cvOp,1,4).fact,null);eq(readCv(cvPlan,cvOp,1,4).plan,null);
 const cvReport=(p,o,name)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o}},name));
 eq(cvReport(cvPlan,cvOp,'A')['Конвергент МТС'].plan,7);eq(cvReport(cvPlan,cvOp,'A')['Конвергент МТС'].fact,3);eq(cvReport(cvPlan,cvOp,'A')['Конвергент МТС'].rest,4);
 eq(cvReport(cvPlan,cvOp,'A')['ШПД'],undefined);eq(cvReport(cvPlan,cvOp,'B')['ШПД'],undefined);eq(cvReport(cvMovedP,cvMovedO,'A')['Конвергент МТС'].fact,3);
+// 35.3.3.4: Beeline SIM sales in first half are not Gross AS activations.
+const fhPlan=[['ТМ','Бренд','Салон','Актив с 1 по 15'],['T','БЛН','A',30],['T','Т2','B',99]];
+const fhOp=[['','','','','50% плана сим с 1 по 15','','','','Gross AS 1-15',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План всего','Факт,шт','Факт,%','Прогноз,%','План','Факт'],[],['T','БЛН','A','001',30,14,.46,.8,20,5],['T','Т2','B','002',99,98,.9,.8,97,96]];
+const readFh=(p,o,i=1,j=i+2)=>c.kpiResultFirstHalfSim_(p,o,p[i],o[j]);
+eq(readFh(fhPlan,fhOp).plan,30);eq(readFh(fhPlan,fhOp).fact,14);eq(readFh(fhPlan,fhOp).issues.length,0);eq(readFh(fhPlan,fhOp,2).plan,null);eq(readFh(fhPlan,fhOp,2).fact,null);
+const fhMovedP=mperm(fhPlan,[3,2,0,1]),fhMovedO=mperm(fhOp,[8,9,2,3,0,1,4,7,5,6]);
+eq(readFh(fhMovedP,fhMovedO).plan,30);eq(readFh(fhMovedP,fhMovedO).fact,14);
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(fhOp);g[3][5]=v;eq(readFh(fhPlan,g).fact,x)}
+const fhDup=copyMoney(fhOp);fhDup[1][6]='Факт,шт';eq(readFh(fhPlan,fhDup).fact,null);
+const fhMissing=copyMoney(fhOp);fhMissing[1][5]='Прогноз';eq(readFh(fhPlan,fhMissing).fact,null);
+eq(readFh(fhPlan,fhOp,1,4).fact,null);eq(readFh(fhPlan,fhOp,1,4).issues.some(x=>x.includes('бренд')),true);
+const fhMismatch=copyMoney(fhPlan);fhMismatch[1][3]=31;eq(readFh(fhMismatch,fhOp).plan,31);eq(readFh(fhMismatch,fhOp).issues.some(x=>x.includes('расходятся')),true);
+const fhNoPlan=copyMoney(fhPlan);fhNoPlan[1][3]='';eq(readFh(fhNoPlan,fhOp).plan,null);eq(c.kpiResultFirstHalfSim_(fhPlan,fhOp,fhPlan[1],null).fact,null);
+const fhReport=(p,o,name)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o}},name));
+eq(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].plan,30);eq(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].fact,14);
+eq(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].rest,16);eq(Math.abs(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].pct-1400/30)<1e-10,true);
+eq(fhReport(fhPlan,fhOp,'B')['SIM 1–15 Билайн'],undefined);eq(fhReport(fhMovedP,fhMovedO,'A')['SIM 1–15 Билайн'].fact,14);
+eq(fhReport(fhPlan,fhMissing,'A')['SIM 1–15 Билайн'].fact,null);eq(fhReport(fhPlan,fhMissing,'A')['SIM 1–15 Билайн'].pct,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
