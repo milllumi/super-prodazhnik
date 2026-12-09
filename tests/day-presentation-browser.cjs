@@ -267,6 +267,44 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
 
         }
       }
+      if(width===320||width===1440){
+        for(const mode of ['day','plan']){
+          const fit=await pane.evaluate(async (host,mode)=>{
+            const D=DayPresentation, date='01.12.2026';
+            const shops=[0,1,2].map((i)=>({name:'Салон '+i,dirs:D.keys.map((key,j)=>({
+              key,days:[{d:date,v:[[98765432.6,-123456789.6,0,8765432.4,9876543.5],[34567890.9,12345.6,0,33.2,-4.4],[15.2,45.1,100,0,8.7]][i][j]}]
+            }))}));
+            const sheetPlan={period:'12.2026',shops:shops.map((s,i)=>({
+              name:s.name,directions:Object.fromEntries(D.keys.map((k,j)=>[k,j===4&&i===2?[]:[{
+                value:[123456789.4,1.3,-87654321.6,99.4,34567890.6][j],verified:true
+              }]]))
+            }))};
+            const report=host.querySelector('[data-dy-report]');
+            report.innerHTML=D.renderMatrix(D.matrix(shops,{mode,date,sheetPlan,pastLoaded:true})).content;
+            const card=report.querySelector('[data-day-matrix]'), sc=card.querySelector('.dm-scroll');
+            const cells=[...card.querySelectorAll('td[data-xl-number]')];
+            const violations=cells.flatMap(td=>{
+              const bound=td.getBoundingClientRect(), style=getComputedStyle(td);
+              const tree=document.createTreeWalker(td,NodeFilter.SHOW_TEXT);
+              const bad=[];
+              for(let n=tree.nextNode();n;n=tree.nextNode()){
+                const r=document.createRange();r.selectNodeContents(n);
+                if(r.getClientRects().length!==1||r.getBoundingClientRect().left<bound.left-.5||r.getBoundingClientRect().right>bound.right+.5)bad.push(n.textContent);
+              }
+              return style.whiteSpace==='nowrap'?bad:[...bad,'wrapping enabled'];
+            });
+            const w=sc.scrollWidth; sc.scrollLeft=w;
+            const blob=await cardToBlob(card), img=await createImageBitmap(blob);
+            const grid=tableGrid(card.querySelector('table'));
+            return {violations,png:img.width,table:w,viewport:sc.clientWidth,xl:grid[1].slice(0,4)};
+          },mode);
+          assert.deepEqual(fit.violations,[],`long numeric cells stay inside one line (${mode}, ${width}px)`);
+          assert.ok(fit.png>=fit.table*2,'PNG includes configured track widths after scrolling');
+          assert.equal(fit.xl[1],123456789,'rounded plan remains numeric in Excel');
+          if(mode==='day')assert.equal(fit.xl[2],98765433,'rounded fact remains numeric in Excel');
+          if(width===320)assert.ok(fit.table>fit.viewport,'horizontal scroll keeps numeric tracks readable on mobile');
+        }
+      }
       assert.deepEqual(errors,[]);
       console.log('PASS '+role+' at '+width+'px '+colorScheme+' — grouped tables, date, sticky salon, plan permission, complete PNG and Excel');
       await ctx.close();

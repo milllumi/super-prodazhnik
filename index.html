@@ -4648,8 +4648,8 @@ window.TMBonus={
 <script src="theme-dl.js" defer></script>
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
-<link rel="stylesheet" href="day-presentation.css?v=matrix-clarity1">
-<script src="day-presentation.js?v=matrix-clarity1"></script>
+<link rel="stylesheet" href="day-presentation.css?v=matrix-nowrap1">
+<script src="day-presentation.js?v=matrix-nowrap1"></script>
 <script src="day-sheet-calculator.js?v=1"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
@@ -7994,10 +7994,11 @@ function dayComboDraw(d){
   const month=mode==='month', selected=month?null:D.matrixSelection(view,mode,plan?PLSEL:DAYSEL,new Date(),DEMO);
   const date=selected?.date||null, section=plan?'dayplan':'dayres';
   const source=!month&&WRAP.dataset.tab==='dayres'?daySheetPlan(d,view,section):null;
+  const waiting=source?.loading===true;
   if(DYP.salon&&!activeSal.some(x=>x.name===DYP.salon))DYP.salon='';
   const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth,pastLoaded:selected.pastLoaded,sheetPlan:source?.data});
   if(month)DYP.metric=model.metric||'phones';
-  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):D.renderMatrix(model,{...selected,sourceLoading:source?.loading,sourceError:source?.error});
+  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):waiting?null:D.renderMatrix(model,{...selected,sourceLoading:source?.loading,sourceError:source?.error});
   const legacy=month&&!DYP.salon?dayMonthHTML(d):'';
   const txt=content?.copyable?content.text:null;
   const sel=(id,label,pairs,value,disabled=false)=>'<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'"'+(disabled?' disabled':'')+'>'+pairs.map(([v,name])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
@@ -8010,7 +8011,8 @@ function dayComboDraw(d){
     ${month?sel('dyMetric','Направление',model.dirs.map(k=>[k,D.labels[k]]),DYP.metric,!model.dirs.length):`<button type="button" class="dy-btn dm-copy" data-day-copy${!content?.copyable?' disabled':''}>Копировать карточку</button>`}
     ${source?.error?'<button type="button" class="dy-btn" data-dm-retry>Повторить загрузку плана</button>':''}
    </div>`;
-  el.innerHTML=frame+`<div data-dy-report>${content?.content||'<div class="card empty">Нет доступных данных за выбранный период.</div>'}</div>
+  const body=waiting?reportWait(section):(content?.content||'<div class="card empty">Нет доступных данных за выбранный период.</div>');
+  el.innerHTML=frame+`<div data-dy-report${waiting?' aria-busy="true"':''}>${body}</div>
     ${legacy?`<details class="dy-full"${DYP.full?' open':''}><summary>Полный отчёт по всем направлениям</summary><div id="dyLegacy">${legacy}</div></details>`:''}
     <dialog class="dy-dialog" id="dyExport" aria-labelledby="dyExportTitle"><form method="dialog"><header><h2 id="dyExportTitle">Экспорт</h2><button class="dy-btn" type="submit" aria-label="Закрыть">×</button></header><div class="dy-export-actions">
       ${month?'<button class="dy-btn" type="button" data-dy-as="png">Скопировать экран</button>':''}<button class="dy-btn" type="button" data-dy-as="xlsx">Скачать Excel</button>

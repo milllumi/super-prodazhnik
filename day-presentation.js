@@ -235,6 +235,13 @@
       return `<tr><th id="${rowId}" scope="row">${esc(r.name)}</th>${dirs.map((k,i)=>fields.map((f,j)=>td(r.values[k],f,i,j,rowId)).join('')).join('')}</tr>`;
     };
     const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup>${fields.map(f=>`<col class="dm-col-${f}">`).join('')}</colgroup>`).join('');
+    let valueCh=0, shareCh=0;
+    for(const row of [...rows,total])for(const key of dirs)for(const f of fields){
+      const c=row.values[key], v=c[f];
+      if(whole(v)===null)continue;
+      if(f==='pct')shareCh=Math.max(shareCh,pctText(v).length+1); // % can be wider than one digit
+      else valueCh=Math.max(valueCh,num(v).length+Number(f==='plan'?!!c.partialPlan:!!c.partialFact));
+    }
     const noFact=!isPlan&&!rows.some(r=>dirs.some(k=>r.values[k].fact!==null));
     const hasPlan=rows.some(r=>dirs.some(k=>r.values[k].plan!==null));
     const pending=dirs.map(k=>[k,rows.filter(r=>r.values[k].provisional).length]).filter(([,count])=>count);
@@ -248,7 +255,7 @@
       ${badge?`<p class="dy-note dm-status" role="status">${badge}</p>`:''}
       <p class="dy-note dm-scrollhint" id="dmScrollHint" data-dm-hint data-nocap hidden><span aria-hidden="true">↔</span> Прокрутите таблицу по горизонтали.</p>
       <div class="dm-scroll" tabindex="0" role="region" aria-label="Таблица: ${title}">
-      <table class="dm-table">${cols}<thead><tr><th rowspan="${isPlan?1:2}" scope="col">Салон</th>${dirs.map(group).join('')}</tr>${isPlan?'':`<tr>${dirs.map((_,i)=>fields.map((f,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}"${f==='pct'?' aria-label="Процент выполнения плана"':''}>${headers[j]}</th>`).join('')).join('')}</tr>`}</thead>
+      <table class="dm-table" style="--dm-value-ch:${valueCh};--dm-share-ch:${shareCh}">${cols}<thead><tr><th rowspan="${isPlan?1:2}" scope="col">Салон</th>${dirs.map(group).join('')}</tr>${isPlan?'':`<tr>${dirs.map((_,i)=>fields.map((f,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}"${f==='pct'?' aria-label="Процент выполнения плана"':''}>${headers[j]}</th>`).join('')).join('')}</tr>`}</thead>
       <tbody>${rows.map(tr).join('')}</tbody><tfoot>${tr(total)}</tfoot></table></div>
       ${dirs.some(k=>total.values[k].partialPlan||(!isPlan&&total.values[k].partialFact))?'<p class="dy-note dm-note">* Неполные данные</p>':''}</section>`;
     const text=()=>[title+' · '+date+(badge?' · '+badge:''),

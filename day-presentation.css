@@ -110,14 +110,17 @@
 #m-dayres .dm-scroll{overflow:auto;max-width:100%;max-height:min(67vh,550px);max-height:min(67dvh,550px);border:1px solid var(--dy-edge);border-radius:clamp(5px,calc(var(--r,12px) / 2),14px);isolation:isolate}
 #m-dayres .dm-scroll:focus-visible{outline:2px solid var(--dy-action);outline-offset:2px}
 #m-dayres .dm-table{
-  /* Fixed tracks keep every direction aligned when changing day or salon. */
+  /* Equal tracks use the widest formatted value for each type. Oversize tables scroll. */
   --dm-name:clamp(140px,14vw,194px);
-  --dm-value:clamp(58px,4.45vw,72px);--dm-share:54px;
+  --dm-value-base:clamp(58px,4.45vw,72px);
+  --dm-value:max(var(--dm-value-base),calc(var(--dm-value-ch,0) * 1ch + 16px));
+  --dm-share:max(54px,calc(var(--dm-share-ch,0) * 1ch + 12px));
   --dm-min-table:calc(var(--dm-name) + 10 * var(--dm-value) + 5 * var(--dm-share));
   table-layout:fixed;width:100%;min-width:var(--dm-min-table);
+  font:600 13px/1.26 system-ui,sans-serif;font-variant-numeric:lining-nums tabular-nums;
   border-collapse:separate;border-spacing:0;color:var(--dy-ink)
 }
-#m-dayres [data-variant=plan] .dm-table{--dm-value:98px;--dm-min-table:calc(var(--dm-name) + 5 * var(--dm-value))}
+#m-dayres [data-variant=plan] .dm-table{--dm-value-base:98px;--dm-min-table:calc(var(--dm-name) + 5 * var(--dm-value))}
 #m-dayres .dm-table colgroup:first-child col{width:var(--dm-name)}
 #m-dayres .dm-table :is(.dm-col-plan,.dm-col-fact){width:var(--dm-value)}
 #m-dayres .dm-table .dm-col-pct{width:var(--dm-share)}
@@ -127,6 +130,7 @@
   font:600 13px/1.26 system-ui,sans-serif;font-variant-numeric:lining-nums tabular-nums;
   letter-spacing:normal;text-transform:none
 }
+#m-dayres .dm-table td[data-xl-number]{white-space:nowrap;overflow-wrap:normal}
 #m-dayres .dm-table thead{position:sticky;inset-block-start:0;z-index:3}
 #m-dayres .dm-table thead th{background:var(--dm-head);color:var(--dy-ink);font-weight:720}
 #m-dayres .dm-table thead .dm-group{text-align:center;border-inline-start:1px solid var(--dm-guide)}
