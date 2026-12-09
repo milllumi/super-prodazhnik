@@ -28,8 +28,8 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
    store.set(themeKey(),JSON.stringify({pre:preset,scheme,layout:true}));themeLoad();
    window.RUT_CALCULATOR_CONFIG={enabled:true,apiUrl:API_URL};window.__rutCalls=[];window.__rutChanged=false;
    const original=api;api=(req,opts)=>{
-    if(req.action==='rut_calculator_get'){window.__rutCalls.push(req.action);return Promise.resolve(fixture);}
-    if(req.action==='rut_calculator_scenario'){window.__rutCalls.push({scope:req.scope,scenario:req.scenario});if(window.__rutPending)return new Promise(resolve=>{window.__rutFinish=()=>resolve({...fixture,scenarioComplete:true,scenarioTotal:79000});});return Promise.resolve(window.__rutChanged?{error:'scope_changed'}:{...fixture,scenarioComplete:true,scenarioTotal:79000,totals:{chs:1,intensive:1,bonusAfterModifiers:54000}});}
+    if(req.action==='rut_calculator_get'){window.__rutCalls.push(req.action);return Promise.resolve(window.__rutError?{error:window.__rutError}:fixture);}
+    if(req.action==='rut_calculator_scenario'){window.__rutCalls.push({scope:req.scope,scenario:req.scenario});if(window.__rutError)return Promise.resolve({error:window.__rutError});if(window.__rutPending)return new Promise(resolve=>{window.__rutFinish=()=>resolve({...fixture,scenarioComplete:true,scenarioTotal:79000});});return Promise.resolve(window.__rutChanged?{error:'scope_changed'}:{...fixture,scenarioComplete:true,scenarioTotal:79000,totals:{chs:1,intensive:1,bonusAfterModifiers:54000}});}
     return original(req,opts);
    };
    setTab('bonus');
@@ -83,6 +83,23 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   assert.equal(await host.locator('*').count(),0);
   await p.evaluate(()=>{DATA.roleTitle=window.__rutRole;switchRole('manager',DATA);setTab('bonus');});
   await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  // Explicit API denials must remove all previous amounts and manual input.
+  for(const [code,message] of [['auth','Доступ не подтверждён. Войдите заново.'],['forbidden','Доступ не подтверждён. Войдите заново.'],['feature_disabled','Калькулятор пока не включён в этом окружении.']]){
+   await field('hours').fill('160');
+   await p.evaluate(code=>{window.__rutError=code;},code);
+   await host.getByRole('button',{name:'Рассчитать сценарий'}).click();
+   await host.getByText(message,{exact:true}).waitFor();
+   assert.equal(await host.locator('.hero-big').count(),0);
+   assert.equal(await host.locator('form').count(),0);
+   await host.getByRole('button',{name:'Повторить'}).click();
+   await host.getByText(message,{exact:true}).waitFor();
+   assert.equal(await host.locator('form').count(),0);
+   await p.evaluate(()=>{window.__rutError=null;});
+   await host.getByRole('button',{name:'Повторить'}).click();
+   await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+   assert.equal(await field('hours').inputValue(),'');
+   assert.equal(await host.locator('.hero-big').innerText(),'—');
+  }
   // Late scenario response must not restore a signed-out user's data.
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;window.__rutPending=true;window.__rutFinish=null;ensureCalc();});
   await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
