@@ -334,4 +334,32 @@ const yaNoPlan=copyMoney(yaPlan);yaNoPlan[1][3]='100%';eq(readYa(yaNoPlan).plan,
 const yaReport=(p,o,s,name)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o,'Т2':s}},name))['ЯА'];
 eq(yaReport(yaPlan,yaOp,yaRaw,'A').plan,2);eq(yaReport(yaPlan,yaOp,yaRaw,'A').fact,1);eq(yaReport(yaPlan,yaOp,yaRaw,'A').rest,1);eq(yaReport(yaPlan,yaOp,yaRaw,'A').pct,50);
 eq(yaReport(yaMovedP,yaMovedO,yaRaw,'B').fact,0);eq(yaReport(yaPlan,yaOp,[],'B').fact,null);eq(yaReport(yaPlan,yaOp,[],'B').pct,null);eq(yaReport(yaPlan,yaOp,yaRaw,'C'),undefined);
+// 35.3.4.1: date follows the data snapshot, not the schedule's current day.
+const dateGrid=d=>[[null,d],[],[]],dateCal={year:2026,month:12,dim:31,today:9};
+const readCal=(a,b,cal=dateCal,now='09.12.2026',e=true,o=true)=>c.kpiResultCalendar_(dateGrid(a),dateGrid(b),e,o,cal,now);
+let dc=readCal('08.12.2026','8.12.2026');
+eq(dc.date,'08.12.2026');eq(dc.day,8);eq(dc.dim,31);eq(dc.left,23);eq(dc.issues.length,0);
+for(const [a,b] of [['08.12.2026','07.12.2026'],['08.12.2026',''],['',''],['31.02.2026','31.02.2026'],['10.12.2026','10.12.2026']]){
+ const r=readCal(a,b);eq(r.date,null);eq(r.day,null);eq(r.left,null);eq(r.issues.length>0,true);
+}
+eq(readCal('08.12.2026','',dateCal,'09.12.2026',true,false).day,8);
+eq(readCal('','08.12.2026',dateCal,'09.12.2026',false,true).day,8);
+eq(readCal('08.12.2026','08.12.2026',dateCal,'09.12.2026',false,false).day,null);
+const dMismatch=readCal('30.11.2026','30.11.2026');eq(dMismatch.date,'30.11.2026');eq(dMismatch.day,null);eq(dMismatch.dim,null);
+eq(readCal('08.12.2026','08.12.2026',{}).left,null);
+eq(readCal('08.12.2026','08.12.2026',{...dateCal,today:99}).day,8);
+eq(readCal('08.12.2026','08.12.2026',{...dateCal,dim:30}).dim,31);
+eq(readCal('08.12.2026','08.12.2026',{...dateCal,dim:30}).issues.length,1);
+for(const [year,month,date,dim] of [[2024,2,'29.02.2024',29],[2026,2,'28.02.2026',28],[2026,4,'30.04.2026',30],[2026,12,'31.12.2026',31]]){
+ const r=readCal(date,date,{year,month,dim,today:99},'01.01.2027');eq(r.dim,dim);eq(r.day,dim);eq(r.left,0);
+}
+eq(readCal('01.12.2026','01.12.2026').left,30);
+eq(c.kpiResultCalendar_([['08.12.2026','07.12.2026']],dateGrid('08.12.2026'),true,true,dateCal,'09.12.2026').day,null);
+eq(c.kpiResultCalendar_([['other','08.12.2026']],dateGrid('08.12.2026'),true,true,dateCal,'09.12.2026').day,8);
+c.readSchedule_=()=>({cal:dateCal});c.Utilities={formatDate:()=> '09.12.2026'};
+const calendarReport=(eDate,oDate)=>c.salonResults_({'План':moneyPlan,kpi:{'Экономические KPI':[[eDate],...moneyEco],'Операторские таргеты':[[oDate],...reportOp]}},'A');
+const dated=calendarReport('08.12.2026','08.12.2026'),datedRow=moneyRows(dated)['Телефоны руб'];
+eq(dated.found,true);eq(dated.date,'08.12.2026');eq(dated.daysPassed,8);eq(dated.daysTotal,31);eq(datedRow.perDay,20/23);eq(datedRow.prog,80/8*31);
+const undated=calendarReport('08.12.2026','07.12.2026'),undatedRow=moneyRows(undated)['Телефоны руб'];
+eq(undated.date,null);eq(undated.daysPassed,null);eq(undatedRow.perDay,null);eq(undatedRow.prog,null);eq(undatedRow.pct,80);eq(undatedRow.rest,20);
 console.log('PASS '+n+' PTT and shared KPI assertions');
