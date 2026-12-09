@@ -29,7 +29,7 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
    window.RUT_CALCULATOR_CONFIG={enabled:true,apiUrl:API_URL};window.__rutCalls=[];window.__rutChanged=false;
    const original=api;api=(req,opts)=>{
     if(req.action==='rut_calculator_get'){window.__rutCalls.push(req.action);return Promise.resolve(fixture);}
-    if(req.action==='rut_calculator_scenario'){window.__rutCalls.push({scope:req.scope,scenario:req.scenario});return Promise.resolve(window.__rutChanged?{error:'scope_changed'}:{...fixture,scenarioComplete:true,scenarioTotal:79000,totals:{chs:1,intensive:1,bonusAfterModifiers:54000}});}
+    if(req.action==='rut_calculator_scenario'){window.__rutCalls.push({scope:req.scope,scenario:req.scenario});if(window.__rutPending)return new Promise(resolve=>{window.__rutFinish=()=>resolve({...fixture,scenarioComplete:true,scenarioTotal:79000});});return Promise.resolve(window.__rutChanged?{error:'scope_changed'}:{...fixture,scenarioComplete:true,scenarioTotal:79000,totals:{chs:1,intensive:1,bonusAfterModifiers:54000}});}
     return original(req,opts);
    };
    setTab('bonus');
@@ -52,6 +52,14 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   await p.evaluate(()=>window.__rutChanged=true);await host.getByRole('button',{name:'Рассчитать сценарий'}).click();await host.getByText('Закрепления изменились. Обновите данные.').waitFor();assert.equal(await host.locator('.hero-big').count(),0);
   await host.getByRole('button',{name:'Повторить'}).click();await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();assert.equal(await field('hours').inputValue(),'');
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=false;ensureCalc();});assert.equal(await host.isVisible(),false);assert.equal(await host.locator('form').count(),0);
+  // Late scenario response must not restore a signed-out user's data.
+  await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;window.__rutPending=true;ensureCalc();});
+  await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  await host.getByRole('button',{name:'Рассчитать сценарий'}).click();
+  await p.waitForFunction(()=>typeof window.__rutFinish==='function');
+  await p.evaluate(async()=>{document.querySelector('#btnLogout').click();window.__rutFinish();await Promise.resolve();await Promise.resolve();});
+  assert.equal(await host.isVisible(),false);
+  assert.equal(await host.locator('*').count(),0);
   await context.close();console.log('PASS RUT calculator '+preset+' '+scheme+' '+width);
  }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
