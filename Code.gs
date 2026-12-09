@@ -925,6 +925,69 @@ function rutOperator_(input){
    earnedLow:low===null?null:budget*low,earnedHigh:high===null?null:budget*high,
    earnedBeforeModifiers:complete?budget*tier:null,issues};
 }
+// RUT-5: December 2026 motivation, slide 15. Use only confirmed outcomes.
+// Provisional interpretation: one decade penalty per salon, denominator = all
+// managed salons, clamp to printed limits. Retain the raw result for review.
+function rutBlacklist_(input){
+ const x=input||{},shops=Array.isArray(x.salons)?x.salons:[],n=shops.length,seen=new Set(),rows=[],issues=[];
+ let valid=n>=1&&n<=3;
+ const pct=v=>Number.isFinite(v)&&v>=0?v:null;
+ const choice=(v,yes,no)=>v===true?yes:v===false?no:null;
+ const add=(id,label,delta,min,max,code=null)=>{rows.push({id,label,code,delta,min:delta===null?min:delta,max:delta===null?max:delta});if(delta===null)issues.push('ЧС: не подтверждён '+label+(code?' / '+code:''));};
+ if(!valid)issues.push('ЧС: подтвердить 1–3 салона');
+ for(const s of shops){
+   const code=typeof s?.code==='string'?s.code.trim():'',brand=kpiBrand_(s?.brand);
+   if(!code||!brand||seen.has(code)){valid=false;issues.push('ЧС: неопознанный или повторный салон');continue;}
+   seen.add(code);
+   const p=pct(s.simPct),v=pct(s.vmrPct);
+   const sim=p===null?null:p<90?-.15/n:p<100?-.10/n:0;
+   add(code+':sim','План SIM',sim,-.15/n,0,code);
+   add(code+':dec','Невыполнение декады',choice(s.decadeFailed,-.025/n,0),-.025/n,0,code);
+   add(code+':vmr','ВМР',v===null?null:v<(brand==='мф'?90:80)?-.10/n:0,-.10/n,0,code);
+   if(brand==='т2')add(code+':q2m','Q2М прошлого месяца',choice(s.q2mPassed,0,-.05/n),-.05/n,0,code);
+   const field={ 'т2':'simConversionPct','мтс':'tnpsPct','мф':'mfYotaRevenuePct','блн':'active15Pct' }[brand];
+   const k=pct(s[field]);
+   add(code+':key','Ключевой KPI '+brand,k===null?null:k<(brand==='мф'?95:100)?-.10/n:0,-.10/n,0,code);
+ }
+ add('extra','Лимит Экстра по всем салонам',choice(x.extraExceeded,-.025,0),-.025,0);
+ const total=pct(x.simTotalPct),quality=pct(x.quality4mPct);
+ add('sim110','SIM 110%+',total===null?null:total>=110?.05:0,0,.05);
+ add('quality4m','Качество SIM 4М без Экстра',quality===null||quality>100?null:quality>60?.05:0,0,.05);
+ add('vmr90','ВМР 90%+ два месяца подряд',choice(x.vmr90twoMonths,.05,0),0,.05);
+ const complete=valid&&rows.every(r=>r.delta!==null);
+ const sum=(key)=>Math.round((1+rows.reduce((a,r)=>a+r[key],0))*1e12)/1e12;
+ const clamp=v=>Math.min(1.1,Math.max(.575,v));
+ const raw=complete?sum('delta'):null;
+ if(raw!==null&&raw!==clamp(raw))issues.push('ЧС: исходный коэффициент за пределами диапазона презентации');
+ return {rows,complete,coefficientProvisional:true,raw,coefficient:raw===null?null:clamp(raw),
+   rawLow:valid?sum('min'):null,rawHigh:valid?sum('max'):null,
+   low:valid?clamp(sum('min')):null,high:valid?clamp(sum('max')):null,issues};
+}
+function rutIntensive_(applicable,pct){
+ if(applicable===false)return 1;
+ if(applicable!==true||!Number.isFinite(pct)||pct<0||pct>100)return null;
+ return pct<80?.8:1;
+}
+// All bonus components are kept separate from the fixed salary. Applying the
+// printed "all bonus part" to personal sales is provisional pending confirmation.
+// Do not double-multiply individual blocks, and do not invent a negative pay floor.
+function rutApplyModifiers_(input){
+ const x=input||{},issues=[];
+ const keys=['sales','economic','administrative','operator'];
+ const valid=keys.every(k=>Number.isFinite(x[k])&&(k==='administrative'||x[k]>=0));
+ const bonus=valid?keys.reduce((a,k)=>a+x[k],0):null;
+ const salary=Number.isFinite(x.salary)&&x.salary>=0?x.salary:null;
+ const chs=x.blacklist?.complete===true&&Number.isFinite(x.blacklist.coefficient)&&x.blacklist.coefficient>=.575&&x.blacklist.coefficient<=1.1?x.blacklist.coefficient:null;
+ const intensive=rutIntensive_(x.intensiveApplicable,x.intensivePct);
+ if(!valid||!Number.isFinite(bonus))issues.push('Не подтверждены все бонусные составляющие');
+ if(bonus!==null&&bonus<0)issues.push('Отрицательная бонусная часть: правило минимальной выплаты не подтверждено');
+ if(salary===null)issues.push('Оклад не подтверждён');
+ if(chs===null)issues.push('ЧС не подтверждён');
+ if(intensive===null)issues.push('Управленческий интенсив не подтверждён');
+ const adjusted=valid&&Number.isFinite(bonus)&&bonus>=0&&chs!==null&&intensive!==null?bonus*chs*intensive:null;
+ const result=salary!==null&&Number.isFinite(adjusted)&&Number.isFinite(salary+adjusted)?salary+adjusted:null;
+ return {salary,bonusBeforeModifiers:Number.isFinite(bonus)?bonus:null,chs,intensive,bonusAfterModifiers:Number.isFinite(adjusted)?adjusted:null,scenarioTotal:result,provisional:true,issues};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
