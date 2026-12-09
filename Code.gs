@@ -1163,7 +1163,7 @@ const RES_SPEC_ = [
     { id: 'ins',    label: 'Страховки',    money: true },
     { id: 'insShare', label: 'Страховки доля', insuranceShare: true, pctUnit: true },
     { id: 'ya',     label: 'ЯА',           plan: 'AE', fact: ['op', 'HF'] },
-    { id: 'attach', label: 'Аттачмент, шт/смартфон', fact: ['eco', 'BP'], planConst: 2, ratio: true },
+    { id: 'attach', label: 'Аттачмент, шт/смартфон', attachment: true, ratio: true },
     { id: 'credRev', label: 'Кредитная выручка', money: true },
     { id: 'credApp', label: 'Кредитная заявка',  creditApps: true },
     { id: 'sellout', label: 'Sell out', sellOut: true } ] },
@@ -1322,6 +1322,28 @@ function kpiResultInsuranceShare_(eco,erow,money){
  if(fact===null)issues.push('Доля страховок: нет подтверждённой выручки страховок или положительной выручки телефонов');
  return {plan,fact,rest,issues};
 }
+// KPI OSS wraps the attachment lookup in IFERROR(...;0), so verify the primary
+// attachment row and positive smartphone denominator before accepting its ratio.
+// No verified salon target was found; do not infer a target from the old constant.
+function kpiResultAttachment_(eco,erow,source,salon){
+ const es=kpiResultIdentity_(eco,'eco'),h=es?es.start-2:-1;
+ const cols=h>0?kpiHeaderGroups_(eco[h-1],eco[h]):[];
+ const own=cols.filter(c=>c.group===kpiHeaderKey_('Аттачмент'));
+ const fi=own.length===1?kpiGroupIndex_(own,['Аттачмент'],['']):-1;
+ // The source has repeated smartphone headings in other sections. Resolve only
+ // the primary TT block by the adjacent, explicitly named ratio column.
+ const headers=source[0]||[],si=kpiUniqueColumn_(headers,['ТТ']),ri=kpiUniqueColumn_(headers,['Проник-е допов']);
+ // Smartphone columns repeat elsewhere; the primary block is bounded by TT and ratio.
+ const indices=ri!=null&&si!=null&&si<ri?headers.slice(si+1,ri).map((v,i)=>({v,i:i+si+1})).filter(x=>kpiHeaderKey_(x.v)===kpiHeaderKey_('Смартфоны')):[];
+ const ni=indices.length===1?indices[0].i:-1;
+ const row=si!=null?kpiRowUnique_(source,1,si,salon):null;
+ const read=(r,i)=>{if(!r||i==null||i<0)return null;const v=r[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isFinite(n)&&n>=0?n:null;};
+ const count=read(row,ni),primary=read(row,ri),reported=read(erow,fi);
+ const valid=Number.isSafeInteger(count)&&count>0&&primary!==null&&reported!==null&&Math.abs(primary-reported)<1e-8;
+ const issues=['Аттачмент: подтверждённый норматив не найден'];
+ if(!valid)issues.push('Аттачмент: первичный источник отсутствует, неоднозначен или не совпадает с KPI ОСС');
+ return {plan:null,fact:valid?primary:null,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1342,6 +1364,8 @@ function salonResults_(ss, salon) {
     identity.issues.push(...comboUnits.issues);
     const serviceUnits = kpiResultServiceUnits_(grids.eco, frow.eco);
     identity.issues.push(...serviceUnits.issues);
+    const attachment = kpiResultAttachment_(grids.eco, frow.eco, readResSheet_(kb, 'Аттачмент', 'res:attach:'+ (kb&&typeof kb.getId==='function'?kb.getId():'')), salon);
+    identity.issues.push(...attachment.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1375,6 +1399,9 @@ function salonResults_(ss, salon) {
         } else if (sp.serviceUnits) {
           p = serviceUnits.values[sp.id].plan;
           f = serviceUnits.values[sp.id].fact;
+        } else if (sp.attachment) {
+          p = attachment.plan;
+          f = attachment.fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
