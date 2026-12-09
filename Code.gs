@@ -990,6 +990,64 @@ function pttMultiplier_(input,base){
  return {version:'2026-12',coefficient,low,high,complete,base:validBase,adjusted:complete&&validBase!==null?validBase*coefficient:null,rows,recommendations:rec};
 }
 function pttWorkedSalon_(rows,key){const sums={};rows.forEach(x=>{if(norm_(x[1])!==key||!x[0]||!Number.isFinite(x[2])||x[2]<=0)return;const s=String(x[0]).trim();sums[s]=(sums[s]||0)+x[2];});const sorted=Object.entries(sums).sort((a,b)=>b[1]-a[1]);return sorted.length&&(!sorted[1]||sorted[0][1]>sorted[1][1])?sorted[0][0]:null;}
+// Semantic KPI schema. Coordinates are discovered on each read; no guessing forecast as fact.
+function kpiHeaderKey_(x){return String(x??'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').replace(/\s*([,()%+\/])\s*/g,'$1').trim();}
+function kpiUniqueColumn_(headers,names){
+ const keys=names.map(kpiHeaderKey_), matches=[];
+ headers.forEach((v,i)=>{if(keys.includes(kpiHeaderKey_(v)))matches.push(i);});
+ return matches.length===1?matches[0]:null;
+}
+function kpiBrand_(v){const x=kpiHeaderKey_(v);return ({'мф':'мф','мегафон':'мф','блн':'блн','билайн':'блн','мтс':'мтс','т2':'т2','теле2':'т2','теле 2':'т2'})[x]||'';}
+function kpiHeaderGroups_(top,leaf,operatorHeaders){
+ const cols=[];let group='',operator='',block=-1;
+ for(let i=0;i<Math.max(top.length,leaf.length);i++){
+   const brand=kpiBrand_(operatorHeaders?.[i]);if(brand)operator=brand;
+   const title=kpiHeaderKey_(top[i]);
+   if(title){group=title;block=i;}
+   cols.push({i,group,block,operator,leaf:kpiHeaderKey_(leaf[i])});
+ }
+ return cols;
+}
+function kpiResolveColumn_(cols,group,leaves,operator){
+ const g=kpiHeaderKey_(group),ls=leaves.map(kpiHeaderKey_),o=kpiBrand_(operator);
+ const candidates=cols.filter(c=>c.group===g&&ls.includes(c.leaf));
+ // Repeated operator metrics require explicit section markers. Duplicate matches within a section are invalid.
+ const selected=o?candidates.filter(c=>c.operator===o):candidates;
+ return selected.length===1?selected[0]:null;
+}
+function kpiReadPair_(cols,row,group,planLabels,factLabels,operator,factGroup,scale){
+ const p=kpiResolveColumn_(cols,group,planLabels,operator),f=kpiResolveColumn_(cols,factGroup||group,factLabels,operator);
+ if(!p||!f||p.i===f.i||(!factGroup&&p.block!==f.block))return null;
+ const a=row[p.i],b=row[f.i],m=scale||1;
+ return pttMetric_(Number.isFinite(a)?a*m:null,Number.isFinite(b)?b*m:null);
+}
+function kpiReportDate_(headers){
+ const dates=new Set();
+ headers.forEach(r=>r.forEach(v=>{const m=String(v??'').trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);if(!m)return;const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]);const t=new Date(Date.UTC(y,mo-1,d));if(t.getUTCDate()===d&&t.getUTCMonth()===mo-1&&t.getUTCFullYear()===y)dates.add([String(d).padStart(2,'0'),String(mo).padStart(2,'0'),y].join('.'));}));
+ return dates.size===1?[...dates][0]:null;
+}
+function kpiSalonRow_(rows,leaf,salon){
+ const key=norm_(salon);if(!key)return null;
+ const labels=['Салон','Салоны','Торговая точка'].map(kpiHeaderKey_);
+ const matches=leaf.map((v,i)=>labels.includes(kpiHeaderKey_(v))?i:-1).filter(i=>i>=0);
+ if(matches.length>1)return null;
+ if(matches.length===1){const found=rows.filter(r=>norm_(r[matches[0]])===key);return found.length===1?found[0]:null;}
+ // Economics has no salon label. Accept only one exact match in a column with no metric header.
+ const found=[];
+ rows.forEach(r=>r.forEach((v,i)=>{if(!kpiHeaderKey_(leaf[i])&&typeof v==='string'&&norm_(v)===key)found.push(r);}));
+ return found.length===1?found[0]:null;
+}
+function kpiPttHours_(headers,rows,key){
+ const store=kpiUniqueColumn_(headers,['Магазин']),fact=kpiUniqueColumn_(headers,['Факт']);
+ if(store===null||fact===null)return null;
+ // The sheet has several employee tables. Resolve the employee header only inside the fact-hours block.
+ const boundaries=headers.map((v,i)=>['магазин ут','салон'].includes(kpiHeaderKey_(v))?i:-1).filter(i=>i>=0);
+ const left=Math.max(-1,...boundaries.filter(i=>i<store)),right=Math.min(headers.length,...boundaries.filter(i=>i>store));
+ if(fact<=left||fact>=right)return null;
+ const emp=kpiUniqueColumn_(headers.slice(left+1,right),['Сотрудник']);
+ if(emp===null)return null;
+ return pttWorkedSalon_(rows.map(r=>[r[store],r[left+1+emp],r[fact]]),key);
+}
 function pttLive_(ss,sess,base,cal){
  if(sess.roleTitle!=='ПТТ')return null;
  const input={},notes=[];
@@ -997,34 +1055,40 @@ function pttLive_(ss,sess,base,cal){
  try{
   const time=sheetByName_(ss,'Рабочее время сотрудников'),eco=sheetByName_(ss,'Экономика'),op=sheetByName_(ss,'Оператор');
   if(!time||!eco||!op)throw Error('missing source');
-  const hours=time.getRange(2,1,Math.max(1,time.getLastRow()-1),5).getValues();
-  const salon=pttWorkedSalon_(hours,sess.key);
-  if(!salon)return {...pttMultiplier_(input,base),notes:['Не определён салон с наибольшим фактом часов'],salon:null};
+  const read=(sh,headerRow)=>{const width=sh.getLastColumn();return {headers:sh.getRange(1,1,headerRow,width).getDisplayValues(),rows:sh.getLastRow()>headerRow?sh.getRange(headerRow+1,1,sh.getLastRow()-headerRow,width).getValues():[]};};
+  const t=read(time,2),salon=kpiPttHours_(t.headers[1],t.rows,sess.key);
+  if(!salon)return {...pttMultiplier_(input,base),notes:['Не определён салон: проверьте заголовки и факт часов'],salon:null};
   input.operator=/блн|билайн/i.test(salon)?'БЛН':/мтс/i.test(salon)?'МТС':/т2|теле2/i.test(salon)?'Т2':/мф|мегафон/i.test(salon)?'МФ':'';
-  const dateOK=x=>/\b\d{1,2}\.12\.2026\b/.test(String(x));
-  const eh=eco.getRange(4,1,2,75).getDisplayValues(),oh=op.getRange(5,1,2,218).getDisplayValues();
-  const ed=eh[0][0],od=op.getRange('H2').getDisplayValue();
-  const er=eco.getRange(6,1,Math.max(1,eco.getLastRow()-5),75).getValues().filter(x=>norm_(x[7])===norm_(salon));
-  const or=op.getRange(7,1,Math.max(1,op.getLastRow()-6),218).getValues().filter(x=>norm_(x[7])===norm_(salon));
-  if(dateOK(ed)&&er.length===1&&eh[0][29]==='Тел, руб'&&eh[1][29]==='План, руб'&&eh[1][30]==='Факт, руб'&&eh[0][35]==='Аксесс'&&eh[1][35]==='План, руб'&&eh[1][36]==='Факт, руб'&&eh[0][42]==='Услуги'&&eh[1][42]==='План, руб'&&eh[1][43]==='Факт, руб'&&eh[1][63]==='План доля, %'&&eh[1][64]==='Факт Доля,%'){
-    const x=er[0];input.phones=pttMetric_(x[29],x[30]);if([x[35],x[36],x[42],x[43]].every(Number.isFinite))input.accserv=pttMetric_(x[35]+x[42],x[36]+x[43]);
-    if(Number.isFinite(x[63])&&Number.isFinite(x[64]))input.insurance=pttMetric_(x[63]*100,x[64]*100);
-    if(eh[1][71]==='Доля План %'&&eh[1][74]==='Дол Факт, %'&&Number.isFinite(x[71])&&x[71]>0&&Number.isFinite(x[74]))input.creditClosed=x[74]>=x[71];
-  }else notes.push('Экономика: дата, заголовки или точное сопоставление салона не подтверждены');
-  if(dateOK(od)&&or.length===1){
-    const x=or[0];if(oh[0][44]==='Конв без Экстра план'&&oh[0][45]==='Конв без Экстра'&&oh[1][44]==='План,%'&&oh[1][45]==='Факт,%')input.conversion=pttMetric_(Number.isFinite(x[44])?x[44]*100:null,Number.isFinite(x[45])?x[45]*100:null);
-    const mnp=oh[0][57]==='MNP'&&oh[1][57]==='План'&&oh[1][59]==='Факт'?pttMetric_(x[57],x[59]):null;
-    const opMetric=(col,label,planLabel,factLabel)=>oh[0][col-1]===label&&oh[1][col-1]===planLabel&&oh[1][col]===factLabel?pttMetric_(x[col-1],x[col]):null;
+  const dateOK=x=>/^\d{2}\.12\.2026$/.test(String(x));
+  const e=read(eco,5),o=read(op,6),eh=e.headers,oh=o.headers;
+  const ed=kpiReportDate_([eh[3]]),od=kpiReportDate_([oh[1]]);
+  const er=kpiSalonRow_(e.rows,eh[4],salon),or=kpiSalonRow_(o.rows,oh[5],salon);
+  const ec=kpiHeaderGroups_(eh[3],eh[4]),oc=kpiHeaderGroups_(oh[4],oh[5],oh[1]);
+  const record=(key,m,label)=>{if(!m)notes.push(label+': отсутствует однозначная пара план/факт или числовое значение');else input[key]=m;};
+  if(dateOK(ed)&&er){
+    const money=(g)=>kpiReadPair_(ec,er,g,['План, руб'],['Факт, руб']);
+    record('phones',money('Тел, руб'),'Телефоны');
+    const acc=money('Аксесс'),serv=money('Услуги');
+    record('accserv',acc&&serv?pttMetric_(acc.plan+serv.plan,acc.fact+serv.fact):null,'Аксессуары + услуги');
+    record('insurance',kpiReadPair_(ec,er,'Страховки',['План доля, %'],['Факт Доля,%'],null,null,100),'Доля страхования');
+    const credit=kpiReadPair_(ec,er,'Кредиты',['Доля План %'],['Дол Факт, %']);
+    if(credit)input.creditClosed=credit.fact>=credit.plan;else notes.push('Доля кредитов: план/факт не подтверждены');
+  }else notes.push('Экономика: дата или точное сопоставление салона не подтверждены');
+  if(dateOK(od)&&or){
+    const pair=(g,p,f,brand,fg,scale)=>kpiReadPair_(oc,or,g,p,f,brand,fg,scale);
+    record('conversion',pair('Конв без Экстра план',['План,%'],['Факт,%'],null,'Конв без Экстра',100),'Конверсия SIM');
+    const mnp=pair('MNP',['План'],['Факт']);
+    const opMetric=(label,p,f,brand)=>pair(label,[p],[f],brand);
     if(input.operator==='БЛН'){
-      input.focus=[null,opMetric(217,'Выручка 1М','План всего','Факт всего'),mnp];
-      if(oh[0][208]==='50% плана сим с 1 по 15'&&oh[1][208]==='План всего'&&oh[1][209]==='Факт,шт')notes.push('БЛН: HA/HB отражают 50% плана SIM с 1 по 15; соответствие активированным SIM и закрытие периода не подтверждены. KPI пока не начисляется.');
+      input.focus=[null,opMetric('Выручка 1М','План всего','Факт всего','БЛН'),mnp];
+      if(pair('50% плана сим с 1 по 15',['План всего'],['Факт,шт']))notes.push('БЛН: найден показатель 50% плана SIM с 1 по 15; соответствие активированным SIM и закрытие периода не подтверждены. KPI пока не начисляется.');
     }
-    if(input.operator==='Т2')input.focus=[null,pttProductMetric_(opMetric(98,'Цифровые сервисы','План всего','Факт обор РТК'),opMetric(85,'Подписки ( Wink, Eset, Абон Mixx)','План всего','Факт всего')),null];
-    if(input.operator==='МФ')input.focus=[opMetric(176,'Абон МФ + Yota','План, шт','Факт'),null,mnp];
-    if(input.operator==='МТС')input.focus=[opMetric(125,'tNPS','План всего','Факт всего'),null,pttProductMetric_(opMetric(129,'Абонементы','План всего','Факт всего'),mnp)];
+    if(input.operator==='Т2')input.focus=[null,pttProductMetric_(opMetric('Цифровые сервисы','План всего','Факт обор РТК'),opMetric('Подписки ( Wink, Eset, Абон Mixx)','План всего','Факт всего')),null];
+    if(input.operator==='МФ')input.focus=[opMetric('Абон МФ + Yota','План, шт','Факт'),null,mnp];
+    if(input.operator==='МТС')input.focus=[opMetric('tNPS','План всего','Факт всего'),null,pttProductMetric_(opMetric('Абонементы','План всего','Факт всего'),mnp)];
+    const names=PTT_FOCUS_[input.operator]||[];names.forEach((name,i)=>{if(!input.focus?.[i])notes.push('Фокус '+name+': источник или условия не подтверждены');});
   }else notes.push('Оператор: дата или точное сопоставление салона не подтверждены');
-  // Do not equate registrations in receipts or unverified employee SIM count with eligible activated SIM.
-  notes.push('Личный SIM: найден расчёт плана GI (Рабочее время сотрудников, AD), но период и сверка плана ещё не подтверждены. Показатели сотрудников, AY — количество SIM, а не подтверждённый факт активаций без некорректных ПД и незавершённых MNP МТС.','Не все фокусные KPI и составные условия подтверждены источниками.');
+  notes.push('Личный SIM: найден расчёт плана GI, но период и сверка плана ещё не подтверждены. Количество SIM в Показателях сотрудников не равно подтверждённым активациям без некорректных ПД и незавершённых MNP МТС.');
   return {...pttMultiplier_(input,base),salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
  }catch(e){return {...pttMultiplier_(input,base),notes:['Не удалось подтвердить источники данных мультипликатора']};}
 }
