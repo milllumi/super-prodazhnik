@@ -1176,7 +1176,8 @@ const RES_SPEC_ = [
     { id: 'act',  label: 'Актив 1-15',   plan: 'AS', fact: ['op', 'HB'] } ] },
   { title: 'Фокусное направление', rows: [
     { id: 'combo', label: 'Комбо М, шт', comboUnits: true },
-    { id: 'bp',    label: 'БП и Пакетные услуги', fact: ['eco', 'AU'] } ] },
+    { id: 'bp',    label: 'БП, шт', serviceUnits: true },
+    { id: 'packages', label: 'Пакетные услуги, шт', serviceUnits: true } ] },
 ];
 function colIdx_(L) { let n = 0; String(L).split('').forEach(function (ch) { n = n * 26 + ch.charCodeAt(0) - 64; }); return n - 1; }
 function resNum_(v) { return typeof v === 'number' ? v : num_(v); }
@@ -1286,6 +1287,22 @@ function kpiResultCombo_(plan,eco,prow,erow){
  if(fact===null)issues.push('Экономические KPI: факт Комбо шт отсутствует или некорректен');
  return {plan:value,fact,issues};
 }
+// Separate unit counts: no confirmed rule permits adding BP and package services.
+// Neither source contains a verified unit target for these rows.
+function kpiResultServiceUnits_(eco,erow){
+ const es=kpiResultIdentity_(eco,'eco'),h=es?es.start-2:-1;
+ const cols=h>0?kpiHeaderGroups_(eco[h-1],eco[h]):[];
+ const own=cols.filter(c=>c.group===kpiHeaderKey_('Услуги'));
+ const unique=new Set(own.map(c=>c.block)).size===1;
+ const read=i=>{if(!erow||i<0)return null;const v=erow[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+ const issues=[],values={};
+ for(const [id,label,leaf] of [['bp','БП','БП,шт'],['packages','Пакетные услуги','Пакеты, шт']]){
+   const i=unique?kpiGroupIndex_(own,['Услуги'],[leaf]):-1,fact=read(i);
+   if(fact===null)issues.push('Экономические KPI: '+label+' — количество отсутствует или некорректно');
+   values[id]={plan:null,fact};
+ }
+ return {values,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1302,6 +1319,8 @@ function salonResults_(ss, salon) {
     identity.issues.push(...sellOut.issues);
     const comboUnits = kpiResultCombo_(plan, grids.eco, prow, frow.eco);
     identity.issues.push(...comboUnits.issues);
+    const serviceUnits = kpiResultServiceUnits_(grids.eco, frow.eco);
+    identity.issues.push(...serviceUnits.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1333,6 +1352,9 @@ function salonResults_(ss, salon) {
         } else if (sp.comboUnits) {
           p = comboUnits.plan;
           f = comboUnits.fact;
+        } else if (sp.serviceUnits) {
+          p = serviceUnits.values[sp.id].plan;
+          f = serviceUnits.values[sp.id].fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
