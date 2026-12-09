@@ -137,4 +137,19 @@ const appMissing=copyMoney(appEco);appMissing[1][7]='Прогноз';eq(readApps
 const appReport=g=>moneyRows(moneyReport(moneyPlan,g))['Кредитная заявка'];
 eq(appReport(appEco).plan,10);eq(appReport(appEco).fact,7);eq(appReport(appEco).pct,70);eq(appReport(appEco).rest,3);
 eq(appReport(appMoved).plan,10);eq(appReport(appMoved).fact,7);eq(appReport(appMissing).fact,null);eq(appReport(appMissing).pct,null);
+// 35.3.2.3: Sell out plan and fact must be from the same exact KPI block.
+const soEco=[['','','','','Sell_Out','','','Kaspersky','','Факт трейд ин','Sell_Out + TI',''],['ТМ','Бренд','Наименование ТТ','Код','План','Факт','Выполнение','План','Факт','','План','Факт'],[],['T','БЛН','A','001',20,7,.35,999,888,50,100,60]];
+const readSO=g=>c.kpiResultSellOut_(g,g.at(-1));
+eq(readSO(soEco).plan,20);eq(readSO(soEco).fact,7);eq(readSO(soEco).issues.length,0);
+const soMoved=mperm(soEco,[7,8,2,3,0,1,4,6,5,9,10,11]);eq(readSO(soMoved).plan,20);eq(readSO(soMoved).fact,7);
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(soEco);g[3][5]=v;eq(readSO(g).fact,x)}
+const soDup=copyMoney(soEco);soDup[1][6]='Факт';eq(readSO(soDup).fact,null);
+const soMissing=copyMoney(soEco);soMissing[1][5]='Прогноз';eq(readSO(soMissing).fact,null);eq(readSO(soMissing).plan,20);
+const soCombined=copyMoney(soEco);soCombined[0][4]='Sell_Out + TI';eq(readSO(soCombined).plan,null);eq(readSO(soCombined).fact,null);
+const soSplit=copyMoney(soEco);soSplit[0][7]='Sell_Out';eq(readSO(soSplit).plan,null);eq(readSO(soSplit).fact,null);
+eq(c.kpiResultSellOut_(soEco,null).fact,null);
+const soReport=g=>moneyRows(moneyReport(moneyPlan,g))['Sell out'];
+eq(soReport(soEco).plan,20);eq(soReport(soEco).fact,7);eq(soReport(soEco).pct,35);eq(soReport(soEco).rest,13);
+eq(soReport(soMoved).plan,20);eq(soReport(soMoved).fact,7);eq(soReport(soMissing).fact,null);eq(soReport(soMissing).pct,null);
+eq(soReport(soCombined),undefined);
 console.log('PASS '+n+' PTT and shared KPI assertions');
