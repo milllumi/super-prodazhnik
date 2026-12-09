@@ -29,7 +29,7 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
    window.RUT_CALCULATOR_CONFIG={enabled:true,apiUrl:API_URL};window.__rutCalls=[];window.__rutChanged=false;
    const original=api;api=(req,opts)=>{
     if(req.action==='rut_calculator_get'){window.__rutCalls.push(req.action);return Promise.resolve(window.__rutError?{error:window.__rutError}:fixture);}
-    if(req.action==='rut_calculator_scenario'){window.__rutCalls.push({scope:req.scope,scenario:req.scenario});if(window.__rutError)return Promise.resolve({error:window.__rutError});if(window.__rutPending)return new Promise(resolve=>{window.__rutFinish=()=>resolve({...fixture,scenarioComplete:true,scenarioTotal:79000});});return Promise.resolve(window.__rutChanged?{error:'scope_changed'}:{...fixture,scenarioComplete:true,scenarioTotal:79000,totals:{chs:1,intensive:1,bonusAfterModifiers:54000}});}
+    if(req.action==='rut_calculator_scenario'){window.__rutCalls.push({scope:req.scope,scenario:req.scenario});if(window.__rutError)return Promise.resolve({error:window.__rutError});if(window.__rutPending)return new Promise(resolve=>{window.__rutFinish=()=>resolve({...fixture,scenarioComplete:true,scenarioTotal:79000});});return Promise.resolve(window.__rutChanged?{error:'scope_changed'}:{...fixture,scenarioComplete:true,scenarioTotal:79000,totals:{chs:1,intensive:1,bonusAfterModifiers:45000}});}
     return original(req,opts);
    };
    setTab('bonus');
