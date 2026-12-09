@@ -22,6 +22,7 @@ const model=(scope=[names[0]],split=4,overrides)=>ctx.dailySheetInputs_(scope,go
 const read=(scope,split,overrides)=>Calc.build(JSON.parse(JSON.stringify(model(scope,split,overrides))));
 const one=read();
 assert.equal(one.asOf,'09.12.2026');
+assert.equal(one.shops[0].directions.phones[8].verified,false,'missing earlier dates make the existing estimate provisional');
 assert.equal(one.shops.length,1);
 assert.equal(one.shops[0].name,names[0]);
 const goalsBase=135000/31*1.2;

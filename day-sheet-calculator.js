@@ -20,15 +20,18 @@
         if(!Array.isArray(input))continue;
         const [monthly,base,actual,override]=input;
         if(!finite(monthly)||monthly<=0||!finite(base)||base<0||!Array.isArray(actual))continue;
-        let cumulative=0, hasActual=false;
+        let cumulative=0, hasActual=false, complete=true;
         directions[key]=weights.map((weight,i)=>{
-          if(i<day&&finite(actual[i])){ cumulative+=actual[i]; hasActual=true; }
+          if(i<day){
+            if(finite(actual[i])){ cumulative+=actual[i]; hasActual=true; }
+            else complete=false;
+          }
           if(i===day-1&&finite(override)&&override>=0)return {value:override,verified:true};
-          const verified=i<day&&hasActual&&finite(weight)&&weight>=0&&weight<=1;
-          if(!verified)return {value:base,verified:false};
+          const available=i<day&&hasActual&&finite(weight)&&weight>=0&&weight<=1;
+          if(!available)return {value:base,verified:false};
           const accumulatedTarget=monthly*weight;
           const target=key==='sim'?Math.ceil(accumulatedTarget):accumulatedTarget;
-          return {value:base+Math.max(0,target-cumulative)/divisor,verified:true};
+          return {value:base+Math.max(0,target-cumulative)/divisor,verified:complete};
         });
       }
       return {name:shop.name,label:shop.label,directions};

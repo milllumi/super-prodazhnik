@@ -26,6 +26,7 @@ function test(){
     await plan.promise;
     assert.equal(reqs.length,1,'one request for two authorized tabs');
     assert.equal(day.data.shops[0].directions.sim[1].value,4);
+    assert.equal(day.data.shops[0].directions.sim[1].verified,false);
     assert.deepEqual(day.data,plan.data);
   }
   {

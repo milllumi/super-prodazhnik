@@ -1737,15 +1737,18 @@ function dailySheetCompatibility_(source) {
     const directions={};
     Object.keys(shop.directions).forEach(function(key){
       const [monthly,base,actual,override]=shop.directions[key];
-      let cumulative=0,some=false;
+      let cumulative=0,some=false,complete=true;
       directions[key]=source.weights.map(function(fraction,i){
         const observed=actual[i];
-        if(observed!=null){cumulative+=observed;some=true;}
-        const target=fraction!=null?monthly*fraction:null;
+        if(i<source.day){
+          if(Number.isFinite(observed)){cumulative+=observed;some=true;}
+          else complete=false;
+        }
+        const target=Number.isFinite(fraction)&&fraction>=0&&fraction<=1?monthly*fraction:null;
         const expected=target===null?null:key==='sim'?Math.ceil(target):target;
         const available=expected!==null&&some&&i<source.day;
         return override!=null&&i===source.day-1?{value:override,verified:true}:
-          {value:available?base+Math.max(0,expected-cumulative)/source.divisor:base,verified:available};
+          {value:available?base+Math.max(0,expected-cumulative)/source.divisor:base,verified:available&&complete};
       });
     });
     return {name:shop.name,label:shop.label,directions:directions};
