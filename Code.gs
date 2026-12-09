@@ -1161,7 +1161,7 @@ const RES_SPEC_ = [
     { id: 'serv',   label: 'Услуги',       money: true },
     { id: 'accserv', label: 'АКС+Услуги',  sum: ['acc', 'serv'] },
     { id: 'ins',    label: 'Страховки',    money: true },
-    { id: 'insShare', label: 'Страховки доля', share: ['ins', 'phones'], planConst: 9 },
+    { id: 'insShare', label: 'Страховки доля', insuranceShare: true, pctUnit: true },
     { id: 'ya',     label: 'ЯА',           plan: 'AE', fact: ['op', 'HF'] },
     { id: 'attach', label: 'Аттачмент, шт/смартфон', fact: ['eco', 'BP'], planConst: 2, ratio: true },
     { id: 'credRev', label: 'Кредитная выручка', money: true },
@@ -1303,6 +1303,25 @@ function kpiResultServiceUnits_(eco,erow){
  }
  return {values,issues};
 }
+// Insurance share uses the salon-specific ratio from the explicit KPI target.
+// Remaining rubles are measured against CURRENT phone turnover, not a future forecast.
+function kpiResultInsuranceShare_(eco,erow,money){
+ const es=kpiResultIdentity_(eco,'eco'),h=es?es.start-2:-1;
+ const cols=h>0?kpiHeaderGroups_(eco[h-1],eco[h]):[];
+ const own=cols.filter(c=>c.group===kpiHeaderKey_('Страховки'));
+ const unique=new Set(own.map(c=>c.block)).size===1;
+ const pi=unique?kpiGroupIndex_(own,['Страховки'],['План доля, %']):-1;
+ const raw=erow&&pi>=0?erow[pi]:null;
+ const n=typeof raw==='number'||typeof raw==='string'?pctVal_(raw):null;
+ const plan=Number.isFinite(n)&&n>=0&&n<=1?n*100:null;
+ const phones=money.phones&&money.phones.fact,insurance=money.ins&&money.ins.fact;
+ const fact=Number.isFinite(phones)&&phones>0&&Number.isFinite(insurance)?insurance/phones*100:null;
+ const rest=plan!==null&&fact!==null?phones*(plan/100)-insurance:null;
+ const issues=[];
+ if(plan===null)issues.push('Экономические KPI: план доли страховок отсутствует или некорректен');
+ if(fact===null)issues.push('Доля страховок: нет подтверждённой выручки страховок или положительной выручки телефонов');
+ return {plan,fact,rest,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1313,6 +1332,8 @@ function salonResults_(ss, salon) {
     const frow = { eco: identity.eco, op: identity.op };
     const money = kpiResultMoney_(plan, grids.eco, prow, frow.eco);
     identity.issues.push(...money.issues);
+    const insuranceShare = kpiResultInsuranceShare_(grids.eco, frow.eco, money.values);
+    identity.issues.push(...insuranceShare.issues);
     const creditApps = kpiResultCreditApps_(grids.eco, frow.eco);
     identity.issues.push(...creditApps.issues);
     const sellOut = kpiResultSellOut_(grids.eco, frow.eco);
@@ -1336,10 +1357,9 @@ function salonResults_(ss, salon) {
           if (a.every(function (x) { return x && x.fact != null; })) f = a.reduce(function (t, x) { return t + x.fact; }, 0);
           if (sp.sumPlanOwn) p = sp.plan ? resNum_(prow[colIdx_(sp.plan)]) : null;
           else if (a.every(function (x) { return x && x.plan != null; })) p = a.reduce(function (t, x) { return t + x.plan; }, 0);
-        } else if (sp.share) {
-          const ins = val[sp.share[0]], ph = val[sp.share[1]];
-          if (ins && ph && ins.fact != null && ph.fact > 0) f = ins.fact / ph.fact * 100;
-          p = sp.planConst;
+        } else if (sp.insuranceShare) {
+          p = insuranceShare.plan;
+          f = insuranceShare.fact;
         } else if (sp.money) {
           p = money.values[sp.id].plan;
           f = money.values[sp.id].fact;
@@ -1367,10 +1387,10 @@ function salonResults_(ss, salon) {
         const unit = sp.ratio ? 'ratio' : (sp.pctUnit || sp.share) ? 'pct' : '';
         const row = { label: sp.label, unit: unit, plan: p, fact: f, rest: null, perDay: null, pct: null, prog: null };
         if (p != null && f != null) {
-          row.rest = sp.share ? (val[sp.share[1]].fact * 0.06 - val[sp.share[0]].fact) : p - f;   // «Страховки доля»: остаток = телефоны×6% − страховки (как в шаблоне)
+          row.rest = sp.insuranceShare ? insuranceShare.rest : p - f;
           row.perDay = row.rest / left;
           row.pct = p ? f / p * 100 : null;
-          row.prog = row.pct != null && day ? row.pct / day * dim : null;
+          row.prog = !sp.insuranceShare && row.pct != null && day ? row.pct / day * dim : null;
         }
         rows.push(row);
       });
