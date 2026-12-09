@@ -20,7 +20,7 @@
 #app .tp-surface{padding:14px 16px}
 #app .tp-statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
 #app .tp-stat{padding:9px 11px;display:grid;gap:2px;overflow-wrap:anywhere}
-#app .tp-stat small,#app .tp-stat span{font-size:11px;color:var(--muted)}
+#app .tp-stat small,#app .tp-stat span{font-size:12px;color:var(--muted)}
 #app .tp-stat b{font-size:clamp(19px,2.4vw,27px);letter-spacing:-.028em;line-height:1.1}
 #app .tp-month-ring .tp-ring-area{display:flex;align-items:center;gap:15px;min-width:0}
 #app .tp-ring{width:min(44%,132px);height:auto;flex:none;display:block}
@@ -48,7 +48,7 @@
 #app .tp-track:after{content:'';position:absolute;inset:-3px auto -3px var(--target);border-left:1px dashed var(--muted)}
 #app .tp-track i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:var(--tp-bar)}
 #app .tp-track .tp-forecast{background:var(--tp-soft)}
-#app .tp-legend{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin:7px 0 0}
+#app .tp-legend{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:7px 0 0}
 #app .tp-legend span{display:inline-flex;align-items:center;gap:4px}
 #app .tp-legend i{display:block;width:11px;height:7px;border-radius:4px;background:var(--tp-bar)}
 #app .tp-legend .tp-proj i{background:var(--tp-soft)}
@@ -91,7 +91,7 @@ html:not(.xp) #app .tp-day-card>[data-tp-export-summary]{
 #app .tp-week [data-state=low]{background:var(--tp-warn);color:var(--tp-warn-ink)}
 #app .tp-week [data-state=none]{background:var(--tp-track);border:1px dashed var(--line);padding:3px 0}
 #app .tp-week sup{font-size:8px;margin-left:1px}
-#app .tp-key{margin:8px 0 0;font-size:11px;color:var(--muted)}
+#app .tp-key{margin:8px 0 0;font-size:12px;color:var(--muted)}
 #app .tp-streak{border-top:1px solid var(--line);margin-top:8px;padding-top:7px;display:flex;justify-content:space-between;gap:5px;font-size:13px}
 #app .tp-streak [data-state=low]{color:var(--tp-warn-ink)}
 #app .tp-empty{padding:8px;color:var(--muted)}
@@ -103,7 +103,7 @@ html:not(.xp) #app .tp-day-card>[data-tp-export-summary]{
 }
 @media(max-width:450px){
  #app .tp-stat{padding:7px}
- #app .tp-stat span,#app .tp-stat small{font-size:10px}
+ #app .tp-stat span,#app .tp-stat small{font-size:12px}
  #app .tp-stat b{font-size:17px}
  #app .tp-bullet{font-size:12px}
 }

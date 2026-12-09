@@ -58,7 +58,7 @@
  }
  .desktop-rail .rail-group{display:grid;gap:2px;min-width:0}
  .desktop-rail .rail-group+.rail-group{border-top:1px solid var(--line);padding-block-start:8px}
- .desktop-rail .rail-group h2{margin:0 6px 3px;color:var(--muted);font-size:11px;line-height:1.35;font-weight:700;letter-spacing:.025em}
+ .desktop-rail .rail-group h2{margin:0 6px 3px;color:var(--muted);font-size:12px;line-height:1.35;font-weight:700;letter-spacing:.025em}
  #wrap #app .desktop-rail .rail-row{
   position:relative;display:flex;align-items:center;gap:8px;min-height:38px;min-width:0;width:100%;padding:5px 8px;
   text-align:start;text-decoration:none;color:var(--text);background:transparent;
@@ -125,3 +125,8 @@
  font-family:var(--ct-family,inherit);font-weight:var(--ct-weight,650);
 }
 .seller-context>.chipb:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}
+
+/* Keep navigation labels aligned with their icons; the active marker does not move text. */
+#wrap #app .desktop-rail .rail-row > span{text-align:start;min-inline-size:0}
+#wrap #app .desktop-rail .rail-row[aria-current=page]{font-weight:var(--ct-weight,650)}
+@media(pointer:coarse){#wrap #app .desktop-rail .rail-row{min-block-size:44px}}
