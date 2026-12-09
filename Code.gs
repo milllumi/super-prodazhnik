@@ -1164,6 +1164,38 @@ function rutPortfolioSource_(input){
  issues.push(...out.economic.issues,...op.flatMap(s=>s.issues),...out.operator.issues,...out.blacklist.issues);
  return out;
 }
+// RUT-6d: only the current authenticated manager's exact, complete assignments.
+// The live mapping has two Salon columns (E and G); they must agree.
+// Code in this mapping is often empty; the two detail reports must still agree.
+// Do not use surname, employee fallback, guest access, or a client-supplied list.
+function rutAssignedSalons_(user,grid){
+ const fail=reason=>({valid:false,salons:[],issues:[reason]});
+ if(!user||user.manager!==true||!['РТТ','УТТ'].includes(user.roleTitle)||typeof user.key!=='string'||!norm_(user.key))return fail('РТТ/УТТ: доступ не подтверждён');
+ if(!Array.isArray(grid)||!Array.isArray(grid[0]))return fail('РТТ/УТТ: сопоставления отсутствуют');
+ const h=grid[0],nameCols=h.map((v,i)=>kpiHeaderKey_(v)==='салон'?i:-1).filter(i=>i>=0);
+ const owner=kpiUniqueColumn_(h,['Руководитель']),code=kpiUniqueColumn_(h,['Код ТТ']),brand=kpiUniqueColumn_(h,['Бренд']);
+ if(nameCols.length!==2||owner===null||code===null||brand===null||[owner,code,brand].some(i=>i<0))return fail('РТТ/УТТ: неоднозначная схема сопоставлений');
+ const key=norm_(user.key),rows=grid.slice(1).filter(Array.isArray),own=rows.filter(r=>norm_(r[owner])===key);
+ if(own.length<1||own.length>3)return fail('РТТ/УТТ: необходимо подтвердить полный портфель из 1–3 салонов');
+ const seen=new Set(),out=[];
+ for(const r of own){
+   const name=String(r[nameCols[0]]??'').trim(),n=norm_(name),alt=norm_(r[nameCols[1]]),b=kpiBrand_(r[brand]),c=String(r[code]??'').trim();
+   if(!n||n!==alt||!b||seen.has(n)||rows.filter(q=>nameCols.some(i=>norm_(q[i])===n)).length!==1)return fail('РТТ/УТТ: неоднозначное закрепление салона');
+   if(c&&(/^#|^(?:nan|null|undefined|[-–—])$/i.test(c)||rows.filter(q=>String(q[code]??'').trim()===c).length!==1))return fail('РТТ/УТТ: неоднозначный код закрепления');
+   seen.add(n);out.push({name,brand:b,code:c||null});
+ }
+ return {valid:true,salons:out,issues:[]};
+}
+// Internal server adapter only; no route or live payroll change.
+function rutAssignedPortfolio_(user,assignments,input){
+ const a=rutAssignedSalons_(user,assignments);
+ const fail=issues=>({valid:false,date:null,snapshotOnly:true,economic:null,operator:null,blacklist:null,salons:[],issues});
+ if(!a.valid)return fail(a.issues);
+ const result=rutPortfolioSource_({...input,salons:a.salons.map(s=>s.name)});
+ if(!result.valid)return result;
+ if(result.salons.some(s=>{const assigned=a.salons.find(r=>norm_(r.name)===norm_(s.name));return !assigned||assigned.brand!==s.brand||(assigned.code!==null&&assigned.code!==s.code);}))return fail(['РТТ/УТТ: код или бренд закрепления не совпадает с отчётами']);
+ return result;
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
