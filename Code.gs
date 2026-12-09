@@ -1259,6 +1259,43 @@ function rutSnapshotRequest_(req){
    return rutAssignedPortfolio_(current,fresh,{plan,eco,op,calendar,primary,attachment});
  }catch(e){return fail('source_unavailable');}
 }
+// RUT-7a: build a read-only calculator scenario from an authorized server snapshot.
+// Never accept replacement economics, operator results, blacklist or salons from the client.
+// Grade, hours, sales aggregate, admin and intensive are explicitly manual scenario inputs.
+function rutCalculatorScenario_(snapshot,manual){
+ const x=manual&&typeof manual==='object'&&!Array.isArray(manual)?manual:{};
+ const fail=reason=>({valid:false,provisional:true,payrollConfirmed:false,scenarioTotal:null,issues:[reason]});
+ if(snapshot?.valid!==true||snapshot.snapshotOnly!==true||!Array.isArray(snapshot.salons)||snapshot.salons.length<1||snapshot.salons.length>3||!snapshot.economic||!snapshot.operator||!snapshot.blacklist)return fail('РТТ/УТТ: серверный снимок не подтверждён');
+ if(typeof snapshot.date!=='string'||kpiReportDate_([[snapshot.date]])!==snapshot.date||x.date!==snapshot.date)return fail('РТТ/УТТ: ручной сценарий должен относиться к дате снимка');
+ const seen=new Set();
+ for(const salon of snapshot.salons){
+   if(typeof salon?.code!=='string'||!salon.code.trim()||seen.has(salon.code)||typeof salon.name!=='string'||!salon.name.trim()||!kpiBrand_(salon.brand)||salon.date!==snapshot.date)return fail('РТТ/УТТ: состав портфеля не подтверждён');
+   seen.add(salon.code);
+ }
+ const base=rutBasePay_({grade:x.grade,category:x.category,hours:x.hours,normHours:x.normHours,salesGross:x.salesGross});
+ const economic=rutEconomy_({...snapshot.economic,grade:x.grade});
+ const administrative=rutAdmin_({grade:x.grade,salons:snapshot.salons,manual:x.admin});
+ const operator=snapshot.operator,blacklist=snapshot.blacklist;
+ const totals=rutApplyModifiers_({salary:base.salary,sales:base.sales,economic:economic.complete?economic.earnedBeforeModifiers:null,administrative:administrative.complete?administrative.earnedBeforeModifiers:null,operator:operator.complete===true?operator.earnedBeforeModifiers:null,blacklist,intensiveApplicable:x.intensiveApplicable,intensivePct:x.intensivePct});
+ const blocks=[
+   {id:'salary',label:'Оклад',amount:base.salary,source:'manual_scenario'},
+   {id:'sales',label:'Личные продажи',amount:base.sales,source:'manual_scenario'},
+   {id:'economic',label:'Экономический блок',amount:economic.complete?economic.earnedBeforeModifiers:null,source:'snapshot'},
+   {id:'administrative',label:'Административный блок',amount:administrative.complete?administrative.earnedBeforeModifiers:null,source:'manual'},
+   {id:'operator',label:'Операторский блок',amount:operator.complete===true?operator.earnedBeforeModifiers:null,source:'snapshot'}
+ ];
+ const issues=[...new Set([...(Array.isArray(snapshot.issues)?snapshot.issues:[]),...base.issues,...economic.issues,...administrative.issues,...(Array.isArray(operator.issues)?operator.issues:[]),...(Array.isArray(blacklist.issues)?blacklist.issues:[]),...totals.issues])];
+ return {valid:true,date:snapshot.date,snapshotOnly:true,provisional:true,payrollConfirmed:false,scenarioComplete:totals.scenarioTotal!==null,
+   salons:snapshot.salons,blocks,base:{grade:base.grade,category:base.category,fixed:base.fixed,cap:base.cap,hours:base.hours,normHours:base.normHours,salary:base.salary,sales:base.sales},
+   economic,administrative,operator,blacklist,totals,scenarioTotal:totals.scenarioTotal,issues};
+}
+// No public route yet. Rebuild the snapshot on the server for every scenario.
+function rutCalculatorRequest_(req){
+ const snapshot=rutSnapshotRequest_({token:req?.token});
+ if(snapshot?.error)return snapshot;
+ if(snapshot?.valid!==true)return {valid:false,provisional:true,payrollConfirmed:false,scenarioTotal:null,issues:Array.isArray(snapshot?.issues)?snapshot.issues:['РТТ/УТТ: источник недоступен']};
+ return rutCalculatorScenario_(snapshot,req?.scenario);
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
