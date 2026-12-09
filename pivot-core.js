@@ -15,12 +15,13 @@
     const d = new Date(iso + 'T00:00:00Z');
     return Number.isFinite(+d) && d.toISOString().slice(0, 10) === iso ? iso : '';
   };
+  const numeric = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
   const personKey = value => String(value || '').trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
   function sales(data) {
     const records = [];
     (data.salons || []).forEach(salon => (salon.dirs || []).forEach(direction => {
       (direction.days || []).forEach(day => {
-        if (day.v === null || day.v === undefined || !Number.isFinite(Number(day.v))) return;
+        if (!numeric(day.v)) return;
         const date = isoDate(day.d), sim = direction.key === 'sim';
         records.push({ salon: salon.name, direction: direction.label, date, month: date.slice(0, 7),
           money: sim ? null : Number(day.v), sim: sim ? Number(day.v) : null, records: 1 });
@@ -37,7 +38,7 @@
     const dirs = { phones: 'Телефоны', acc: 'Аксессуары', serv: 'Услуги', sim: 'SIM', ins: 'Страховки' };
     (rows || []).forEach(row => Object.keys(dirs).forEach(key => {
       const value = row.f && row.f[key];
-      if (value === undefined || value === null || !Number.isFinite(Number(value))) return;
+      if (!numeric(value)) return;
       records.push({ salon: row.tt, employee: row.name, person: personKey(row.name), month: month || 'Период источника',
         direction: dirs[key], money: key === 'sim' ? null : Number(value), sim: key === 'sim' ? Number(value) : null });
     }));
@@ -82,7 +83,7 @@
       if ((from && record.date < from) || (to && record.date > to)) return false;
       if (filters.field && filters.value && String(record[filters.field] || '') !== filters.value) return false;
       const value = record[metric.field];
-      return op === 'distinct' ? value !== undefined && value !== null && value !== '' : value !== null && value !== undefined && Number.isFinite(Number(value));
+      return op === 'distinct' ? value !== undefined && value !== null && value !== '' : numeric(value);
     });
     const rowMap = new Map(), colMap = new Map(), cells = new Map(), rowTotals = new Map(), colTotals = new Map();
     const stat = () => ({ n: 0, sum: 0, min: Infinity, max: -Infinity, unique: new Set() });

@@ -42,15 +42,15 @@
 #m-cards .rp-sal{gap:0;min-width:0}
 #m-cards .rp-s{padding-block:3px;min-height:29px;gap:2px 6px}
 #m-cards .rp-sx{margin:0;gap:3px}
-#m-cards .rp-sx .rp-chip{font-size:11.5px;padding:2px 5px;line-height:1.3}
+#m-cards .rp-sx .rp-chip{font-size:12px;padding:2px 5px;line-height:1.3}
 #m-cards .rp-sn{line-height:1.2;overflow-wrap:anywhere;white-space:normal}
 #m-cards .rp-sv{line-height:1.2}
 #m-cards .rp-tg{margin-block-start:3px;padding-inline:8px;font-size:12px}
 #m-cards :is(.rp-gridw,.tbl)[data-rd-scroll]{margin-block-start:2px}
 #m-cards :is(.rp-et,.rp-grid,.rp-t) :is(th,td){height:var(--rd-row);padding:3px 5px;font-size:12px;line-height:1.24}
 #m-cards .rp-et th:first-child,#m-cards .rp-et td:first-child{width:39%;overflow-wrap:anywhere}
-#m-cards .rp-leg{margin-block-start:4px;gap:2px 5px;font-size:11.5px;line-height:1.24}
-#m-cards .rp-emp>.note-s{margin-block-start:3px!important;font-size:11.5px;line-height:1.25}
+#m-cards .rp-leg{margin-block-start:4px;gap:2px 5px;font-size:12px;line-height:1.24}
+#m-cards .rp-emp>.note-s{margin-block-start:3px!important;font-size:12px;line-height:1.25}
 
 /* Employee report cards are tables, so two can share a wide desktop row. Keep plots full width. */
 @media(min-width:1330px) and (hover:hover) and (pointer:fine){
@@ -78,5 +78,5 @@
 #m-cards .rp-s-ident-noted{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:4px 7px;align-items:start}
 #m-cards .rp-s-ident .rp-sx{grid-column:auto;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:3px}
 #m-cards .rp-s-ident .rp-sn{margin:0;line-height:1.28}
-#m-cards .rp-s-ident .rp-ns{margin:0;font-size:10px;padding:2px 4px;line-height:1.28;white-space:normal;overflow-wrap:anywhere;max-width:100%}
-#m-cards .rp-s-ident .rp-sx :is(.rp-chip,.fcp,.rp-gap){margin:0;font-size:10px;padding:2px 4px;line-height:1.25;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#m-cards .rp-s-ident .rp-ns{margin:0;font-size:12px;padding:2px 4px;line-height:1.28;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#m-cards .rp-s-ident .rp-sx :is(.rp-chip,.fcp,.rp-gap){margin:0;font-size:12px;padding:2px 4px;line-height:1.25;max-width:100%;overflow-wrap:anywhere;white-space:normal}

@@ -4,6 +4,8 @@
   const columns=[['phones','Телефоны','₽'],['acc','Аксессуары','₽'],['serv','Услуги','₽'],['ins','Страховки','₽'],['sim','SIM','шт']];
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const finite=Number.isFinite, nf=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
+  const percentFormat=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+  const formatPercent=x=>!finite(x)?'—':x<100&&x>=99.95?'<100%':percentFormat.format(x)+'%';
   const dates=x=>/^\d{2}\.\d{2}\.\d{4}$/.test(String(x??''))?String(x):'';
   const format=(x,unit)=>finite(x)?nf.format(x)+(unit==='%'?'%':' '+unit):'—';
   function metrics(plan,fact,fraction){
@@ -35,7 +37,7 @@
     const note=warning||(!eligible?'Нет накопленной доли плана за месяц KPI ОСС.':'План на месяц × накопленная доля на дату отчёта.');
     const table=shop?'<div class="tbl an-kpi-scroll" tabindex="0" role="region" aria-label="Прогноз по направлениям"><table class="an-kpi-table"><thead><tr><th scope="col">Направление</th><th scope="col">Факт</th><th scope="col">План месяца</th><th scope="col">Прогноз</th><th scope="col">К плану месяца</th></tr></thead><tbody>'+columns.map(([key,title,unit])=>{
       const v=metrics(shop.plans?.[key],shop.facts?.[key],model.fraction);
-      return '<tr><th scope="row">'+title+'</th><td>'+format(v.fact,unit)+'</td><td>'+format(v.plan,unit)+'</td><td>'+format(v.projected,unit)+'</td><td><strong class="an-kpi-result" data-state="'+(v.ratio==null?'none':v.ratio>=100?'ready':'below')+'">'+format(v.ratio,'%')+'</strong></td></tr>';
+      return '<tr><th scope="row">'+title+'</th><td>'+format(v.fact,unit)+'</td><td>'+format(v.plan,unit)+'</td><td>'+format(v.projected,unit)+'</td><td><strong class="an-kpi-result" data-state="'+(v.ratio==null?'none':v.ratio>=100?'ready':'below')+'">'+esc(formatPercent(v.ratio))+'</strong></td></tr>';
     }).join('')+'</tbody></table></div>':('<p class="an4-muted">'+(entries.length?'Выберите салон из доступных.':'Нет данных по доступным салонам за месяц KPI ОСС.')+'</p>');
     return '<section class="card an4-surface an-kpi-card" aria-label="Прогноз по KPI ОСС"><header class="an4-cardhead"><div><h2>Прогноз по KPI ОСС</h2><p class="an4-muted">'+esc([month,reportDate?'по '+reportDate:''].filter(Boolean).join(' · '))+'</p></div>'+
       (entries.length?'<label class="an4-filter"><span>Салон</span><select data-an-kpi-shop aria-label="Салон в прогнозе по KPI ОСС"><option value=""'+(index<0?' selected':'')+'>Выберите салон</option>'+entries.map((s,i)=>'<option value="'+esc(s.name)+'"'+(i===index?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>':'')+
