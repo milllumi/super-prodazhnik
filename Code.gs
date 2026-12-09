@@ -1486,6 +1486,17 @@ function kpiResultCalendar_(eco,op,useEco,useOp,cal,today){
  if(cal.dim&&cal.dim!==result.dim)issues.push('Календарь KPI: число дней графика не совпадает с календарным месяцем');
  return result;
 }
+// Zero target is valid (no required volume): confirmed facts receive 100%.
+// Missing facts stay unknown. Keep signed differences and monetary returns.
+function kpiResultProgress_(plan,fact,specialRest){
+ const out={pct:null,rest:null};
+ if(!Number.isFinite(plan)||plan<0||!Number.isFinite(fact))return out;
+ const rest=specialRest===undefined?plan-fact:specialRest;
+ if(Number.isFinite(rest))out.rest=rest;
+ if(plan===0)out.pct=100;
+ else {const pct=fact/plan*100;if(Number.isFinite(pct))out.pct=pct;}
+ return out;
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1581,12 +1592,13 @@ function salonResults_(ss, salon) {
         if (p == null && f == null) return;                                   // нет ни плана, ни факта — строку не показываем
         const unit = sp.ratio ? 'ratio' : (sp.pctUnit || sp.share) ? 'pct' : '';
         const row = { label: sp.shpdUnits && shpdUnits.label ? shpdUnits.label : sp.label, unit: unit, plan: p, fact: f, rest: null, perDay: null, pct: null, prog: null };
-        if (p != null && f != null) {
-          row.rest = sp.insuranceShare ? insuranceShare.rest : p - f;
-          row.perDay = left > 0 ? row.rest / left : null;
-          row.pct = p ? f / p * 100 : null;
-          row.prog = !sp.insuranceShare && row.pct != null && day ? row.pct / day * dim : null;
-        }
+        if (Number.isFinite(p) && p < 0) identity.issues.push('Результаты ТТ: отрицательный план — '+row.label);
+        const progress = kpiResultProgress_(p, f, sp.insuranceShare ? insuranceShare.rest : undefined);
+        row.rest = progress.rest;
+        row.pct = progress.pct;
+        if (row.rest != null && left > 0) row.perDay = row.rest / left;
+        // A waived target cannot be extrapolated to more than 100%.
+        row.prog = !sp.insuranceShare && row.pct != null && day ? (p===0 ? 100 : row.pct / day * dim) : null;
         rows.push(row);
       });
       if (rows.length) out.push({ title: blk.title === '@OPER' ? ('Операторка ' + (/блн/i.test(salon) ? 'БЛН' : /мтс/i.test(salon) ? 'МТС' : /т2|теле2/i.test(salon) ? 'Т2' : /мф|мегафон/i.test(salon) ? 'МФ' : '')).trim() : blk.title, rows: rows });
