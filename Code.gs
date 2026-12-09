@@ -892,7 +892,7 @@ function rutOperator_(input){
  const shops=Array.isArray(x.salons)?x.salons:[],validCount=shops.length>=1&&shops.length<=3;
  let valid=validCount;
  if(!validCount)issues.push('Операторский блок: необходимо подтвердить 1–3 салона');
- for(const s of shops){
+ for(const s of validCount?shops:[]){
    const code=typeof s?.code==='string'?s.code.trim():'',name=typeof s?.name==='string'?s.name.trim():'',brand=kpiBrand_(s?.brand);
    if(!code||!name||!Object.prototype.hasOwnProperty.call(byBrand,brand)||seen.has(code)){
      valid=false;issues.push('Операторский блок: салон или бренд отсутствует либо повторяется');continue;
@@ -906,7 +906,7 @@ function rutOperator_(input){
          const share=m.share;
          if(Number.isFinite(share)&&share>=0&&share<=1){pct=share*100;closed=share>.25;}
        }else if(kind==='composite'){
-         if(Number.isFinite(m.pct)&&m.pct>=0){pct=m.pct;closed=rutEcoBoundary_(pct,[100])>=100;}
+         if(Number.isFinite(m.pct)&&m.pct>=0){pct=m.pct;closed=pct>=100;}
        }else{
          const p=m.plan,f=m.fact;
          if(Number.isFinite(p)&&p>=0&&Number.isFinite(f)&&(kind!=='units'||Number.isSafeInteger(p)&&Number.isSafeInteger(f)&&f>=0)){
@@ -924,7 +924,7 @@ function rutOperator_(input){
  const low=valid?rutOperatorTier_(done,total):null,high=valid?rutOperatorTier_(done+unknown,total):null;
  const complete=valid&&unknown===0;
  const tier=complete?low:null;
- return {budget,budgetProvisional:true,rows,total,done,unknown,complete,tier,
+ return {budget,budgetProvisional:!valid,rows,total,done,unknown,complete,tier,
    pct:complete?done/total*100:null,
    pctLow:valid?done/total*100:null,pctHigh:valid?(done+unknown)/total*100:null,
    earnedLow:low===null?null:budget*low,earnedHigh:high===null?null:budget*high,
