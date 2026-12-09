@@ -183,3 +183,19 @@ html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn 
 #app :is(#m-cards,#m-reports) .rp-dh .rp-big{font-size:var(--sp-report-kpi);font-variant-numeric:tabular-nums}
 #app :is(#m-cards,#m-reports) :is(.rp-et,.rp-grid,.rp-t) td[data-xl-number]{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;text-align:end}
 @media(min-width:871px) and (pointer:fine){#app :is(#m-cards,#m-reports){--sp-report-title:18px;--sp-report-kpi:24px}}
+
+/* Semantic report ink: use the actual theme text as the contrast anchor.
+   No thresholds, statuses or business rules are changed by these tokens. */
+#app{
+ --sp-status-good:color-mix(in srgb,var(--green) 38%,var(--text));
+ --sp-status-watch:color-mix(in srgb,var(--orange) 38%,var(--text));
+ --sp-status-bad:color-mix(in srgb,var(--pink) 42%,var(--text));
+ --sp-status-neutral:color-mix(in srgb,var(--muted) 55%,var(--text));
+}
+#app #m-analytics .an-kpi-result[data-state=below]{color:var(--sp-status-watch)}
+#app #m-analytics .an-kpi-result[data-state=ready]{color:var(--sp-status-good)}
+#app #m-analytics .an-kpi-result[data-state=none]{color:var(--sp-status-neutral)}
+#app .fc2-pill[data-state=risk]{color:var(--sp-status-bad)}
+#app .fc2-pill[data-state=ok]{color:var(--sp-status-good)}
+/* Secondary text must remain readable; theme surfaces and layout remain independent. */
+#app :is(.fc2-source,.att-snapshot,.tmb-caption,.ar-note){color:var(--sp-status-neutral)}

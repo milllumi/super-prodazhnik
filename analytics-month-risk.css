@@ -1,7 +1,7 @@
 /* The native Analytics forecast continuation. Uses the active report/card theme. */
 #app #m-analytics .an-risk{
   --ar-line:var(--line);--ar-accent:var(--ct-focus,var(--accent));--ar-bg:var(--card);--ar-well:var(--track);
-  --ar-bad:color-mix(in srgb,var(--pink) 72%,var(--text));--ar-good:color-mix(in srgb,var(--green) 72%,var(--text));
+  --ar-bad:var(--sp-status-bad,var(--text));--ar-good:var(--sp-status-good,var(--text));
   --ar-r:var(--ct-field-r,10px);display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;
   min-width:0;padding:clamp(10px,1.4vw,16px)
 }
@@ -14,24 +14,24 @@
 #app #m-analytics .ar-date b{color:var(--text)}
 #app #m-analytics .ar-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
 #app #m-analytics .ar-totals>div{display:flex;flex-direction:column-reverse;gap:3px;min-width:0;padding:7px 8px;border:1px solid var(--ar-line);border-radius:var(--ar-r);background:var(--ar-well)}
-#app #m-analytics .ar-totals dt{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+#app #m-analytics .ar-totals dt{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 #app #m-analytics .ar-totals dd{margin:0;color:var(--text);font-size:22px;font-weight:790;line-height:1.1}
 #app #m-analytics .ar-totals [data-state=below] dd{color:var(--ar-bad)}
 #app #m-analytics .ar-totals [data-state=ok] dd{color:var(--ar-good)}
 #app #m-analytics .ar-tools{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 9px}
-#app #m-analytics .ar-tools label{display:grid;gap:3px;min-width:0;max-width:100%;font-size:11px;color:var(--muted);font-weight:690}
+#app #m-analytics .ar-tools label{display:grid;gap:3px;min-width:0;max-width:100%;font-size:12px;color:var(--muted);font-weight:690}
 #app #m-analytics .ar-tools select{box-sizing:border-box;width:100%;max-width:100%;min-height:44px;padding:4px 8px;border:1px solid var(--ar-line);border-radius:var(--ar-r);font:inherit;font-size:14px;color:var(--text);background:var(--ar-bg)}
 #app #m-analytics .ar-tools :focus-visible,#app #m-analytics #anRiskTitle:focus-visible{outline:2px solid var(--ar-accent);outline-offset:1px}
-#app #m-analytics .ar-result{font-size:11px;color:var(--muted);padding-block:6px;white-space:nowrap}
+#app #m-analytics .ar-result{font-size:12px;color:var(--muted);padding-block:6px;white-space:nowrap}
 #app #m-analytics .ar-data{container:ar-table / inline-size;border:1px solid var(--ar-line);border-radius:var(--ar-r);min-width:0;overflow:hidden}
 #app #m-analytics .ar-data table{border-collapse:collapse;table-layout:fixed;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
 #app #m-analytics .ar-data :is(th,td){padding:7px 8px;text-align:right;vertical-align:middle;border-bottom:1px solid var(--ar-line);overflow-wrap:anywhere}
 #app #m-analytics .ar-data th:first-child{width:37%;text-align:left}
-#app #m-analytics .ar-data thead{background:var(--ar-well);color:var(--muted);font-size:11px}
+#app #m-analytics .ar-data thead{background:var(--ar-well);color:var(--muted);font-size:12px}
 #app #m-analytics .ar-data tbody tr:last-child>*{border-bottom:0}
 #app #m-analytics .ar-data tbody th>*{display:block}
 #app #m-analytics .ar-data tbody th>span{font-size:12px;color:var(--muted);font-weight:560}
-#app #m-analytics .ar-data .ar-label{width:max-content;max-width:100%;margin-top:3px;padding:2px 6px;border-radius:var(--ar-r);background:var(--ar-well);color:var(--muted);font-size:10px;font-weight:690}
+#app #m-analytics .ar-data .ar-label{width:max-content;max-width:100%;margin-top:3px;padding:2px 6px;border-radius:var(--ar-r);background:var(--ar-well);color:var(--muted);font-size:12px;font-weight:690}
 #app #m-analytics .ar-data .ar-label[data-state=below],#app #m-analytics .ar-data tr[data-state=below]>td:nth-child(3){color:var(--ar-bad)}
 #app #m-analytics .ar-data .ar-label[data-state=ok]{color:var(--ar-good)}
 #app #m-analytics .ar-mobile-label{display:none}
@@ -47,7 +47,7 @@
   #app #m-analytics .ar-data tr:last-child{border-bottom:0}
   #app #m-analytics .ar-data :is(th,td){border:0;padding:0;text-align:left;width:auto}
   #app #m-analytics .ar-data tbody th:first-child{grid-column:1/-1;width:auto}
-  #app #m-analytics .ar-mobile-label{display:block;color:var(--muted);font-size:10px;line-height:1.2}
+  #app #m-analytics .ar-mobile-label{display:block;color:var(--muted);font-size:12px;line-height:1.2}
 }
 #app #m-analytics .an4-headline[hidden]{display:none!important}
 #app #m-analytics .an-risk .ar-data:has(.ar-empty){border-style:dashed}

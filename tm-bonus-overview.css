@@ -27,7 +27,7 @@
 #tmb .tmb-pay h2{color:var(--tbfg);font-size:13px;margin:0;font-weight:800}
 #tmb .tmb-pay-value{font-size:clamp(29px,4vw,47px);font-weight:810;letter-spacing:-.045em;line-height:1.08;margin:3px 0;overflow-wrap:anywhere}
 #tmb .tmb-caption{font-size:12px;color:var(--tbmuted);margin:0}
-#tmb .tmb-pay-warning{display:inline-block;margin:4px 0 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--tbfg);font-size:11px;font-weight:690}
+#tmb .tmb-pay-warning{display:inline-block;margin:4px 0 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--tbfg);font-size:12px;font-weight:690}
 #tmb .tmb-pay-detail{display:grid;gap:4px;min-width:0;border-inline-start:1px solid var(--tbline);padding-inline-start:9px;font-size:12px}
 #tmb .tmb-pay-detail>div{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
 #tmb .tmb-pay-detail b{white-space:nowrap}
@@ -37,7 +37,7 @@
 #tmb .tmb-panel-title{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap;padding:10px 12px 8px}
 #tmb .tmb-panel-title h2{font-size:17px;font-weight:780;line-height:1.2;margin:0}
 #tmb .tmb-ledger-head,#tmb .tmb-ledger-button{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,.37fr) minmax(73px,.44fr);align-items:center;gap:8px;padding:6px 12px;text-align:start}
-#tmb .tmb-ledger-head{color:var(--tbmuted);font-size:11px;font-weight:690}
+#tmb .tmb-ledger-head{color:var(--tbmuted);font-size:12px;font-weight:690}
 #tmb .tmb-ledger-head>span:last-child{text-align:end}
 #tmb .tmb-ledger-button,#tmb .tmb-zone-toggle{min-width:0;width:100%;min-height:44px;color:var(--tbfg);background:none;border:0;box-shadow:none;border-radius:0}
 #tmb .tmb-ledger-button:hover,#tmb .tmb-zone-toggle:hover{background:var(--tbsurface)}
@@ -46,7 +46,7 @@
 #tmb .tmb-entry::before{content:"";flex:none;width:6px;height:6px;border-inline-end:2px solid var(--tbselect);border-block-end:2px solid var(--tbselect);transform:rotate(-45deg)}
 #tmb button[aria-expanded=true] .tmb-entry::before{transform:rotate(45deg);margin-block-start:-3px}
 #tmb .tmb-value{font-size:14px;white-space:nowrap;text-align:end}
-#tmb .tmb-row-note,#tmb .tmb-budget{min-width:0;color:var(--tbmuted);font-size:11px;line-height:1.2}
+#tmb .tmb-row-note,#tmb .tmb-budget{min-width:0;color:var(--tbmuted);font-size:12px;line-height:1.2}
 #tmb .tmb-meter{display:block;height:5px;margin-block-end:3px;background:var(--line);border-radius:8px;overflow:hidden}
 #tmb .tmb-meter i{display:block;height:100%;background:var(--tbselect);border-radius:inherit}
 #tmb .tmb-details{background:var(--tbsurface);border-radius:6px;margin:0 8px 8px;padding:4px 8px;color:var(--tbfg);min-width:0}
@@ -56,7 +56,7 @@
 #tmb .tmb-source-list{display:grid;gap:8px;padding:0 11px 9px}
 #tmb .tmb-source{min-width:0;padding:7px 8px;border-inline-start:3px solid var(--tbselect);border-radius:0 6px 6px 0;background:var(--tbsurface)}
 #tmb .tmb-source header{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
-#tmb .tmb-tag{max-width:100%;display:inline-block;padding:2px 6px;border-radius:5px;color:var(--tbfg);background:var(--tbtint);font-size:11px;font-weight:690}
+#tmb .tmb-tag{max-width:100%;display:inline-block;padding:2px 6px;border-radius:5px;color:var(--tbfg);background:var(--tbtint);font-size:12px;font-weight:690}
 #tmb .tmb-tag-ok{background:var(--good-bg)}
 #tmb .tmb-tag-warn{background:var(--warn-bg)}
 #tmb .tmb-source p{color:var(--tbmuted);font-size:12px;line-height:1.38;margin:3px 0}
@@ -85,8 +85,8 @@
 @container (max-width:345px){
  #tmb .tmb-pay{gap:5px;padding:9px}
  #tmb .tmb-pay-value{font-size:25px}
- #tmb .tmb-pay-detail{font-size:11px;padding-inline-start:6px}
+ #tmb .tmb-pay-detail{font-size:12px;padding-inline-start:6px}
  #tmb .tmb-ledger-head,#tmb .tmb-ledger-button{gap:5px;padding-inline:8px;grid-template-columns:minmax(0,1fr) 59px 75px;font-size:12px}
- #tmb .tmb-ledger-head,#tmb .tmb-row-note,#tmb .tmb-budget{font-size:10px}
+ #tmb .tmb-ledger-head,#tmb .tmb-row-note,#tmb .tmb-budget{font-size:12px}
  #tmb .tmb-value{font-size:12px}
 }
