@@ -960,9 +960,10 @@ function pttMultiplier_(input,base){
    const m=input[key],pct=m&&Number.isFinite(m.pct)&&m.pct>=0?m.pct:null,scale=PTT_MULT_RULES_[key];
    let delta=pct===null?null:scale.find(x=>pct>=x[0])[1];
    // Credit-share exception applies below 70%; a missing credit share makes the result uncertain.
+   const creditUnknown=key==='phones'&&pct!==null&&pct<70&&typeof input.creditClosed!=='boolean';
    if(key==='phones'&&pct!==null&&pct<70){delta=input.creditClosed===true?-2.5:input.creditClosed===false?-5:null;}
    const next=pct===null?null:scale.filter(x=>x[0]>pct&&x[1]>(delta??-Infinity)).at(-1)||null;
-   return {key,label:labels[key],plan:m?.plan??null,fact:m?.fact??null,pct,delta,min:scale.at(-1)[1],max:scale[0][1],next:next?next[0]:null,gap:next&&Number.isFinite(m?.plan)?Math.max(0,m.plan*next[0]/100-m.fact):null,nextDelta:next&&delta!==null?next[1]-delta:null};
+   return {key,label:labels[key],plan:m?.plan??null,fact:m?.fact??null,pct,delta,min:creditUnknown?-5:scale.at(-1)[1],max:creditUnknown?-2.5:scale[0][1],next:next?next[0]:null,gap:next&&Number.isFinite(m?.plan)?Math.max(0,m.plan*next[0]/100-m.fact):null,nextDelta:next&&delta!==null?next[1]-delta:null};
  });
  const names=PTT_FOCUS_[input.operator]||[],focus=names.map((label,j)=>({label,metric:input.focus?.[j]??null}));
  const validFocus=x=>x.metric&&Number.isFinite(x.metric.pct)&&x.metric.pct>=0;
@@ -1005,22 +1006,25 @@ function pttLive_(ss,sess,base,cal){
   const ed=eh[0][0],od=op.getRange('H2').getDisplayValue();
   const er=eco.getRange(6,1,Math.max(1,eco.getLastRow()-5),75).getValues().filter(x=>norm_(x[7])===norm_(salon));
   const or=op.getRange(7,1,Math.max(1,op.getLastRow()-6),218).getValues().filter(x=>norm_(x[7])===norm_(salon));
-  if(dateOK(ed)&&er.length===1&&eh[0][29]==='Тел, руб'&&eh[1][29]==='План, руб'&&eh[1][30]==='Факт, руб'&&eh[0][35]==='Аксесс'&&eh[0][42]==='Услуги'&&eh[1][63]==='План доля, %'&&eh[1][64]==='Факт Доля,%'){
+  if(dateOK(ed)&&er.length===1&&eh[0][29]==='Тел, руб'&&eh[1][29]==='План, руб'&&eh[1][30]==='Факт, руб'&&eh[0][35]==='Аксесс'&&eh[1][35]==='План, руб'&&eh[1][36]==='Факт, руб'&&eh[0][42]==='Услуги'&&eh[1][42]==='План, руб'&&eh[1][43]==='Факт, руб'&&eh[1][63]==='План доля, %'&&eh[1][64]==='Факт Доля,%'){
     const x=er[0];input.phones=pttMetric_(x[29],x[30]);if([x[35],x[36],x[42],x[43]].every(Number.isFinite))input.accserv=pttMetric_(x[35]+x[42],x[36]+x[43]);
     if(Number.isFinite(x[63])&&Number.isFinite(x[64]))input.insurance=pttMetric_(x[63]*100,x[64]*100);
     if(eh[1][71]==='Доля План %'&&eh[1][74]==='Дол Факт, %'&&Number.isFinite(x[71])&&x[71]>0&&Number.isFinite(x[74]))input.creditClosed=x[74]>=x[71];
   }else notes.push('Экономика: дата, заголовки или точное сопоставление салона не подтверждены');
   if(dateOK(od)&&or.length===1){
-    const x=or[0];if(oh[0][44]==='Конв без Экстра план'&&oh[0][45]==='Конв без Экстра')input.conversion=pttMetric_(Number.isFinite(x[44])?x[44]*100:null,Number.isFinite(x[45])?x[45]*100:null);
+    const x=or[0];if(oh[0][44]==='Конв без Экстра план'&&oh[0][45]==='Конв без Экстра'&&oh[1][44]==='План,%'&&oh[1][45]==='Факт,%')input.conversion=pttMetric_(Number.isFinite(x[44])?x[44]*100:null,Number.isFinite(x[45])?x[45]*100:null);
     const mnp=oh[0][57]==='MNP'&&oh[1][57]==='План'&&oh[1][59]==='Факт'?pttMetric_(x[57],x[59]):null;
     const opMetric=(col,label,planLabel,factLabel)=>oh[0][col-1]===label&&oh[1][col-1]===planLabel&&oh[1][col]===factLabel?pttMetric_(x[col-1],x[col]):null;
-    if(input.operator==='БЛН')input.focus=[null,opMetric(217,'Выручка 1М','План всего','Факт всего'),mnp];
+    if(input.operator==='БЛН'){
+      input.focus=[null,opMetric(217,'Выручка 1М','План всего','Факт всего'),mnp];
+      if(oh[0][208]==='50% плана сим с 1 по 15'&&oh[1][208]==='План всего'&&oh[1][209]==='Факт,шт')notes.push('БЛН: HA/HB отражают 50% плана SIM с 1 по 15; соответствие активированным SIM и закрытие периода не подтверждены. KPI пока не начисляется.');
+    }
     if(input.operator==='Т2')input.focus=[null,pttProductMetric_(opMetric(98,'Цифровые сервисы','План всего','Факт обор РТК'),opMetric(85,'Подписки ( Wink, Eset, Абон Mixx)','План всего','Факт всего')),null];
     if(input.operator==='МФ')input.focus=[opMetric(176,'Абон МФ + Yota','План, шт','Факт'),null,mnp];
     if(input.operator==='МТС')input.focus=[opMetric(125,'tNPS','План всего','Факт всего'),null,pttProductMetric_(opMetric(129,'Абонементы','План всего','Факт всего'),mnp)];
   }else notes.push('Оператор: дата или точное сопоставление салона не подтверждены');
   // Do not equate registrations in receipts or unverified employee SIM count with eligible activated SIM.
-  notes.push('Личный SIM: требуется подтверждённый факт активаций без некорректных ПД и незавершённых MNP МТС.','Не все фокусные KPI и составные условия подтверждены источниками.');
+  notes.push('Личный SIM: найден расчёт плана GI (Рабочее время сотрудников, AD), но период и сверка плана ещё не подтверждены. Показатели сотрудников, AY — количество SIM, а не подтверждённый факт активаций без некорректных ПД и незавершённых MNP МТС.','Не все фокусные KPI и составные условия подтверждены источниками.');
   return {...pttMultiplier_(input,base),salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
  }catch(e){return {...pttMultiplier_(input,base),notes:['Не удалось подтвердить источники данных мультипликатора']};}
 }
