@@ -47,6 +47,8 @@ const expected=[
     themeLoad();
     setTab('dl');
   },{r:report,preset,scheme});
+  // Let the initial report paint before clicking the freshly created tabs.
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   await p.locator('#m-dl [data-dlv="bonus"]').click();
   const pane=p.locator('#m-dl .dl-prot'),table=pane.getByRole('table');
   await pane.getByRole('heading',{name:'Защита бонуса по салонам'}).waitFor();
@@ -157,7 +159,7 @@ const expected=[
     assert.equal(blob.type,'image/png');assert.ok(blob.size>20000);
     await second.click();
     assert.equal(await pane.evaluate(el=>cardSheets(el)[1].rows.length),5,'Excel keeps all employees even if collapsed');
-    const dl=p.waitForEvent('download');await pane.locator('.xt button[data-x=xl]').click();assert.match((await dl).suggestedFilename(),/\.xls[x]?$/);
+    await pane.locator('.xt > .rb-more').click();const dl=p.waitForEvent('download');await pane.locator('.xt button[data-x=xl]').click();assert.match((await dl).suggestedFilename(),/\.xls[x]?$/);
     await second.click();
   }
   if(process.env.SHOTS&&preset==='style'){

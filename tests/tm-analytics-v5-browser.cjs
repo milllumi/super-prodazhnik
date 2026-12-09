@@ -50,8 +50,8 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   await p.waitForFunction(()=>!!document.querySelector('#anPace .chart-copy-btn'));
   if(width===1440){
    const download=p.waitForEvent('download');await pace.locator('.chart-copy-btn').first().click();assert.match((await download).suggestedFilename(),/\.png$/);
-   await pace.locator('button[data-x=xl]').waitFor();
-   const excel=p.waitForEvent('download');await pace.locator('button[data-x=xl]').click();assert.match((await excel).suggestedFilename(),/\.xlsx?$/);
+   await pace.locator('button[data-x=xl]').waitFor({state:'attached'});
+   await pace.locator('.xt > .rb-more').click();const excel=p.waitForEvent('download');await pace.locator('button[data-x=xl]').click();assert.match((await excel).suggestedFilename(),/\.xlsx?$/);
   }
   const weekly=pace.locator('details[data-an-weekly]');
   assert.equal(await weekly.evaluate(e=>e.open),false);

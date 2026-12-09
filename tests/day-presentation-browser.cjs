@@ -191,7 +191,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         assert.equal(await pane.locator('#dyDate').inputValue(),last,'switching tabs preserves date');
       }
       await pane.getByRole('button',{name:'Экспорт'}).click();
-      const exp=pane.getByRole('dialog',{name:'Экспорт'});
+      const exp=pane.getByRole('group',{name:'Экспорт'});
       const download=p.waitForEvent('download');
       await exp.getByRole('button',{name:'Скачать Excel'}).click();
       const f=await download;

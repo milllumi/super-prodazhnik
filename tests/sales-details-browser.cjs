@@ -117,12 +117,12 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
   assert.ok(tabs.some(t=>t.name==='График 1'&&t.rows.length===8));
   assert.match(await card.evaluate(e=>cardText(e)),/Лидеры прогноза/);
   await detail.click();
-  const graph=tool.locator('.chart-copy-btn'),outlets=card.locator('.sd-shops-head .chart-copy-btn');await graph.waitFor();await outlets.waitFor();
+  const graph=tool.locator(':scope > .cc-copy-slot .chart-copy-btn'),outlets=tool.locator('.sd-copy-slot .chart-copy-btn'),more=tool.locator(':scope > .rb-more');await graph.waitFor();await outlets.waitFor({state:'attached'});
   assert.equal(await card.locator('.chart-copy-btn').count(),2);
   assert.equal(await graph.innerText(),'График');assert.equal(await outlets.innerText(),'Салоны');
   assert.equal(await outlets.getAttribute('title'),'Скопировать только разбивку по салонам');
-  assert.equal(await tool.locator('button').count(),4);
-  assert.deepEqual(await tool.locator('button').allTextContents(),['График','Карточка','Текст','Excel']);
+  assert.equal(await tool.locator('button:visible').count(),2);
+  assert.deepEqual(await tool.locator('.rb-overflow-panel button').allTextContents(),['Салоны','Карточка','Текст','Excel']);
   assert.ok(await tool.locator('button').evaluateAll(a=>a.every(x=>x.scrollWidth<=x.clientWidth+1)));
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(process.env.SALES_SHOTS&&preset==='style'){
@@ -141,13 +141,13 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
       return {width:bmp.width,height:bmp.height,size:blob.size,captions:[...window.__copyCaptions]};
     });
    };
-   const daily=await image(graph),shopsOnly=await image(outlets);
+   const daily=await image(graph);await more.click();const shopsOnly=await image(outlets);
    assert.ok(daily.width>shopsOnly.width&&daily.size>800&&shopsOnly.size>800);
    assert.ok(daily.captions.includes('Телефоны')&&daily.captions.includes('Дата: 04.12'));
    assert.ok(shopsOnly.captions.includes('Разбивка по салонам')&&shopsOnly.captions.includes('Итог месяца · за 04.12')&&!shopsOnly.captions.includes('Дата: 04.12'), JSON.stringify(shopsOnly.captions));
   }
   if(width===390&&preset==='style'){
-   const d=p.waitForEvent('download');await outlets.click();const saved=await d,b=await fs.readFile(await saved.path());
+   await more.click();const d=p.waitForEvent('download');await outlets.click();const saved=await d,b=await fs.readFile(await saved.path());
    assert.match(saved.suggestedFilename(),/^Разбивка по салонам.*png$/);
    assert.deepEqual([...b.slice(0,8)],[137,80,78,71,13,10,26,10]);assert.ok(b.length>800);
   }

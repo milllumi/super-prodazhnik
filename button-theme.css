@@ -103,7 +103,7 @@ html[data-pre]:root :is(
  .att-renewed .xt button,
  .fc2 .xt button
 ){
-min-height:0!important;
+min-height:var(--rb-managed-min,0px)!important;
 }
 html[data-pre]:root :is(
  #tasksModal :is(.chipb,.tk-tab),

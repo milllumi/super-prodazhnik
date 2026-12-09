@@ -84,3 +84,102 @@ html[data-pre]:root .dd-pop .dd-o:not(.on)::after {
     grid-template-columns:minmax(0,1fr) fit-content(48%);
   }
 }
+
+/* Standard report card: one frequently used action + disclosure. The menu
+   is in the top layer; opening it never spends pixels on a new card row. */
+#app .rb-standard-card {
+  display:grid;grid-template-columns:minmax(0,1fr) max-content;
+  align-items:start;gap:4px 8px;
+}
+#app .rb-standard-card>* {grid-column:1/-1;min-inline-size:0}
+#app .rb-standard-card>[data-rb-heading] {
+  grid-column:1;grid-row:1;align-self:center;overflow-wrap:anywhere;
+  min-inline-size:0;margin-block:0
+}
+#app .rb-standard-card.hx>.xt[data-rb-tools] {
+  grid-column:2;grid-row:1;justify-self:end;margin:0
+}
+#app :is(#m-cards,#m-reports) .hx.rd-with-toolbar {
+  grid-template-columns:minmax(0,1fr) max-content!important
+}
+#app :is(#m-cards,#m-reports) .hx.rd-with-toolbar>[data-rd-title] {
+  grid-column:1;grid-row:1;align-self:center
+}
+#app :is(#m-cards,#m-reports) .hx.rd-with-toolbar>.xt[data-rb-tools]{
+  grid-column:2;grid-row:1;align-self:center;justify-self:end;margin:0
+}
+#app .hx>.xt[data-rb-tools],#app .rb-daily-rail {flex-wrap:nowrap;column-gap:4px}
+#app .rb-daily-rail {align-items:center;margin-inline-start:auto}
+#app .rb-more[hidden],#app .rb-overflow-panel[hidden] {display:none!important}
+html[data-pre]:root #app .rb-more:not([hidden]) {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:var(--rb-action-h,var(--card-rail-height,34px));min-width:var(--rb-action-h,var(--card-rail-height,34px));
+  min-height:var(--rb-action-h,var(--card-rail-height,34px))!important;height:var(--rb-action-h,var(--card-rail-height,34px));padding:0!important;
+  background:var(--rb-surface,var(--card))!important;color:var(--rb-ink,var(--text))!important;
+  border:var(--rb-stroke,var(--ct-border,1px)) solid var(--rb-line,var(--line))!important;border-radius:var(--rb-action-r,var(--ct-chip-r,8px))!important;
+  box-shadow:var(--rb-shadow,none)!important;transform:none!important;filter:none!important
+}
+html[data-pre]:root #app .rb-more>svg {width:18px;height:18px;display:block!important;pointer-events:none}
+html[data-pre]:root #app :is(.rb-more[aria-expanded=true],.xt [data-rb-primary]:is(button,[data-chart-copy-control]) button,.xt button[data-rb-primary],.rb-daily-rail .dm-copy):not(:disabled) {
+  color:var(--rb-selected-ink,var(--rb-ink,var(--text)))!important;
+  background:var(--rb-selected,var(--ct-selected,var(--track)))!important
+}
+html[data-pre]:root #app .rb-daily-rail .dm-copy {
+  min-height:var(--rb-action-h)!important;white-space:nowrap;line-height:1.2
+}
+#app .dm-copy-short {display:none}
+@media(max-width:680px),(pointer:coarse){
+  #app .dm-copy-short {display:inline}
+  #app .dm-copy-long {display:none}
+}
+html[data-pre]:root #app .rb-more:focus-visible {
+  outline:2px solid var(--rb-focus,var(--ct-focus,var(--accent)))!important;outline-offset:1px!important
+}
+#app .rb-overflow-panel {
+  position:fixed;inset:auto;z-index:1100;
+  width:min(245px,calc(100vw - 16px));margin:0;padding:4px;box-sizing:border-box;
+  overflow:auto;overscroll-behavior:contain;
+  border:var(--rb-stroke,var(--ct-border,1px)) solid var(--rb-line,var(--line));
+  border-radius:var(--rb-action-r,var(--ct-chip-r,9px));
+  color:var(--rb-ink,var(--text));background:var(--rb-surface,var(--card));
+  box-shadow:0 12px 30px #0004
+}
+html[data-pre]:root #app .rb-overflow-panel button:not([hidden]) {
+  display:flex;align-items:center;justify-content:flex-start!important;gap:7px;
+  width:100%!important;min-width:0!important;margin:0;min-height:var(--rb-action-h,var(--card-rail-height,34px))!important;height:auto!important;
+  padding:4px 8px!important;white-space:normal!important;text-align:start!important;overflow-wrap:anywhere;
+  border:1px solid transparent!important;box-shadow:none!important;
+  color:var(--rb-ink,var(--text))!important;background:transparent!important;
+  border-radius:calc(var(--rb-action-r,8px) * .75)
+}
+html[data-pre]:root #app .rb-overflow-panel button:is(:hover,:focus-visible):not(:disabled) {
+  background:var(--rb-well,var(--track))!important
+}
+#app .rb-overflow-panel .chart-copy-actions {width:100%;margin:0}
+/* A sales heading can contain a large unbreakable sum. Give it the full
+   width on a phone; the action rail still costs at most one short line. */
+@media(max-width:680px){
+  #app #m-reports .hx.rd-with-toolbar:has(>[data-rd-title].rp-dh) {
+    grid-template-columns:minmax(0,1fr)!important
+  }
+  #app #m-reports .hx.rd-with-toolbar:has(>[data-rd-title].rp-dh)>[data-rd-title] {
+    grid-column:1/-1
+  }
+  #app #m-reports .hx.rd-with-toolbar:has(>[data-rd-title].rp-dh)>.xt[data-rb-tools] {
+    grid-column:1/-1;grid-row:2
+  }
+}
+/* Chart actions from older report families must use the same size as the
+   rail, rather than inheriting the old square chart-only shortcut. */
+html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-width:var(--rb-action-h,var(--card-rail-height,34px));
+  min-height:var(--rb-action-h,var(--card-rail-height,34px))!important;
+  width:auto;height:auto;white-space:nowrap;margin:0;padding:3px 6px!important;
+  border:var(--rb-stroke,var(--ct-border,1px)) solid var(--rb-line,var(--line))!important;
+  border-radius:var(--rb-action-r,var(--ct-chip-r,8px))!important;
+  font:680 11.5px/1.2 var(--rb-family,system-ui)!important
+}
+#app :is(.xt[data-rb-tools] button,.rb-daily-rail button,.rb-overflow-panel button){
+  --rb-managed-min:var(--rb-action-h,var(--card-rail-height,34px))
+}

@@ -78,7 +78,7 @@ const salons=[
   if(width===1440&&scheme==='light'){
     const clip=await card.evaluate(x=>cardToBlob(x).then(b=>[b.type,b.size]));
     assert.equal(clip[0],'image/png');assert.ok(clip[1]>10000);
-    const dl=p.waitForEvent('download');await card.locator('[data-x=xl]').click();assert.match((await dl).suggestedFilename(),/\.xls[x]?$/);
+    await card.locator('.xt > .rb-more').click();const dl=p.waitForEvent('download');await card.locator('[data-x=xl]').click();assert.match((await dl).suggestedFilename(),/\.xls[x]?$/);
   }
   if(process.env.SHOTS&&preset==='style'){
     const cleanup=await p.addStyleTag({content:'html{scroll-behavior:auto!important}#m-analytics *{animation:none!important}body.isdemo::after,#mnav,#xtoast{display:none!important}#app>.top{position:static!important}'});

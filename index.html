@@ -4655,7 +4655,7 @@ window.TMBonus={
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
 <script src="vmr-offline.js?v=role-targets1"></script>
-<link rel="stylesheet" href="button-theme.css?v=seller-nav1">
+<link rel="stylesheet" href="button-theme.css?v=compact-actions1">
 <link rel="stylesheet" href="dropdown-theme.css?v=select-skin3">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=reports-compact2">
@@ -4680,8 +4680,8 @@ window.TMBonus={
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=action-rails1">
-<link rel="stylesheet" href="card-layout.css?v=card-rails1">
-<script src="report-buttons.js?v=card-rails1"></script>
+<link rel="stylesheet" href="card-layout.css?v=compact-actions1">
+<script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=chart-pointer1"></script>
@@ -8003,20 +8003,27 @@ function dayComboDraw(d){
   const txt=content?.copyable?content.text:null;
   const sel=(id,label,pairs,value,disabled=false)=>'<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'"'+(disabled?' disabled':'')+'>'+pairs.map(([v,name])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
   const periods=(selected?.dates||[]).map(v=>[v,v]);
-  const frame=`<header class="dy-heading dm-heading"><h1>Итоги дня</h1><div class="dm-tools"><button type="button" class="dy-btn" data-dtop="month" aria-pressed="${month}">За месяц</button><button type="button" class="dy-btn" data-dy-export aria-haspopup="dialog" aria-controls="dyExport"${!(month?model.metric:content?.copyable)?' disabled':''}>Экспорт</button></div></header>
+  const available=!!(month?model.metric:content?.copyable);
+  const allowExcel=canXl();
+  const dayActions=!month?(allowExcel||txt):true;
+  const moreIcon=globalThis.ReportButtons?.moreGlyph||'⋯';
+  const frame=`<header class="dy-heading dm-heading"><h1>Итоги дня</h1><div class="dm-tools rb-daily-rail" role="group" aria-label="Действия с отчётом">
+     ${month?'':`<button type="button" class="dy-btn dm-copy" data-day-copy aria-label="Копировать карточку"${!available?' disabled':''}><span class="dm-copy-long">Копировать карточку</span><span class="dm-copy-short">Карточка</span></button>`}
+     ${dayActions?`<button type="button" class="dy-btn${month?'':' rb-more'}" data-dy-export aria-label="Экспорт" aria-expanded="false" aria-controls="dyExport"${!available?' disabled':''}>${month?'Экспорт':moreIcon}</button>`:''}</div></header>
    <div class="dy-controls dm-toolbar">
-    <div class="dy-mode"><div role="group" aria-label="Вкладки итогов дня"><button type="button" data-dtop="sum" aria-pressed="${!plan&&!month}">За день</button>${withPlan?`<button type="button" data-dtop="plan" aria-pressed="${plan}">План на день</button>`:''}</div></div>
+    <div class="dy-mode"><div role="group" aria-label="Вкладки итогов дня"><button type="button" data-dtop="sum" aria-pressed="${!plan&&!month}">За день</button>${withPlan?`<button type="button" data-dtop="plan" aria-pressed="${plan}">План на день</button>`:''}</div></div><button type="button" class="dy-btn" data-dtop="month" aria-pressed="${month}">За месяц</button>
     ${month?'':sel('dyDate','Дата',periods,date)}
     ${model.rows.length>1||DYP.salon?sel('dySalon','Салон',[['','Все салоны'],...activeSal.map(x=>[x.name,x.name])],DYP.salon):''}
-    ${month?sel('dyMetric','Направление',model.dirs.map(k=>[k,D.labels[k]]),DYP.metric,!model.dirs.length):`<button type="button" class="dy-btn dm-copy" data-day-copy${!content?.copyable?' disabled':''}>Копировать карточку</button>`}
+    ${month?sel('dyMetric','Направление',model.dirs.map(k=>[k,D.labels[k]]),DYP.metric,!model.dirs.length):''}
     ${source?.error?'<button type="button" class="dy-btn" data-dm-retry>Повторить загрузку плана</button>':''}
    </div>`;
   const body=waiting?reportWait(section):(content?.content||'<div class="card empty">Нет доступных данных за выбранный период.</div>');
   el.innerHTML=frame+`<div data-dy-report${waiting?' aria-busy="true"':''}>${body}</div>
     ${legacy?`<details class="dy-full"${DYP.full?' open':''}><summary>Полный отчёт по всем направлениям</summary><div id="dyLegacy">${legacy}</div></details>`:''}
-    <dialog class="dy-dialog" id="dyExport" aria-labelledby="dyExportTitle"><form method="dialog"><header><h2 id="dyExportTitle">Экспорт</h2><button class="dy-btn" type="submit" aria-label="Закрыть">×</button></header><div class="dy-export-actions">
-      ${month?'<button class="dy-btn" type="button" data-dy-as="png">Скопировать экран</button>':''}<button class="dy-btn" type="button" data-dy-as="xlsx">Скачать Excel</button>
-      ${txt?'<button class="dy-btn" type="button" data-dy-as="text">Скопировать полную сводку текстом</button>':''}</div></form></dialog>
+    <div class="rb-overflow-panel" id="dyExport" aria-label="Экспорт" hidden>
+      ${month?'<button class="dy-btn" type="button" data-dy-as="png">Скопировать экран</button>':''}
+      ${allowExcel?'<button class="dy-btn" type="button" data-dy-as="xlsx">Скачать Excel</button>':''}
+      ${txt?'<button class="dy-btn" type="button" data-dy-as="text">Скопировать сводку текстом</button>':''}</div>
     <dialog class="dy-dialog" id="dyDetail" aria-labelledby="dyDetailTitle"><form method="dialog"><header><h2 id="dyDetailTitle">Салон</h2><button class="dy-btn" type="submit" aria-label="Закрыть">×</button></header><div class="dy-details"></div></form></dialog>`;
   dmOverflowObserver?.disconnect();
   const scrollport=el.querySelector('.dm-scroll'), scrollHint=el.querySelector('[data-dm-hint]');
@@ -8082,11 +8089,10 @@ function dayComboDraw(d){
   const matrixCard=el.querySelector('[data-day-matrix]'), copy=el.querySelector('[data-day-copy]');
   if(copy)copy.onclick=()=>{if(current()&&matrixCard&&content?.copyable)copyCard(matrixCard,copy);};
   const button=el.querySelector('[data-dy-export]'),menu=el.querySelector('#dyExport');
-  button.onclick=()=>{if(current())menu.showModal();};
-  if(!canXl())menu.querySelector('[data-dy-as="xlsx"]').hidden=true;
+  if(button)globalThis.ReportButtons?.register(button,menu,current);
   menu.querySelectorAll('[data-dy-as]').forEach(b=>b.onclick=async()=>{
     if(!current()||WRAP.dataset.tab!=='dayres')return;
-    const k=b.dataset.dyAs;menu.close();
+    const k=b.dataset.dyAs;
     if(k==='text'&&typeof txt==='function'){
       try{await navigator.clipboard.writeText(txt());xToast('Сводка скопирована');}catch(e){xToast('Не удалось скопировать текст');}
     }else if(k==='png'){
@@ -8095,7 +8101,7 @@ function dayComboDraw(d){
       const hasLegacy=!!legacyPanel?.querySelector('table');
       await xlCard(matrixCard||(hasLegacy?legacyPanel:el.querySelector('[data-dy-report]')),button);
     }
-    if(button.isConnected)button.focus({preventScroll:true});
+    if(button?.isConnected)button.focus({preventScroll:true});
   });
 }
 
@@ -8164,6 +8170,7 @@ async function cardToBlob(card){
   const clone = card.cloneNode(true); inlineStyles(card, clone); clone.classList.remove('rv','in'); clone.style.animation='none'; clone.style.opacity='1'; clone.style.filter='none'; clone.style.transform='none';
   [...clone.querySelectorAll(wideSelector)].forEach((e,i)=>{ const o=wideO[i]; e.style.overflow='visible'; e.style.width=o.scrollWidth+'px'; e.style.maxWidth='none'; });
   clone.querySelectorAll('.xt,[data-chart-copy-control],[data-day-copy],[data-dm-hint]').forEach(n=>n.remove());
+  clone.querySelectorAll('[data-rb-heading],[data-rd-title]').forEach(n=>{n.style.gridColumn='1/-1';});
   clone.querySelectorAll('.dm-capture-title').forEach(n=>n.style.display='flex');
   if(dayScroll){
     const sc=clone.querySelector('.dm-scroll');
@@ -12263,7 +12270,7 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <link rel="stylesheet" href="chart-pointer.css?v=chart-pointer1">
 <script src="chart-pointer.js?v=chart-pointer1"></script>
 <script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
-<script src="chart-copy.js?v=chart-pointer1" defer></script>
+<script src="chart-copy.js?v=compact-actions1" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=sl-standard1"></script>
 </body>

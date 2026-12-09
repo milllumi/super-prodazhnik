@@ -24,6 +24,7 @@
   const vectors='svg[role="img"][viewBox],svg.rp-svg[viewBox],svg.an-svg[viewBox],svg.vm-svg[viewBox],svg.vm-donut[viewBox],canvas[role="img"]';
   const selectors=plots.map(row=>row[0]).concat(vectors).join(',');
   const buttons=new WeakMap();
+  let controlId=0;
   const maxArea=10000000,maxSide=8192;
   const ignored='[data-chart-copy-control],[data-nocap],.rp-hit,.rp-tip,.chart-tooltip,script,style';
   const normalText=s=>String(s||'').replace(/\s+/gu,' ').trim();
@@ -58,6 +59,12 @@
     // Chart.js resizes against its canvas parent; the copy control must not enter that parent.
     return el instanceof HTMLCanvasElement&&el.parentElement.classList.contains('cv')?el.parentElement:el;
   }
+  // DL and standalone charts keep their own controls. Reparent only the
+  // report families that present chart and card exports together.
+  function actionRail(el){
+    if(!el.closest('#m-cards,#m-reports,#m-analytics,#m-results,#m-days,#m-attach'))return null;
+    return el.closest('.hx')?.querySelector(':scope > .xt[data-rb-tools]')||null;
+  }
   function mount(){
     document.querySelectorAll('#app :is('+selectors+')').forEach(el=>{
       if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]')||el.matches('#m-cards .cc-card .rp-sal'))return;
@@ -65,31 +72,45 @@
       if(!isolated(el)&&!el.querySelector('i,svg,canvas,.fb-fact,[data-day]'))return;
       styleCardTools(el);
       const prev=buttons.get(el);
-      if(prev?.bar.isConnected)return;
+      if(prev?.bar.isConnected){
+        const rail=actionRail(el);
+        if(rail&&!rail.contains(prev.bar)){
+          prev.bar._chartTarget=el;prev.bar.dataset.rbChartName=label(el);
+          if(!prev.bar.matches('.sd-copy-slot'))prev.bar.classList.add('cc-copy-slot');
+          rail.prepend(prev.bar);globalThis.ReportButtons?.compact(rail);
+        }
+        return;
+      }
       const bar=document.createElement('div'),button=document.createElement('button');
-      bar.className='chart-copy-actions';bar.setAttribute('data-chart-copy-control','');bar.setAttribute('data-nocap','');
+      bar.className='chart-copy-actions';bar.dataset.chartCopyId=String(++controlId);bar.setAttribute('data-chart-copy-control','');bar.setAttribute('data-nocap','');
       button.type='button';button.className='chart-copy-btn';button.setAttribute('aria-label','Скопировать диаграмму как PNG: '+label(el));
       button.title='Скопировать график, не всю карточку';
       button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
       button.addEventListener('click',()=>share(el,button));bar.append(button);
-      const paired=el.matches(':is(#m-cards,#m-reports .sd-card) svg[data-card-chart-copy]')?el.closest('.hx')?.querySelector(':scope > .xt'):null;
+      const paired=actionRail(el);
       const salesOutlets=el.matches('#m-reports .sd-card .rp-sal')?el.closest('.cc-shops')?.querySelector('.sd-shops-head'):null;
-      if(paired){bar.classList.add('cc-copy-slot');bar._chartTarget=el;paired.prepend(bar);}
-      else if(salesOutlets){
+      if(salesOutlets){
         button.querySelector('span').textContent='Салоны';
         button.title='Скопировать только разбивку по салонам';
         button.setAttribute('aria-label','Скопировать только разбивку по салонам как PNG');
-        bar.classList.add('sd-copy-slot');bar._chartTarget=el;salesOutlets.append(bar);
+        bar.classList.add('sd-copy-slot');bar._chartTarget=el;(paired||salesOutlets).append(bar);
+      }
+      else if(paired){
+        bar.classList.add('cc-copy-slot');bar._chartTarget=el;bar.dataset.rbChartName=label(el);
+        paired.prepend(bar);
       }
       else anchor(el).before(bar);
       buttons.set(el,{bar,button});
       controlVisibility(el,bar);
+      if(paired)globalThis.ReportButtons?.compact(paired);
     });
     document.querySelectorAll('[data-chart-copy-control]').forEach(bar=>{
       const anchor=bar.nextElementSibling;
       const target=bar._chartTarget||(anchor?.matches(selectors)?anchor:anchor?.querySelector('canvas[role="img"]'));
+      const rail=bar.closest('.xt[data-rb-tools]');
       if(!target?.isConnected||buttons.get(target)?.bar!==bar)bar.remove();
       else controlVisibility(target,bar);
+      if(rail)globalThis.ReportButtons?.compact(rail);
     });
   }
   function controlVisibility(el,bar){

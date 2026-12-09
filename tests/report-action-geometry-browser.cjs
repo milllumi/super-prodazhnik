@@ -86,7 +86,7 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
       const textAction=await dl.locator('[data-x=txt]').count();
       assert.equal(textAction,0,'Summary card must not offer a text export it cannot provide');
       const bonusXL=panel.locator('.dl-prot [data-x=xl]');
-      await bonusXL.waitFor();assert.equal(await panel.locator('.dl-prot [data-x=img]').count(),1);
+      await bonusXL.waitFor({state:'attached'});assert.equal(await panel.locator('.dl-prot [data-x=img]').count(),1);
       const first=await dl.evaluate(el=>cardToBlob(el).then(x=>[x.type,x.size]));
       assert.equal(first[0],'image/png');assert.ok(first[1]>3000);
       if(process.env.SHOTS&&preset==='style'&&((width===1440&&scheme==='light')||(width===320&&scheme==='dark'))){

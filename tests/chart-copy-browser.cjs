@@ -36,11 +36,22 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   else await p.locator('#tabseg [data-tab="analytics"]').click();
   const pace=p.locator('#anPace [data-copy-chart-graphic]');
   await pace.waitFor();
-  const copyFor=target=>target.locator('xpath=preceding-sibling::*[1][@data-chart-copy-control]').locator('.chart-copy-btn')
-    .or(target.locator('xpath=ancestor::section[contains(concat(" ",normalize-space(@class)," ")," sd-card ")][1]').locator(':scope > .xt .chart-copy-btn'));
+  const copyFor=async target=>{
+    // A copy action can live in its card's overflow or beside a standalone chart.
+    await target.evaluate(e=>{e.dataset.chartFixture='target';});
+    await p.waitForFunction(()=>{const e=document.querySelector('[data-chart-fixture=target]');return e&&[...document.querySelectorAll('[data-chart-copy-control]')].some(b=>b._chartTarget===e||(!b._chartTarget&&b.nextElementSibling===e));});
+    const controlId=await p.evaluate(()=>{
+      const e=document.querySelector('[data-chart-fixture=target]');delete e.dataset.chartFixture;
+      return [...document.querySelectorAll('[data-chart-copy-control]')].find(b=>b._chartTarget===e||(!b._chartTarget&&b.nextElementSibling===e)).dataset.chartCopyId;
+    });
+    return p.locator('[data-chart-copy-id="'+controlId+'"]').locator('.chart-copy-btn');
+  };
+  const reveal=async button=>{
+    if(!await button.isVisible())await button.locator('xpath=ancestor::div[contains(concat(" ",normalize-space(@class)," ")," xt ")][1]').locator(':scope > .rb-more').click();
+  };
   const checkBlob=async(target)=>{
-    const button=copyFor(target);
-    await button.waitFor();
+    const button=await copyFor(target);
+    await reveal(button);await button.waitFor();
     if(mode==='clipboard'){
       await button.click();await p.waitForFunction(()=>!document.querySelector('.chart-copy-btn[aria-busy=true]'));await p.getByText('Диаграмма скопирована',{exact:true}).waitFor();
       const info=await p.evaluate(async()=>{
@@ -65,7 +76,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   const height=await pace.evaluate(e=>Math.max(Math.ceil(e.getBoundingClientRect().height),e.scrollHeight));
   assert.ok(image.h>=2*(height+40)&&image.h<=2*(height+90),'only chart with labelled header, not report card or table');
   assert.ok(image.size>500);
-  assert.equal(await copyFor(pace).innerText(),'График');
+  assert.equal(await (await copyFor(pace)).innerText(),'График');
   assert.ok(await p.evaluate(()=>__pngWords.includes('Темп по неделям')));
   assert.ok(await p.evaluate(()=>__pngWords.some(t=>t.includes('ноября')||t.includes('ноябрь')||t.includes('по 9-е число'))));
   assert.equal(await p.locator('#anPace [data-chart-last]').count(),0,'no last-day banner on cumulative sales');
@@ -73,7 +84,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   const select=p.locator('#anPace select[data-anp]');
   if(await select.count())await select.selectOption(await select.locator('option').last().getAttribute('value'));
   else await p.locator('#anPace [data-anp]').last().click();
-  await copyFor(pace).waitFor();
+  await (await copyFor(pace)).waitFor();
   assert.equal(await p.locator('#anPace .chart-copy-btn').count(),1);
   if(mode==='clipboard'){
     const staff=p.locator('[data-an-tab="staff"]'), simTab=p.locator('[data-an-tab="sim"]');
@@ -105,8 +116,8 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   else await p.locator('#tabseg [data-tab="reports"]').click();
   const report=p.locator('#m-reports .rp-dir').first();
   const cardCopy=report.locator(':scope > .xt [data-x=img]'),textCopy=report.locator(':scope > .xt [data-x=txt]');
-  await cardCopy.getByText('Карточка',{exact:true}).waitFor();
-  await textCopy.getByText('Текст',{exact:true}).waitFor();
+  await cardCopy.getByText('Карточка',{exact:true}).waitFor({state:'attached'});
+  await textCopy.getByText('Текст',{exact:true}).waitFor({state:'attached'});
   assert.match(await cardCopy.getAttribute('aria-label'),/целиком/);
   assert.match(await textCopy.getAttribute('aria-label'),/текст/);
   const graph=report.locator('svg.rp-svg').first();
@@ -116,10 +127,10 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.ok(await p.evaluate(()=>__pngWords.includes('Дата: '+document.querySelector('#m-reports .cc-plot').dataset.ccDate)));
   assert.ok(await p.evaluate(()=>__pngWords.some(t=>t.includes('План:'))&&__pngWords.some(t=>t.includes('Факт:'))));
   if(mode==='clipboard'){
-   await textCopy.click();
+   await reveal(textCopy);await textCopy.click();
    await p.getByText('Текст скопирован — вставляйте в чат',{exact:true}).waitFor();
    assert.ok((await p.evaluate(()=>navigator.clipboard.readText())).length>15);
-   await cardCopy.click();await p.waitForFunction(()=>!document.querySelector('.xt [data-x=img].busy'));
+   await reveal(cardCopy);await cardCopy.click();await p.waitForFunction(()=>!document.querySelector('.xt [data-x=img].busy'));
    const total=await p.evaluate(async()=>{
     const [item]=await navigator.clipboard.read(),blob=await item.getType('image/png'),bmp=await createImageBitmap(blob);return {h:bmp.height};
    });
