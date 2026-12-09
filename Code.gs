@@ -950,6 +950,10 @@ const PTT_MULT_RULES_={
 };
 const PTT_FOCUS_={'Т2':['ШПД Т2','ЦС × Подп','MNP × ПА'],'МФ':['Абон','ФТП','MNP'],'БЛН':['Актив 1–15','Выручка 1М','MNP'],'МТС':['tNPS','ФТП 1 × ФТП 2','Абон × MNP']};
 function pttMetric_(plan,fact){return Number.isFinite(plan)&&plan>0&&Number.isFinite(fact)&&fact>=0?{plan,fact,pct:fact/plan*100}:null;}
+function pttProductMetric_(a,b){
+ if(!a||!b||!Number.isFinite(a.pct)||!Number.isFinite(b.pct)||a.pct<0||b.pct<0)return null;
+ return {plan:100,fact:a.pct*b.pct/100,pct:a.pct*b.pct/100,parts:[a,b]};
+}
 function pttMultiplier_(input,base){
  const labels={sim:'Личный план SIM',conversion:'Конверсия SIM салона',phones:'Телефоны, руб.',accserv:'Аксессуары + услуги, руб.',insurance:'Доля страхования'};
  const rows=Object.keys(PTT_MULT_RULES_).map(key=>{
@@ -961,13 +965,27 @@ function pttMultiplier_(input,base){
    return {key,label:labels[key],plan:m?.plan??null,fact:m?.fact??null,pct,delta,min:scale.at(-1)[1],max:scale[0][1],next:next?next[0]:null,gap:next&&Number.isFinite(m?.plan)?Math.max(0,m.plan*next[0]/100-m.fact):null,nextDelta:next&&delta!==null?next[1]-delta:null};
  });
  const names=PTT_FOCUS_[input.operator]||[],focus=names.map((label,j)=>({label,metric:input.focus?.[j]??null}));
- const failed=focus.filter(x=>x.metric&&x.metric.pct<100).length,unknown=3-focus.filter(x=>x.metric&&Number.isFinite(x.metric.pct)).length;
+ const validFocus=x=>x.metric&&Number.isFinite(x.metric.pct)&&x.metric.pct>=0;
+ const failed=focus.filter(x=>validFocus(x)&&x.metric.pct<100).length,unknown=3-focus.filter(validFocus).length;
  const penalty=n=>[0,-2.5,-5,-10][n];
  rows.push({key:'focus',label:'Фокусные KPI оператора',delta:unknown===0?penalty(failed):null,min:penalty(Math.min(3,failed+unknown)),max:penalty(failed),focus});
  const clamp=x=>Math.round(Math.max(.7,Math.min(1.4,1+x/100))*10000)/10000;
  const complete=rows.every(r=>r.delta!==null),low=clamp(rows.reduce((a,r)=>a+(r.delta??r.min),0)),high=clamp(rows.reduce((a,r)=>a+(r.delta??r.max),0));
  const coefficient=complete?low:null,validBase=Number.isFinite(base)?base:null;
- const rec=rows.filter(r=>r.nextDelta>0&&r.gap!==null).map(r=>({label:r.label,target:r.next,gap:r.gap,gain:complete&&validBase!==null?Math.max(0,validBase*(clamp(rows.reduce((a,q)=>a+q.delta,0)+r.nextDelta)-coefficient)):null,unit:r.key==='phones'||r.key==='accserv'?'₽':r.key==='sim'?'шт.':'п.п.'})).sort((a,b)=>(b.gain??0)-(a.gain??0));
+ const rawLow=rows.reduce((a,r)=>a+(r.delta??r.min),0),rawHigh=rows.reduce((a,r)=>a+(r.delta??r.max),0);
+ const gainRange=step=>{
+   if(validBase===null||validBase<0)return {gain:null,gainLow:null,gainHigh:null};
+   const pts=[rawLow,rawHigh,...[-30-step,-30,40-step,40].filter(x=>x>=rawLow&&x<=rawHigh)];
+   const gs=pts.map(x=>Math.max(0,validBase*(clamp(x+step)-clamp(x))));
+   return {gain:complete?Math.round(gs[0]*100)/100:null,gainLow:Math.round(Math.min(...gs)*100)/100,gainHigh:Math.round(Math.max(...gs)*100)/100};
+ };
+ const rec=rows.filter(r=>r.nextDelta>0&&r.gap!==null).map(r=>({label:r.label,target:r.next,gap:r.key==='sim'?Math.ceil(r.gap):r.gap,...gainRange(r.nextDelta),unit:r.key==='phones'||r.key==='accserv'?'₽':r.key==='sim'?'шт.':'п.п.'}));
+ focus.filter(x=>validFocus(x)&&x.metric.pct<100).forEach(f=>{
+   const step=penalty(failed-1)-penalty(failed),last=penalty(Math.max(0,failed+unknown-1))-penalty(failed+unknown);
+   const g=gainRange(Math.min(step,last)),hi=gainRange(Math.max(step,last));
+   rec.push({label:f.label,target:100,gap:100-f.metric.pct,gain:complete?g.gain:null,gainLow:g.gainLow,gainHigh:hi.gainHigh,unit:'п.п. выполнения'});
+ });
+ rec.sort((a,b)=>(b.gainHigh??0)-(a.gainHigh??0)||(a.gap??0)-(b.gap??0));
  return {version:'2026-12',coefficient,low,high,complete,base:validBase,adjusted:complete&&validBase!==null?validBase*coefficient:null,rows,recommendations:rec};
 }
 function pttWorkedSalon_(rows,key){const sums={};rows.forEach(x=>{if(norm_(x[1])!==key||!x[0]||!Number.isFinite(x[2])||x[2]<=0)return;const s=String(x[0]).trim();sums[s]=(sums[s]||0)+x[2];});const sorted=Object.entries(sums).sort((a,b)=>b[1]-a[1]);return sorted.length&&(!sorted[1]||sorted[0][1]>sorted[1][1])?sorted[0][0]:null;}
@@ -995,13 +1013,15 @@ function pttLive_(ss,sess,base,cal){
   if(dateOK(od)&&or.length===1){
     const x=or[0];if(oh[0][44]==='Конв без Экстра план'&&oh[0][45]==='Конв без Экстра')input.conversion=pttMetric_(Number.isFinite(x[44])?x[44]*100:null,Number.isFinite(x[45])?x[45]*100:null);
     const mnp=oh[0][57]==='MNP'&&oh[1][57]==='План'&&oh[1][59]==='Факт'?pttMetric_(x[57],x[59]):null;
-    if(input.operator==='БЛН')input.focus=[null,oh[0][216]==='Выручка 1М'&&oh[1][216]==='План всего'&&oh[1][217]==='Факт всего'?pttMetric_(x[216],x[217]):null,mnp];
-    if(input.operator==='МФ')input.focus=[oh[0][175]==='Абон МФ + Yota'?pttMetric_(x[175],x[176]):null,null,mnp];
-    if(input.operator==='МТС')input.focus=[oh[0][124]==='tNPS'?pttMetric_(x[124],x[125]):null,null,null];
+    const opMetric=(col,label,planLabel,factLabel)=>oh[0][col-1]===label&&oh[1][col-1]===planLabel&&oh[1][col]===factLabel?pttMetric_(x[col-1],x[col]):null;
+    if(input.operator==='БЛН')input.focus=[null,opMetric(217,'Выручка 1М','План всего','Факт всего'),mnp];
+    if(input.operator==='Т2')input.focus=[null,pttProductMetric_(opMetric(98,'Цифровые сервисы','План всего','Факт обор РТК'),opMetric(85,'Подписки ( Wink, Eset, Абон Mixx)','План всего','Факт всего')),null];
+    if(input.operator==='МФ')input.focus=[opMetric(176,'Абон МФ + Yota','План, шт','Факт'),null,mnp];
+    if(input.operator==='МТС')input.focus=[opMetric(125,'tNPS','План всего','Факт всего'),null,pttProductMetric_(opMetric(129,'Абонементы','План всего','Факт всего'),mnp)];
   }else notes.push('Оператор: дата или точное сопоставление салона не подтверждены');
   // Do not equate registrations in receipts or unverified employee SIM count with eligible activated SIM.
   notes.push('Личный SIM: требуется подтверждённый факт активаций без некорректных ПД и незавершённых MNP МТС.','Не все фокусные KPI и составные условия подтверждены источниками.');
-  return {...pttMultiplier_(input,base),salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes};
+  return {...pttMultiplier_(input,base),salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
  }catch(e){return {...pttMultiplier_(input,base),notes:['Не удалось подтвердить источники данных мультипликатора']};}
 }
 

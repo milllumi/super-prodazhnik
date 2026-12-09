@@ -11,4 +11,8 @@ eq(c.pttMultiplier_({...full(),phones:m(69),creditClosed:true},10000).rows[2].de
 for(const [failed,d] of [[0,0],[1,-2.5],[2,-5],[3,-10]])eq(c.pttMultiplier_({...full(),focus:[0,1,2].map(i=>m(i<failed?99:100))},10000).rows.at(-1).delta,d);
 eq(c.pttMultiplier_({},10000).coefficient,null);eq(c.pttMultiplier_({},10000).low,.7);eq(c.pttMultiplier_({},10000).high,1.4);eq(c.pttMultiplier_({},10000).adjusted,null);
 eq(c.pttMetric_(0,0),null);eq(c.pttMetric_(100,0).pct,0);eq(c.pttMetric_(100,null),null);eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',20]],'test'),'B');eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',10]],'test'),null);
+eq(c.pttProductMetric_(m(120),m(80)).pct,96);eq(c.pttProductMetric_(m(120),null),null);eq(c.pttProductMetric_(m(0),m(200)).pct,0);
+const missing=c.pttMultiplier_({...full(),sim:null},10000);eq(missing.coefficient,null);eq(missing.recommendations.find(r=>r.label==='Телефоны, руб.').gainHigh,500);
+const focusRec=c.pttMultiplier_({...full(),focus:[m(50),m(100),m(100)]},10000).recommendations.find(r=>r.label==='Актив 1–15');eq(focusRec.gain,250);eq(focusRec.gap,50);
+const bad=c.pttMultiplier_({...full(),focus:[{pct:NaN},m(100),m(100)]},10000);eq(bad.coefficient,null);
 console.log('PASS '+n+' PTT multiplier assertions');
