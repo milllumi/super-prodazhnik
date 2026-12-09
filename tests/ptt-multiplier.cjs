@@ -15,4 +15,8 @@ eq(c.pttProductMetric_(m(120),m(80)).pct,96);eq(c.pttProductMetric_(m(120),null)
 const missing=c.pttMultiplier_({...full(),sim:null},10000);eq(missing.coefficient,null);eq(missing.recommendations.find(r=>r.label==='Телефоны, руб.').gainHigh,500);
 const focusRec=c.pttMultiplier_({...full(),focus:[m(50),m(100),m(100)]},10000).recommendations.find(r=>r.label==='Актив 1–15');eq(focusRec.gain,250);eq(focusRec.gap,50);
 const bad=c.pttMultiplier_({...full(),focus:[{pct:NaN},m(100),m(100)]},10000);eq(bad.coefficient,null);
+const creditMissing=c.pttMultiplier_({...full(),phones:m(69),creditClosed:null},10000);
+eq(creditMissing.rows[2].min,-5);eq(creditMissing.rows[2].max,-2.5);
+eq(creditMissing.low,1.05);eq(creditMissing.high,1.075);
+eq(creditMissing.adjusted,null);
 console.log('PASS '+n+' PTT multiplier assertions');
