@@ -44,7 +44,7 @@ function formHTML(r,m,schema){
  field('Категория','category',m.category,'select',[['','Не выбрана'],['Стандарт','Стандарт'],['Дота 1','Дота 1'],['Дота 2','Дота 2']])+
  field('Отработано часов','hours',m.hours)+field('Норма часов','normHours',m.normHours)+field('Личные продажи, ₽ (общая сумма)','salesGross',m.salesGross)+
  field('Интенсив применяется','intensiveApplicable',m.intensiveApplicable,'select',[['','Не подтверждено'],['true','Да'],['false','Нет']])+field('Результат интенсива, %','intensivePct',m.intensivePct)+
- '</div></section><section class="card"><h2>Административный блок</h2><p class="note-s">Только ручной ввод. Ноль — отдельный подтверждённый выбор.</p><div class="rut-admin">'+adminFields(schema,m.admin,m.grade)+'</div></section>';
+ '</div></section><section class="card"><h2>Административный блок</h2><p class="note-s">Укажите результат по каждому салону. Пустое поле оставляет итог неподтверждённым.</p><div class="rut-admin">'+adminFields(schema,m.admin,m.grade)+'</div></section>';
 }
 function unmount(){
  const a=active;active=null;
