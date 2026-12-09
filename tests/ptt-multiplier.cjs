@@ -111,6 +111,8 @@ c.Utilities={formatDate:()=> '08.12.2026'};
 c.Session={getScriptTimeZone:()=> 'Europe/Moscow'};
 vm.runInContext(src.slice(src.indexOf('const RES_SPEC_'),src.indexOf('function readResSheet_'))+src.slice(src.indexOf('function salonResults_'),src.indexOf('/* ---------- данные калькулятора бонуса',src.indexOf('function salonResults_'))),c);
 c.readYaSource_=book=>book['Т2']||[];
+const originalSimSeasonReader=c.readSimSeasonSource_;
+c.readSimSeasonSource_=book=>book['План по трафику и конверсии']||[];
 const reportOp=[['ТМ','Бренд','Код ТТ','Наименование ТТ'],[],['T','БЛН','001','A']];
 const moneyReport=(p,e)=>c.salonResults_({'План':p,kpi:{'Экономические KPI':e,'Операторские таргеты':reportOp}},'A');
 const moneyRows=x=>Object.fromEntries(x.blocks.flatMap(b=>b.rows.map(r=>[r.label,r])));
@@ -434,4 +436,59 @@ for(const [date,expected] of [['08.12.2026',100*14/30/8*15],['15.12.2026',100*14
 }
 const waivedPeriod=copyMoney(simPlan);waivedPeriod[1][5]=0;
 eq(moneyRows(periodReport(waivedPeriod,simOp,'08.12.2026'))['Сим декада 2'].prog,100);
+// 35.3.4.3b: monthly SIM uses only a verified curve of its own month.
+const seasonCurve=(year,month,weights,serial=false)=>{
+ let sum=0;return [['Дата','Сим',''],...weights.map((w,i)=>{
+ sum+=w;const d=i+1,dt=serial?(Date.UTC(year,month-1,d)-Date.UTC(1899,11,30))/86400000:String(d).padStart(2,'0')+'.'+String(month).padStart(2,'0')+'.'+year;return [dt,w,sum];
+ })];
+};
+const seasonCal=(date,dim)=>({date,day:Number(date.slice(0,2)),dim});
+const decemberWeights=[.027,.028,.029,.029,.027,.026,.027,.028,.029,.031,.032,.031,.029,.03,.032,.032,.031,.034,.031,.031,.031,.03,.033,.035,.038,.042,.039,.038,.04,.046,.034];
+const decCurve=seasonCurve(2026,12,decemberWeights,true),decCal=seasonCal('08.12.2026',31);
+const factor=(g,cal=decCal)=>c.kpiResultSimSeason_(g,cal);
+eq(Math.abs(factor(decCurve)-.221)<1e-10,true);
+eq(Math.abs(factor(seasonCurve(2026,12,decemberWeights))-.221)<1e-10,true);
+eq(factor(decCurve,seasonCal('31.12.2026',31)),1);
+eq(Math.abs(factor(decCurve,seasonCal('01.12.2026',31))-.027)<1e-10,true);
+eq(factor([decCurve[0],...decCurve.slice(1).reverse()]),factor(decCurve));
+eq(factor([...decCurve,['','','']]),factor(decCurve));
+eq(factor(decCurve,seasonCal('08.11.2026',30)),null);
+eq(factor(decCurve,seasonCal('08.12.2025',31)),null);
+eq(factor(decCurve,{...decCal,day:9}),null);
+eq(factor(decCurve,{...decCal,dim:30}),null);
+eq(factor(decCurve,{...decCal,date:'31.02.2026'}),null);
+eq(factor([]),null);eq(factor(decCurve.slice(0,-1)),null);
+eq(factor([...decCurve,decCurve[8]]),null);
+for(const [i,col,val] of [[0,0,'День'],[0,1,'Трафик'],[0,2,'Другая доля'],[8,0,'08.12'],[8,0,46364.5],[8,0,46363],[8,1,-.01],[8,1,'2,8%'],[8,1,null],[8,2,.5],[8,2,null],[31,2,.99]]){
+ const q=copyMoney(decCurve);q[i][col]=val;eq(factor(q),null);
+}
+const lowTotal=seasonCurve(2026,12,Array(31).fill(.01));eq(factor(lowTotal),null);
+for(const [y,m,dim] of [[2024,2,29],[2026,2,28],[2026,4,30],[2027,1,31]]){
+ const q=seasonCurve(y,m,Array(dim).fill(1/dim));
+ const day='08.'+String(m).padStart(2,'0')+'.'+y;
+ eq(Math.abs(factor(q,seasonCal(day,dim))-8/dim)<1e-10,true);
+}
+const zeroFirst=seasonCurve(2026,12,[0,...Array(30).fill(1/30)]);
+eq(factor(zeroFirst,seasonCal('01.12.2026',31)),null);
+eq(Math.abs(factor(zeroFirst)-7/30)<1e-10,true);
+const sf=(p,pct,day,share)=>c.kpiResultForecast_('simT',p,pct,{day,dim:31},share);
+eq(Math.abs(sf(100,35,8,.221)-35/.221)<1e-10,true);
+eq(sf(100,35,8,null),null);eq(sf(100,35,8,0),null);eq(sf(100,35,8,1.1),null);
+eq(sf(100,35,31,null),35);eq(sf(0,100,8,null),100);eq(sf(0,null,8,.221),null);
+const seasonReport=(curve,date='08.12.2026',p=simPlan)=>c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':[[date],...simOp],'План по трафику и конверсии':curve}},'A');
+let seasonRes=seasonReport(decCurve),seasonRow=moneyRows(seasonRes)['Сим итого'];
+eq(seasonRow.fact,35);eq(seasonRow.plan,100);eq(seasonRow.pct,35);eq(Math.abs(seasonRow.prog-35/.221)<1e-10,true);
+seasonRes=seasonReport([]);seasonRow=moneyRows(seasonRes)['Сим итого'];eq(seasonRow.prog,null);eq(seasonRow.fact,35);eq(seasonRow.rest,65);eq(seasonRes.schemaIssues.some(s=>s.includes('сезонность месяца')),true);
+eq(moneyRows(seasonReport([],'31.12.2026'))['Сим итого'].prog,35);
+const zeroMonthly=copyMoney(simPlan);zeroMonthly[1][3]=0;eq(moneyRows(seasonReport([],'08.12.2026',zeroMonthly))['Сим итого'].prog,100);
+// Exercise bounded reader and shifted/duplicate header handling without Apps Script.
+c.TTL_=60;c.cached_=(key,ttl,fn)=>fn();c.sheetByName_=(book,name)=>book.sheet;
+const readerCalls=[],wideHeader=['Дата','%','Дата','Сим','', 'Другое'];
+const mockSheet={getLastColumn:()=>wideHeader.length,getLastRow:()=>993,getRange:(r,col,n,w)=>{
+ readerCalls.push([r,col,n,w]);return {getValues:()=>n===1?[wideHeader]:decCurve.map(x=>x.slice())};
+}};
+const seasonBook={getId:()=> 'test',getSpreadsheetTimeZone:()=> 'Europe/Moscow',sheet:mockSheet};
+eq(originalSimSeasonReader(seasonBook).length,32);eq(readerCalls[1].join(','),'1,3,33,3');
+wideHeader.push('Дата','Сим','');eq(originalSimSeasonReader(seasonBook).length,0);
+eq(originalSimSeasonReader(null).length,0);
 console.log('PASS '+n+' PTT and shared KPI assertions');
