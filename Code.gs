@@ -1131,6 +1131,34 @@ function rutOperatorSourceRow_(plan,op,primary,salon,calendar){
  }
  return {code:o.code,name:salon,brand,date:calendar.date,snapshotOnly:true,metrics,observed,sim:sims,simPct,blacklistSnapshot,issues};
 }
+// RUT-6c: strictly scoped portfolio snapshot. Caller must obtain salon names
+// from authorized server-side assignments, not from arbitrary client input.
+// Missing or conflicting source identities invalidate the portfolio, not just
+// the affected salon. No payroll total or automatic administrative awards.
+function rutPortfolioSource_(input){
+ const x=input||{},names=x.salons,issues=[],date=x.calendar?.date;
+ const out={valid:false,date:date??null,snapshotOnly:true,economic:null,operator:null,blacklist:null,salons:[],issues};
+ if(!Array.isArray(names)||names.length<1||names.length>3||names.some(n=>typeof n!=='string'||!n.trim())||new Set(names.map(norm_)).size!==names.length){
+   issues.push('РТТ/УТТ: подтвердить уникальные 1–3 закреплённых салона');return out;
+ }
+ const eco=[],op=[],codes=new Set();
+ for(const name of names){
+   const e=rutEconomicSourceRow_(x.plan,x.eco,x.attachment,name,x.calendar);
+   const o=rutOperatorSourceRow_(x.plan,x.op,x.primary,name,x.calendar);
+   if(!e||!o||!e.code||e.code!==o.code||e.brand!==o.brand||e.date!==date||o.date!==date||codes.has(e.code)){
+     issues.push('РТТ/УТТ: источники не согласованы — '+name);return out;
+   }
+   codes.add(e.code);eco.push(e);op.push(o);
+ }
+ out.valid=true;
+ out.salons=op.map(s=>({code:s.code,name:s.name,brand:s.brand,date:s.date}));
+ out.economic=rutEconomicAggregate_(eco);
+ out.operator=rutOperator_({salons:op});
+ out.blacklist=rutBlacklist_({salons:op.map(s=>s.blacklistSnapshot)});
+ // "valid" means identity/date scope only, not completeness or final accrual.
+ issues.push(...out.economic.issues,...op.flatMap(s=>s.issues),...out.operator.issues,...out.blacklist.issues);
+ return out;
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
