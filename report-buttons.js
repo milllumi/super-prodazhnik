@@ -1,10 +1,9 @@
 /* Apply descriptive labels to the report's existing actions, not replacement handlers. */
 (() => {
-  const scope='#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres';
   const actions={img:['Карточка','Копировать карточку целиком как изображение'],txt:['Текст','Копировать текст карточки'],xl:['Excel','Скачать таблицу в Excel']};
   function exportTools(tools){
     const card=tools.parentElement;
-    if(!card?.closest(scope))return;
+    if(!card?.classList.contains('hx'))return;
     if(!tools.matches('[data-rb-tools]')){
       tools.dataset.rbTools='';
       tools.classList.add('copy-card-toolbar');

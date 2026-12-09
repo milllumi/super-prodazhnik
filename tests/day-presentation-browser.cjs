@@ -65,10 +65,13 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         const x=DATA.salons[0].dirs.find(x=>x.key==='phones');
         const base=x.plan/30*1.2; return [base+Math.max(0,x.plan/30-x.days[0].v)/4,x.days[0].v];
       });
-      assert.deepEqual(dayValues.slice(0,2),expected);
+      assert.deepEqual(dayValues.slice(0,2),expected.map(Math.round));
+      assert.equal(await matrix.locator('thead th').filter({hasText:/^%$/}).count(),5);
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
       if(width<600){
         const sc=matrix.locator('.dm-scroll');
+        assert.equal(await matrix.locator('[data-dm-hint]').isVisible(),true);
+        assert.equal(await matrix.locator('thead').evaluate(e=>getComputedStyle(e).position),'sticky');
         const col=matrix.locator('tbody tr th').first();
         const pos=(await col.boundingBox()).x;
         await sc.evaluate(e=>e.scrollLeft=200);
@@ -95,10 +98,16 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await fs.writeFile(path.join(process.env.DAY_SCREENSHOTS,'full-daily-card.png'),Buffer.from(capture,'base64'));
       }
       const photo=await matrix.evaluate(async e=>{
-        const blob=await cardToBlob(e), img=await createImageBitmap(blob), sc=e.querySelector('.dm-scroll');
-        return {width:img.width, fullWidth:sc.scrollWidth,bytes:blob.size};
+        const sc=e.querySelector('.dm-scroll');
+        sc.style.setProperty('max-height','76px','important'); sc.style.height='76px';
+        sc.scrollTop=30;
+        const overflow=sc.scrollHeight>sc.clientHeight, sticky=Math.abs(e.querySelector('thead').getBoundingClientRect().top-sc.getBoundingClientRect().top)<2;
+        const blob=await cardToBlob(e), img=await createImageBitmap(blob);
+        const info={client:sc.clientHeight,style:getComputedStyle(sc).maxHeight,ovY:getComputedStyle(sc).overflowY,width:img.width,fullWidth:sc.scrollWidth,height:img.height,fullHeight:sc.scrollHeight,bytes:blob.size,overflow,sticky};
+        sc.style.removeProperty('max-height');sc.style.removeProperty('height');
+        return info;
       });
-      assert.ok(photo.bytes>10000&&photo.width>=photo.fullWidth*2,JSON.stringify(photo));
+      assert.ok(photo.bytes>10000&&photo.width>=photo.fullWidth*2&&photo.height>=photo.fullHeight*2&&photo.overflow&&photo.sticky,JSON.stringify(photo));
       const shopOpt=(await pane.locator('#dySalon option').nth(1).getAttribute('value'));
       await pane.getByRole('combobox',{name:'Салон',exact:true}).selectOption(shopOpt);
       assert.equal(await matrix.locator('tbody tr').count(),1);
@@ -111,7 +120,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         assert.equal(await matrix.locator('tbody tr').first().locator('td').count(),5);
         await pane.locator('#dyDate').selectOption(last);
         await pane.locator('[data-day-copy]:enabled').waitFor();
-        assert.equal(Number(await matrix.locator('tbody td').first().getAttribute('data-xl-number')),expected[0]);
+        assert.equal(Number(await matrix.locator('tbody td').first().getAttribute('data-xl-number')),Math.round(expected[0]));
         if(process.env.DAY_SCREENSHOTS&&width===390){
           await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,'day-plan-390.png')});
         }
@@ -126,6 +135,36 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       const f=await download;
       assert.match(f.suggestedFilename(),/\.xls[x]?$/);
       assert.match(await fs.readFile(await f.path(),'utf8'),/Телефоны.*План на день/);
+
+      if(process.env.DAY_SCREENSHOTS&&role==='tm'&&colorScheme===(width===390?'dark':'light')){
+        await p.addStyleTag({content:'body.isdemo::after,#xtoast,#mnav{display:none!important}'});
+        for(const [button,mode] of [['За день','day'],['План на день','plan']]){
+          await pane.getByRole('button',{name:button,exact:true}).click();
+          await pane.getByRole('combobox',{name:'Салон',exact:true}).selectOption('');
+          const focusDate=await pane.locator('#dyDate').inputValue();
+          await p.evaluate(({mode,focusDate})=>{
+            const D=DayPresentation, day=Number(focusDate.slice(0,2));
+            const sal=Array.from({length:11},(_,i)=>({name:'Салон '+String(i+1).padStart(2,'0'),dirs:D.keys.map((key,j)=>({
+              key,days:[{d:focusDate,v:j===1&&i<2?(i===0?0:null):j===3?Math.max(0,6-i):Math.round((0.6+(i%6)*.12)*(14500-j*2800)+i*810)}]
+            }))}));
+            const sheetPlan={period:focusDate.slice(3),shops:sal.map((s,i)=>({
+              name:s.name,directions:Object.fromEntries(D.keys.map((key,j)=>[
+                key,Array.from({length:day},()=>({value:j===3?5+i%2:15000-j*2800+i*810+.35,verified:true}))
+              ]))
+            }))};
+            const report=document.querySelector('#m-dayres [data-dy-report]');
+            report.innerHTML=D.renderMatrix(D.matrix(sal,{mode,date:focusDate,sheetPlan})).content;
+            const port=report.querySelector('.dm-scroll'),hint=report.querySelector('[data-dm-hint]');
+            hint.hidden=port.scrollWidth<=port.clientWidth+1;
+          },{mode,focusDate});
+          assert.equal(await matrix.locator('tbody tr').count(),11);
+          if(mode==='day'){
+            assert.equal(await matrix.locator('tbody tr').first().locator('td.dm-fact').nth(1).textContent(),'0');
+            assert.equal(await matrix.locator('tbody tr').nth(1).locator('td.dm-fact').nth(1).textContent(),'—');
+          }
+          await pane.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,`matrix-${mode}-${width}.png`)});
+        }
+      }
       assert.deepEqual(errors,[]);
       console.log('PASS '+role+' at '+width+'px '+colorScheme+' — grouped tables, date, sticky salon, plan permission, complete PNG and Excel');
       await ctx.close();

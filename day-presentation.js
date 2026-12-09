@@ -204,17 +204,24 @@
   function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false,sourceLoading=false,sourceError=false}={}){
     if(!date||!rows.length)return null;
     const title=isPlan?'План на день':'Итоги за день', width=isPlan?1:3;
-    const num=v=>v===null?'—':n(v,2);
+    const whole=v=>raw(v)===null?null:Math.sign(v)*Math.round(Math.abs(v))||0;
+    const num=v=>whole(v)===null?'—':n(whole(v));
+    const pctText=v=>whole(v)===null?'—':num(v)+'%';
     const fields=isPlan?['plan']:['plan','fact','pct'];
-    const headers=['План на день','Факт','Закрытие, %'];
+    const headers=['План на день','Факт','%'];
     const group=(k,i)=>`<th scope="colgroup" class="dm-group" colspan="${width}" id="dm-g${i}">${labels[k]} <small>${k==='sim'?'шт.':'₽'}</small></th>`;
-    const td=(c,f,i,j)=>{
+    const td=(c,f,i,j,rowId)=>{
       const v=c[f],partial=(f==='plan'?c.partialPlan:f==='fact'?c.partialFact:false)&&v!==null;
-      const pct=f==='pct'?showPct({pct:v,key:c.tone}):null;
-      const text=pct===null?num(v):`<span class="dm-pct" data-tone="${c.tone}">${pct}</span>`;
-      return `<td class="${j===0?'dm-start':''}" headers="dm-g${i} dm-c${i}-${j}" data-xl-number="${v===null?'':v}">${text}${partial?'<sup title="Неполная сумма">*</sup>':''}</td>`;
+      const rounded=whole(v), crossing=c.tone==='critical'&&rounded>=85||c.tone==='watch'&&rounded>=100;
+      const text=f==='pct'&&rounded!==null
+        ?`<span class="dm-pct"${crossing?' title="До округления ниже порога"':` data-tone="${c.tone}"`}>${pctText(v)}</span>`
+        :num(v);
+      return `<td class="${[j===0?'dm-start':'',f==='fact'?'dm-fact':'',rounded===null?'dm-unknown':''].filter(Boolean).join(' ')}" headers="${rowId} dm-g${i} dm-c${i}-${j}" data-xl-number="${rounded??''}">${text}${partial?'<sup title="Неполная сумма">*</sup>':''}</td>`;
     };
-    const tr=r=>`<tr><th scope="row">${esc(r.name)}</th>${dirs.map((k,i)=>fields.map((f,j)=>td(r.values[k],f,i,j)).join('')).join('')}</tr>`;
+    const tr=(r,index=rows.length)=>{
+      const rowId='dm-r'+index;
+      return `<tr><th id="${rowId}" scope="row">${esc(r.name)}</th>${dirs.map((k,i)=>fields.map((f,j)=>td(r.values[k],f,i,j,rowId)).join('')).join('')}</tr>`;
+    };
     const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup span="${width}"></colgroup>`).join('');
     const noFact=!isPlan&&!rows.some(r=>dirs.some(k=>r.values[k].fact!==null));
     const hasPlan=rows.some(r=>dirs.some(k=>r.values[k].plan!==null));
@@ -223,16 +230,16 @@
     const copyable=hasMonth&&!sourceLoading&&!sourceError&&(isPlan?hasPlan:!noFact);
     const content=`<section class="card dm-card" data-day-matrix data-variant="${isPlan?'plan':'day'}"><header class="dm-capture-title"><h2>${title}</h2><p class="dy-note">${esc(date)}</p></header>
       ${badge?`<p class="dy-note dm-status" role="status">${badge}</p>`:''}
-      <p class="dy-note dm-scrollhint" data-dm-hint data-nocap>Листайте таблицу вправо, чтобы увидеть все направления.</p>
+      <p class="dy-note dm-scrollhint" id="dmScrollHint" data-dm-hint data-nocap hidden><span aria-hidden="true">↔</span> Листайте таблицу вбок: салоны остаются слева.</p>
       <div class="dm-scroll" tabindex="0" role="region" aria-label="Таблица: ${title}">
-      <table class="dm-table">${cols}<thead><tr><th rowspan="2" scope="col">Салон</th>${dirs.map(group).join('')}</tr><tr>${dirs.map((_,i)=>fields.map((_,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}">${j===0?'План <span class="dm-head-phrase">на день</span>':headers[j]}</th>`).join('')).join('')}</tr></thead>
+      <table class="dm-table">${cols}<thead><tr><th rowspan="2" scope="col">Салон</th>${dirs.map(group).join('')}</tr><tr>${dirs.map((_,i)=>fields.map((f,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}"${f==='pct'?' aria-label="Процент выполнения плана"':''}>${j===0?'План <span class="dm-head-phrase">на день</span>':headers[j]}</th>`).join('')).join('')}</tr></thead>
       <tbody>${rows.map(tr).join('')}</tbody><tfoot>${tr(total)}</tfoot></table></div>
       ${dirs.some(k=>total.values[k].partialPlan||(!isPlan&&total.values[k].partialFact))?'<p class="dy-note dm-note">* В итогах сложены только известные значения.</p>':''}</section>`;
     const text=()=>[title+' · '+date+(badge?' · '+badge:''),
       ['Салон',...dirs.flatMap(k=>fields.map((_,i)=>labels[k]+' · '+headers[i]))].join('\t'),
       ...[...rows,total].map(r=>[r.name,...dirs.flatMap(k=>fields.map(f=>{
         const c=r.values[k];
-        return f==='pct'?showPct({pct:c.pct,key:c.tone}).replace('&lt;','<'):num(c[f])+((f==='plan'?c.partialPlan:c.partialFact)&&c[f]!==null?'*':'');
+        return f==='pct'?pctText(c.pct):num(c[f])+((f==='plan'?c.partialPlan:c.partialFact)&&c[f]!==null?'*':'');
       }))].join('\t'))
     ].join('\n');
     return {content,text,copyable};

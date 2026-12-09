@@ -1615,14 +1615,32 @@ function dailySheetRequest_(req) {
   if (!actor) return {error:'forbidden'};
   const names = (kpiShops_(ss,access)[actor.key] || []).slice();
   if (!names.length) return {status:'empty',shops:[]};
+  // Share inputs between the tabs only when the server also approves access to the plan
+  // for this same actor/scope. Authorization always precedes the short data cache.
+  const inputs = req.format === 'inputs-v1';
+  const canPlan = inputs && (sec === 'dayplan' || (req.sharePlan === true && grantHas_(ss,u,'dayplan')));
+  let cache, cacheKey;
+  if(inputs){
+    try {
+      const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+        JSON.stringify([actor.key,names,Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone() || 'Europe/Moscow','yyyy-MM-dd')]));
+      cacheKey='daily-inputs:1:'+Utilities.base64EncodeWebSafe(digest);
+      cache=CacheService.getScriptCache();
+      const saved=req.refresh===true?null:cache.get(cacheKey);
+      if(saved){const model=JSON.parse(saved);model.canPlan=canPlan;return model;}
+    } catch (e) {}
+  }
   const book = {goals:sheetByName_(ss,'Цели'),summary:sheetByName_(ss,'общий свод'),details:sheetByName_(ss,'Детали продаж салоны')};
   if (!book.goals || !book.summary || !book.details) return {error:'source_missing'};
   const tz = ss.getSpreadsheetTimeZone() || 'Europe/Moscow';
   const summary=book.summary.getRange('A3:U16'), rows=summary.getValues();
-  return dailySheetModel_(names, book.goals.getRange('C2:U62').getValues(),
-    (rows[0]||[])[0], book.details.getRange('A1:N179').getValues(),
+  const model=dailySheetInputs_(names,book.goals.getRange('C2:U62').getValues(),
+    (rows[0]||[])[0],book.details.getRange('A1:N179').getValues(),
     function(value){return value instanceof Date?Utilities.formatDate(value,tz,'dd.MM.yyyy'):String(value||'').trim();},
     dailySheetOverrides_(rows,summary.getFormulas()));
+  if(!inputs)return dailySheetCompatibility_(model);
+  if(model.status==='ok'){try { if(cache)cache.put(cacheKey,JSON.stringify(model),30); } catch (e) {}}
+  return Object.assign({},model,{canPlan:canPlan});
 }
 function dailySheetDate_(value) {
   if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return null;
@@ -1661,7 +1679,7 @@ function dailySheetOverrides_(rows,formulas) {
   }
   return overrides;
 }
-function dailySheetModel_(names,goals,rawDivisor,details,dateLabel,overrides) {
+function dailySheetInputs_(names,goals,rawDivisor,details,dateLabel,overrides) {
   overrides=overrides||[];
   const asOf=dateLabel((goals[0]||[])[0]), month=dailySheetDate_(asOf);
   const divisor=dailySheetNumber_(rawDivisor);
@@ -1703,24 +1721,36 @@ function dailySheetModel_(names,goals,rawDivisor,details,dateLabel,overrides) {
           actual.set(p.day,dailySheetNumber_(row[ci+3]));
         });
       }
-      let cumulative=0, some=false;
-      const days=[];
-      for(let d=1;d<=month.dim;d++){
-        const observed=actual.get(d);
-        if(observed!==undefined&&observed!==null&&d<=month.day){cumulative+=observed;some=true;}
-        const fraction=cal.get(d), target=fraction!=null?monthly*fraction:null;
-        // «Должно быть» для SIM в таблице округляется вверх.
-        const expected=target===null?null:key==='sim'?Math.ceil(target):target;
-        // У страховок берём накопленную цель по страховкам в рублях, не колонку SIM.
-        const available=expected!==null&&some&&d<=month.day;
-        const overridden=d===month.day && manual && Object.prototype.hasOwnProperty.call(manual.values,key);
-        days.push(overridden?{value:manual.values[key],verified:true}:{value:available?base+Math.max(0,expected-cumulative)/divisor:base,verified:available});
-      }
-      directions[key]=days;
+      const override=manual && Object.prototype.hasOwnProperty.call(manual.values,key)?manual.values[key]:null;
+      directions[key]=[monthly,base,Array.from({length:month.day},(_,i)=>actual.get(i+1)??null),override];
     });
     shops.push({name:name,label:labels[gi],directions:directions});
   });
-  return {status:'ok',period:month.key,asOf:asOf,divisor:divisor,shops:shops};
+  return {status:'ok',format:'inputs-v1',period:month.key,asOf:asOf,day:month.day,divisor:divisor,
+    weights:Array.from({length:month.dim},(_,i)=>cal.get(i+1)??null),shops:shops};
+}
+
+// Keep already-open older clients working during and after the Pages rollout.
+function dailySheetCompatibility_(source) {
+  if(source.format!=='inputs-v1')return source;
+  const shops=source.shops.map(function(shop){
+    const directions={};
+    Object.keys(shop.directions).forEach(function(key){
+      const [monthly,base,actual,override]=shop.directions[key];
+      let cumulative=0,some=false;
+      directions[key]=source.weights.map(function(fraction,i){
+        const observed=actual[i];
+        if(observed!=null){cumulative+=observed;some=true;}
+        const target=fraction!=null?monthly*fraction:null;
+        const expected=target===null?null:key==='sim'?Math.ceil(target):target;
+        const available=expected!==null&&some&&i<source.day;
+        return override!=null&&i===source.day-1?{value:override,verified:true}:
+          {value:available?base+Math.max(0,expected-cumulative)/source.divisor:base,verified:available};
+      });
+    });
+    return {name:shop.name,label:shop.label,directions:directions};
+  });
+  return {status:'ok',period:source.period,asOf:source.asOf,divisor:source.divisor,shops:shops};
 }
 
 function tmReport_(req) {

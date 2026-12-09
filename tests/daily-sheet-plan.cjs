@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
+const Calc=require('../day-sheet-calculator');
 const ctx=vm.createContext({});
 vm.runInContext(fs.readFileSync('Code.gs','utf8'),ctx);
 const goals=Array.from({length:61},()=>[]), details=Array.from({length:179},()=>[]);
@@ -17,7 +18,8 @@ for(const [start,title] of [[0,'Телефоны'],[36,'Аксессуары'],[
  details[start+6]=[null,null,'10.12.2026',999999,999999];
 }
 const label=v=>String(v||'').trim();
-const read=(scope=[names[0]],split=4)=>ctx.dailySheetModel_(scope,goals,split,details,label);
+const model=(scope=[names[0]],split=4,overrides)=>ctx.dailySheetInputs_(scope,goals,split,details,label,overrides);
+const read=(scope,split,overrides)=>Calc.build(JSON.parse(JSON.stringify(model(scope,split,overrides))));
 const one=read();
 assert.equal(one.asOf,'09.12.2026');
 assert.equal(one.shops.length,1);
@@ -39,12 +41,12 @@ const access=[user,tm,seller];
 const summaryRows=[[4,'Сим'],['','План на день'],[],[names[0],7]];
 const summaryFormulas=[[],[],[],['=C6','']];
 const overrides=ctx.dailySheetOverrides_(summaryRows,summaryFormulas);
-assert.equal(ctx.dailySheetModel_([names[0]],goals,4,details,label,overrides).shops[0].directions.sim[8].value,7);
-assert.notEqual(ctx.dailySheetModel_([names[0]],goals,4,details,label,overrides).shops[0].directions.sim[7].value,7);
+assert.equal(read([names[0]],4,overrides).shops[0].directions.sim[8].value,7);
+assert.notEqual(read([names[0]],4,overrides).shops[0].directions.sim[7].value,7);
 const tabs={'Цели':{'C2:U62':goals},'общий свод':{'A3:U16':summaryRows},'Детали продаж салоны':{'A1:N179':details}};
 const sc={getSpreadsheetTimeZone:()=>null};
 Object.assign(ctx,{ss_:()=>sc,sessionUser_:(s,t,c)=>{c.access=access;return access.find(a=>a.key===t);},grantHas_:()=>false,kpiShops_:()=>({own:[names[0]],tm:names}),sheetByName_:(_,n)=>({getRange:a=>({getValues:()=>tabs[n][a],getFormulas:()=>summaryFormulas})})});
-const api=(token,section,guest=false)=>ctx.dailySheetRequest_({token,section,guest});
+const api=(token,section,guest=false,format='inputs-v1',extra={})=>ctx.dailySheetRequest_({token,section,guest,format,...extra});
 assert.equal(api('own','dayres').shops.length,1);
 assert.equal(api('own','dayres',true).error,'forbidden');
 assert.equal(api('own','dayplan').error,'forbidden');
@@ -53,4 +55,29 @@ assert.equal(api('unknown','dayres').error,'auth');
 ctx.grantHas_=()=>true;
 assert.equal(api('own','dayplan',true).shops.length,2);
 assert.equal(api('own','dayres').shops.length,1);
+const newVersion=api('own','dayres',false,'inputs-v1',{sharePlan:true});
+assert.equal(newVersion.canPlan,true);
+assert.equal(api('own','dayres').canPlan,false);
+assert.equal(newVersion.shops[0].directions.phones[2].length,9);
+assert.equal(newVersion.shops[0].directions.sim[2][8],0,'confirmed zero is preserved in inputs');
+assert.deepEqual(Calc.build(JSON.parse(JSON.stringify(newVersion))),JSON.parse(JSON.stringify(api('own','dayres',false,'legacy'))));
+const cached=new Map(), types=vm.runInContext('typeof Date',ctx);
+let reads=0;
+Object.assign(ctx,{
+ CacheService:{getScriptCache:()=>({get:k=>cached.get(k),put:(k,v,ttl)=>{assert.equal(ttl,30);cached.set(k,v);}})},
+ Utilities:{computeDigest:(_,s)=>s,DigestAlgorithm:{SHA_256:'sha'},base64EncodeWebSafe:s=>s,formatDate:()=> '2026-12-09'},
+ sheetByName_:(_,n)=>({getRange:a=>({getValues:()=>{reads++;return tabs[n][a];},getFormulas:()=>summaryFormulas})})
+});
+assert.equal(types,'function');
+assert.equal(api('own','dayres',false,'inputs-v1',{sharePlan:true}).canPlan,true);
+assert.equal(reads,3);
+ctx.grantHas_=()=>false;
+assert.equal(api('own','dayres',false,'inputs-v1',{sharePlan:true}).canPlan,false,'permission is never in the data cache');
+assert.equal(api('own','dayplan').error,'forbidden');
+assert.equal(reads,3);
+assert.equal(api('tm','dayres').shops.length,2,'other scope gets own payload');
+assert.equal(reads,6);
+assert.equal(api('own','dayres',false,'inputs-v1',{refresh:true}).shops.length,1);
+assert.equal(reads,9);
+assert.ok(JSON.stringify(model()).length<JSON.stringify(read()).length/3);
 console.log('PASS workbook plan: scoped goals, calendar weights, sheet divisor, positive debt only, insurance in rubles, SIM rounding, history and guest authorization');

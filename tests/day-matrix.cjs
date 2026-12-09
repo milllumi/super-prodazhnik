@@ -33,10 +33,20 @@ assert.equal(sliced.total.values.phones.pct,null);
 const h=D.renderMatrix(out);
 assert.equal((h.content.match(/colspan="3"/g)||[]).length,5);
 assert.match(h.content,/<tfoot>.*Итого/);
-assert.match(h.text(),/Телефоны · Закрытие, %/);
+assert.match(h.text(),/Телефоны · %/);
+assert.match(h.text(),/Салон Б	190	0	0%/);
+assert.match(h.content,/>0<\/td>/);
+assert.doesNotMatch(h.content,/Закрытие, %/);
+assert.match(D.renderMatrix(sliced).content,/data-xl-number="">—/);
+const decimal=D.renderMatrix(D.matrix([mk('Дробный',100,[{d,v:19.97}])],{mode:'day',date:d,sheetPlan:{
+ period:'02.2028',shops:[{name:'Дробный',directions:{phones:[null,null,{value:20.01,verified:true}]}}]
+}}));
+assert.match(decimal.text(),/Дробный	20	20	100%/);
+assert.match(decimal.content,/data-xl-number="100"/);
+assert.doesNotMatch(decimal.content,/19[,.]97|20[,.]01/);
 const ph=D.renderMatrix(plan);
 assert.equal((ph.content.match(/colspan="1"/g)||[]).length,5);
-assert.doesNotMatch(ph.content,/Закрытие, %/);
+assert.doesNotMatch(ph.content,/>%<\/th>/);
 assert.match(ph.text(),/План на день · 02.02.2028/);
 const clock=new Date('2028-02-04T21:03:00Z');
 assert.deepEqual(D.workDates(clock),{today:'05.02.2028',yesterday:'04.02.2028'});

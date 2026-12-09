@@ -4648,8 +4648,9 @@ window.TMBonus={
 <script src="theme-dl.js" defer></script>
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
-<link rel="stylesheet" href="day-presentation.css?v=day-matrix1">
-<script src="day-presentation.js?v=sheet-plan1"></script>
+<link rel="stylesheet" href="day-presentation.css?v=matrix-compact2">
+<script src="day-presentation.js?v=matrix-compact2"></script>
+<script src="day-sheet-calculator.js?v=1"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
@@ -4679,7 +4680,8 @@ window.TMBonus={
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=action-rails1">
-<script src="report-buttons.js?v=report-buttons1"></script>
+<link rel="stylesheet" href="card-layout.css?v=card-rails1">
+<script src="report-buttons.js?v=card-rails1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=chart-pointer1"></script>
@@ -6349,12 +6351,13 @@ function demoApi(b){
   if(b.action==='daily_sheet_plan'){
     const view=demoManager(), D=globalThis.DayPresentation;
     const date=D.matrixCalendar(view,false)[0], dim=view.daysInMonth;
-    return Promise.resolve({status:'ok',period:date?.slice(3),asOf:date,divisor:4,shops:view.salons.map(s=>({name:s.name,label:s.name,
-      directions:Object.fromEntries(s.dirs.map(x=>[x.key,Array.from({length:dim},(_,i)=>{
-        const dateN=i+1, actual=x.days.filter(r=>Number(r.d.slice(0,2))<=dateN).reduce((sum,r)=>sum+r.v,0);
-        const base=x.plan/dim*1.2;
-        return {value:base+Math.max(0,x.plan/dim*dateN-actual)/4,verified:dateN<=view.daysPassed};
-      })]))}))});
+    const day=Math.min(view.daysPassed,dim), period=date?.slice(3);
+    return Promise.resolve({status:'ok',format:'inputs-v1',period,asOf:String(day).padStart(2,'0')+'.'+period,
+      day,divisor:4,canPlan:DEMO_TM(),weights:Array.from({length:dim},(_,i)=>(i+1)/dim),
+      shops:view.salons.map(s=>({name:s.name,label:s.name,directions:Object.fromEntries(s.dirs.map(x=>
+        [x.key,[x.plan,x.plan/dim*1.2,Array.from({length:day},(_,i)=>
+          x.days.find(r=>Number(r.d.slice(0,2))===i+1)?.v??null),null]]
+      ))}))});
   }
 
   if(b.action==='tariffs_get'||b.action==='tariffs_set') return Promise.resolve(demoTariffs(b));
@@ -7921,6 +7924,7 @@ function dayMonthHTML(d){
 }
 /* The approved daily report uses the same source, date options and dayPlanOf formula. */
 function bindDayRes(){ bindDayPlan(); $('#m-dayres').querySelectorAll('[data-dr]').forEach(b=>b.onclick=()=>{ DAYSEL=b.dataset.dr; dayComboDraw(DATA); }); $('#m-dayres').querySelectorAll('[data-dtop]').forEach(b=>b.onclick=()=>{ DAYTOP=b.dataset.dtop; dayComboDraw(DATA); }); $('#m-dayres').querySelectorAll('[data-dmode]').forEach(b=>b.onclick=()=>{ DAYMODE=b.dataset.dmode; dayComboDraw(DATA); }); const cb=$('#daySumCopy'); if (cb) cb.onclick=async()=>{ try{ await navigator.clipboard.writeText(window.__daySumTxt()); xToast('Скопировано'); }catch(e){ xToast('Не удалось скопировать'); } }; }
+let dmOverflowObserver;
 let DYP={salon:'',metric:'phones',under:false,full:false};
 function dayComboDrawClassic(d){
   const el = $('#m-dayres'); if (!el) return;
@@ -7941,28 +7945,39 @@ function dayComboDrawClassic(d){
   if (DAYTOP==='sum' && DAYMODE==='month' && !d.summary) rpLoad('summary', false, '#dayMonth');
 }
 
-let DAY_SHEET_OWNER=null, DAY_SHEET_REQ=new Map();
+let DAY_SHEET_OWNER=null, DAY_SHEET_ID=null, DAY_SHEET_REQ=new Map();
 function daySheetPlan(d,view,section,retry=false){
-  if(DAY_SHEET_OWNER!==d){DAY_SHEET_OWNER=d;DAY_SHEET_REQ.clear();}
-  const key=section+':'+(view!==d);
-  if(retry)DAY_SHEET_REQ.delete(key);
-  if(DAY_SHEET_REQ.has(key))return DAY_SHEET_REQ.get(key);
-  const rec={loading:true,error:false,data:null};
-  DAY_SHEET_REQ.set(key,rec);
   const token=store.get('token'), who=store.get('login');
-  api({action:'daily_sheet_plan',token,section,guest:view!==d}).then(result=>{
-    if(DAY_SHEET_REQ.get(key)!==rec||DATA!==d||token!==store.get('token')||who!==store.get('login'))return;
-    if(result?.error==='auth'){showLogin('Сессия истекла. Войдите снова.');return;}
-    rec.loading=false;rec.error=!result||!!result.error;rec.data=rec.error?null:result;
-    if(WRAP.dataset.tab==='dayres'&&!$('#app').hidden){
-      const mode=(DAYTOP==='plan'?'dayplan':DAYMODE==='month'?null:'dayres');
-      if(mode===section)dayComboDraw(d);
-    }
-  }).catch(()=>{
-    if(DAY_SHEET_REQ.get(key)!==rec||DATA!==d||token!==store.get('token')||who!==store.get('login'))return;
-    rec.loading=false;rec.error=true;
+  const id=JSON.stringify([token,who]);
+  if(DAY_SHEET_OWNER!==d||DAY_SHEET_ID!==id){DAY_SHEET_OWNER=d;DAY_SHEET_ID=id;DAY_SHEET_REQ.clear();}
+  const guest=view!==d, key=section+':'+guest, mayUsePlan=!!(d.canLinks||gOn(d,'dayplan'));
+  const otherKey=(section==='dayplan'?'dayres':'dayplan')+':'+guest;
+  if(retry){DAY_SHEET_REQ.delete(key);if(!guest)DAY_SHEET_REQ.delete(otherKey);}
+  if(DAY_SHEET_REQ.has(key))return DAY_SHEET_REQ.get(key);
+  // A grant can switch to a different territory. Never share guest inputs between sections.
+  const other=guest?null:DAY_SHEET_REQ.get(otherKey);
+  if(other?.data?.status==='ok'&&(section==='dayres'||other.canPlan))return other;
+  const rec={loading:true,error:false,data:null,canPlan:false};
+  DAY_SHEET_REQ.set(key,rec);
+  const same=()=>DAY_SHEET_REQ.get(key)===rec&&DATA===d&&token===store.get('token')&&who===store.get('login');
+  const redraw=()=>{
     if(WRAP.dataset.tab==='dayres'&&!$('#app').hidden&&
       (DAYTOP==='plan'?'dayplan':DAYMODE==='month'?null:'dayres')===section)dayComboDraw(d);
+  };
+  const get=()=>api({action:'daily_sheet_plan',token,section,guest,format:'inputs-v1',sharePlan:!guest&&mayUsePlan,refresh:retry});
+  // A quick click during the first load waits for the same in-flight request.
+  rec.promise=(other?.loading?other.promise.then(result=>
+    result?.status==='ok'&&(section==='dayres'||result.canPlan===true)?result:same()?get():null
+  ):get()).then(result=>{
+    if(!same())return null;
+    if(result?.error==='auth'){showLogin('Сессия истекла. Войдите снова.');return null;}
+    const model=globalThis.DaySheetCalculator.build(result);
+    rec.loading=false;rec.error=!model||!!model.error;rec.data=rec.error?null:model;rec.canPlan=result?.canPlan===true;
+    redraw();
+    return result;
+  }).catch(()=>{
+    if(!same())return null;
+    rec.loading=false;rec.error=true;redraw();return null;
   });
   return rec;
 }
@@ -8001,6 +8016,21 @@ function dayComboDraw(d){
       ${month?'<button class="dy-btn" type="button" data-dy-as="png">Скопировать экран</button>':''}<button class="dy-btn" type="button" data-dy-as="xlsx">Скачать Excel</button>
       ${txt?'<button class="dy-btn" type="button" data-dy-as="text">Скопировать полную сводку текстом</button>':''}</div></form></dialog>
     <dialog class="dy-dialog" id="dyDetail" aria-labelledby="dyDetailTitle"><form method="dialog"><header><h2 id="dyDetailTitle">Салон</h2><button class="dy-btn" type="submit" aria-label="Закрыть">×</button></header><div class="dy-details"></div></form></dialog>`;
+  dmOverflowObserver?.disconnect();
+  const scrollport=el.querySelector('.dm-scroll'), scrollHint=el.querySelector('[data-dm-hint]');
+  if(scrollport&&scrollHint){
+    const sync=()=>{
+      const wide=scrollport.scrollWidth>scrollport.clientWidth+1;
+      scrollHint.hidden=!wide;
+      if(wide)scrollport.setAttribute('aria-describedby',scrollHint.id);else scrollport.removeAttribute('aria-describedby');
+    };
+    sync();
+    if(typeof ResizeObserver==='function'){
+      dmOverflowObserver=new ResizeObserver(sync);
+      dmOverflowObserver.observe(scrollport);
+      dmOverflowObserver.observe(scrollport.querySelector('table'));
+    }
+  }
   const token=store.get('token'), who=store.get('login');
   const current=()=>DATA===d && store.get('token')===token && store.get('login')===who && !$('#app').hidden;
   const redraw=(focus,action)=>{
@@ -8124,12 +8154,18 @@ async function cardToBlob(card){
   const wideO = [...card.querySelectorAll(wideSelector)];
   const extra = Math.max(0, ...wideO.map(e=>e.scrollWidth-e.clientWidth));
   const dayHint=card.querySelector('[data-dm-hint]')?.offsetHeight||0;
-  const W = Math.ceil(r.width)+extra, H = Math.ceil(r.height)+(card.hasAttribute('data-day-matrix')?36-dayHint:0);
+  const dayScroll=card.querySelector('.dm-scroll');
+  const dayExtend=dayScroll?Math.max(0,dayScroll.scrollHeight-dayScroll.clientHeight):0;
+  const W = Math.ceil(r.width)+extra, H = Math.ceil(r.height)+(dayScroll?36-dayHint+dayExtend:0);
   const clone = card.cloneNode(true); inlineStyles(card, clone); clone.classList.remove('rv','in'); clone.style.animation='none'; clone.style.opacity='1'; clone.style.filter='none'; clone.style.transform='none';
   [...clone.querySelectorAll(wideSelector)].forEach((e,i)=>{ const o=wideO[i]; e.style.overflow='visible'; e.style.width=o.scrollWidth+'px'; e.style.maxWidth='none'; });
   clone.querySelectorAll('.xt,[data-chart-copy-control],[data-day-copy],[data-dm-hint]').forEach(n=>n.remove());
   clone.querySelectorAll('.dm-capture-title').forEach(n=>n.style.display='flex');
-  if(card.hasAttribute('data-day-matrix')) clone.querySelectorAll('.dm-table th').forEach(n=>{n.style.position='static';n.style.left='auto';});
+  if(dayScroll){
+    const sc=clone.querySelector('.dm-scroll');
+    sc.style.height='auto';sc.style.maxHeight='none';
+    clone.querySelectorAll('.dm-table thead,.dm-table th').forEach(n=>{n.style.position='static';n.style.inset='auto';});
+  }
   clone.style.position='static'; clone.style.left='auto'; clone.style.top='auto'; clone.style.margin='0'; clone.style.width=W+'px'; clone.style.height=H+'px'; clone.style.boxSizing='border-box';
   const wrap = document.createElement('div'); wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
   wrap.style.cssText = `width:${W+PAD*2}px;height:${H+PAD*2+FT}px;padding:${PAD}px;box-sizing:border-box;background:${bg};font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif`;
@@ -8155,12 +8191,13 @@ async function cardToBlobH2C(card){
     const matrix = card.hasAttribute('data-day-matrix') && card.querySelector('.dm-scroll');
     const wide = matrix ? matrix.scrollWidth - matrix.clientWidth : 0;
     const dayHint=matrix?(card.querySelector('[data-dm-hint]')?.offsetHeight||0):0;
-    const fullMatrix = matrix ? {width:Math.ceil(card.getBoundingClientRect().width)+wide,height:Math.ceil(card.getBoundingClientRect().height)+36-dayHint,
+    const dayExtend=matrix?Math.max(0,matrix.scrollHeight-matrix.clientHeight):0;
+    const fullMatrix = matrix ? {width:Math.ceil(card.getBoundingClientRect().width)+wide,height:Math.ceil(card.getBoundingClientRect().height)+36-dayHint+dayExtend,
       onclone:doc=>{const el=doc.querySelector('#m-dayres [data-day-matrix]'), sc=el?.querySelector('.dm-scroll');if(!sc)return;
         const title=el.querySelector('.dm-capture-title');if(title)title.style.display='flex';
         el.style.width=(Math.ceil(card.getBoundingClientRect().width)+wide)+'px';el.style.maxWidth='none';
-        sc.style.width=matrix.scrollWidth+'px';sc.style.maxWidth='none';sc.style.overflow='visible';sc.scrollLeft=0;
-        sc.querySelectorAll('th').forEach(th=>{th.style.position='static';});
+        sc.style.width=matrix.scrollWidth+'px';sc.style.maxWidth='none';sc.style.height='auto';sc.style.maxHeight='none';sc.style.overflow='visible';sc.scrollLeft=0;sc.scrollTop=0;
+        sc.querySelectorAll('thead,th').forEach(th=>{th.style.position='static';});
       }} : {};
     const cv = await window.html2canvas(card,{...fullMatrix,backgroundColor:bodyBg, scale:Math.min(3,Math.max(2,devicePixelRatio||1)), ignoreElements:el=>el.hasAttribute&&el.hasAttribute('data-nocap')});
     const rad = (parseFloat(getComputedStyle(card).borderTopLeftRadius)||0) * (cv.width / Math.max(1, card.getBoundingClientRect().width));

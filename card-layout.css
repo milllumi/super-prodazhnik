@@ -1,0 +1,86 @@
+/*
+ * Shared card action layout: use measured space in the card, not an absolute
+ * corner plus a guessed heading inset. Existing in-flow report grids keep their
+ * explicit heading/action slots; unstructured/older cards use a wrapping rail.
+ */
+#app .hx>.xt[data-rb-tools] {
+  position:static;inset:auto;z-index:auto;
+  flex-wrap:wrap;justify-content:flex-end;align-items:center;
+  gap:4px 6px;min-inline-size:0;max-inline-size:100%;
+}
+#app :is(.hx:not(.rd-with-toolbar,.dl-prot,.tp-day-card,.an-risk,.an4-surface,.fc2-directions,.fc2-overview,.rc-panel,.rc-alert,.att-metrics))>.xt[data-rb-tools] {
+  grid-column:1/-1;
+  margin-block:0 6px;
+}
+#app .hx:has(>.xt[data-rb-tools])>:is(h2:first-of-type,h3:first-of-type,.rp-dh,.rp-h,.rp-mh,.eyebrow:first-of-type,.an4-cardhead,header) {
+  padding-inline-end:0;
+}
+#app .hx:has(>.xt[data-rb-tools]) :is(.rp-dh,.rp-h,[data-rd-title])>.eyebrow {
+  padding-inline-end:0;
+}
+#app #m-reports .hx:has(>.xt[data-rb-tools] button:nth-child(3))>.rp-dh {
+  padding-block-start:0;padding-inline-end:0;
+}
+/* Chart actions stay in the flow of their chart, not over the axes or legend. */
+#app :is(.tp-chart-host,.vmr-month-dynamics)>.chart-copy-actions {
+  position:static;inset:auto;min-inline-size:0;flex-wrap:wrap;
+  margin-block:3px 4px;
+}
+/* Theme-aware export buttons for older cards outside the shared report scopes. */
+html[data-pre]:root #app .hx:not(:is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) *)>.xt[data-rb-tools] button[data-x] {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-block-size:var(--card-rail-height,34px)!important;
+  min-inline-size:var(--card-rail-height,34px);max-inline-size:100%;
+  block-size:auto;inline-size:auto;padding:4px 7px;
+  border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line))!important;
+  border-radius:var(--ct-chip-r,8px)!important;
+  background:var(--ct-menu-surface,var(--card))!important;color:var(--text)!important;
+  box-shadow:var(--ct-neutral-shadow,none)!important;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.2;
+}
+html[data-pre]:root #app .hx:not(:is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres) *)>.xt[data-rb-tools] button[data-x]:not(:disabled,.busy):hover {
+  background:var(--ct-selected,var(--track))!important;
+  color:var(--ct-selected-ink,var(--text))!important;
+}
+@media (max-width:680px),(pointer:coarse) {
+  :root {--card-rail-height:44px}
+}
+/* Center an action's caption, not the data columns of a selectable report row.
+ * Grid nav, listbox options, and disclosure-row cells keep their own slots.
+ */
+html :is(button,input[type=button],input[type=submit],input[type=reset],a.btn,[role=button]):not(:is(
+ [role=option],.dd-o,.vm-opt,.tmb-ledger-button,.vmr-list-table button,.salon2-needs button
+)) {
+  text-align:center;
+}
+html[data-pre]:root :is(.demo-roles button,.home-action,button[data-home-task-open],
+ .att-tasks-note button,.attach-seller-nav button,.fc2-filters button,.xt button,
+ .rp-tg,.chart-copy-btn,.dy-btn,.tk-receipt-action,.pt-tab,.tmb .seg button,
+ #btnTasks,#vmrDeskTasks,.vmr-toolbar-actions button) {
+  justify-content:center;align-items:center;
+}
+html[data-pre]:root :is(.att-tasks-note button,.vmr-utility button,.demo-roles button) {
+  text-align:center;
+}
+
+/* Captions in structured controls sit in their own centered slot. Keep the
+ * icon and selected marker stable so choosing a value doesn't shift its text. */
+#wrap #app .desktop-rail .rail-row > span,
+html[data-pre]:root #themePanel .th-pre2 button > span {
+  flex:1 1 0;min-inline-size:0;text-align:center;
+}
+html[data-pre]:root .dd-pop .dd-o > span,
+html[data-pre]:root .vm-pop .vm-opt > span {
+  text-align:center;
+}
+html[data-pre]:root .dd-pop .dd-o:not(.on)::after {
+  content:"";flex:none;width:6px;border-inline-end:2.4px solid transparent;
+}
+
+/* Let desktop Cards size the action track to the actual buttons. Cap it so
+ * captions still wrap rather than crowding the heading at intermediate widths. */
+@media(min-width:871px) and (pointer:fine) {
+  #app #m-cards .rp-dir:not(.rp-emp).rd-with-toolbar {
+    grid-template-columns:minmax(0,1fr) fit-content(48%);
+  }
+}
