@@ -893,4 +893,55 @@ eq(c.rutApplyModifiers_({...pay,sales:0,economic:0,operator:0,administrative:-10
 near(c.rutApplyModifiers_({...pay,administrative:-1000}).scenarioTotal,25000+41000*.9*.8);
 near(c.rutApplyModifiers_({...pay,intensiveApplicable:false}).scenarioTotal,25000+54000*.9);
 }
+// RUT-6a: sum rubles and numerators before calculating portfolio percentages.
+{
+vm.runInContext(src.slice(src.indexOf('function rutEconomicAggregate_('),src.indexOf('function kpiGrades_(')),c);
+const shop=(code,changes={})=>({code,brand:'Т2',date:'08.12.2026',phonesNet:{plan:1000,fact:800},accessories:{plan:100,fact:90},services:{plan:200,fact:150},insurance:{plan:100,fact:80},turnover:{plan:1400,fact:1200},creditSharePlan:.2,creditRevenue:240,creditApps:{plan:10,fact:5},combo:{plan:4,fact:2},attachment:{smartphones:10,ratio:2},...changes});
+const agg=shops=>c.rutEconomicAggregate_(shops);
+const near=(a,b)=>eq(Math.abs(a-b)<1e-10,true);
+const a=shop('001'),b=shop('002',{phonesNet:{plan:3000,fact:3000},insurance:{plan:150,fact:300},turnover:{plan:4000,fact:4000},creditSharePlan:.3,creditRevenue:400,attachment:{smartphones:30,ratio:4},creditApps:{plan:0,fact:0},combo:{plan:0,fact:0}});
+let r=agg([a,b]);
+eq(r.phonesNet.plan,4000);eq(r.phonesNet.fact,3800);eq(r.accessories.plan,200);eq(r.services.fact,300);
+eq(r.creditApps.plan,10);eq(r.creditApps.fact,5);eq(r.combo.plan,4);eq(r.combo.fact,2);
+near(r.insuranceShare.plan,250/4000);near(r.insuranceShare.fact,380/3800);near(r.creditShare.plan,1480/5400);near(r.creditShare.fact,640/5200);eq(r.attachment,3.5);
+eq(r.issues.length,0);eq(r.provisional,true);
+eq(agg([b,a]).attachment,3.5);
+const third=shop('003',{attachment:{smartphones:5,ratio:0}});near(agg([a,b,third]).attachment,140/45);
+eq(agg([a,{...b,attachment:null}]).attachment,null);
+eq(agg([a,{...b,attachment:{smartphones:0,ratio:0}}]).attachment,null);
+eq(agg([a,{...b,attachment:{smartphones:30,ratio:null}}]).attachment,null);
+eq(agg([a,{...b,phonesNet:{plan:3000,fact:null}}]).phonesNet,null);
+eq(agg([a,{...b,phonesNet:{plan:3000,fact:null}}]).insuranceShare,null);
+eq(agg([a,{...b,creditSharePlan:null}]).creditShare,null);
+eq(agg([a,{...b,creditRevenue:null}]).creditShare,null);
+eq(agg([a,{...b,turnover:{plan:null,fact:4000}}]).creditShare,null);
+eq(agg([a,{...b,creditApps:{plan:0,fact:null}}]).creditApps,null);
+eq(agg([a,{...b,combo:{plan:0,fact:0}}]).combo.fact,2);
+eq(agg([shop('1',{phonesNet:{plan:0,fact:0}})]).insuranceShare,null);
+eq(agg([shop('1',{turnover:{plan:0,fact:0}})]).creditShare,null);
+eq(agg([shop('1',{creditSharePlan:0,creditRevenue:0})]).creditShare.plan,0);
+eq(agg([shop('1',{creditSharePlan:0,creditRevenue:0})]).creditShare.fact,0);
+for(const invalid of [[],null,[a,a],[a,{...b,date:'07.12.2026'}],[a,{...b,code:''}],[a,{...b,brand:'X'}],[a,b,third,shop('004')],[{...a,date:'31.02.2026'}]]){
+ const q=agg(invalid);eq(q.phonesNet,null);eq(q.attachment,null);eq(q.issues.length>0,true);
+}
+const p=[['meta'],['ТМ','Бренд','Салон','Телефоны','Аксесс','Услуги','Страховки','Кредитование','Комбо шт'],['T','БЛН','A',1000,100,200,100,280,4]];
+const top=['','','','','Тел, руб','','Аксесс','','Услуги','','Страховки','','Кредиты','','','','','Итого','','Сумма выкуп','Аттачмент','Комбо',''];
+const leaf=['ТМ','Бренд','Наименование ТТ','Код','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','Доля кредитов,план','План заявок','Факт заявок','План, руб','Факт, руб','','','План шт Комбо','Факт шт Комбо'];
+const row=['T','БЛН','A','001',1000,1000,100,80,200,120,100,100,280,260,.2,10,5,1400,1300,100,3,4,2];
+const eco=[['08.12.2026'],[],[],top,leaf,[],row];
+const att=[['ТТ','Смартфоны','Проник-е допов'],['A',10,3]];
+const cal={date:'08.12.2026',day:8,dim:31,left:23};
+const source=(e=eco,a=att,pp=p,cl=cal)=>c.rutEconomicSourceRow_(pp,e,a,'A',cl);
+let q=source();eq(q.code,'001');eq(q.brand,'блн');eq(q.phonesNet.fact,900);eq(q.buyback,100);eq(q.turnover.plan,1400);eq(q.turnover.fact,1300);eq(q.creditSharePlan,.2);eq(q.creditRevenue,260);
+eq(q.creditApps.plan,10);eq(q.creditApps.fact,null);eq(q.creditAppsReported.fact,5);eq(q.attachment.smartphones,10);eq(q.attachment.ratio,3);
+r=agg([q]);near(r.insuranceShare.fact,100/900);near(r.creditShare.fact,260/1300);eq(r.creditApps,null);
+const missing=copyMoney(eco);missing[6][19]='';eq(source(missing).phonesNet.fact,null);
+const mismatch=copyMoney(eco);mismatch[6][18]=999;eq(source(mismatch).turnover.fact,null);
+const brand=copyMoney(eco);brand[6][1]='МТС';eq(source(brand),null);
+const dates=copyMoney(eco);dates[0][0]='07.12.2026';eq(source(dates),null);
+eq(source(eco,att,p,{...cal,day:null}),null);
+eq(source([...eco,row]),null);
+eq(source(eco,[...att,att[1]]).attachment.smartphones,null);
+const dup=copyMoney(eco);dup[3].push('Сумма выкуп');dup[4].push('');dup[6].push(20);eq(source(dup).phonesNet.fact,null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
