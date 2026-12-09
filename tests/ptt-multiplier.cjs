@@ -1048,4 +1048,38 @@ try{
  wrong[1][0]='001';wrong[1][3]='БЛН';eq(c.rutAssignedPortfolio_(u,wrong,{}).valid,false);
 }finally{c.rutPortfolioSource_=saved;}
 }
+// RUT-6e: primary slices use exact semantic headers and unique blocks.
+{
+vm.runInContext(src.slice(src.indexOf('function rutPrimaryBlock_('),src.indexOf('function kpiGrades_(')),c);
+const h=[['','','','','8'],['junk','','MNP по ТТ'],['','','Код ТТ','Портации Факт','Заявки Факт']];
+eq(c.rutPrimaryBlock_(h,'t2Mnp').start,3);eq(c.rutPrimaryBlock_(h,'t2Mnp').width,3);
+const dup=h.map(r=>[...r,...r]);eq(c.rutPrimaryBlock_(dup,'t2Mnp'),null);
+const bl=[['Выручка 1М','','','Выручка 1М'],['','','','','6'],['Код_Дилера','Название_Дилера','','','SUM из ']];
+eq(c.rutPrimaryBlock_(bl,'blnRevenue').start,4);eq(c.rutPrimaryBlock_(bl,'blnRevenue').width,2);
+eq(c.rutPrimaryBlock_(bl,'other'),null);
+eq(c.rutPrimaryBlock_([[],[],[]],'blnRevenue'),null);
+eq(c.rutSnapshotRequest_({}).error,'auth');
+eq(c.rutSnapshotRequest_({token:123}).error,'auth');
+const names=['ss_','sessionUser_','kpiSpreadsheetIdRaw_','SpreadsheetApp','rutFreshGrid_','rutAssignedSalons_','Utilities','Session','kpiResultCalendar_','readScheduleRaw_','rutReadPrimary_','rutAssignedPortfolio_'];
+const prev=Object.fromEntries(names.map(k=>[k,c[k]]));
+try{
+ const u={key:'manager',manager:true,roleTitle:'РТТ'},scope={valid:true,salons:[{name:'A',code:'001',brand:'т2'}],issues:[]};
+ c.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});
+ let sessions=0,mode='ok',calls=[];
+ c.sessionUser_=(ss,token,ctx)=>{sessions++;ctx.access=mode==='duplicate'?[u,u]:[u];return mode==='revoke'&&sessions===2?null:mode==='tm'?{...u,roleTitle:'ТМ'}:u};
+ c.kpiSpreadsheetIdRaw_=()=>mode==='changed'&&sessions===2?'changed':'book';
+ c.SpreadsheetApp={openById:id=>({id})};
+ c.rutFreshGrid_=(book,name)=>{calls.push(name);return [[name]]};
+ c.rutAssignedSalons_=()=>mode==='scope'&&sessions===2?{...scope,salons:[{name:'B',brand:'т2',code:'002'}]}:scope;
+ c.Utilities={formatDate:()=> '09.12.2026'};c.Session={getScriptTimeZone:()=> 'Europe/Moscow'};
+ c.kpiResultCalendar_=()=>mode==='date'?{date:null,issues:['date']}:{date:'08.12.2026',day:8,dim:31,issues:[]};
+ c.readScheduleRaw_=()=>({cal:{year:2026,month:12}});
+ c.rutReadPrimary_=(book,name,kind)=>{calls.push(kind);return [[kind]]};
+ c.rutAssignedPortfolio_=(user,g,input)=>({valid:true,owner:user.key,keys:Object.keys(input),primary:Object.keys(input.primary)});
+ const run=m=>{mode=m;sessions=0;calls=[];return c.rutSnapshotRequest_({token:'test',salons:['foreign'],user:'foreign',spreadsheetId:'foreign'});};
+ let q=run('ok');eq(q.valid,true);eq(q.owner,'manager');eq(q.keys.includes('salons'),false);eq(q.primary.join(','),'t2Mnp');eq(calls.includes('blnRevenue'),false);
+ eq(run('duplicate').error,'forbidden');eq(calls.length,0);eq(run('tm').error,'forbidden');eq(calls.length,0);
+ eq(run('revoke').error,'auth');eq(run('changed').error,'source_changed');eq(run('scope').error,'scope_changed');eq(run('date').valid,false);
+}finally{for(const k of names){if(prev[k]===undefined)delete c[k];else c[k]=prev[k];}}
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
