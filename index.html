@@ -16,6 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>SUPER PROдажник</title>
 <link rel="stylesheet" href="tm-tools.css?v=mobile-controls1">
+<link rel="stylesheet" href="rut-calculator.css?v=rut7b1">
+<script src="rut-calculator.js?v=rut7b1"></script>
 <link rel="stylesheet" href="chart-theme.css?v=daily-plan1">
 <script>
 (function(){
@@ -3073,6 +3075,7 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
         </div>
       </section>
       <section class="pane" data-pane="bonus" id="m-bonus" data-report-motion hidden>
+        <div id="rut-calculator" hidden></div>
         <div id="calc">
           <div id="calc-body">
             <div class="calc-top">
@@ -4797,7 +4800,7 @@ function lib(k){
     document.head.appendChild(script);
   }));
 }
-const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','bonus_audit_get','tm_sheets','pulse_data']);
+const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','bonus_audit_get','rut_calculator_get','rut_calculator_scenario','tm_sheets','pulse_data']);
 
 async function api(body, opts){
   if (DEMO) return demoApi(body);
@@ -4932,7 +4935,7 @@ function showLogin(msg){
   try{ WP_UI.vmr = {}; }catch(e){}
   resetEntryTheme_();
   if(API_URL&&DEMO){store.del('demoMode');DEMO=false;}
-  store.del('token');
+  window.RutCalculator?.unmount();store.del('token');
   $('#tabnav').hidden=true;
   TABSET='';$('#tabseg').replaceChildren();
   $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
@@ -5057,7 +5060,7 @@ async function submitLogin_(){
     else if(b.textContent==='Проверяем…')b.textContent=idleLabel;
   }
 }
-$('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
+$('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; window.RutCalculator?.unmount();store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
 $('#btnRefresh').onclick = ()=>{
   const tab=WRAP.dataset.tab, pane=document.querySelector('.pane:not([hidden])');
   if(tab==='vmr')return loadMyVmr(true);
@@ -5970,6 +5973,15 @@ let calcReady=false;
 function ensureCalc(){
   if(!DATA||DATA.role!=='manager')return;
   const pane=$('#m-bonus'),calc=$('#calc');
+  const config=window.RUT_CALCULATOR_CONFIG,host=$('#rut-calculator');
+  const enabled=config?.enabled===true&&config.apiUrl===API_URL&&['РТТ','УТТ'].includes(DATA.roleTitle)&&!DATA.guest&&!!window.RutCalculator;
+  if(enabled){
+    pane.querySelector('[data-calc-pending]')?.remove();calc.hidden=true;
+    const token=store.get('token'),login=store.get('login'),identity=JSON.stringify([token,login,DATA.name,DATA.roleTitle]);
+    const isLive=()=>token===store.get('token')&&login===store.get('login')&&identity===JSON.stringify([token,login,DATA?.name,DATA?.roleTitle])&&DATA?.role==='manager'&&!DATA?.guest&&!$('#app').hidden;
+    window.RutCalculator.mount(host,{identity,isLive,api:(body,opts)=>api({...body,token},opts),wait:reportWait});return;
+  }
+  window.RutCalculator?.unmount();
   if(!window.Chart){
     let target=pane.querySelector('[data-calc-pending]');
     if(!target){target=document.createElement('div');target.dataset.calcPending='';pane.prepend(target);}
