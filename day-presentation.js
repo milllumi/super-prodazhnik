@@ -179,7 +179,6 @@
   function matrix(sal,state){
     const date=state.date, selected=dateParts(date), isPlan=state.mode==='plan';
     const dirs=keys;
-    const shops=sal.filter(s=>!state.salon||s.name===state.salon);
     const metrics=(shop,key,shopDaySeen)=>{
       const x=(shop.dirs||[]).find(d=>d.key===key);
       if(!selected||state.hasMonth===false)return {plan:null,fact:null,pct:null,tone:'no-data',provisional:false};
@@ -198,12 +197,13 @@
       const status=grade(fact,plan);
       return {plan,fact,pct:status.pct,tone:status.key,provisional:!!sheet&&!sheet.verified};
     };
-    const rows=shops.map(s=>{
+    const layoutRows=sal.map(s=>{
       const shopDaySeen=state.pastLoaded===true&&(s.dirs||[]).some(dir=>(dir.days||[]).some(w=>w.d===date&&raw(w.v)!==null));
       return {name:s.name,values:Object.fromEntries(dirs.map(k=>[k,metrics(s,k,shopDaySeen)]))};
     });
-    const total={name:'Итого',values:Object.fromEntries(dirs.map(k=>{
-      const cells=rows.map(r=>r.values[k]), sum=field=>{
+    const rows=layoutRows.filter(r=>!state.salon||r.name===state.salon);
+    const sumRows=items=>({name:'Итого',values:Object.fromEntries(dirs.map(k=>{
+      const cells=items.map(r=>r.values[k]), sum=field=>{
         const values=cells.map(c=>c[field]).filter(v=>v!==null);
         return values.length?values.reduce((a,b)=>a+b,0):null;
       };
@@ -211,10 +211,11 @@
       const partialPlan=cells.some(c=>c.plan===null),partialFact=cells.some(c=>c.fact===null);
       const status=grade(partialFact?null:fact,partialPlan?null:plan);
       return [k,{plan,fact,pct:status.pct,tone:status.key,partialPlan,partialFact}];
-    }))};
-    return {date,isPlan,dirs,rows,total};
+    }))});
+    const total=sumRows(rows), layoutTotal=sumRows(layoutRows);
+    return {date,isPlan,dirs,rows,total,layoutRows,layoutTotal};
   }
-  function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false,sourceLoading=false,sourceError=false}={}){
+  function renderMatrix({date,isPlan,dirs,rows,total,layoutRows=rows,layoutTotal=total},{live=false,hasMonth=true,preliminary=false,sourceLoading=false,sourceError=false}={}){
     if(!date||!rows.length)return null;
     const title=isPlan?'План на день':'Итоги за день', width=isPlan?1:3;
     const whole=v=>raw(v)===null?null:Math.sign(v)*Math.round(Math.abs(v))||0;
@@ -239,7 +240,7 @@
     };
     const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup>${fields.map(f=>`<col class="dm-col-${f}">`).join('')}</colgroup>`).join('');
     let valueCh=0, shareCh=0;
-    for(const row of [...rows,total])for(const key of dirs)for(const f of fields){
+    for(const row of [...layoutRows,layoutTotal])for(const key of dirs)for(const f of fields){
       const c=row.values[key], v=c[f];
       if(whole(v)===null)continue;
       if(f==='pct')shareCh=Math.max(shareCh,pctText(v,c.tone).length+1); // % can be wider than one digit

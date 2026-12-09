@@ -199,3 +199,11 @@ html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn 
 #app .fc2-pill[data-state=ok]{color:var(--sp-status-good)}
 /* Secondary text must remain readable; theme surfaces and layout remain independent. */
 #app :is(.fc2-source,.att-snapshot,.tmb-caption,.ar-note){color:var(--sp-status-neutral)}
+
+/* Three narrow KPI cards in the days report cannot contain long Comic export captions.
+   Keep the same action and accessible name, but allow a compact icon in that slot. */
+@media(max-width:365px){
+ html[data-pre]:root #app #m-days .tp-stat>.xt[data-rb-tools] button[data-x] .copy-card-label{display:none!important}
+ html[data-pre]:root #app #m-days .tp-stat>.xt[data-rb-tools] button[data-x] svg{display:block!important;flex:none}
+ html[data-pre]:root #app #m-days .tp-stat>.xt[data-rb-tools] button[data-x]{min-width:44px!important;width:44px!important;padding:4px!important;justify-content:center!important}
+}

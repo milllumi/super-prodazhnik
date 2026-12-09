@@ -80,11 +80,11 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await ctx.close(); continue;
       }
       await receipt.click();
-      const detail=p.getByRole('dialog',{name:'Чек с телефоном'});
+      const detail=p.locator('#atq[role="dialog"][aria-labelledby="rdReceiptTitle"]');
       await detail.waitFor();
       assert.equal(await p.locator('#tasksModal').evaluate(el=>!!el.closest('[inert]')),true);
       const close=detail.getByRole('button',{name:'Закрыть'});
-      if(await detail.locator('textarea').count()){
+      if(await detail.locator('#atqSend').count()){
         await p.keyboard.press('Shift+Tab');
         assert.equal(await close.evaluate(el=>el===document.activeElement),true);
         await p.keyboard.press('Shift+Tab');

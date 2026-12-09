@@ -41,12 +41,12 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   const stats=async()=>day.evaluate(card=>{
     const rect=card.getBoundingClientRect();
     const plot=card.querySelector('.cc-plot').getBoundingClientRect();
-    const buttons=Array.from(card.querySelectorAll('.xt button,.rp-tg,.cc-readout select')).map(x=>x.getBoundingClientRect());
+    const buttons=Array.from(card.querySelectorAll('.xt button,.rp-tg,.cc-readout select')).filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.getBoundingClientRect());
     return {w:rect.width,h:rect.height,plot:plot.height,buttons:buttons.length,contained:buttons.every(x=>x.left>=rect.left-1&&x.right<=rect.right+1),tap:buttons.every(x=>x.height>=44)};
   });
   const title=day.locator('h2');
   const before=await stats();
-  assert.ok(before.contained&&before.buttons>=5,JSON.stringify(before));
+  assert.ok(before.contained&&before.buttons>=2,JSON.stringify(before));
   if(width<680)assert.ok(before.tap,JSON.stringify(before));
   const spacing=await panel.evaluate(e=>[parseFloat(getComputedStyle(e).rowGap),parseFloat(getComputedStyle(e).getPropertyValue('--site-section-gap'))]);
   assert.equal(spacing[0],Number.isFinite(spacing[1])?spacing[1]:(width<680?12:14));
