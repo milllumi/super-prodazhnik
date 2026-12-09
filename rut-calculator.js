@@ -81,7 +81,7 @@ function mount(host,options){
  async function load(bootstrap){
   if(!live())return;
   a.controller?.abort();a.controller=new AbortController();const seq=++a.seq;
-  if(bootstrap)host.innerHTML='<section class="card">'+wait()+'</section>';
+  if(bootstrap){a.manual={admin:{}};a.schema=[];a.date=null;a.scope=null;host.innerHTML='<section class="card">'+wait()+'</section>';}
   else{const form=host.querySelector('form');form?.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);const status=host.querySelector('[data-rut-status]');if(status)status.innerHTML=wait();}
   try{
    const r=await options.api(bootstrap?{action:'rut_calculator_get'}:{action:'rut_calculator_scenario',scope:a.scope,scenario:a.manual},{signal:a.controller.signal});
