@@ -837,6 +837,9 @@ for(const [closed,coef] of [[0,0],[5,0],[6,.2],[7,.2],[8,.5],[9,.5],[10,.5],[11,
  const r=rop(filled(three,closed));eq(r.total,13);eq(r.done,closed);eq(r.budget,21000);eq(r.tier,coef);eq(r.earnedBeforeModifiers,21000*coef);
 }
 eq(rop(filled(three,11)).earnedBeforeModifiers,16800);
+eq(rop(three).budgetProvisional,false);
+const excluded=rop([...three,opShop('004','МФ')]);
+eq(excluded.rows.length,0);eq(excluded.total,null);eq(excluded.earnedBeforeModifiers,null);
 const two=[opShop('1','МТС'),opShop('2','Т2')];
 for(const [done,tier] of [[0,0],[3,0],[4,.2],[5,.2],[6,.5],[7,.5],[8,.8],[9,1],[10,1]]){
  const r=rop(filled(two,done));eq(r.total,10);eq(r.tier,tier);eq(r.earnedBeforeModifiers,18000*tier);
@@ -851,7 +854,7 @@ for(const [p,f,verified,closed] of [[0,0,true,true],[0,1,true,true],[0,null,true
  const r=rop([{...m,metrics:{...m.metrics,convergent:{plan:p,fact:f,verified}}}]);eq(r.rows.find(x=>x.key==='convergent').closed,closed);
 }
 const t2=filled([opShop('1','Т2')])[0];
-for(const [value,expected] of [[{verified:true,pct:100},true],[{verified:true,pct:99.99},false],[{verified:true,pct:120},true],[{verified:false,pct:120},null],[{verified:true,plan:1,fact:2},null],[{verified:true,pct:null},null],[{verified:true,pct:-1},null]]){
+for(const [value,expected] of [[{verified:true,pct:100},true],[{verified:true,pct:99.99},false],[{verified:true,pct:99.99999999999999},false],[{verified:true,pct:120},true],[{verified:false,pct:120},null],[{verified:true,plan:1,fact:2},null],[{verified:true,pct:null},null],[{verified:true,pct:-1},null]]){
  const r=rop([{...t2,metrics:{...t2.metrics,digitalSub:value}}]);eq(r.rows.find(x=>x.key==='digitalSub').closed,expected);
 }
 const partial=filled(three,11);delete partial[0].metrics.digitalSub;delete partial[0].metrics.goldFtp;
