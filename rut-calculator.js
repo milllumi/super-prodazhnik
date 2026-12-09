@@ -34,7 +34,7 @@ function breakdown(r){
 }
 function adminFields(schema,manual,grade){
  return list(schema).map(b=>{
-  const training=b.id==='common:training';
+  const training=b.id.startsWith('common:')&&b.id.endsWith(':training');
   return '<label class="rut-field rut-admin-field"'+(training&&grade!=='Ф+'?' hidden':'')+' data-rut-training="'+(training?'1':'0')+'"><span>'+text(b.label)+(b.salon?'<small>'+text(b.salon)+'</small>':'')+'</span><select data-rut-admin="'+text(b.id)+'">'+opts([['','Не заполнено'],...list(b.allowed).map(v=>[v,money(v)])],manual?.[b.id])+'</select></label>';
  }).join('');
 }
