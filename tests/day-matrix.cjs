@@ -43,11 +43,22 @@ const decimal=D.renderMatrix(D.matrix([mk('Дробный',100,[{d,v:19.97}])],{
 }}));
 assert.match(decimal.text(),/Дробный	20	20	100%/);
 assert.match(decimal.content,/data-xl-number="100"/);
+assert.match(decimal.content,/data-tone="watch" title="От 85% до 100% \(оценка до округления\)">100%/);
+assert.match(h.content,/data-tone="met" title="План выполнен">110%/);
+assert.match(h.content,/data-tone="critical" title="Ниже 85%">0%/);
+assert.match(h.content,/data-tone="no-data" title="Нет полного факта">—/);
 assert.doesNotMatch(decimal.content,/19[,.]97|20[,.]01/);
 const ph=D.renderMatrix(plan);
 assert.equal((ph.content.match(/colspan="1"/g)||[]).length,5);
 assert.doesNotMatch(ph.content,/>%<\/th>/);
 assert.match(ph.text(),/План на день · 02.02.2028/);
+const datedPreview=D.renderMatrix(D.matrix([shopA,shopB],{mode:'plan',date:d,sheetPlan:{
+  period:'02.2028',shops:[{name:'Салон А',directions:{ins:[null,null,{value:800,verified:false}]}},
+    {name:'Салон Б',directions:{ins:[null,null,{value:900,verified:true}]}}]
+}}));
+assert.match(datedPreview.content,/Предварительно: Страховки · 1 из 2/);
+assert.match(datedPreview.text(),/Предварительно: Страховки · 1 из 2/);
+
 const clock=new Date('2028-02-04T21:03:00Z');
 assert.deepEqual(D.workDates(clock),{today:'05.02.2028',yesterday:'04.02.2028'});
 const stale=D.matrixSelection(view,'plan',null,clock);

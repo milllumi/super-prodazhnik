@@ -219,35 +219,40 @@
     const num=v=>whole(v)===null?'—':n(whole(v));
     const pctText=v=>whole(v)===null?'—':num(v)+'%';
     const fields=isPlan?['plan']:['plan','fact','pct'];
-    const headers=['План на день','Факт','%'];
-    const group=(k,i)=>`<th scope="colgroup" class="dm-group" colspan="${width}" id="dm-g${i}">${labels[k]} <small>${k==='sim'?'шт.':'₽'}</small></th>`;
+    const headers=['План','Факт','%'];
+    const group=(k,i)=>`<th scope="${isPlan?'col':'colgroup'}" class="dm-group" colspan="${width}" id="dm-g${i}" title="${k==='sim'?'Количество, шт.':'Сумма, ₽'}">${labels[k]}</th>`;
     const td=(c,f,i,j,rowId)=>{
       const v=c[f],partial=(f==='plan'?c.partialPlan:f==='fact'?c.partialFact:false)&&v!==null;
       const rounded=whole(v), crossing=c.tone==='critical'&&rounded>=85||c.tone==='watch'&&rounded>=100;
-      const text=f==='pct'&&rounded!==null
-        ?`<span class="dm-pct"${crossing?' title="До округления ниже порога"':` data-tone="${c.tone}"`}>${pctText(v)}</span>`
+      const statusText=({critical:'Ниже 85%',watch:'От 85% до 100%',met:'План выполнен','no-data':'Нет полного факта','no-plan':'Нет положительного плана'})[c.tone]||'';
+      const text=f==='pct'
+        ?`<span class="dm-pct" data-tone="${c.tone}" title="${statusText}${crossing?' (оценка до округления)':''}">${pctText(v)}</span>`
         :num(v);
-      return `<td class="${[j===0?'dm-start':'',f==='fact'?'dm-fact':'',rounded===null?'dm-unknown':''].filter(Boolean).join(' ')}" headers="${rowId} dm-g${i} dm-c${i}-${j}" data-xl-number="${rounded??''}">${text}${partial?'<sup title="Неполная сумма">*</sup>':''}</td>`;
+      return `<td class="${[j===0?'dm-start':'',f==='fact'?'dm-fact':'',rounded===null?'dm-unknown':''].filter(Boolean).join(' ')}" headers="${rowId} dm-g${i}${isPlan?'':' dm-c'+i+'-'+j}" data-xl-number="${rounded??''}">${text}${partial?'<sup title="Неполная сумма">*</sup>':''}</td>`;
     };
     const tr=(r,index=rows.length)=>{
       const rowId='dm-r'+index;
       return `<tr><th id="${rowId}" scope="row">${esc(r.name)}</th>${dirs.map((k,i)=>fields.map((f,j)=>td(r.values[k],f,i,j,rowId)).join('')).join('')}</tr>`;
     };
-    const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup span="${width}"></colgroup>`).join('');
+    const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup>${fields.map(f=>`<col class="dm-col-${f}">`).join('')}</colgroup>`).join('');
     const noFact=!isPlan&&!rows.some(r=>dirs.some(k=>r.values[k].fact!==null));
     const hasPlan=rows.some(r=>dirs.some(k=>r.values[k].plan!==null));
-    const uncertain=preliminary||rows.some(r=>dirs.some(k=>r.values[k].provisional));
-    const badge=!hasMonth?'Нет данных за этот месяц':sourceLoading?'Загружаем план из таблицы…':sourceError?'Не удалось получить план из таблицы.':noFact?'Факт за эту дату ещё не загружен':isPlan&&!hasPlan?'Нет месячного плана':uncertain?'План предварительный: нет полного факта или календарной цели':live&&!isPlan?'День ещё идёт: факт неполный':!isPlan&&dirs.some(k=>total.values[k].partialFact)?'Факт загружен не полностью':'';
+    const pending=dirs.map(k=>[k,rows.filter(r=>r.values[k].provisional).length]).filter(([,count])=>count);
+    const uncertain=preliminary||pending.length>0;
+    const pendingText=isPlan&&!preliminary&&pending.length===1
+      ? 'Предварительно: '+labels[pending[0][0]]+' · '+pending[0][1]+' из '+rows.length
+      : 'План предварительный';
+    const badge=!hasMonth?'Нет данных за этот месяц':sourceLoading?'Загружаем план из таблицы…':sourceError?'Не удалось получить план из таблицы.':noFact?'Факт за эту дату ещё не загружен':isPlan&&!hasPlan?'Нет месячного плана':uncertain?pendingText:live&&!isPlan?'День ещё идёт: факт неполный':!isPlan&&dirs.some(k=>total.values[k].partialFact)?'Факт загружен не полностью':'';
     const copyable=hasMonth&&!sourceLoading&&!sourceError&&(isPlan?hasPlan:!noFact);
     const content=`<section class="card dm-card" data-day-matrix data-variant="${isPlan?'plan':'day'}"><header class="dm-capture-title"><h2>${title}</h2><p class="dy-note">${esc(date)}</p></header>
       ${badge?`<p class="dy-note dm-status" role="status">${badge}</p>`:''}
-      <p class="dy-note dm-scrollhint" id="dmScrollHint" data-dm-hint data-nocap hidden><span aria-hidden="true">↔</span> Листайте таблицу вбок: салоны остаются слева.</p>
+      <p class="dy-note dm-scrollhint" id="dmScrollHint" data-dm-hint data-nocap hidden><span aria-hidden="true">↔</span> Прокрутите таблицу по горизонтали.</p>
       <div class="dm-scroll" tabindex="0" role="region" aria-label="Таблица: ${title}">
-      <table class="dm-table">${cols}<thead><tr><th rowspan="2" scope="col">Салон</th>${dirs.map(group).join('')}</tr><tr>${dirs.map((_,i)=>fields.map((f,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}"${f==='pct'?' aria-label="Процент выполнения плана"':''}>${j===0?'План <span class="dm-head-phrase">на день</span>':headers[j]}</th>`).join('')).join('')}</tr></thead>
+      <table class="dm-table">${cols}<thead><tr><th rowspan="${isPlan?1:2}" scope="col">Салон</th>${dirs.map(group).join('')}</tr>${isPlan?'':`<tr>${dirs.map((_,i)=>fields.map((f,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}"${f==='pct'?' aria-label="Процент выполнения плана"':''}>${headers[j]}</th>`).join('')).join('')}</tr>`}</thead>
       <tbody>${rows.map(tr).join('')}</tbody><tfoot>${tr(total)}</tfoot></table></div>
-      ${dirs.some(k=>total.values[k].partialPlan||(!isPlan&&total.values[k].partialFact))?'<p class="dy-note dm-note">* В итогах сложены только известные значения.</p>':''}</section>`;
+      ${dirs.some(k=>total.values[k].partialPlan||(!isPlan&&total.values[k].partialFact))?'<p class="dy-note dm-note">* Неполные данные</p>':''}</section>`;
     const text=()=>[title+' · '+date+(badge?' · '+badge:''),
-      ['Салон',...dirs.flatMap(k=>fields.map((_,i)=>labels[k]+' · '+headers[i]))].join('\t'),
+      ['Салон',...dirs.flatMap(k=>isPlan?[labels[k]]:fields.map((_,i)=>labels[k]+' · '+headers[i]))].join('\t'),
       ...[...rows,total].map(r=>[r.name,...dirs.flatMap(k=>fields.map(f=>{
         const c=r.values[k];
         return f==='pct'?pctText(c.pct):num(c[f])+((f==='plan'?c.partialPlan:c.partialFact)&&c[f]!==null?'*':'');

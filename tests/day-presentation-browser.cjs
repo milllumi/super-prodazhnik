@@ -20,10 +20,12 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
   let browser;
   try {
     browser=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {}), args:['--no-sandbox']});
-    const cases=[[320,'manager','dark'],[390,'tm','dark'],[390,'manager','light'],[1440,'tm','light'],[1440,'tm','dark'],[1440,'tm','light',true]];
-    for(const [width,role,colorScheme,legacyLayout] of cases.filter(c=>!process.env.DAY_LEGACY_ONLY||c[3])){
+    const cases=[[320,'manager','dark'],[320,'tm','light'],[390,'tm','dark'],[390,'manager','light'],[1440,'tm','light'],[1440,'tm','dark'],[1440,'tm','light',true]];
+    for(const [width,role,colorScheme,legacyLayout] of cases.filter(c=>(!process.env.DAY_LEGACY_ONLY||c[3])&&(!process.env.DAY_PLAN_DESIGN||c[1]==='tm'&&(c[0]<600||c[3])))){
       const ctx=await browser.newContext({viewport:{width,height:900},colorScheme,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:true});
       await ctx.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+      if(process.env.DAY_BASELINE_CSS)await ctx.route('**/dropdown-theme.css?*',route=>
+        route.fulfill({contentType:'text/css',path:process.env.DAY_BASELINE_CSS}));
       await ctx.addInitScript(()=>localStorage.setItem('ny','0'));
       const p=await ctx.newPage(); p.setDefaultTimeout(7500); const errors=[];
       p.on('pageerror',err=>errors.push(err.message));
@@ -61,6 +63,38 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         });
         assert.deepEqual(align.slice(0,2),['center','center'],field);
         if(align[2]!=='native')assert.equal(align[2],'center',field);
+        if(width<=360){
+          const narrow=await pane.locator(field).evaluate(e=>{
+            const c=getComputedStyle(e);
+            return [c.whiteSpace,c.fontSize,Math.round(e.getBoundingClientRect().height),Math.round(e.getBoundingClientRect().width)];
+          });
+          assert.deepEqual(narrow.slice(0,2),['nowrap','16px'],field);
+          assert.ok(narrow[2]>=44&&narrow[3]>200,field);
+        }
+        if(!process.env.DAY_BASELINE_CSS){
+          const skin=await pane.locator(field).evaluate(e=>{
+            const c=getComputedStyle(e), p=getComputedStyle(e.parentElement);
+            return {
+              native:e instanceof HTMLSelectElement, height:e.getBoundingClientRect().height,
+              font:c.fontSize, radius:c.borderTopLeftRadius,
+              fill:c.backgroundColor,panel:getComputedStyle(e.closest('.dy-controls')).backgroundColor,
+              width:e.getBoundingClientRect().width,available:parseFloat(p.width),
+              assignedColor:c.getPropertyValue('--dy-filter-fill').trim(),
+              borderWidth:c.borderTopWidth,cursor:c.cursor
+            };
+          });
+          assert.equal(skin.native,true,field);
+          assert.equal(skin.font,'16px',field);
+          assert.ok(skin.height>=44&&skin.width<=skin.available+1,JSON.stringify({field,skin}));
+          assert.ok(skin.assignedColor&&skin.fill!==skin.panel,JSON.stringify({field,skin}));
+          assert.equal(skin.cursor,'pointer',field);
+          if(theme==='comic'||theme==='pixel')assert.equal(skin.radius,theme==='comic'?'5px':'14px',field);
+          if(theme==='comic')assert.equal(skin.borderWidth,'2px',field);
+        }
+      }
+      if(process.env.DAY_FILTER_SHOTS){
+        await pane.locator('.dm-toolbar').screenshot({path:path.join(process.env.DAY_FILTER_SHOTS,
+          `filters-${process.env.DAY_BASELINE_CSS?'before':'after'}-${legacyLayout?'legacy':'new'}-${width}-${colorScheme}.png`),animations:'disabled'});
       }
       const matrix=pane.locator('[data-day-matrix]');
       assert.equal(await matrix.locator('thead th[colspan="3"]').count(),5);
@@ -124,14 +158,26 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         return info;
       });
       assert.ok(photo.bytes>10000&&photo.width>=photo.fullWidth*2&&photo.height>=photo.fullHeight*2&&photo.overflow&&photo.sticky,JSON.stringify(photo));
+      const tableWidths=()=>matrix.locator('thead tr').last().locator('th').evaluateAll(nodes=>nodes.map(el=>Math.round(el.getBoundingClientRect().width)));
+      const allWidths=await tableWidths();
+      assert.equal(await matrix.locator('thead .dm-group small').count(),0,'direction names do not repeat units');
+      assert.equal(await matrix.locator('tbody tr .dm-pct:not([data-tone])').count(),0);
+      assert.equal(await matrix.locator('tbody tr .dm-pct').first().evaluate(e=>getComputedStyle(e).whiteSpace),'nowrap');
+      const numericTypography=await matrix.locator('tbody tr').first().locator('td').evaluateAll(nodes=>nodes.map(n=>{
+        const c=getComputedStyle(n);return [c.fontFamily,c.fontSize,c.fontWeight,c.fontVariantNumeric].join('|');
+      }));
+      assert.equal(new Set(numericTypography).size,1,'numeric typography does not change between metric columns');
+      assert.match(numericTypography[0],/tabular-nums/);
       const shopOpt=(await pane.locator('#dySalon option').nth(1).getAttribute('value'));
       await pane.getByRole('combobox',{name:'Салон',exact:true}).selectOption(shopOpt);
       assert.equal(await matrix.locator('tbody tr').count(),1);
+      assert.deepEqual(await tableWidths(),allWidths,'filtering salons must not resize metric columns');
       await pane.getByRole('button',{name:'За месяц'}).click();
       assert.equal(await pane.locator('.dy-desktop tbody tr').count(),1,'month does not broaden selected scope');
       if(role==='tm'){
         await pane.getByRole('button',{name:'План на день',exact:true}).click();
         assert.equal(await matrix.locator('thead th[colspan="1"]').count(),5);
+        assert.equal(await matrix.locator('thead tr').count(),1,'plan-only table does not repeat the tab label');
         assert.equal(await pane.locator('[aria-label="Вкладки итогов дня"] button').count(),2);
         assert.equal(await matrix.locator('tbody tr').first().locator('td').count(),5);
         await pane.locator('#dyDate').selectOption(last);
@@ -150,7 +196,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await exp.getByRole('button',{name:'Скачать Excel'}).click();
       const f=await download;
       assert.match(f.suggestedFilename(),/\.xls[x]?$/);
-      assert.match(await fs.readFile(await f.path(),'utf8'),/Телефоны.*План на день/);
+      assert.match(await fs.readFile(await f.path(),'utf8'),/Телефоны/);
 
       if(legacyLayout){
         await pane.getByRole('button',{name:'За день',exact:true}).click();
@@ -181,7 +227,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
             }))}));
             const sheetPlan={period:focusDate.slice(3),shops:sal.map((s,i)=>({
               name:s.name,directions:Object.fromEntries(D.keys.map((key,j)=>[
-                key,Array.from({length:day},()=>({value:j===3?5+i%2:15000-j*2800+i*810+.35,verified:true}))
+                key,Array.from({length:day},()=>({value:j===3?5+i%2:15000-j*2800+i*810+.35,verified:!(mode==='plan'&&key==='ins'&&i<5)}))
               ]))
             }))};
             const report=document.querySelector('#m-dayres [data-dy-report]');
@@ -195,6 +241,30 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
             assert.equal(await matrix.locator('tbody tr').nth(1).locator('td.dm-fact').nth(1).textContent(),'0');
           }
           await pane.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,`matrix-${mode}-${width}${legacyLayout?'-style':''}.png`)});
+          if(mode==='plan'){
+            assert.equal(await matrix.locator('thead tr').count(),1);
+            assert.deepEqual(await matrix.locator('thead th').allTextContents(),['Салон','Телефоны','Аксессуары','Услуги','SIM','Страховки']);
+            assert.equal(await matrix.locator('.dm-status').textContent(),'Предварительно: Страховки · 5 из 11');
+            const exportPlan=await matrix.evaluate(async el=>{
+              const port=el.querySelector('.dm-scroll');
+              const metrics=()=>[...el.querySelectorAll('thead th')].slice(1).map(x=>Math.round(x.getBoundingClientRect().width));
+              const widths=metrics();
+              port.scrollLeft=port.scrollWidth;
+              port.scrollTop=port.scrollHeight;
+              const after=metrics(), expected=[port.scrollWidth,port.scrollHeight], scroll=[port.scrollLeft,port.scrollTop];
+              const blob=await cardToBlob(el), img=await createImageBitmap(blob);
+              const png=await new Promise((ok,fail)=>{
+                const fr=new FileReader();fr.onload=()=>ok(fr.result.split(',')[1]);fr.onerror=fail;fr.readAsDataURL(blob);
+              });
+              return {png,width:img.width,height:img.height,scroll,widths,after,expected};
+            });
+            assert.deepEqual(exportPlan.widths,exportPlan.after);
+            assert.ok(Math.max(...exportPlan.widths)-Math.min(...exportPlan.widths)<=1);
+            assert.ok(exportPlan.width>=exportPlan.expected[0]*2&&exportPlan.height>=exportPlan.expected[1]*2);
+            if(width<600)assert.ok(exportPlan.scroll[0]>0,'tested export with columns offscreen after scrolling');
+            await fs.writeFile(path.join(process.env.DAY_SCREENSHOTS,`plan-share-${width}${legacyLayout?'-style':''}.png`),Buffer.from(exportPlan.png,'base64'));
+          }
+
         }
       }
       assert.deepEqual(errors,[]);
