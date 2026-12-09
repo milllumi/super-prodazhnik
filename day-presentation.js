@@ -224,7 +224,7 @@
     const group=(k,i)=>`<th scope="${isPlan?'col':'colgroup'}" class="dm-group" colspan="${width}" id="dm-g${i}" title="${k==='sim'?'Количество, шт.':'Сумма, ₽'}">${labels[k]}</th>`;
     const td=(c,f,i,j,rowId)=>{
       const v=c[f],partial=(f==='plan'?c.partialPlan:f==='fact'?c.partialFact:false)&&v!==null;
-      const rounded=f==='pct'?raw(v):whole(v), crossing=c.tone==='critical'&&rounded>=85||c.tone==='watch'&&rounded>=100;
+      const rounded=f==='pct'?raw(v):whole(v), crossing=c.tone==='critical'&&whole(v)>=85||c.tone==='watch'&&whole(v)>=100;
       const statusText=({critical:'Ниже 85%',watch:'От 85% до 100%',met:'План выполнен','no-data':'Нет полного факта','no-plan':'Нет положительного плана'})[c.tone]||'';
       const text=f==='pct'
         ?`<span class="dm-pct" data-tone="${c.tone}" title="${statusText}${crossing?' (оценка до округления)':''}">${esc(pctText(v,c.tone))}</span>`
