@@ -1025,4 +1025,27 @@ const stale=copyMoney(x.eco);stale[0][0]='07.12.2026';eq(run({eco:stale}).valid,
 q=run({primary:{}});eq(q.valid,true);eq(q.operator.unknown,5);
 q=run({attachment:[]});eq(q.valid,true);eq(q.economic.attachment,null);
 }
+// RUT-6d: authorization uses full current assignments, never client salons.
+{
+vm.runInContext(src.slice(src.indexOf('function rutAssignedSalons_('),src.indexOf('function kpiGrades_(')),c);
+const u={manager:true,roleTitle:'РТТ',key:'test manager'};
+const h=['Код ТТ','Салон','Салон','Бренд','Руководитель'];
+const r=['001','A','A','Т2','Test Manager'],b=['','B','B','МТС','Test Manager'];
+const grid=[h,r,b,['003','C','C','БЛН','Another Manager']];
+const read=(g=grid,user=u)=>c.rutAssignedSalons_(user,g);
+let z=read();eq(z.valid,true);eq(z.salons.length,2);eq(z.salons[0].code,'001');eq(z.salons[1].code,null);eq(z.salons[1].brand,'мтс');
+eq(read(grid,{...u,roleTitle:'УТТ'}).valid,true);
+for(const user of [null,{...u,roleTitle:'ТМ'},{...u,manager:false},{...u,key:'test'},{...u,key:'other'}])eq(read(grid,user).valid,false);
+for(const g of [[],[h],[[...h,'Руководитель'],r],[h,r,r],[h,r,['002','A','A','Т2','Another Manager']],[h,r,['001','D','D','Т2','Another Manager']],[h,r,['002','B','X','Т2','Test Manager']],[h,r,['002','B','B','bad','Test Manager']],[h,r,['002','','','Т2','Test Manager']],[h,r,b,['003','C','C','БЛН','Test Manager'],['004','D','D','МФ','Test Manager']]]){z=read(g);eq(z.valid,false);eq(z.salons.length,0);}
+eq(c.rutAssignedPortfolio_(null,grid,{salons:['C']}).valid,false);
+eq(c.rutAssignedPortfolio_(u,grid,{salons:['C']}).valid,false);
+// Inject an isolated source stub to test scope plumbing, then restore it.
+const saved=c.rutPortfolioSource_;
+try{
+ c.rutPortfolioSource_=x=>({valid:true,salons:x.salons.map(name=>({name,code:name==='A'?'001':'002',brand:name==='A'?'т2':'мтс'})),snapshotOnly:true});
+ z=c.rutAssignedPortfolio_(u,grid,{salons:['C']});eq(z.valid,true);eq(z.salons.length,2);eq(z.salons[0].name,'A');eq(z.salons[1].name,'B');
+ const wrong=copyMoney(grid);wrong[1][0]='999';eq(c.rutAssignedPortfolio_(u,wrong,{}).valid,false);
+ wrong[1][0]='001';wrong[1][3]='БЛН';eq(c.rutAssignedPortfolio_(u,wrong,{}).valid,false);
+}finally{c.rutPortfolioSource_=saved;}
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
