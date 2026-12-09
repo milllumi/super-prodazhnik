@@ -1196,6 +1196,66 @@ function rutAssignedPortfolio_(user,assignments,input){
  if(result.salons.some(s=>{const assigned=a.salons.find(r=>norm_(r.name)===norm_(s.name));return !assigned||assigned.brand!==s.brand||(assigned.code!==null&&assigned.code!==s.code);}))return fail(['РТТ/УТТ: код или бренд закрепления не совпадает с отчётами']);
  return result;
 }
+// RUT-6e: extract only the exact primary summary block, never customer rows.
+// BLN has two "Выручка 1М" titles; only the pivot with SUM header is valid.
+function rutPrimaryBlock_(heads,kind){
+ const key=kpiHeaderKey_,h=heads?.[2]||[],hits=[];
+ const t2=kind==='t2Mnp';
+ if(!t2&&kind!=='blnRevenue')return null;
+ const titles=heads?.[t2?1:0]||[];
+ for(let i=0;i<titles.length;i++){
+   if(t2?key(titles[i])==='mnp по тт'&&key(h[i])==='код тт'&&key(h[i+1])==='портации факт'&&key(h[i+2])==='заявки факт':key(titles[i])==='выручка 1м'&&/^sum из(?: |$)/.test(key(h[i+1])))hits.push(i);
+ }
+ return hits.length===1?{start:hits[0]+1,width:t2?3:2}:null;
+}
+function rutFreshGrid_(book,name,display=false){
+ const sh=book&&sheetByName_(book,name);
+ if(!sh)return [];
+ const range=sh.getDataRange();
+ if(display)return range.getDisplayValues();
+ const tz=book.getSpreadsheetTimeZone()||Session.getScriptTimeZone();
+ return range.getValues().map((row,i)=>row.map(v=>v instanceof Date?i<3?Utilities.formatDate(v,tz,'dd.MM.yyyy'):'':v));
+}
+function rutReadPrimary_(book,name,kind){
+ const sh=book&&sheetByName_(book,name);
+ if(!sh||sh.getLastRow()<3||sh.getLastColumn()<2)return [];
+ const spec=rutPrimaryBlock_(sh.getRange(1,1,3,sh.getLastColumn()).getDisplayValues(),kind);
+ if(!spec)return [];
+ const tz=book.getSpreadsheetTimeZone()||Session.getScriptTimeZone();
+ return sh.getRange(1,spec.start,sh.getLastRow(),spec.width).getValues().map((row,i)=>row.map(v=>v instanceof Date?i<3?Utilities.formatDate(v,tz,'dd.MM.yyyy'):'':v));
+}
+// Server-only request adapter for the future deployment. Not registered in doPost.
+// No request-supplied roles, owner, dates, sheet IDs, or salon lists are accepted.
+function rutSnapshotRequest_(req){
+ const fail=error=>({error,snapshotOnly:true});
+ try{
+   if(typeof req?.token!=='string'||!req.token)return fail('auth');
+   const ss=ss_(),ctx={},user=sessionUser_(ss,req.token,ctx);
+   if(!user)return fail('auth');
+   if(!user.manager||!['РТТ','УТТ'].includes(user.roleTitle)||!Array.isArray(ctx.access)||ctx.access.filter(a=>a.key===user.key).length!==1)return fail('forbidden');
+   const id=kpiSpreadsheetIdRaw_(ss);
+   if(!id)return fail('source_unavailable');
+   const book=SpreadsheetApp.openById(id);
+   const assignments=rutFreshGrid_(book,'Сопоставления',true);
+   const scope=rutAssignedSalons_(user,assignments);
+   if(!scope.valid)return {valid:false,snapshotOnly:true,salons:[],issues:scope.issues};
+   const plan=rutFreshGrid_(ss,'План'),eco=rutFreshGrid_(book,'Экономические KPI'),op=rutFreshGrid_(book,'Операторские таргеты');
+   const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||Session.getScriptTimeZone(),'dd.MM.yyyy');
+   const calendar=kpiResultCalendar_(eco,op,true,true,readScheduleRaw_(ss).cal,today);
+   if(!calendar.date||!calendar.day||calendar.issues.length)return {valid:false,snapshotOnly:true,salons:[],issues:calendar.issues};
+   const brands=new Set(scope.salons.map(s=>s.brand)),primary={};
+   if(brands.has('т2'))primary.t2Mnp=rutReadPrimary_(book,'Т2','t2Mnp');
+   if(brands.has('блн'))primary.blnRevenue=rutReadPrimary_(book,'Билайн','blnRevenue');
+   const attachment=rutFreshGrid_(book,'Аттачмент');
+   // Re-check current access and assignments before returning results.
+   const check={},current=sessionUser_(ss,req.token,check);
+   if(!current||current.key!==user.key||current.roleTitle!==user.roleTitle||!Array.isArray(check.access)||check.access.filter(a=>a.key===user.key).length!==1)return fail('auth');
+   if(kpiSpreadsheetIdRaw_(ss)!==id)return fail('source_changed');
+   const fresh=rutFreshGrid_(book,'Сопоставления',true),next=rutAssignedSalons_(current,fresh);
+   if(!next.valid||JSON.stringify(next.salons)!==JSON.stringify(scope.salons))return fail('scope_changed');
+   return rutAssignedPortfolio_(current,fresh,{plan,eco,op,calendar,primary,attachment});
+ }catch(e){return fail('source_unavailable');}
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
