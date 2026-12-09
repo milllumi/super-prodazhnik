@@ -125,4 +125,16 @@ const reportMissing=copyMoney(moneyEco);reportMissing[3][5]='';
 const reportNull=moneyReport(moneyPlan,reportMissing);
 eq(moneyRows(reportNull)['Телефоны руб'].fact,null);eq(moneyRows(reportNull)['Телефоны руб'].pct,null);
 eq(reportNull.schemaIssues.some(x=>x.includes('значение факта отсутствует')),true);
+// 35.3.2.2: application counts are distinct from credit turnover and forecasts.
+const appEco=[['','','','','Кредиты','','','','',''],['ТМ','Бренд','Наименование ТТ','Код','План, руб','Факт, руб','План заявок','Факт заявок','Факт, шт','Прогн,%'],[],['T','БЛН','A','001',10000,5000,10,7,3,.8]];
+const readApps=g=>c.kpiResultCreditApps_(g,g.at(-1));
+eq(readApps(appEco).plan,10);eq(readApps(appEco).fact,7);eq(readApps(appEco).issues.length,0);
+const ap=[2,3,0,1,4,7,8,6,9,5],appMoved=mperm(appEco,ap);
+eq(readApps(appMoved).plan,10);eq(readApps(appMoved).fact,7);
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(appEco);g[3][7]=v;eq(readApps(g).fact,x)}
+const appDup=copyMoney(appEco);appDup[1][8]='Факт заявок';eq(readApps(appDup).fact,null);
+const appMissing=copyMoney(appEco);appMissing[1][7]='Прогноз';eq(readApps(appMissing).fact,null);eq(readApps(appMissing).plan,10);eq(c.kpiResultCreditApps_(appEco,null).fact,null);
+const appReport=g=>moneyRows(moneyReport(moneyPlan,g))['Кредитная заявка'];
+eq(appReport(appEco).plan,10);eq(appReport(appEco).fact,7);eq(appReport(appEco).pct,70);eq(appReport(appEco).rest,3);
+eq(appReport(appMoved).plan,10);eq(appReport(appMoved).fact,7);eq(appReport(appMissing).fact,null);eq(appReport(appMissing).pct,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
