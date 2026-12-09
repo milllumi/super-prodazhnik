@@ -871,7 +871,7 @@ eq(run({simTotalPct:109.99}).coefficient,1);eq(run({simTotalPct:110}).coefficien
 eq(run({quality4mPct:60}).coefficient,1);eq(run({quality4mPct:60.01}).coefficient,1.05);
 eq(run({quality4mPct:101}).coefficient,null);
 eq(run({vmr90twoMonths:true}).coefficient,1.05);
-const max=run({simTotalPct:110,quality4mPct:61,vmr90twoMonths:true});eq(max.raw,1.15);eq(max.coefficient,1.1);eq(max.issues.length,1);
+const max=run({simTotalPct:110,quality4mPct:61,vmr90twoMonths:true});eq(max.raw,1.15);eq(max.coefficient,1.15);eq(max.issues.length,0);
 const min=run({salons:[shop('1','Т2',{simPct:0,decadeFailed:true,vmrPct:0,q2mPassed:false,simConversionPct:0})],extraExceeded:true});
 eq(min.raw,.55);eq(min.coefficient,.575);eq(min.issues.length,1);
 const mix=run({salons:[shop('1','Т2',{simPct:89,vmrPct:79,q2mPassed:false}),shop('2','МТС',{simPct:95,tnpsPct:99}),shop('3','МФ',{vmrPct:89})]});
@@ -883,15 +883,19 @@ for(const salons of [[],null,[shop('1','T3')],[shop('1','Т2'),shop('1','МТС'
 for(const [a,p,k] of [[false,null,1],[false,0,1],[true,0,.8],[true,79.99,.8],[true,80,1],[true,100,1],[true,101,null],[true,-1,null],[true,null,null],[true,'80',null],[null,100,null],['false',100,null]])eq(c.rutIntensive_(a,p),k);
 const pay={salary:25000,sales:9000,economic:18000,administrative:12000,operator:15000,blacklist:run({salons:[shop('1','Т2',{simPct:95})]}),intensiveApplicable:true,intensivePct:75};
 const out=c.rutApplyModifiers_(pay);
-eq(out.bonusBeforeModifiers,54000);eq(out.salary,25000);eq(out.chs,.9);eq(out.intensive,.8);near(out.bonusAfterModifiers,38880);near(out.scenarioTotal,63880);eq(out.provisional,true);
+eq(out.bonusBeforeModifiers,45000);eq(out.salary,25000);eq(out.sales,9000);eq(out.chs,.9);eq(out.intensive,.8);near(out.bonusAfterModifiers,32400);near(out.scenarioTotal,66400);eq(out.provisional,true);
 eq(c.rutApplyModifiers_({...pay,blacklist:unknown}).scenarioTotal,null);
 eq(c.rutApplyModifiers_({...pay,intensiveApplicable:null}).scenarioTotal,null);
 eq(c.rutApplyModifiers_({...pay,salary:null}).scenarioTotal,null);
 eq(c.rutApplyModifiers_({...pay,administrative:null}).scenarioTotal,null);
 eq(c.rutApplyModifiers_({...pay,sales:null}).scenarioTotal,null);
-eq(c.rutApplyModifiers_({...pay,sales:0,economic:0,operator:0,administrative:-1000}).scenarioTotal,null);
-near(c.rutApplyModifiers_({...pay,administrative:-1000}).scenarioTotal,25000+41000*.9*.8);
-near(c.rutApplyModifiers_({...pay,intensiveApplicable:false}).scenarioTotal,25000+54000*.9);
+const floor=c.rutApplyModifiers_({...pay,sales:9000,economic:0,operator:0,administrative:-1000});eq(floor.rawBonusBeforeFloor,-1000);eq(floor.bonusBeforeModifiers,0);eq(floor.bonusAfterModifiers,0);eq(floor.scenarioTotal,34000);
+near(c.rutApplyModifiers_({...pay,administrative:-1000}).scenarioTotal,34000+32000*.9*.8);
+near(c.rutApplyModifiers_({...pay,intensiveApplicable:false}).scenarioTotal,34000+45000*.9);
+near(c.rutApplyModifiers_({...pay,blacklist:max,intensiveApplicable:false}).scenarioTotal,85750);
+eq(c.rutApplyModifiers_({...pay,blacklist:{complete:true,coefficient:1.15001}}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,blacklist:{complete:true,coefficient:.57499}}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,sales:-1}).scenarioTotal,null);
 }
 // RUT-6a: sum rubles and numerators before calculating portfolio percentages.
 {
@@ -1097,8 +1101,8 @@ const schema=c.rutAdmin_({grade:'3',salons,manual:{}});
 const admin=Object.fromEntries(schema.rows.map(r=>[r.id,r.budget]));
 const run=(s=snap,m={...input,admin})=>c.rutCalculatorScenario_(s,m);
 let q=run();eq(q.valid,true);eq(q.provisional,true);eq(q.payrollConfirmed,false);eq(q.scenarioComplete,true);eq(q.base.salary,25000);eq(q.base.sales,9000);eq(q.base.salesGross,undefined);eq(q.economic.earnedBeforeModifiers,18000);eq(q.administrative.earnedBeforeModifiers,12000);eq(q.scenarioTotal,79000);eq(q.blocks.length,5);
-q=run(snap,{...input,admin,intensiveApplicable:true,intensivePct:79});eq(q.scenarioTotal,68200);eq(q.totals.salary,25000);
-q=run({...snap,blacklist:{...blacklist,coefficient:.9}});eq(q.scenarioTotal,73600);
+q=run(snap,{...input,admin,intensiveApplicable:true,intensivePct:79});eq(q.scenarioTotal,70000);eq(q.totals.salary,25000);
+q=run({...snap,blacklist:{...blacklist,coefficient:.9}});eq(q.scenarioTotal,74500);
 q=run(snap,input);eq(q.administrative.complete,false);eq(q.scenarioTotal,null);eq(q.blocks.find(r=>r.id==='administrative').amount,null);
 q=run(snap,{...input,admin:Object.fromEntries(schema.rows.map(r=>[r.id,0])),salesGross:0});eq(q.base.sales,0);eq(q.administrative.earnedBeforeModifiers,0);eq(q.scenarioTotal,58000);
 for(const s of [null,{...snap,valid:false},{...snap,salons:[]},{...snap,salons:[...salons,...salons]},{...snap,salons:[{...salons[0],date:'07.12.2026'}]}]){q=run(s);eq(q.valid,false);eq(q.scenarioTotal,null);}
