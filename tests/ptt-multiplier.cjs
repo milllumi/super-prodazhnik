@@ -944,4 +944,54 @@ eq(source([...eco,row]),null);
 eq(source(eco,[...att,att[1]]).attachment.smartphones,null);
 const dup=copyMoney(eco);dup[3].push('Сумма выкуп');dup[4].push('');dup[6].push(20);eq(source(dup).phonesNet.fact,null);
 }
+// RUT-6b: current observations are not final penalties; reconcile primary facts.
+{
+vm.runInContext(src.slice(src.indexOf('function rutOperatorPrimary_('),src.indexOf('function kpiGrades_(')),c);
+const cal={date:'08.12.2026',day:8,dim:31,left:23};
+const pri=[['','',8],['MNP по ТТ'],['Код ТТ','Портации Факт','Заявки Факт'],['001',5,9]];
+const read=(g=pri,k='001',cl=cal)=>c.rutOperatorPrimary_(g,'t2Mnp',k,cl);
+eq(read().fact,5);eq(read().date,'08.12.2026');
+eq(read(pri,'1'),null);eq(read([...pri,pri[3]]),null);
+const future=copyMoney(pri);future[0][2]=9;eq(read(future),null);
+const old=copyMoney(pri);old[0][2]='08.11.2026';eq(read(old),null);
+const invalid=copyMoney(pri);invalid[3][1]=null;eq(read(invalid),null);
+invalid[3][1]=0;eq(read(invalid).fact,0);
+invalid[3][1]=-1;eq(read(invalid),null);
+invalid[3][1]='5';eq(read(invalid),null);
+const rev=[['Выручка 1М'],['',6],['','SUM из '],['A',125.7]];
+eq(c.rutOperatorPrimary_(rev,'blnRevenue','A',cal).fact,125.7);
+eq(c.rutOperatorPrimary_(rev,'blnRevenue','A',cal).date,'06.12.2026');
+eq(c.rutOperatorPrimary_([...rev,rev[3]],'blnRevenue','A',cal),null);
+eq(c.rutOperatorPrimary_(rev,'blnRevenue','AB',cal),null);
+const p=[['meta'],['ТМ','Бренд','Салон','SIM-карты 1 декада','SIM-карты 2 декада','SIM-карты итого за вычетом некорр ПД','MNP','ДИ Т2 + РТК','Актив с 1 по 15'],['T','Т2','A',20,30,100,10,5,20]];
+const top=['','','','','1 декада','','2 декада','','Итого','','MNP','','','ДИ+РТК Т2','','50% плана сим с 1 по 15','','Выручка 1М','','НВ++'];
+const leaf=['ТМ','Бренд','Наименование ТТ','Код ТТ','План','Факт','План','Факт','План','Факт','План','Факт','Прогноз,%','План всего','Факт Итого','План всего','Факт,шт','План всего','Факт всего','Доля, %'];
+const row=['T','Т2','A','001',20,10,30,5,100,35,10,5,1,5,2,20,7,100,125.7,.3];
+const op=[['08.12.2026',null,null,null,null,null,null,null,null,null,null,null,8],[],[],top,leaf,[],row];
+const get=(g=op,pp=p,cl=cal,primary={t2Mnp:pri,blnRevenue:rev})=>c.rutOperatorSourceRow_(pp,g,primary,'A',cl);
+let r=get();eq(r.code,'001');eq(r.brand,'т2');eq(r.snapshotOnly,true);eq(r.metrics.mnp.verified,true);eq(r.metrics.mnp.fact,5);eq(r.metrics.mnp.date,'08.12.2026');eq(r.metrics.shpd.verified,false);eq(r.simPct,35);eq(r.blacklistSnapshot.simPct,null);eq(r.blacklistSnapshot.decadeFailed,null);
+eq(get(op,p,cal,{}).metrics.mnp.verified,false);
+let a=copyMoney(op);a[6][11]=0;eq(get(a).metrics.mnp.verified,false);
+a=copyMoney(op);a[0][12]=7;eq(get(a).metrics.mnp.verified,false);
+a=copyMoney(op);a[6][1]='МТС';eq(get(a),null);
+eq(get([...op,row]),null);
+const dated=(day,dec1=10,dec2=5)=>{
+ const date=String(day).padStart(2,'0')+'.12.2026',g=copyMoney(op);
+ g[0][0]=date;g[6][5]=dec1;g[6][7]=dec2;
+ return get(g,p,{date,day,dim:31,left:31-day});
+};
+eq(dated(9).blacklistSnapshot.decadeFailed,null);
+eq(dated(10).blacklistSnapshot.decadeFailed,true);
+eq(dated(10,20).blacklistSnapshot.decadeFailed,null);
+eq(dated(19,20).blacklistSnapshot.decadeFailed,null);
+eq(dated(20,20,30).blacklistSnapshot.decadeFailed,false);
+eq(dated(20,20,5).blacklistSnapshot.decadeFailed,true);
+eq(dated(20,20,null).blacklistSnapshot.decadeFailed,null);
+eq(dated(30).blacklistSnapshot.simPct,null);
+eq(dated(31).blacklistSnapshot.simPct,35);
+const bp=copyMoney(p),bo=copyMoney(op);bp[2][1]='БЛН';bo[6][1]='БЛН';
+r=get(bo,bp);eq(r.metrics.revenue.verified,true);eq(r.metrics.revenue.date,'06.12.2026');eq(r.metrics.hb.verified,false);eq(r.metrics.active.verified,false);eq(r.blacklistSnapshot.active15Pct,null);
+bo[6][18]=0;eq(get(bo,bp).metrics.revenue.verified,false);
+eq(get(op,p,{...cal,day:7}),null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
