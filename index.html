@@ -4659,7 +4659,7 @@ window.TMBonus={
 <link rel="stylesheet" href="dropdown-theme.css?v=audit6">
 <link rel="stylesheet" href="seller-desktop.css?v=audit6">
 <link rel="stylesheet" href="report-density.css?v=audit4">
-<link rel="stylesheet" href="tm-bonus-overview.css?v=audit5">
+<link rel="stylesheet" href="tm-bonus-overview.css?v=audit10">
 <link rel="stylesheet" href="tm-analytics.css?v=audit5">
 <script src="analytics-kpi-forecast.js?v=audit1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
@@ -4797,7 +4797,7 @@ function lib(k){
     document.head.appendChild(script);
   }));
 }
-const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
+const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','bonus_audit_get','tm_sheets','pulse_data']);
 
 async function api(body, opts){
   if (DEMO) return demoApi(body);
@@ -6365,6 +6365,7 @@ function demoApi(b){
   if (b.action==='vmr_manual_save') return Promise.resolve(demoManualSave(b));
   if (b.action==='auth_log') return Promise.resolve(demoAuthLog());
   if (b.action==='grants_get' || b.action==='grants_set') return Promise.resolve(demoGrants(b));
+  if (b.action==='bonus_audit_get') return Promise.resolve(DEMO_TM()?{month:12,year:2026,catalog:'13.10',counts:{missing_tariff:1,standard_unlisted:2},omittedLines:0,items:[{reason:'missing_tariff',group:'Сим-карты',product:'Демонстрационный тариф',category:'Стандарт',rates:[],lines:1,sales:500,appliedBonus:0},{reason:'standard_unlisted',group:'Телефоны и планшеты',product:'Демонстрационный смартфон 8/256 GB',category:'Дота1',rates:['Смартфоны категории Standart и планшеты'],lines:2,sales:20000,appliedBonus:180}]}:{error:'forbidden'});
   if (b.action==='dl_bonus') return Promise.resolve(demoDlBonus());
   if (b.action==='notif_list'){ const t = Date.now(), tm = DEMO_TM(), items = [{id:'d1',t:new Date(t-36e5).toISOString(),kind:'release',title:'🚀 Скорее беги в приложение!',text:'Там новая штука появилась 👀',tab:'news'}];
     if (ROLE==='manager') items.unshift({id:'d2',t:new Date(t-6e5).toISOString(),kind:'vmr',title:'👥 Анкета на твоего сотрудника',text:'На твоего сотрудника Зайцева Полина (Мира 30а) пришла анкета с результатом ⚠️ 74%',tab:'vmr'}); else items.unshift({id:'d3',t:new Date(t-6e5).toISOString(),kind:'vmr',title:'📋 Пришла анкета ВМР',text:'На тебя пришла анкета с результатом ⚠️ 78%',tab:'vmr'});
@@ -6921,6 +6922,38 @@ function loadDL(force){
 const bonusDay = () => { const t = new Date(Date.now()-(8*60+30)*60000); return t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate(); };
 function bonusStored(k){ try{ const o = JSON.parse(store.get('bonus:'+k)||'null'); return o && o.day===bonusDay() && o.r && !o.r.error ? o.r : null; }catch(e){ return null; } }
 function bonusKeep(k, r){ try{ if (r && !r.error) store.set('bonus:'+k, JSON.stringify({day:bonusDay(), r})); }catch(e){} }
+const BONUS_AUDIT_REASONS={missing_rate:'Нет ставки',missing_salon_category:'Нет категории салона',missing_tariff:'Тариф SIM не найден',conflicting_product:'Конфликт категорий',inferred_salon_category:'Категория определена косвенно',standard_unlisted:'Смартфон вне листинга'};
+function bonusAuditAllowed(){return ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&!!DATA?.canLinks&&!$('#app').hidden;}
+function bonusAuditTable(r,reason='',query=''){
+  const money=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽':'—';
+  const num=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('ru-RU'):'—';
+  const items=Array.isArray(r.items)?r.items:[],q=String(query).trim().toLowerCase();
+  const matches=items.filter(x=>(!reason||x.reason===reason)&&(!q||String(x.product||'').toLowerCase().includes(q)));
+  const rows=matches.map(x=>'<tr><th scope="row">'+esc(String(x.product||'—'))+'<small>'+esc(String(x.group||''))+'</small></th><td>'+esc(BONUS_AUDIT_REASONS[x.reason]||'Другая причина')+'</td><td>'+esc(String(x.category||'—'))+'<small>'+esc((Array.isArray(x.rates)?x.rates:[]).join(' · ')||'—')+'</small></td><td class="ba-num">'+num(x.lines)+'</td><td class="ba-num">'+money(x.sales)+'</td><td class="ba-num">'+money(x.appliedBonus)+'</td></tr>').join('');
+  return '<p class="note-s" role="status">Позиций: '+matches.length+' из '+items.length+'</p>'+(matches.length?'<div class="ba-scroll" tabindex="0" role="region" aria-label="Таблица диагностики начислений"><table><thead><tr><th scope="col">Номенклатура</th><th scope="col">Причина</th><th scope="col">Категория и ставка</th><th scope="col">Строки</th><th scope="col">Продажи</th><th scope="col">Начислено</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="note-s">Нет позиций по выбранным условиям.</p>');
+}
+function mountBonusAudit(el,view){
+  if(!bonusAuditAllowed()||!el||!el.isConnected)return;
+  const host=document.createElement('section');host.className='card ba-card';host.setAttribute('aria-label','Контроль начислений');
+  host.innerHTML='<div class="ba-head"><div><h2>Контроль начислений</h2><p class="note-s">Проверка ставок и товарных справочников за отчётный месяц. Не изменяет начисления.</p></div><button type="button" class="chipb ba-load">Проверить</button></div><div class="ba-result" aria-live="polite"></div>';
+  el.prepend(host);
+  const button=host.querySelector('.ba-load'),body=host.querySelector('.ba-result');
+  button.onclick=async()=>{
+    if(!bonusAuditAllowed())return;
+    const valid=reportRequest(host,()=>bonusAuditAllowed()&&view());
+    button.disabled=true;button.textContent='Проверяем…';host.setAttribute('aria-busy','true');body.textContent='';
+    try{
+      const r=await api({action:'bonus_audit_get',token:store.get('token')});
+      if(!valid())return;
+      if(!r||r.error)throw Error('audit unavailable');
+      const counts=r.counts||{},critical=['missing_rate','missing_salon_category','missing_tariff','conflicting_product'].reduce((a,k)=>a+(Number(counts[k])||0),0),review=['inferred_salon_category','standard_unlisted'].reduce((a,k)=>a+(Number(counts[k])||0),0);
+      body.innerHTML='<div class="ba-summary"><div><span>Критические сигналы</span><b>'+critical+'</b></div><div><span>Требуют проверки</span><b>'+review+'</b></div></div><p class="note-s">Сигналы по строкам продаж; одна строка может содержать несколько причин. Листинг: '+esc(String(r.catalog||'—'))+' · период: '+esc(String(r.month||'—'))+'.'+esc(String(r.year||'—'))+'</p>'+(r.omittedLines?'<p class="note-s">Часть позиций не вошла в детализацию: '+esc(String(r.omittedLines))+' сигналов.</p>':'')+'<div class="ba-filters"><label>Причина<select class="ba-reason"><option value="">Все причины</option>'+Object.entries(BONUS_AUDIT_REASONS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Номенклатура<input class="ba-search" type="search" placeholder="Поиск товара"></label></div><div class="ba-table"></div>';
+      const reason=body.querySelector('.ba-reason'),search=body.querySelector('.ba-search'),table=body.querySelector('.ba-table'),draw=()=>{if(valid())table.innerHTML=bonusAuditTable(r,reason.value,search.value);};reason.onchange=draw;search.oninput=draw;draw();
+    }catch(e){if(valid())body.textContent='Не удалось загрузить диагностику. Повторите проверку.';}
+    finally{if(valid()){button.disabled=false;button.textContent='Обновить';host.removeAttribute('aria-busy');}}
+  };
+}
+
 let TBD = null;
 async function loadTeamBonus(force){
   const el = $('#m-teambonus'); if (!el) return;
@@ -6928,7 +6961,7 @@ async function loadTeamBonus(force){
   if (!TBD && !force) TBD = bonusStored('team');
   if (!TBD || force){ el.innerHTML = reportWait(el.id==='dlBody'?'dlbonus':'teambonus','Считаем бонус по сотрудникам…'); try{ const report=await api({action:'dl_bonus', team:true, token:store.get('token'), fresh:!!force}); if(!live())return; TBD=report;bonusKeep('team', TBD); }catch(e){if(!live())return; TBD = {error:'net'}; } }
   if (WRAP.dataset.tab!=='teambonus') return;
-  el.innerHTML = dlBonusPane(TBD, true); animate();
+  el.innerHTML = dlBonusPane(TBD, true); mountBonusAudit(el,()=>WRAP.dataset.tab==='teambonus'); animate();
 }
 async function dlBonusLoad(force){
   const el = $('#dlBody'); if (!el) return;
@@ -6941,6 +6974,7 @@ async function dlBonusLoad(force){
   if (g) DLBG = R; else DLB = R;
   bonusKeep(k,R);
   el.innerHTML = dlBonusPane(R);
+  if(!g)mountBonusAudit(el,()=>WRAP.dataset.tab==='dl'&&DLV==='bonus'&&!gOn(DATA,'dl'));
   const rows=(R?.rows||[]).filter(x=>!/^(ртт|утт|тм)$/i.test(String(x.role||'').trim()));
   globalThis.BonusProtection?.bind(el.querySelector('.dl-prot'),rows);
   animate();
