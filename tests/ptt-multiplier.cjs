@@ -79,4 +79,11 @@ eq(identities(identityPlan,identityEco,identityOp,'A другое').plan,null);
 eq(identities(identityPlan,identityEco,[identityOp[0],[],['tm','БЛН','1','A']]).op,null);
 eq(c.kpiResultIdentity_([['ТМ','Бренд','Наименование ТТ','Код ТТ','Код']],'eco'),null);
 eq(identities([...identityPlan,identityPlan[2]],identityEco,identityOp).plan,null);
+// An unlabelled or invalid external TT code must never be treated as verified.
+eq(c.kpiResultIdentity_([['Наименование ТТ','ТМ','Бренд']],'eco'),null);
+for(const value of ['',null,'#N/A','#REF!','nan','—']){
+ eq(identities(identityPlan,[identityEco[1],[],[value,'A','tm','БЛН']],identityOp).eco,null);
+}
+eq(c.kpiResultRow_([identityEco[1],[],[0,'A','tm','БЛН']],c.kpiResultIdentity_(identityEco,'eco'),'A').code,'0');
+eq(identities(identityPlan,identityEco,identityOp).plan,identityPlan[2]);
 console.log('PASS '+n+' PTT and shared KPI assertions');
