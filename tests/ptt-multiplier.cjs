@@ -845,4 +845,52 @@ for(const invalid of [[],null,[opShop('1','bad')],[opShop('1','Т2'),opShop('1',
 }
 eq(c.rutOperator_({salons:filled(three),blackList:.5,intensive:.8,manual:{}}).earnedBeforeModifiers,21000);
 }
+// RUT-5: confirmed inputs only, weighted penalties and one common multiplier.
+{
+vm.runInContext(src.slice(src.indexOf('function rutBlacklist_('),src.indexOf('function kpiGrades_(')),c);
+const shop=(code,brand,extra={})=>({code,brand,simPct:100,decadeFailed:false,vmrPct:90,q2mPassed:true,simConversionPct:100,tnpsPct:100,mfYotaRevenuePct:95,active15Pct:100,...extra});
+const base={salons:[shop('001','Т2')],extraExceeded:false,simTotalPct:100,quality4mPct:60,vmr90twoMonths:false};
+const run=(x={})=>c.rutBlacklist_({...base,...x});
+const near=(a,b)=>eq(Math.abs(a-b)<1e-10,true);
+eq(run().coefficient,1);eq(run().complete,true);eq(run().raw,1);eq(run().coefficientProvisional,true);
+for(const [p,k] of [[0,.85],[89.99,.85],[90,.9],[99.99,.9],[100,1],[110,1],[null,null],[-1,null],['100',null]])eq(run({salons:[shop('1','Т2',{simPct:p})]}).coefficient,k);
+for(const brand of ['Т2','МТС','МФ','БЛН']){
+ const threshold=brand==='МФ'?90:80;
+ eq(run({salons:[shop('1',brand,{vmrPct:threshold})]}).coefficient,1);
+ eq(run({salons:[shop('1',brand,{vmrPct:threshold-.01})]}).coefficient,.9);
+ eq(run({salons:[shop('1',brand,{q2mPassed:false})]}).coefficient,brand==='Т2'?.95:1);
+}
+for(const [brand,field,p] of [['Т2','simConversionPct',100],['МТС','tnpsPct',100],['МФ','mfYotaRevenuePct',95],['БЛН','active15Pct',100]]){
+ eq(run({salons:[shop('1',brand,{[field]:p})]}).coefficient,1);
+ eq(run({salons:[shop('1',brand,{[field]:p-.01})]}).coefficient,.9);
+ eq(run({salons:[shop('1',brand,{[field]:null})]}).coefficient,null);
+}
+eq(run({extraExceeded:true}).coefficient,.975);
+eq(run({salons:[shop('1','Т2',{decadeFailed:true})]}).coefficient,.975);
+eq(run({simTotalPct:109.99}).coefficient,1);eq(run({simTotalPct:110}).coefficient,1.05);
+eq(run({quality4mPct:60}).coefficient,1);eq(run({quality4mPct:60.01}).coefficient,1.05);
+eq(run({quality4mPct:101}).coefficient,null);
+eq(run({vmr90twoMonths:true}).coefficient,1.05);
+const max=run({simTotalPct:110,quality4mPct:61,vmr90twoMonths:true});eq(max.raw,1.15);eq(max.coefficient,1.1);eq(max.issues.length,1);
+const min=run({salons:[shop('1','Т2',{simPct:0,decadeFailed:true,vmrPct:0,q2mPassed:false,simConversionPct:0})],extraExceeded:true});
+eq(min.raw,.55);eq(min.coefficient,.575);eq(min.issues.length,1);
+const mix=run({salons:[shop('1','Т2',{simPct:89,vmrPct:79,q2mPassed:false}),shop('2','МТС',{simPct:95,tnpsPct:99}),shop('3','МФ',{vmrPct:89})]});
+near(mix.coefficient,1-(.15+.1+.1+.05+.1+.1)/3);
+const unknown=run({salons:[shop('1','Т2',{simPct:null,q2mPassed:null})],extraExceeded:null});eq(unknown.complete,false);eq(unknown.coefficient,null);eq(unknown.low,.775);eq(unknown.high,1);
+for(const salons of [[],null,[shop('1','T3')],[shop('1','Т2'),shop('1','МТС')],[shop('','Т2')],[shop('1','Т2'),shop('2','Т2'),shop('3','Т2'),shop('4','Т2')]]){
+ const q=run({salons});eq(q.complete,false);eq(q.coefficient,null);eq(q.low,null);eq(q.high,null);
+}
+for(const [a,p,k] of [[false,null,1],[false,0,1],[true,0,.8],[true,79.99,.8],[true,80,1],[true,100,1],[true,101,null],[true,-1,null],[true,null,null],[true,'80',null],[null,100,null],['false',100,null]])eq(c.rutIntensive_(a,p),k);
+const pay={salary:25000,sales:9000,economic:18000,administrative:12000,operator:15000,blacklist:run({salons:[shop('1','Т2',{simPct:95})]}),intensiveApplicable:true,intensivePct:75};
+const out=c.rutApplyModifiers_(pay);
+eq(out.bonusBeforeModifiers,54000);eq(out.salary,25000);eq(out.chs,.9);eq(out.intensive,.8);near(out.bonusAfterModifiers,38880);near(out.scenarioTotal,63880);eq(out.provisional,true);
+eq(c.rutApplyModifiers_({...pay,blacklist:unknown}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,intensiveApplicable:null}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,salary:null}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,administrative:null}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,sales:null}).scenarioTotal,null);
+eq(c.rutApplyModifiers_({...pay,sales:0,economic:0,operator:0,administrative:-1000}).scenarioTotal,null);
+near(c.rutApplyModifiers_({...pay,administrative:-1000}).scenarioTotal,25000+41000*.9*.8);
+near(c.rutApplyModifiers_({...pay,intensiveApplicable:false}).scenarioTotal,25000+54000*.9);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
