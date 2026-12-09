@@ -994,4 +994,26 @@ r=get(bo,bp);eq(r.metrics.revenue.verified,true);eq(r.metrics.revenue.date,'06.1
 bo[6][18]=0;eq(get(bo,bp).metrics.revenue.verified,false);
 eq(get(op,p,{...cal,day:7}),null);
 }
+// RUT-6c: portfolio composition preserves scope and missing data.
+{
+vm.runInContext(src.slice(src.indexOf('function rutPortfolioSource_('),src.indexOf('function kpiGrades_(')),c);
+const cal={date:'08.12.2026',day:8,dim:31,left:23};
+const p=[['meta'],['ТМ','Бренд','Салон','Телефоны','Аксесс','Услуги','Страховки','Кредитование','Комбо шт','SIM-карты 1 декада','SIM-карты 2 декада','SIM-карты итого за вычетом некорр ПД','MNP','ДИ Т2 + РТК','Актив с 1 по 15'],['T','Т2','A',1000,100,200,100,280,4,20,30,100,10,5,20]];
+const et=['','','','','Тел, руб','','Аксесс','','Услуги','','Страховки','','Кредиты','','','','','Итого','','Сумма выкуп','Аттачмент','Комбо',''];
+const el=['ТМ','Бренд','Наименование ТТ','Код','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','Доля кредитов,план','План заявок','Факт заявок','План, руб','Факт, руб','','','План шт Комбо','Факт шт Комбо'];
+const er=['T','Т2','A','001',1000,1000,100,80,200,120,100,100,280,260,.2,10,5,1400,1300,100,3,4,2];
+const ot=['','','','','1 декада','','2 декада','','Итого','','MNP','','','ДИ+РТК Т2','','50% плана сим с 1 по 15','','Выручка 1М','','НВ++'];
+const ol=['ТМ','Бренд','Наименование ТТ','Код ТТ','План','Факт','План','Факт','План','Факт','План','Факт','Прогноз,%','План всего','Факт Итого','План всего','Факт,шт','План всего','Факт всего','Доля, %'];
+const or=['T','Т2','A','001',20,10,30,5,100,35,10,5,1,5,2,20,7,100,125.7,.3];
+const x={salons:['A'],calendar:cal,plan:p,eco:[['08.12.2026'],[],[],et,el,[],er],op:[['08.12.2026',null,null,null,null,null,null,null,null,null,null,null,8],[],[],ot,ol,[],or],attachment:[['ТТ','Смартфоны','Проник-е допов'],['A',10,3]],primary:{t2Mnp:[['','',8],['MNP по ТТ'],['Код ТТ','Портации Факт','Заявки Факт'],['001',5,9]]}};
+const run=(extra={})=>c.rutPortfolioSource_({...x,...extra});
+let q=run();eq(q.valid,true);eq(q.snapshotOnly,true);eq(q.salons.length,1);eq(q.economic.phonesNet.fact,900);eq(q.economic.creditApps,null);eq(q.operator.total,5);eq(q.operator.unknown,4);eq(q.blacklist.complete,false);eq(q.blacklist.coefficient,null);eq(q.scenarioTotal,undefined);
+for(const names of [[],['A','A'],['A',' a '],['A','B'],['A','B','C','D'],[null]]){
+ q=run({salons:names});eq(q.valid,false);eq(q.economic,null);eq(q.operator,null);eq(q.blacklist,null);eq(q.salons.length,0);
+}
+const wrong=copyMoney(x.op);wrong[6][3]='002';eq(run({op:wrong}).valid,false);
+const stale=copyMoney(x.eco);stale[0][0]='07.12.2026';eq(run({eco:stale}).valid,false);
+q=run({primary:{}});eq(q.valid,true);eq(q.operator.unknown,5);
+q=run({attachment:[]});eq(q.valid,true);eq(q.economic.attachment,null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
