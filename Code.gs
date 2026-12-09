@@ -1186,19 +1186,45 @@ function readResSheet_(book, name, key) {
     return sh.getDataRange().getValues().map(function (r) { return r.map(function (c) { return (c instanceof Date) ? '' : c; }); });
   });
 }
-function resFindRow_(grid, nameCol, salon, from) {
-  const key = norm_(salon);
-  for (let r = from || 0; r < grid.length; r++) if (norm_(grid[r][nameCol]) === key) return grid[r];
-  return null;
+// Resolve the detail identity columns independently of the KPI values.
+function kpiResultIdentity_(grid,kind){
+ const local=kind==='plan';
+ const names=local?['Салон']:['Наименование ТТ','Название ТТ'];
+ const h=kpiDetailHeader_(grid,[['ТМ'],['Бренд'],names]);
+ if(h<0)return null;
+ const header=grid[h],codeLabels=['Код','Код ТТ'];
+ const codes=header.filter(x=>codeLabels.map(kpiHeaderKey_).includes(kpiHeaderKey_(x)));
+ if(codes.length>1)return null;
+ return {start:h+(local?1:2),salon:kpiUniqueColumn_(header,names),code:kpiUniqueColumn_(header,codeLabels)};
+}
+function kpiResultRow_(grid,spec,salon){
+ if(!spec||!norm_(salon))return null;
+ const row=kpiRowUnique_(grid,spec.start,spec.salon,salon);
+ if(!row)return null;
+ const key=v=>String(v??'').trim();
+ const code=spec.code==null?'':key(row[spec.code]);
+ if(code&&!kpiRowUnique_(grid,spec.start,spec.code,code,key))return null;
+ return {row,code};
+}
+function kpiResultRows_(plan,eco,op,salon){
+ const p=kpiResultRow_(plan,kpiResultIdentity_(plan,'plan'),salon);
+ let e=kpiResultRow_(eco,kpiResultIdentity_(eco,'eco'),salon);
+ let o=kpiResultRow_(op,kpiResultIdentity_(op,'op'),salon);
+ const issues=[];
+ if(!p)issues.push('План: салон отсутствует или неоднозначен');
+ if(!e)issues.push('Экономические KPI: салон или код ТТ отсутствует или неоднозначен');
+ if(!o)issues.push('Операторские таргеты: салон или код ТТ отсутствует или неоднозначен');
+ if(e&&o&&e.code&&o.code&&e.code!==o.code){e=null;o=null;issues.push('Коды ТТ в источниках не совпадают');}
+ return {plan:p&&p.row,eco:e&&e.row,op:o&&o.row,issues};
 }
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
-    const plan = readResSheet_(ss, 'План', 'res:plan'), prow = resFindRow_(plan, colIdx_('E'), salon, 2);
-    if (!prow) return { found: false, salon: salon };
-    const kb = kpiBook_(ss);
+    const plan = readResSheet_(ss, 'План', 'res:plan'), kb = kpiBook_(ss);
     const grids = { eco: readResSheet_(kb, 'Экономические KPI', 'res:eco'), op: readResSheet_(kb, 'Операторские таргеты', 'res:op') };
-    const frow = { eco: resFindRow_(grids.eco, colIdx_('H'), salon, 56), op: resFindRow_(grids.op, colIdx_('H'), salon, 56) };
+    const identity = kpiResultRows_(plan, grids.eco, grids.op, salon), prow = identity.plan;
+    if (!prow) return { found: false, salon: salon, schemaIssues: identity.issues };
+    const frow = { eco: identity.eco, op: identity.op };
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1241,7 +1267,7 @@ function salonResults_(ss, salon) {
     });
     const dateTxt = (frow.eco && grids.eco[1] && String(grids.eco[1][7] || '').trim()) || '';
     return { found: true, salon: salon, label: salon, daysPassed: day, daysTotal: dim, date: dateTxt || Utilities.formatDate(now, Session.getScriptTimeZone(), 'dd.MM.yyyy'),
-             noFact: !frow.eco && !frow.op, blocks: out, updated: new Date().toISOString() };
+             noFact: !frow.eco && !frow.op, schemaIssues: identity.issues, blocks: out, updated: new Date().toISOString() };
   } catch (e) { return { found: false, salon: salon, error: String(e && e.message || e) }; }
 }
 
