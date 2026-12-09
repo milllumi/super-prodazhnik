@@ -2322,7 +2322,7 @@ function scheduleHours_(ss) {                          // { norm(ФИО): { са
 }
 
 /* ---------- Ставки и справочники для бонуса ---------- */
-// Read only the active 13.10 blocks; do not merge archived category lists.
+// Read the first dated issue and its repeated blocks; do not merge archived categories.
 // Conservative normalization preserves capacity, radio generation, and model suffixes.
 function bonusProductKey_(value, phone) {
   let x=String(value||'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
@@ -2336,19 +2336,26 @@ function bonusProductKey_(value, phone) {
 function bonusCatalog_(priority,premium) {
   const phones=Object.create(null), accessories=Object.create(null);
   const add=(name,cat)=>{const k=bonusProductKey_(name,true);if(!k||!['Green','Red','Sell Out','Dead'].includes(cat))return;if(Object.prototype.hasOwnProperty.call(phones,k)&&phones[k]!==cat)phones[k]=null;else phones[k]=cat;};
-  // Rows 4–28 and 38–60 are two current Green blocks, 62–63 STOP; H3:K26 Sell Out/Dead.
-  priority.forEach((row,i)=>{const n=i+1;if((n>=4&&n<=28)||(n>=38&&n<=60)||(n>=62&&n<=63))add(row[3],row[5]);if(n>=3&&n<=26)add(row[7],row[10]);});
+  // The source is ordered newest first, with repeated blocks for the same issue.
+  // Never infer year from a day/month label or mix older archived issues.
+  let active='', block='', right=false, seenRight=false;
+  priority.forEach(row=>{
+    const title=String(row[3]||'').trim(), rightTitle=String(row[7]||'').trim();
+    const m=/^(приоритетный листинг|stop-лист|стоп-лист)\s+от\s+(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/i.exec(title);
+    if(m){const day=Number(m[2]),month=Number(m[3]);if(day<1||day>31||month<1||month>12)throw new Error('Invalid bonus catalog date');const stamp=day+'.'+month+(m[4]?'.'+m[4]:'');if(!active&&/^приоритетный/i.test(m[1]))active=stamp;block=stamp;}
+    if(active&&block===active)add(row[3],row[5]);
+    if(/^sell out\s+и\s+dead$/i.test(rightTitle)){right=!seenRight;seenRight=true;}
+    if(right){if(['Sell Out','Dead'].includes(row[10]))add(row[7],row[10]);else if(rightTitle&&!/^(модель|sell out\s+и\s+dead)$/i.test(rightTitle))right=false;else if(!rightTitle&&row[10]==null)right=false;}
+  });
+  if(!active)throw new Error('Active priority listing date missing');
   premium.forEach(row=>row.slice(0,2).forEach(name=>{const k=bonusProductKey_(name,false);if(k)accessories[k]=true;}));
-  return {phones,accessories};
+  return {phones,accessories,active,conflicts:Object.keys(phones).filter(k=>phones[k]===null)};
 }
 function bonusCatalogRead_() {
-  // Runtime access depends on the Apps Script execution identity.
   const source=SpreadsheetApp.openById('1FBo_xEd67mRCiOUOan-qLJuAGETEKA7pmCo6sky9eQ0');
   const p=source.getSheetByName('Приоритетный листинг'), a=source.getSheetByName('4%');
   if(!p||!a)throw new Error('Bonus catalog unavailable');
-  const grid=p.getRange(1,1,63,11).getDisplayValues();
-  // Refuse to silently interpret a relocated or newly dated listing.
-  if(!/13\.10/.test(grid[0][3])||!/13\.10/.test(grid[34][3])||!/13\.10/.test(grid[60][3]))throw new Error('Bonus catalog layout changed');
+  const grid=p.getRange(1,1,Math.max(1,p.getLastRow()),11).getDisplayValues();
   const result=bonusCatalog_(grid,a.getRange(4,1,Math.max(1,a.getLastRow()-3),2).getDisplayValues());
   if(!Object.keys(result.phones).length||!Object.keys(result.accessories).length)throw new Error('Bonus catalog empty');
   return result;

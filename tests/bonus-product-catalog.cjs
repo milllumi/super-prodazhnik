@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),start=src.indexOf('function bonusProductKey_'),end=src.indexOf('function ratesBook_',start);
 const c=vm.createContext({});vm.runInContext(src.slice(start,end),c);
-const p=Array.from({length:100},()=>[]);p[3]=[,,, 'Tecno Camon 40 12/256Gb',.02,'Green'];p[4]=[,,, 'Honor X8d 8/256Gb',.02,'Green'];p[61]=[,,, 'Redmi A7 Pro 4/64Gb',.005,'Red'];p[70]=[,,, 'Archived 8/128Gb',.02,'Green'];p[10][7]='Samsung S24 8/256Gb ЕСТ';p[10][10]='Sell Out';
+const p=Array.from({length:100},()=>[]);p[0][3]='Приоритетный листинг от 13.10';p[0][7]='Sell Out и Dead';p[1][7]='Модель';p[2][7]='Samsung S24 8/256Gb ЕСТ';p[2][10]='Sell Out';p[3]=[,,, 'Tecno Camon 40 12/256Gb',.02,'Green'];p[4]=[,,, 'Honor X8d 8/256Gb',.02,'Green'];p[60][3]='STOP-лист от 13.10';p[61]=[,,, 'Redmi A7 Pro 4/64Gb',.005,'Red'];p[69][3]='Приоритетный листинг от 17.09';p[70]=[,,, 'Archived 8/128Gb',.02,'Green'];
 const T={products:c.bonusCatalog_(p,[['Premium A','Premium B']])};
 const rate=n=>c.bonusProductRate_({n},{L:'смартфон'},T);
 assert.equal(rate('Смартфон TECNO Camon 40 12/256GB Black ЧЗБП'),'Смартфоны категории Green');
@@ -16,4 +16,4 @@ assert.equal(rate('Samsung S24 8/256Gb РСТ'),'Смартфоны катего
 assert.equal(rate('Apple iPhone 16 8/128Gb'),'Смартфоны категории Red, Apple и по акции «Обмен минут»');
 assert.equal(T.products.accessories['premium a'],true);assert.equal(T.products.accessories['premium b'],true);assert.equal(T.products.accessories['premium c'],undefined);
 p[5]=[,,, 'Tecno Camon 40 12/256Gb',.005,'Red'];assert.equal(c.bonusCatalog_(p,[]).phones[c.bonusProductKey_('Tecno Camon 40 12/256Gb',true)],null);
-console.log('PASS 13 product catalog assertions');
+const shifted=[[],...p];assert.equal(c.bonusCatalog_(shifted,[]).active,'13.10');assert.equal(c.bonusCatalog_(shifted,[]).phones['honor x8d 8/256'],'Green');assert.equal(c.bonusCatalog_(p,[]).conflicts.length,1);const newer=[[],[,,,'Приоритетный листинг от 01.12'],[,,,'New 8/256Gb',.02,'Green'],...p];const current=c.bonusCatalog_(newer,[]);assert.equal(current.active,'1.12');assert.equal(current.phones['new 8/256'],'Green');assert.equal(current.phones['honor x8d 8/256'],undefined);assert.throws(()=>c.bonusCatalog_([[]],[]));console.log('PASS 20 product catalog assertions');
