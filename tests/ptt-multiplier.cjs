@@ -362,4 +362,40 @@ const dated=calendarReport('08.12.2026','08.12.2026'),datedRow=moneyRows(dated)[
 eq(dated.found,true);eq(dated.date,'08.12.2026');eq(dated.daysPassed,8);eq(dated.daysTotal,31);eq(datedRow.perDay,20/23);eq(datedRow.prog,80/8*31);
 const undated=calendarReport('08.12.2026','07.12.2026'),undatedRow=moneyRows(undated)['Телефоны руб'];
 eq(undated.date,null);eq(undated.daysPassed,null);eq(undatedRow.perDay,null);eq(undatedRow.prog,null);eq(undatedRow.pct,80);eq(undatedRow.rest,20);
+// 35.3.4.2: zero target is valid, confirmed fact means 100%.
+for(const [p,f,pct,rest] of [
+ [100,80,80,20],[100,120,120,-20],[100,0,0,100],[100,-20,-20,120],
+ [0,10,100,-10],[0,0,100,0],[0,-5,100,5],[0,null,null,null],
+ [-100,20,null,null],[-100,-20,null,null],
+ [null,10,null,null],[100,null,null,null],[undefined,0,null,null],
+ ['100',80,null,null],[100,'80',null,null],[NaN,1,null,null],[1,Infinity,null,null],
+ [Infinity,1,null,null],[Number.MAX_VALUE,-Number.MAX_VALUE,-100,null],
+ [Number.MIN_VALUE,1,null,-1],[0.5,0.25,50,0.25]
+]){
+ const r=c.kpiResultProgress_(p,f);eq(r.pct,pct);eq(r.rest,rest);
+}
+const isProgress=c.kpiResultProgress_(12,8,40);eq(Math.abs(isProgress.pct-100*8/12)<1e-10,true);eq(isProgress.rest,40);
+eq(c.kpiResultProgress_(12,15,-30).rest,-30);
+eq(c.kpiResultProgress_(12,8,null).rest,null);
+eq(c.kpiResultProgress_(12,8,NaN).rest,null);
+eq(c.kpiResultProgress_(null,8,40).rest,null);
+eq(c.kpiResultProgress_(0,8,-80).pct,100);
+const progressPlan=copyMoney(moneyPlan),progressEco=copyMoney(moneyEco);
+const phonePlanIndex=progressPlan[1].indexOf('Телефоны');
+const phoneFactIndex=progressEco[1].findIndex((v,i)=>v==='Факт, руб'&&progressEco[0].slice(0,i+1).reverse().find(Boolean)==='Тел, руб');
+eq(phonePlanIndex>=0,true);eq(phoneFactIndex>=0,true);
+progressPlan[2][phonePlanIndex]=0;progressEco[3][phoneFactIndex]=10;
+const progressReport=()=>c.salonResults_({'План':progressPlan,kpi:{'Экономические KPI':[['08.12.2026'],...progressEco],'Операторские таргеты':[['08.12.2026'],...reportOp]}},'A');
+let prRow=moneyRows(progressReport())['Телефоны руб'];
+eq(prRow.plan,0);eq(prRow.fact,10);eq(prRow.pct,100);eq(prRow.rest,-10);eq(prRow.prog,100);
+progressEco[3][phoneFactIndex]=0;prRow=moneyRows(progressReport())['Телефоны руб'];eq(prRow.pct,100);eq(prRow.rest,0);eq(prRow.prog,100);
+progressEco[3][phoneFactIndex]='';prRow=moneyRows(progressReport())['Телефоны руб'];eq(prRow.pct,null);eq(prRow.rest,null);eq(prRow.prog,null);
+progressPlan[2][phonePlanIndex]=100;progressEco[3][phoneFactIndex]=-20;
+prRow=moneyRows(progressReport())['Телефоны руб'];
+eq(prRow.fact,-20);eq(prRow.pct,-20);eq(prRow.rest,120);
+progressPlan[2][phonePlanIndex]=-100;
+const invalidPlanReport=progressReport();
+prRow=moneyRows(invalidPlanReport)['Телефоны руб'];
+eq(prRow.plan,-100);eq(prRow.fact,-20);eq(prRow.pct,null);eq(prRow.rest,null);eq(prRow.perDay,null);eq(prRow.prog,null);
+eq(invalidPlanReport.schemaIssues.some(s=>s.includes('отрицательный план')),true);
 console.log('PASS '+n+' PTT and shared KPI assertions');
