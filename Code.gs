@@ -1184,7 +1184,7 @@ function resNum_(v) { return typeof v === 'number' ? v : num_(v); }
 function readResSheet_(book, name, key) {
   return cached_(key, TTL_, function () {
     const sh = book && sheetByName_(book, name); if (!sh) return [];
-    return sh.getDataRange().getValues().map(function (r) { return r.map(function (c) { return (c instanceof Date) ? '' : c; }); });
+    return sh.getDataRange().getValues().map(function (r, i) { return r.map(function (c) { return (c instanceof Date) ? (i < 3 && (name === 'Экономические KPI' || name === 'Операторские таргеты') ? Utilities.formatDate(c, book.getSpreadsheetTimeZone() || Session.getScriptTimeZone(), 'dd.MM.yyyy') : '') : c; }); });
   });
 }
 // Resolve the detail identity columns independently of the KPI values.
@@ -1463,11 +1463,34 @@ function kpiResultYa_(plan,op,prow,orow,source,salon){
  if(fact===null)issues.push('ЯА: первичный факт отсутствует, неоднозначен или не совпадает с KPI ОСС');
  return {plan:p,fact,issues};
 }
+// Report time is data time, not the current shift/calendar day.
+// The two source reports must agree when both contribute facts.
+function kpiResultCalendar_(eco,op,useEco,useOp,cal,today){
+ const issues=[],ecoDate=kpiReportDate_((eco||[]).slice(0,3)),opDate=kpiReportDate_((op||[]).slice(0,3));
+ const dates=[...(useEco?[ecoDate]:[]),...(useOp?[opDate]:[])];
+ const date=dates.length&&dates.every(d=>d&&d===dates[0])?dates[0]:null;
+ const result={date:null,day:null,dim:null,left:null,ecoDate,opDate,issues};
+ if(!date){issues.push('Календарь KPI: дата факта отсутствует или источники не совпадают');return result;}
+ const [d,m,y]=date.split('.').map(Number),[td,tm,ty]=String(today||'').split('.').map(Number);
+ if(kpiReportDate_([[today]])!==today||Date.UTC(y,m-1,d)>Date.UTC(ty,tm-1,td)){
+   issues.push('Календарь KPI: дата факта позже текущей даты или дата сервера не подтверждена');return result;
+ }
+ result.date=date;
+ if(!Number.isInteger(cal?.year)||!Number.isInteger(cal?.month)||cal.year<1900||cal.month<1||cal.month>12){
+   issues.push('Календарь KPI: месяц плана не подтверждён графиком');return result;
+ }
+ if(cal.year!==y||cal.month!==m){
+   issues.push('Календарь KPI: месяц графика и фактического отчёта не совпадают');return result;
+ }
+ result.day=d;result.dim=new Date(Date.UTC(y,m,0)).getUTCDate();result.left=result.dim-d;
+ if(cal.dim&&cal.dim!==result.dim)issues.push('Календарь KPI: число дней графика не совпадает с календарным месяцем');
+ return result;
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
     const plan = readResSheet_(ss, 'План', 'res:plan'), kb = kpiBook_(ss);
-    const grids = { eco: readResSheet_(kb, 'Экономические KPI', 'res:eco'), op: readResSheet_(kb, 'Операторские таргеты', 'res:op') };
+    const grids = { eco: readResSheet_(kb, 'Экономические KPI', 'res:eco:date-v1'), op: readResSheet_(kb, 'Операторские таргеты', 'res:op:date-v1') };
     const identity = kpiResultRows_(plan, grids.eco, grids.op, salon), prow = identity.plan;
     if (!prow) return { found: false, salon: salon, schemaIssues: identity.issues };
     const frow = { eco: identity.eco, op: identity.op };
@@ -1496,9 +1519,10 @@ function salonResults_(ss, salon) {
     const yaUnits = kpiResultYa_(plan, grids.op, prow, frow.op, readYaSource_(kb), salon);
     identity.issues.push(...yaUnits.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
-    const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
-    const left = Math.max(1, dim - day + 1);
+    const today = Utilities.formatDate(now, typeof ss.getSpreadsheetTimeZone==='function' ? ss.getSpreadsheetTimeZone() : Session.getScriptTimeZone(), 'dd.MM.yyyy');
+    const calendar = kpiResultCalendar_(grids.eco, grids.op, !!frow.eco, !!frow.op, cal, today);
+    identity.issues.push(...calendar.issues);
+    const {day,dim,left}=calendar;
     const val = {};   // id -> { plan, fact }
     const out = [];
     RES_SPEC_.forEach(function (blk) {
@@ -1559,7 +1583,7 @@ function salonResults_(ss, salon) {
         const row = { label: sp.shpdUnits && shpdUnits.label ? shpdUnits.label : sp.label, unit: unit, plan: p, fact: f, rest: null, perDay: null, pct: null, prog: null };
         if (p != null && f != null) {
           row.rest = sp.insuranceShare ? insuranceShare.rest : p - f;
-          row.perDay = row.rest / left;
+          row.perDay = left > 0 ? row.rest / left : null;
           row.pct = p ? f / p * 100 : null;
           row.prog = !sp.insuranceShare && row.pct != null && day ? row.pct / day * dim : null;
         }
@@ -1567,8 +1591,7 @@ function salonResults_(ss, salon) {
       });
       if (rows.length) out.push({ title: blk.title === '@OPER' ? ('Операторка ' + (/блн/i.test(salon) ? 'БЛН' : /мтс/i.test(salon) ? 'МТС' : /т2|теле2/i.test(salon) ? 'Т2' : /мф|мегафон/i.test(salon) ? 'МФ' : '')).trim() : blk.title, rows: rows });
     });
-    const dateTxt = (frow.eco && grids.eco[1] && String(grids.eco[1][7] || '').trim()) || '';
-    return { found: true, salon: salon, label: salon, daysPassed: day, daysTotal: dim, date: dateTxt || Utilities.formatDate(now, Session.getScriptTimeZone(), 'dd.MM.yyyy'),
+    return { found: true, salon: salon, label: salon, daysPassed: day, daysTotal: dim, date: calendar.date, sourceDates: {eco:calendar.ecoDate,op:calendar.opDate},
              noFact: !frow.eco && !frow.op, schemaIssues: identity.issues, blocks: out, updated: new Date().toISOString() };
   } catch (e) { return { found: false, salon: salon, error: String(e && e.message || e) }; }
 }
