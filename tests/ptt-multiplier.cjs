@@ -1115,4 +1115,25 @@ try{
  c.rutSnapshotRequest_=()=>({valid:false,issues:['missing']});eq(c.rutCalculatorRequest_({}).scenarioTotal,null);
 }finally{c.rutSnapshotRequest_=saved;}
 }
+// RUT-7b: opt-in server route and scope revision guard.
+{
+vm.runInContext(src.slice(src.indexOf('function rutCalculatorScope_('),src.indexOf('function kpiGrades_(')),c);
+const date='08.12.2026',snap={valid:true,snapshotOnly:true,date,salons:[{code:'001',name:'A',brand:'т2',date}],economic:{},operator:{complete:false,issues:[]},blacklist:{complete:false,issues:[]},issues:[]};
+const saved=c.rutSnapshotRequest_,prop=c.PropertiesService;
+try{
+ c.rutSnapshotRequest_=()=>snap;
+ let enabled='0';c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='RUT_CALCULATOR_ENABLED'?enabled:null})};
+ eq(c.rutCalculatorRoute_({action:'rut_calculator_get'}).error,'feature_disabled');
+ enabled='1';const r=c.rutCalculatorRoute_({action:'rut_calculator_get',token:'test'});
+ eq(r.valid,true);eq(r.scenarioTotal,null);eq(r.payrollConfirmed,false);eq(typeof r.scope,'string');eq(r.adminSchema.some(x=>x.id==='common:training'),true);
+ eq(r.adminSchema.every(x=>x.earned===undefined),true);
+ eq(c.rutCalculatorRoute_({action:'rut_calculator_scenario',token:'test',scenario:{date}}).error,'bad_request');
+ eq(c.rutCalculatorRoute_({action:'rut_calculator_scenario',token:'test',scope:'wrong',scenario:{date}}).error,'scope_changed');
+ const q=c.rutCalculatorRoute_({action:'rut_calculator_scenario',token:'test',scope:r.scope,scenario:{date,grade:'3'}});
+ eq(q.valid,true);eq(q.scope,r.scope);eq(q.scenarioTotal,null);
+ c.rutSnapshotRequest_=()=>({...snap,salons:[{code:'002',name:'B',brand:'т2',date}]});
+ eq(c.rutCalculatorRoute_({action:'rut_calculator_scenario',scope:r.scope,scenario:{date}}).error,'scope_changed');
+ c.rutSnapshotRequest_=()=>({error:'auth'});eq(c.rutCalculatorRoute_({action:'rut_calculator_get'}).error,'auth');
+}finally{c.rutSnapshotRequest_=saved;if(prop===undefined)delete c.PropertiesService;else c.PropertiesService=prop;}
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
