@@ -171,4 +171,21 @@ const cbReport=(p,e)=>moneyRows(moneyReport(p,e))['Комбо М, шт'];
 eq(cbReport(cbPlan,cbEco).plan,20);eq(cbReport(cbPlan,cbEco).fact,7);eq(cbReport(cbPlan,cbEco).pct,35);eq(cbReport(cbPlan,cbEco).rest,13);
 eq(cbReport(cbMovedP,cbMovedE).plan,20);eq(cbReport(cbMovedP,cbMovedE).fact,7);eq(cbReport(cbPlan,cbMissing).fact,null);eq(cbReport(cbPlan,cbMissing).pct,null);
 eq(cbReport(cbFallback,cbEco).plan,20);eq(cbReport(cbMismatch,cbEco).plan,25);
+// 35.3.2.5: BP and package service counts are independent, with no verified unit plan.
+const suEco=[['','','','','Услуги','','','','','',''],['ТМ','Бренд','Наименование ТТ','Код','План, руб','Факт, руб','Шт','БП,шт','Пакеты, шт','Пакеты, руб','Доля,%'],[],['T','БЛН','A','001',10000,5000,50,7,3,2000,.12]];
+const readSU=g=>c.kpiResultServiceUnits_(g,g.at(-1));
+eq(readSU(suEco).values.bp.fact,7);eq(readSU(suEco).values.packages.fact,3);eq(readSU(suEco).values.bp.plan,null);eq(readSU(suEco).values.packages.plan,null);eq(readSU(suEco).issues.length,0);
+const suMoved=mperm(suEco,[2,3,0,1,4,8,10,7,6,9,5]);eq(readSU(suMoved).values.bp.fact,7);eq(readSU(suMoved).values.packages.fact,3);
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(suEco);g[3][7]=v;eq(readSU(g).values.bp.fact,x);eq(readSU(g).values.packages.fact,3)}
+const suDup=copyMoney(suEco);suDup[1][6]='БП,шт';eq(readSU(suDup).values.bp.fact,null);eq(readSU(suDup).values.packages.fact,3);
+const suMissing=copyMoney(suEco);suMissing[1][8]='Пакеты, руб';eq(readSU(suMissing).values.packages.fact,null);eq(readSU(suMissing).values.bp.fact,7);
+const suSplit=copyMoney(suEco);suSplit[0][8]='Услуги';eq(readSU(suSplit).values.bp.fact,null);eq(readSU(suSplit).values.packages.fact,null);
+eq(c.kpiResultServiceUnits_(suEco,null).values.bp.fact,null);
+const suReport=g=>moneyRows(moneyReport(moneyPlan,g));
+eq(suReport(suEco)['БП, шт'].fact,7);eq(suReport(suEco)['Пакетные услуги, шт'].fact,3);
+eq(suReport(suEco)['БП, шт'].plan,null);eq(suReport(suEco)['Пакетные услуги, шт'].plan,null);
+eq(suReport(suEco)['БП, шт'].pct,null);eq(suReport(suEco)['Пакетные услуги, шт'].pct,null);
+eq(suReport(suEco)['БП и Пакетные услуги'],undefined);
+eq(suReport(suMoved)['БП, шт'].fact,7);eq(suReport(suMoved)['Пакетные услуги, шт'].fact,3);
+eq(suReport(suMissing)['Пакетные услуги, шт'],undefined);eq(suReport(suMissing)['БП, шт'].fact,7);
 console.log('PASS '+n+' PTT and shared KPI assertions');
