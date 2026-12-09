@@ -1156,15 +1156,15 @@ function primarySalon_(ss, personKey, fallback) {
 // Колонки заданы буквами (проверены по факту на салоне КЗН Зорге 75 БЛН). eco = «Экономические KPI», op = «Операторские таргеты».
 const RES_SPEC_ = [
   { title: 'Экономика', rows: [
-    { id: 'phones', label: 'Телефоны руб', plan: 'I',  fact: ['eco', 'AE'] },
-    { id: 'acc',    label: 'Аксессуары',   plan: 'J',  fact: ['eco', 'AK'] },
-    { id: 'serv',   label: 'Услуги',       plan: 'M',  fact: ['eco', 'AR'] },
+    { id: 'phones', label: 'Телефоны руб', money: true },
+    { id: 'acc',    label: 'Аксессуары',   money: true },
+    { id: 'serv',   label: 'Услуги',       money: true },
     { id: 'accserv', label: 'АКС+Услуги',  sum: ['acc', 'serv'] },
-    { id: 'ins',    label: 'Страховки',    plan: 'N',  fact: ['eco', 'BI'] },
+    { id: 'ins',    label: 'Страховки',    money: true },
     { id: 'insShare', label: 'Страховки доля', share: ['ins', 'phones'], planConst: 9 },
     { id: 'ya',     label: 'ЯА',           plan: 'AE', fact: ['op', 'HF'] },
     { id: 'attach', label: 'Аттачмент, шт/смартфон', fact: ['eco', 'BP'], planConst: 2, ratio: true },
-    { id: 'credRev', label: 'Кредитная выручка', plan: 'O', fact: ['eco', 'BR'] },
+    { id: 'credRev', label: 'Кредитная выручка', money: true },
     { id: 'credApp', label: 'Кредитная заявка',  planFact: ['eco', 'BY'], fact: ['eco', 'BZ'] },
     { id: 'sellout', label: 'Sell out и трудный сток', plan: 'Q', fact: ['eco', 'CD'] } ] },
   { title: '@OPER', rows: [
@@ -1219,6 +1219,26 @@ function kpiResultRows_(plan,eco,op,salon){
  if(e&&o&&e.code&&o.code&&e.code!==o.code){e=null;o=null;issues.push('Коды ТТ в источниках не совпадают');}
  return {plan:p&&p.row,eco:e&&e.row,op:o&&o.row,issues};
 }
+// Plan comes from local Plan; actual comes from the named external KPI block.
+// This isolated contract covers the five money metrics only.
+function kpiResultMoney_(plan,eco,prow,erow){
+ const specs={phones:['Телефоны','Тел, руб'],acc:['Аксесс','Аксесс'],serv:['Услуги','Услуги'],ins:['Страховки','Страховки'],credRev:['Кредитование','Кредиты']};
+ const ps=kpiResultIdentity_(plan,'plan'),es=kpiResultIdentity_(eco,'eco');
+ const ph=ps?plan[ps.start-1]:[],eh=es?es.start-2:-1;
+ const cols=eh>0?kpiHeaderGroups_(eco[eh-1],eco[eh]):[];
+ const out={values:{},issues:[]};
+ const number=(row,i)=>{if(!row||i==null||i<0)return null;const v=row[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isFinite(n)?n:null;};
+ Object.keys(specs).forEach(id=>{
+   const [label,group]=specs[id],pi=kpiUniqueColumn_(ph,[label]),fi=kpiGroupIndex_(cols,[group],['Факт, руб']);
+   const p=number(prow,pi),f=number(erow,fi);
+   if(pi==null||pi<0)out.issues.push('План: '+label+' — столбец отсутствует или неоднозначен');
+   else if(p===null)out.issues.push('План: '+label+' — значение отсутствует или некорректно');
+   if(fi<0)out.issues.push('Экономические KPI: '+group+' — факт отсутствует или неоднозначен');
+   else if(f===null)out.issues.push('Экономические KPI: '+group+' — значение факта отсутствует или некорректно');
+   out.values[id]={plan:p,fact:f};
+ });
+ return out;
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1227,6 +1247,8 @@ function salonResults_(ss, salon) {
     const identity = kpiResultRows_(plan, grids.eco, grids.op, salon), prow = identity.plan;
     if (!prow) return { found: false, salon: salon, schemaIssues: identity.issues };
     const frow = { eco: identity.eco, op: identity.op };
+    const money = kpiResultMoney_(plan, grids.eco, prow, frow.eco);
+    identity.issues.push(...money.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1246,6 +1268,9 @@ function salonResults_(ss, salon) {
           const ins = val[sp.share[0]], ph = val[sp.share[1]];
           if (ins && ph && ins.fact != null && ph.fact > 0) f = ins.fact / ph.fact * 100;
           p = sp.planConst;
+        } else if (sp.money) {
+          p = money.values[sp.id].plan;
+          f = money.values[sp.id].fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
