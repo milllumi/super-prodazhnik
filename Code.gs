@@ -1162,7 +1162,7 @@ const RES_SPEC_ = [
     { id: 'accserv', label: 'АКС+Услуги',  sum: ['acc', 'serv'] },
     { id: 'ins',    label: 'Страховки',    money: true },
     { id: 'insShare', label: 'Страховки доля', insuranceShare: true, pctUnit: true },
-    { id: 'ya',     label: 'ЯА',           plan: 'AE', fact: ['op', 'HF'] },
+    { id: 'ya',     label: 'ЯА',           yaUnits: true },
     { id: 'attach', label: 'Аттачмент, шт/смартфон', attachment: true, ratio: true },
     { id: 'credRev', label: 'Кредитная выручка', money: true },
     { id: 'credApp', label: 'Кредитная заявка',  creditApps: true },
@@ -1424,6 +1424,45 @@ function kpiResultFirstHalfSim_(plan,op,prow,orow){
  if(p!==null&&external!==null&&p!==external)issues.push('SIM 1–15: планы расходятся; используется локальный план');
  return {plan:p,fact:f,issues};
 }
+// Yandex Adapter: operator-specific blocks; source lookup masks missing data as zero.
+function readYaSource_(book){
+ try{
+   if(!book)return [];
+   return cached_('res:ya:'+book.getId(),TTL_,function(){
+     const sh=sheetByName_(book,'Т2');if(!sh||sh.getLastRow()<1)return [];
+     const grid=sh.getRange(1,1,sh.getLastRow(),2).getValues();
+     while(grid.length&&grid[grid.length-1].every(v=>v==null||v===''))grid.pop();
+     return grid;
+   });
+ }catch(e){return [];}
+}
+function kpiResultYa_(plan,op,prow,orow,source,salon){
+ const ps=kpiResultIdentity_(plan,'plan'),os=kpiResultIdentity_(op,'op'),h=os?os.start-2:-1;
+ const ph=ps?plan[ps.start-1]:[],oh=h>=0?op[h]:[];
+ const pb=kpiUniqueColumn_(ph,['Бренд']),ob=kpiUniqueColumn_(oh,['Бренд']);
+ const brand=kpiBrand_(prow&&pb!=null?prow[pb]:null),actualBrand=kpiBrand_(orow&&ob!=null?orow[ob]:null);
+ if(brand!=='т2'&&brand!=='блн')return {plan:null,fact:null,issues:brand?[]:['ЯА: бренд не определён']};
+ const read=(row,i)=>{if(!row||i==null||i<0)return null;const v=row[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+ const cols=h>0?kpiHeaderGroups_(op[h-1],oh):[],group='ЯА',factLeaf=brand==='т2'?'Факт всего':'Факт,шт';
+ const hits=cols.filter(c=>c.group===kpiHeaderKey_(group)&&c.leaf===kpiHeaderKey_(factLeaf));
+ const own=hits.length===1?cols.filter(c=>c.block===hits[0].block):[];
+ const pi=kpiUniqueColumn_(ph,['ЯА']),ep=kpiGroupIndex_(own,[group],['План всего']),fi=kpiGroupIndex_(own,[group],[factLeaf]);
+ const p=read(prow,pi),external=actualBrand===brand?read(orow,ep):null,reported=actualBrand===brand?read(orow,fi):null,issues=[];
+ if(p===null)issues.push('План: ЯА — отсутствует или некорректен');
+ if(orow&&actualBrand!==brand)issues.push('ЯА: бренд в источниках отсутствует или не совпадает');
+ if(p!==null&&external!==null&&p!==external)issues.push('ЯА: планы расходятся; используется локальный план');
+ // Match the exact salon lookup used by KPI OSS, never substitute another TT or infer zero.
+ const grid=source||[],sh=kpiDetailHeader_(grid,[['Код точки'],['Транзакции']]);
+ let primary=null;
+ if(sh>0&&grid[sh-1].some(v=>kpiHeaderKey_(v)===kpiHeaderKey_('Яндекс Адаптер'))){
+   const si=kpiUniqueColumn_(grid[sh],['Код точки']),ni=kpiUniqueColumn_(grid[sh],['Транзакции']);
+   let end=sh+1;while(end<grid.length&&grid[end].some(v=>v!=null&&String(v).trim()!==''))end++;
+   primary=read(kpiRowUnique_(grid.slice(0,end),sh+1,si,salon),ni);
+ }
+ const fact=reported!==null&&primary!==null&&reported===primary?reported:null;
+ if(fact===null)issues.push('ЯА: первичный факт отсутствует, неоднозначен или не совпадает с KPI ОСС');
+ return {plan:p,fact,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1454,6 +1493,8 @@ function salonResults_(ss, salon) {
     identity.issues.push(...shpdUnits.issues);
     const firstHalfSim = kpiResultFirstHalfSim_(plan, grids.op, prow, frow.op);
     identity.issues.push(...firstHalfSim.issues);
+    const yaUnits = kpiResultYa_(plan, grids.op, prow, frow.op, readYaSource_(kb), salon);
+    identity.issues.push(...yaUnits.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1499,6 +1540,9 @@ function salonResults_(ss, salon) {
         } else if (sp.shpdUnits) {
           p = shpdUnits.plan;
           f = shpdUnits.fact;
+        } else if (sp.yaUnits) {
+          p = yaUnits.plan;
+          f = yaUnits.fact;
         } else if (sp.firstHalfSim) {
           p = firstHalfSim.plan;
           f = firstHalfSim.fact;
