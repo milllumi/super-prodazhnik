@@ -3,8 +3,8 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8');
 const range=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i);return src.slice(i,j)};
 const ctx=vm.createContext({catFor_:(T,s)=>s,lcase_:s=>s.toLowerCase(),isPhoneRow_:()=>true,GOLD_:'gold'});
-vm.runInContext(range('function bonusSeason_','const CARD_DEFS_')+range('function rowBonus_','// «Доход сотрудника»:'),ctx);
-const T={rates:{'кнопочные телефоны':{'Стандарт':.05,'Дота1':.075,'Дота2':.1},'услуги | настройки':{'Стандарт':.2},'аксессуары и носимая электроника 10%':{'Стандарт':.1},'страхование остальное / ксж /':{'Стандарт':.08},'gold':{'Стандарт':100},'addon':{'Стандарт':50}},tariffs:{sim:{grp:'gold',abon:'addon'}}};
+vm.runInContext(range('function bonusSeason_','const CARD_DEFS_')+range('function bonusProductKey_','function ratesBook_')+range('function rowBonus_','// «Доход сотрудника»:'),ctx);
+const T={rates:{'смартфоны категории standart и планшеты':{'Стандарт':.01},'кнопочные телефоны':{'Стандарт':.05,'Дота1':.075,'Дота2':.1},'услуги | настройки':{'Стандарт':.2},'аксессуары и носимая электроника 10%':{'Стандарт':.1},'страхование остальное / ксж /':{'Стандарт':.08},'gold':{'Стандарт':100},'addon':{'Стандарт':50}},tariffs:{sim:{grp:'gold',abon:'addon'}}};
 let n=0;const eq=(a,b)=>{assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);n++};
 const f={L:'мобильный',serv:0,excl:0};
 for(const [date,season] of [['30.06.2026',1.1],['01.07.2026',.9],['31.12.2025',.9],['01.01.2027',1.1]]){

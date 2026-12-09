@@ -2322,9 +2322,50 @@ function scheduleHours_(ss) {                          // { norm(ФИО): { са
 }
 
 /* ---------- Ставки и справочники для бонуса ---------- */
+// Read only the active 13.10 blocks; do not merge archived category lists.
+// Conservative normalization preserves capacity, radio generation, and model suffixes.
+function bonusProductKey_(value, phone) {
+  let x=String(value||'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+  if (!phone) return x;
+  x=x.replace(/^смартфон\s+/,'').replace(/\s*\/\s*/g,'/').replace(/(\d)\s*(?:gb|гб)\b/g,'$1').replace(/([a-z0-9])с(?=\s)/g,'$1c');
+  // Only strip recognized trailing color and internal sale markers, not model words.
+  let previous;
+  do { previous=x; x=x.replace(/\s+(?:чзбп|чз|т2|black|white|blue|green|gold|grey|gray|silver|purple|red|pink|orange|yellow|черный|белый|синий|зеленый|золотой|dark blue|deep blue|mist blue|oak green|light blue)$/,'').trim(); } while(x!==previous);
+  return x;
+}
+function bonusCatalog_(priority,premium) {
+  const phones=Object.create(null), accessories=Object.create(null);
+  const add=(name,cat)=>{const k=bonusProductKey_(name,true);if(!k||!['Green','Red','Sell Out','Dead'].includes(cat))return;if(Object.prototype.hasOwnProperty.call(phones,k)&&phones[k]!==cat)phones[k]=null;else phones[k]=cat;};
+  // Rows 4–28 and 38–60 are two current Green blocks, 62–63 STOP; H3:K26 Sell Out/Dead.
+  priority.forEach((row,i)=>{const n=i+1;if((n>=4&&n<=28)||(n>=38&&n<=60)||(n>=62&&n<=63))add(row[3],row[5]);if(n>=3&&n<=26)add(row[7],row[10]);});
+  premium.forEach(row=>row.slice(0,2).forEach(name=>{const k=bonusProductKey_(name,false);if(k)accessories[k]=true;}));
+  return {phones,accessories};
+}
+function bonusCatalogRead_() {
+  // Runtime access depends on the Apps Script execution identity.
+  const source=SpreadsheetApp.openById('1FBo_xEd67mRCiOUOan-qLJuAGETEKA7pmCo6sky9eQ0');
+  const p=source.getSheetByName('Приоритетный листинг'), a=source.getSheetByName('4%');
+  if(!p||!a)throw new Error('Bonus catalog unavailable');
+  const grid=p.getRange(1,1,63,11).getDisplayValues();
+  // Refuse to silently interpret a relocated or newly dated listing.
+  if(!/13\.10/.test(grid[0][3])||!/13\.10/.test(grid[34][3])||!/13\.10/.test(grid[60][3]))throw new Error('Bonus catalog layout changed');
+  const result=bonusCatalog_(grid,a.getRange(4,1,Math.max(1,a.getLastRow()-3),2).getDisplayValues());
+  if(!Object.keys(result.phones).length||!Object.keys(result.accessories).length)throw new Error('Bonus catalog empty');
+  return result;
+}
+function bonusProductRate_(r,f,T) {
+  const n=String(r.n||'');
+  if(f.L==='мобильный'||f.L==='сотовый')return 'Кнопочные телефоны';
+  const key=bonusProductKey_(n,true), category=T.products&&T.products.phones[key];
+  if(category==='Green')return 'Смартфоны категории Green';
+  if(category==='Sell Out'||category==='Dead')return 'Смартфоны категории Sell Out / Dead';
+  if(category==='Red'||/^(?:apple\s+)?iphone\b/.test(key)||/^apple\b/.test(key))return 'Смартфоны категории Red, Apple и по акции «Обмен минут»';
+  // Unknown / conflicting catalog entries retain legacy standard rate until review.
+  return 'Смартфоны категории Standart и планшеты';
+}
 function ratesBook_(ss) {
   return cached_('sales:rates', TTL_, function () {
-    const out = { rates: {}, grade: {}, tariffs: {}, fil: {} };
+    const out = { rates: {}, grade: {}, tariffs: {}, fil: {}, products: bonusCatalogRead_() };
     const rs = sheetByName_(ss, RAW_.RATES);
     if (rs) {
       const v = rs.getDataRange().getDisplayValues(), cats = [v[0][1], v[0][2], v[0][3]].map(function (x) { return String(x).trim(); });
@@ -2479,8 +2520,8 @@ function rowBonus_(r, f, T) {
   if (f.serv === 1) b += r.k * rt('Услуги | Настройки') * season;
   if (g === 'Страхование и защита') b += r.k * rt('Страхование остальное / КСЖ /') * season;
   if (g === 'Сим-карты' && f.excl === 0) { const t = T.tariffs[lcase_(r.n.trim())]; if (t && t.grp) { b += rt(t.grp) * season; if (t.grp === GOLD_ && t.abon && t.abon !== t.grp) b += rt(t.abon) * season; } }
-  if (g === 'Телефоны и планшеты' || (g === 'нет' && isPhoneRow_(r))) b += (f.L === 'мобильный' || f.L === 'сотовый') ? r.k * rt('Кнопочные телефоны') * season : r.k * 0.01 * season;
-  if (g === 'Аксессуары') b += r.k * rt('Аксессуары и носимая электроника 10%') * season;
+  if (g === 'Телефоны и планшеты' || (g === 'нет' && isPhoneRow_(r))) b += r.k * rt(bonusProductRate_(r,f,T)) * season;
+  if (g === 'Аксессуары') b += r.k * rt(T.products && T.products.accessories[bonusProductKey_(r.n,false)] ? 'Носимая электроника Premium 4%' : 'Аксессуары и носимая электроника 10%') * season;
   if (g === 'Финансовые продукты') b += r.k * 0.003;
   return b;
 }
