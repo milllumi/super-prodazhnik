@@ -95,3 +95,55 @@
  #m-dayres .dy-desktop{display:none}
  #m-dayres .dy-mobile{display:block;margin-top:6px}
 }
+
+/* Daily matrix reuses the site's themed surfaces, including in the classic layout. */
+#m-dayres .dm-card{min-width:0;max-width:100%;margin:0;padding:clamp(10px,1.3vw,18px);color:var(--dy-ink);background:var(--dy-paper);background-image:none;border:1px solid var(--dy-edge)}
+#m-dayres .dm-card>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#m-dayres .dm-card>header button{min-height:44px}
+#m-dayres .dm-scroll{overflow:auto;max-width:100%;border:1px solid var(--dy-edge);border-radius:8px;isolation:isolate}
+#m-dayres .dm-scroll:focus-visible{outline:2px solid var(--dy-action);outline-offset:2px}
+#m-dayres .dm-table{width:100%;border-collapse:separate;border-spacing:0;font:550 13px/1.28 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--dy-ink)}
+#m-dayres .dm-table :is(th,td){border:0;border-bottom:1px solid var(--dy-edge);padding:8px 7px;text-align:right;white-space:nowrap}
+#m-dayres .dm-table .dm-group{text-align:center;background:var(--dy-soft,var(--track));color:var(--dy-ink);border-inline-start:1px solid var(--dy-edge)}
+#m-dayres .dm-table thead th{background:var(--dy-paper);color:var(--dy-ink);font-weight:750}
+#m-dayres .dm-table thead tr+tr th{white-space:normal;min-inline-size:51px;line-height:1.16}
+#m-dayres .dm-head-phrase{white-space:nowrap}
+#m-dayres .dm-table tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--dy-ink) 4%,var(--dy-paper))}
+#m-dayres .dm-table .dm-start{border-inline-start:1px solid var(--dy-edge)}
+#m-dayres .dm-table small{font-size:.77em;color:var(--muted);font-weight:650}
+#m-dayres .dm-table :is(tbody,tfoot) th[scope=row],#m-dayres .dm-table th[rowspan]{position:sticky;inset-inline-start:0;z-index:1;text-align:left;background:var(--dy-paper);min-width:128px;width:clamp(128px,16vw,216px);max-width:216px;white-space:normal;overflow-wrap:anywhere;border-inline-end:1px solid var(--dy-edge)}
+#m-dayres .dm-table tfoot :is(th,td){background:var(--dy-soft,var(--track));font-weight:800;border-top:1px solid var(--dy-edge);border-bottom:0}
+#m-dayres .dm-table tfoot th[scope=row]{background:var(--dy-paper)}
+#m-dayres .dm-table sup{margin-inline-start:2px;color:var(--muted)}
+#m-dayres .dm-note{margin-top:9px;font-size:12px}
+#m-dayres .dm-scrollhint{display:none;font-size:12px;margin:0 0 6px}
+@media(max-width:1120px){#m-dayres .dm-card[data-variant=day] .dm-scrollhint{display:block}}
+#m-dayres .dy-controls:has([data-dtop=plan]) .dy-mode [role=group]{min-height:48px}
+@media(max-width:640px){
+ #m-dayres .dm-table :is(th,td){padding:7px 8px}
+ #m-dayres .dm-card>header{margin-bottom:8px}
+ #m-dayres .dm-table :is(tbody,tfoot) th[scope=row],#m-dayres .dm-table th[rowspan]{min-width:108px;max-width:112px}
+ #m-dayres .dy-controls .dy-mode{grid-column:1/-1}
+}
+#m-dayres .dm-heading{align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap}
+#m-dayres .dm-heading h1{font-size:clamp(23px,3vw,30px);margin:0}
+#m-dayres .dm-tools{display:flex;gap:6px;flex-wrap:wrap}
+#m-dayres .dm-tools [aria-pressed=true]{color:var(--dy-action);border-color:var(--dy-action)}
+#m-dayres .dm-toolbar{display:flex;align-items:end;gap:7px;flex-wrap:wrap;margin-bottom:4px;padding:7px 8px}
+#m-dayres .dm-toolbar .dy-mode{align-self:end}
+#m-dayres .dm-toolbar label:has(#dySalon){max-width:min(240px,100%)}
+#m-dayres .dm-toolbar .dm-copy{margin-inline-start:auto}
+#m-dayres .dm-toolbar :is(button:disabled,select:disabled),#m-dayres .dm-tools button:disabled{opacity:.52;cursor:not-allowed}
+#m-dayres .dm-card{padding:8px}
+#m-dayres .dm-card .dm-capture-title{display:none;align-items:center;gap:10px;margin-bottom:7px}
+#m-dayres .dm-card .dm-capture-title p{white-space:nowrap}
+#m-dayres .dm-status{border-inline-start:2px solid currentColor;padding-inline-start:7px;margin:0 0 7px;color:var(--dy-watch);font-size:13px;font-weight:650}
+#m-dayres .dm-table :is(th,td){padding-block:5px}
+@media(max-width:640px){
+ #m-dayres .dm-toolbar .dy-mode{flex-basis:100%}
+ #m-dayres .dm-toolbar label{flex:1 1 98px}
+ #m-dayres .dm-toolbar .dm-copy{margin-inline-start:0;flex:1 1 100%}
+}
+#m-dayres .dm-pct:is([data-tone=critical],[data-tone=watch]){border-radius:4px;padding:2px 3px}
+#m-dayres .dm-pct[data-tone=critical]{background:var(--dy-critical-bg)}
+#m-dayres .dm-pct[data-tone=watch]{background:var(--dy-watch-bg)}

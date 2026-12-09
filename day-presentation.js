@@ -118,5 +118,124 @@
       ${foot}</section>`;
     return {content:`<div class="dy-content"><section class="dy-kpis" aria-label="Главные показатели">${kpis}</section>${note}${!plan&&!month&&ui.live?'<p class="dy-note">День ещё идёт: факт неполный.</p>':''}${focus}${list}</div>`,detail};
   }
-  return {grade,showPct,chip,options,build,spark,render,keys,labels,esc};
+  // Calendar month of the report; a date from another month never affects the plan.
+  const monthNames=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  const dateParts=value=>{
+    const a=stamp.test(String(value))&&String(value).split('.').map(Number);
+    if(!a)return null;
+    const [day,month,year]=a, dim=new Date(year,month,0).getDate();
+    return year>=1900&&month>=1&&month<=12&&day>=1&&day<=dim?{day,month,year,dim}:null;
+  };
+  const sameMonth=(a,b)=>a&&b&&a.year===b.year&&a.month===b.month;
+  const fullDate=(p,day)=>String(day).padStart(2,'0')+'.'+String(p.month).padStart(2,'0')+'.'+p.year;
+  function matrixScope(view){
+    const dates=(view.salons||[]).flatMap(s=>(s.dirs||[]).flatMap(x=>(x.days||[]).map(w=>dateParts(w.d)).filter(Boolean)));
+    const words=String(view.month||'').trim().toLowerCase().split(/\s+/);
+    const match=monthNames.indexOf(words[0])+1, year=Number(words[1]);
+    const period=match&&Number.isInteger(year)&&year>=1900?{month:match,year,dim:new Date(year,match,0).getDate()}:
+      dates.reduce((a,b)=>!a||b.year*12+b.month>a.year*12+a.month?b:a,null);
+    if(!period)return {period:null,through:0};
+    const through=Math.max(0,...dates.filter(a=>sameMonth(a,period)).map(a=>a.day),Number.isInteger(view.daysPassed)?Math.min(period.dim,view.daysPassed):0);
+    return {period,through};
+  }
+  function matrixCalendar(view,plan){
+    const {period,through}=matrixScope(view);
+    if(!period)return [];
+    const max=Math.min(period.dim,through+(plan?1:0));
+    return Array.from({length:max},(_,i)=>fullDate(period,max-i));
+  }
+  function workDates(now=new Date()){
+    const fmtDate=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric'});
+    const today=fmtDate.format(now);
+    const p=dateParts(today);
+    const yesterday=fmtDate.format(new Date(Date.UTC(p.year,p.month-1,p.day-1,12)));
+    return {today,yesterday};
+  }
+  function matrixSelection(view,mode,manual,now=new Date(),demo=false){
+    const plan=mode==='plan', dates=matrixCalendar(view,plan), clock=workDates(now);
+    const target=demo&&dates.length?dates[0]:plan?clock.today:clock.yesterday;
+    const {period,through}=matrixScope(view);
+    const t=dateParts(target), max=t&&sameMonth(t,period)?t.day:0;
+    for(let i=1;i<=max;i++){const day=fullDate(period,i);if(!dates.includes(day))dates.push(day);}
+    if(!dates.includes(target))dates.push(target);
+    dates.sort((a,b)=>{const lhs=dateParts(a),rhs=dateParts(b);return rhs.year-lhs.year||rhs.month-lhs.month||rhs.day-lhs.day;});
+    const date=dates.includes(manual)?manual:target, current=dateParts(date);
+    const hasMonth=!!sameMonth(current,period);
+    const cutoff=dateParts(String(view.lastCheck||'').slice(0,10));
+    const shops=view.salons||[];
+    const priorKnown=current.day===1||(
+      hasMonth&&through>=current.day-1&&shops.length>0&&
+      shops.every(s=>(s.dirs||[]).some(x=>(x.days||[]).some(w=>w.d===fullDate(current,current.day-1)&&raw(w.v)!==null)))&&
+      (!cutoff||!sameMonth(cutoff,current)||cutoff.day>=current.day-1)
+    );
+    return {date,dates,target,hasMonth,live:date===clock.today&&!demo,preliminary:!priorKnown};
+  }
+  function matrix(sal,state){
+    const date=state.date, selected=dateParts(date), isPlan=state.mode==='plan';
+    const dirs=keys;
+    const shops=sal.filter(s=>!state.salon||s.name===state.salon);
+    const metrics=(shop,key)=>{
+      const x=(shop.dirs||[]).find(d=>d.key===key);
+      if(!x||!selected||state.hasMonth===false)return {plan:null,fact:null,pct:null,tone:'no-data'};
+      // Source grids leave days without recorded sales blank. Sum recorded same-month facts before, not on, the selected day.
+      const prior=(x.days||[]).reduce((a,w)=>{
+        const d=dateParts(w.d);
+        return sameMonth(d,selected)&&d.day<selected.day?a+(raw(w.v)??0):a;
+      },0);
+      const monthPlan=raw(x.plan);
+      // A fallback plan marked “на дату” is not a monthly plan.
+      const plan=monthPlan!==null&&monthPlan>0&&x.planSrc!=='на дату'?monthPlan*selected.day/selected.dim-prior:null;
+      const fact=raw((x.days||[]).find(w=>w.d===date)?.v);
+      const status=grade(fact,plan);
+      return {plan,fact,pct:status.pct,tone:status.key};
+    };
+    const rows=shops.map(s=>({name:s.name,values:Object.fromEntries(dirs.map(k=>[k,metrics(s,k)]))}));
+    const total={name:'Итого',values:Object.fromEntries(dirs.map(k=>{
+      const cells=rows.map(r=>r.values[k]), sum=field=>{
+        const values=cells.map(c=>c[field]).filter(v=>v!==null);
+        return values.length?values.reduce((a,b)=>a+b,0):null;
+      };
+      const plan=sum('plan'),fact=sum('fact');
+      const partialPlan=cells.some(c=>c.plan===null),partialFact=cells.some(c=>c.fact===null);
+      const status=grade(partialFact?null:fact,partialPlan?null:plan);
+      return [k,{plan,fact,pct:status.pct,tone:status.key,partialPlan,partialFact}];
+    }))};
+    return {date,isPlan,dirs,rows,total};
+  }
+  function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false}={}){
+    if(!date||!rows.length)return null;
+    const title=isPlan?'План на день':'Итоги за день', width=isPlan?1:3;
+    const num=v=>v===null?'—':n(v,2);
+    const fields=isPlan?['plan']:['plan','fact','pct'];
+    const headers=['План на день','Факт','Закрытие, %'];
+    const group=(k,i)=>`<th scope="colgroup" class="dm-group" colspan="${width}" id="dm-g${i}">${labels[k]} <small>${k==='sim'?'шт.':'₽'}</small></th>`;
+    const td=(c,f,i,j)=>{
+      const v=c[f],partial=(f==='plan'?c.partialPlan:f==='fact'?c.partialFact:false)&&v!==null;
+      const pct=f==='pct'?showPct({pct:v,key:c.tone}):null;
+      const text=pct===null?num(v):`<span class="dm-pct" data-tone="${c.tone}">${pct}</span>`;
+      return `<td class="${j===0?'dm-start':''}" headers="dm-g${i} dm-c${i}-${j}" data-xl-number="${v===null?'':v}">${text}${partial?'<sup title="Неполная сумма">*</sup>':''}</td>`;
+    };
+    const tr=r=>`<tr><th scope="row">${esc(r.name)}</th>${dirs.map((k,i)=>fields.map((f,j)=>td(r.values[k],f,i,j)).join('')).join('')}</tr>`;
+    const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup span="${width}"></colgroup>`).join('');
+    const noFact=!isPlan&&!rows.some(r=>dirs.some(k=>r.values[k].fact!==null));
+    const hasPlan=rows.some(r=>dirs.some(k=>r.values[k].plan!==null));
+    const badge=!hasMonth?'Нет данных за этот месяц':noFact?'Факт за эту дату ещё не загружен':isPlan&&!hasPlan?'Нет месячного плана':isPlan&&preliminary?'Предварительный план: нет полного факта до этой даты':live&&!isPlan?'День ещё идёт: факт неполный':!isPlan&&dirs.some(k=>total.values[k].partialFact)?'Факт загружен не полностью':'';
+    const copyable=hasMonth&&(isPlan?hasPlan:!noFact);
+    const content=`<section class="card dm-card" data-day-matrix data-variant="${isPlan?'plan':'day'}"><header class="dm-capture-title"><h2>${title}</h2><p class="dy-note">${esc(date)}</p></header>
+      ${badge?`<p class="dy-note dm-status" role="status">${badge}</p>`:''}
+      <p class="dy-note dm-scrollhint" data-dm-hint data-nocap>Листайте таблицу вправо, чтобы увидеть все направления.</p>
+      <div class="dm-scroll" tabindex="0" role="region" aria-label="Таблица: ${title}">
+      <table class="dm-table">${cols}<thead><tr><th rowspan="2" scope="col">Салон</th>${dirs.map(group).join('')}</tr><tr>${dirs.map((_,i)=>fields.map((_,j)=>`<th scope="col" class="${j===0?'dm-start':''}" id="dm-c${i}-${j}">${j===0?'План <span class="dm-head-phrase">на день</span>':headers[j]}</th>`).join('')).join('')}</tr></thead>
+      <tbody>${rows.map(tr).join('')}</tbody><tfoot>${tr(total)}</tfoot></table></div>
+      ${dirs.some(k=>total.values[k].partialPlan||(!isPlan&&total.values[k].partialFact))?'<p class="dy-note dm-note">* В итогах сложены только известные значения.</p>':''}</section>`;
+    const text=()=>[title+' · '+date+(badge?' · '+badge:''),
+      ['Салон',...dirs.flatMap(k=>fields.map((_,i)=>labels[k]+' · '+headers[i]))].join('\t'),
+      ...[...rows,total].map(r=>[r.name,...dirs.flatMap(k=>fields.map(f=>{
+        const c=r.values[k];
+        return f==='pct'?showPct({pct:c.pct,key:c.tone}).replace('&lt;','<'):num(c[f])+((f==='plan'?c.partialPlan:c.partialFact)&&c[f]!==null?'*':'');
+      }))].join('\t'))
+    ].join('\n');
+    return {content,text,copyable};
+  }
+  return {grade,showPct,chip,options,build,spark,render,matrixCalendar,matrixSelection,workDates,matrix,renderMatrix,keys,labels,esc};
 });

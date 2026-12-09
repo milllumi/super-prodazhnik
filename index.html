@@ -4648,8 +4648,8 @@ window.TMBonus={
 <script src="theme-dl.js" defer></script>
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
-<link rel="stylesheet" href="day-presentation.css" media="not all" data-renewed-style>
-<script src="day-presentation.js?v=chart-pointer1"></script>
+<link rel="stylesheet" href="day-presentation.css?v=day-matrix1">
+<script src="day-presentation.js?v=day-matrix1"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
@@ -7931,38 +7931,36 @@ function dayComboDrawClassic(d){
 }
 
 function dayComboDraw(d){
-  if (!renewedDesign()) return dayComboDrawClassic(d);
   const el=$('#m-dayres'), D=globalThis.DayPresentation;
   if(!el||!D||!d||d.role!=='manager')return;
   const withPlan=!!(d.canLinks || gOn(d,'dayplan'));
   if(!withPlan)DAYTOP='sum';
   const plan=DAYTOP==='plan', mode=plan?'plan':DAYMODE;
   const view=viewD(d,plan?'dayplan':'dayres'), sal=view.salons||[];
-  const days=D.options(sal,plan), previous=plan?PLSEL:DAYSEL;
-  const date=days.includes(previous)?previous:days[0]||null;
-  if(plan)PLSEL=date; else if(mode!=='month')DAYSEL=date;
-  if(DYP.salon&&!sal.some(x=>x.name===DYP.salon))DYP.salon='';
-  const narrow={...view,salons:sal.filter(r=>!DYP.salon||r.name===DYP.salon)};
-  const model=D.build(sal,{...DYP,mode,date},dayPlanOf);
-  DYP.metric=model.metric||'phones';
+  const dailySal=sal.slice(), seen=new Set(sal.map(s=>mvUserKey(s.name)));
+  for(const name of view.unmatched||[]){const key=mvUserKey(name);if(key&&!seen.has(key)){seen.add(key);dailySal.push({name,dirs:[]});}}
+  const activeSal=mode==='month'?sal:dailySal;
+  const month=mode==='month', selected=month?null:D.matrixSelection(view,mode,plan?PLSEL:DAYSEL,new Date(),DEMO);
+  const date=selected?.date||null;
+  if(DYP.salon&&!activeSal.some(x=>x.name===DYP.salon))DYP.salon='';
+  const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth});
+  if(month)DYP.metric=model.metric||'phones';
+  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):D.renderMatrix(model,selected);
+  const legacy=month&&!DYP.salon?dayMonthHTML(d):'';
+  const txt=content?.copyable?content.text:null;
   const sel=(id,label,pairs,value,disabled=false)=>'<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'"'+(disabled?' disabled':'')+'>'+pairs.map(([v,name])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
-  const periods=[...(!plan?[['month','Месяц']]:[]),...days.map(v=>[v,v.slice(0,5)+(plan&&v===days[0]&&!D.options(sal,false).includes(v)?' · след.':'')])];
-  const frame=`<header class="dy-heading"><div><div class="dy-eyebrow">Продажи по салонам</div><h1>Итоги дня</h1><p class="dy-note">${esc(mode==='month'?(view.month||'Месяц'):(date||'Продаж пока нет'))}${view!==d?' · выданный доступ':''}</p></div><button type="button" class="dy-btn" data-dy-export aria-haspopup="dialog" aria-controls="dyExport"${!model.metric||!(mode==='month'||date)?' disabled':''}>Экспорт</button></header>
-   <div class="dy-controls">
-    ${withPlan?`<div class="dy-mode"><span id="dyModeLabel">Режим</span><div role="group" aria-labelledby="dyModeLabel"><button type="button" data-dtop="sum" aria-pressed="${!plan}">Итоги</button><button type="button" data-dtop="plan" aria-label="План на день" aria-pressed="${plan}">План</button></div></div>`:''}
-    ${sel('dyDate','Период',periods.length?periods:[['','Нет дат']],mode==='month'?'month':(date||''),!periods.length)}
-    ${sel('dySalon','Салон',[['','Все салоны'],...sal.map(x=>[x.name,rpShort(x.name)])],DYP.salon)}
-    ${sel('dyMetric','Направление',model.dirs.map(k=>[k,D.labels[k]]),DYP.metric,!model.dirs.length)}
+  const periods=(selected?.dates||[]).map(v=>[v,v]);
+  const frame=`<header class="dy-heading dm-heading"><h1>Итоги дня</h1><div class="dm-tools"><button type="button" class="dy-btn" data-dtop="month" aria-pressed="${month}">За месяц</button><button type="button" class="dy-btn" data-dy-export aria-haspopup="dialog" aria-controls="dyExport"${!(month?model.metric:content?.copyable)?' disabled':''}>Экспорт</button></div></header>
+   <div class="dy-controls dm-toolbar">
+    <div class="dy-mode"><div role="group" aria-label="Вкладки итогов дня"><button type="button" data-dtop="sum" aria-pressed="${!plan&&!month}">За день</button>${withPlan?`<button type="button" data-dtop="plan" aria-pressed="${plan}">План на день</button>`:''}</div></div>
+    ${month?'':sel('dyDate','Дата',periods,date)}
+    ${model.rows.length>1||DYP.salon?sel('dySalon','Салон',[['','Все салоны'],...activeSal.map(x=>[x.name,x.name])],DYP.salon):''}
+    ${month?sel('dyMetric','Направление',model.dirs.map(k=>[k,D.labels[k]]),DYP.metric,!model.dirs.length):`<button type="button" class="dy-btn dm-copy" data-day-copy${!content?.copyable?' disabled':''}>Копировать карточку</button>`}
    </div>`;
-  const content=model.metric&&(mode==='month'||date)?D.render(model,{under:DYP.under, short:rpShort, live:date&&Number(date.slice(0,2))===view.today}):null;
-  // Keep the pre-existing full report available, including tomorrow’s plan. Do not fetch it for a closed month panel.
-  const legacy=mode==='month'?(DYP.salon?'':dayMonthHTML(d)):plan?dayPlanPane(narrow,date):daySumPane(narrow);
-  if(plan)PLSEL=date; // the compact period picker, not the legacy panel, owns selection
-  const txt=(!plan&&mode!=='month'&&legacy)?window.__daySumTxt:null;
   el.innerHTML=frame+`<div data-dy-report>${content?.content||'<div class="card empty">Нет доступных данных за выбранный период.</div>'}</div>
     ${legacy?`<details class="dy-full"${DYP.full?' open':''}><summary>Полный отчёт по всем направлениям</summary><div id="dyLegacy">${legacy}</div></details>`:''}
     <dialog class="dy-dialog" id="dyExport" aria-labelledby="dyExportTitle"><form method="dialog"><header><h2 id="dyExportTitle">Экспорт</h2><button class="dy-btn" type="submit" aria-label="Закрыть">×</button></header><div class="dy-export-actions">
-      <button class="dy-btn" type="button" data-dy-as="png">Скопировать экран</button><button class="dy-btn" type="button" data-dy-as="xlsx">Скачать Excel</button>
+      ${month?'<button class="dy-btn" type="button" data-dy-as="png">Скопировать экран</button>':''}<button class="dy-btn" type="button" data-dy-as="xlsx">Скачать Excel</button>
       ${txt?'<button class="dy-btn" type="button" data-dy-as="text">Скопировать полную сводку текстом</button>':''}</div></form></dialog>
     <dialog class="dy-dialog" id="dyDetail" aria-labelledby="dyDetailTitle"><form method="dialog"><header><h2 id="dyDetailTitle">Салон</h2><button class="dy-btn" type="submit" aria-label="Закрыть">×</button></header><div class="dy-details"></div></form></dialog>`;
   const token=store.get('token'), who=store.get('login');
@@ -7971,14 +7969,13 @@ function dayComboDraw(d){
     if(!current())return; action();dayComboDraw(d);
     el.querySelector(focus)?.focus({preventScroll:true});
   };
-  el.querySelectorAll('[data-dtop]').forEach(b=>b.onclick=()=>redraw('[data-dtop="'+b.dataset.dtop+'"]',()=>{DAYTOP=b.dataset.dtop;DYP.under=false;DYP.full=false;}));
-  el.querySelector('#dyDate').onchange=e=>redraw('#dyDate',()=>{
-    const v=e.target.value;
-    if(plan)PLSEL=v; else if(v==='month')DAYMODE='month'; else {DAYSEL=v;DAYMODE='day';}
-    DYP.under=false;DYP.full=false;
-  });
-  el.querySelector('#dySalon').onchange=e=>redraw('#dySalon',()=>{DYP.salon=e.target.value;DYP.under=false;DYP.full=false;});
-  el.querySelector('#dyMetric').onchange=e=>redraw('#dyMetric',()=>{DYP.metric=e.target.value;DYP.under=false;});
+  el.querySelectorAll('[data-dtop]').forEach(b=>b.onclick=()=>redraw('[data-dtop="'+b.dataset.dtop+'"]',()=>{const v=b.dataset.dtop;DAYTOP=v==='plan'?'plan':'sum';DAYMODE=v==='month'?'month':'day';DYP.under=false;DYP.full=false;}));
+  const dateSelect=el.querySelector('#dyDate');
+  if(dateSelect)dateSelect.onchange=e=>redraw('#dyDate',()=>{const value=e.target.value===selected.target?null:e.target.value;if(plan)PLSEL=value;else DAYSEL=value;});
+  const salonSelect=el.querySelector('#dySalon');
+  if(salonSelect)salonSelect.onchange=e=>redraw('#dySalon',()=>{DYP.salon=e.target.value;DYP.under=false;DYP.full=false;});
+  const metricSelect=el.querySelector('#dyMetric');
+  if(metricSelect)metricSelect.onchange=e=>redraw('#dyMetric',()=>{DYP.metric=e.target.value;DYP.under=false;});
   for(const [selector,under] of [['[data-dy-under]',true],['[data-dy-all]',false]]){
     const b=el.querySelector(selector);if(b)b.onclick=()=>{
       redraw('#dyShops',()=>DYP.under=under);el.querySelector('#dyShops')?.scrollIntoView({block:'start'});
@@ -8011,6 +8008,8 @@ function dayComboDraw(d){
     const modal=el.querySelector('#dyDetail');modal.querySelector('h2').textContent=row.name;
     modal.querySelector('.dy-details').innerHTML=content.detail(row);modal.showModal();
   });
+  const matrixCard=el.querySelector('[data-day-matrix]'), copy=el.querySelector('[data-day-copy]');
+  if(copy)copy.onclick=()=>{if(current()&&matrixCard&&content?.copyable)copyCard(matrixCard,copy);};
   const button=el.querySelector('[data-dy-export]'),menu=el.querySelector('#dyExport');
   button.onclick=()=>{if(current())menu.showModal();};
   if(!canXl())menu.querySelector('[data-dy-as="xlsx"]').hidden=true;
@@ -8020,10 +8019,10 @@ function dayComboDraw(d){
     if(k==='text'&&typeof txt==='function'){
       try{await navigator.clipboard.writeText(txt());xToast('Сводка скопирована');}catch(e){xToast('Не удалось скопировать текст');}
     }else if(k==='png'){
-      await copyCard(el.querySelector('[data-dy-report]'),button);
+      await copyCard(matrixCard||el.querySelector('[data-dy-report]'),button);
     }else if(k==='xlsx'&&canXl()){
       const hasLegacy=!!legacyPanel?.querySelector('table');
-      await xlCard(hasLegacy?legacyPanel:el.querySelector('[data-dy-report]'),button);
+      await xlCard(matrixCard||(hasLegacy?legacyPanel:el.querySelector('[data-dy-report]')),button);
     }
     if(button.isConnected)button.focus({preventScroll:true});
   });
@@ -8082,13 +8081,16 @@ function inlineStyles(o, c){
 async function cardToBlob(card){
   const bodyBg = getComputedStyle(document.body).backgroundColor, bg = (bodyBg && bodyBg!=='rgba(0, 0, 0, 0)') ? bodyBg : '#f5f5f7';
   const r = card.getBoundingClientRect(), PAD = 0, FT = 0, RAD = parseFloat(getComputedStyle(card).borderTopLeftRadius)||0;
-  const wideSelector='.mtable,.rp-gridw,.dr-wide,.rc-plot';
+  const wideSelector='.mtable,.rp-gridw,.dr-wide,.rc-plot,.dm-scroll';
   const wideO = [...card.querySelectorAll(wideSelector)];
   const extra = Math.max(0, ...wideO.map(e=>e.scrollWidth-e.clientWidth));
-  const W = Math.ceil(r.width)+extra, H = Math.ceil(r.height);
+  const dayHint=card.querySelector('[data-dm-hint]')?.offsetHeight||0;
+  const W = Math.ceil(r.width)+extra, H = Math.ceil(r.height)+(card.hasAttribute('data-day-matrix')?36-dayHint:0);
   const clone = card.cloneNode(true); inlineStyles(card, clone); clone.classList.remove('rv','in'); clone.style.animation='none'; clone.style.opacity='1'; clone.style.filter='none'; clone.style.transform='none';
   [...clone.querySelectorAll(wideSelector)].forEach((e,i)=>{ const o=wideO[i]; e.style.overflow='visible'; e.style.width=o.scrollWidth+'px'; e.style.maxWidth='none'; });
-  clone.querySelectorAll('.xt,[data-chart-copy-control]').forEach(n=>n.remove());
+  clone.querySelectorAll('.xt,[data-chart-copy-control],[data-day-copy],[data-dm-hint]').forEach(n=>n.remove());
+  clone.querySelectorAll('.dm-capture-title').forEach(n=>n.style.display='flex');
+  if(card.hasAttribute('data-day-matrix')) clone.querySelectorAll('.dm-table th').forEach(n=>{n.style.position='static';n.style.left='auto';});
   clone.style.position='static'; clone.style.left='auto'; clone.style.top='auto'; clone.style.margin='0'; clone.style.width=W+'px'; clone.style.height=H+'px'; clone.style.boxSizing='border-box';
   const wrap = document.createElement('div'); wrap.setAttribute('xmlns','http://www.w3.org/1999/xhtml');
   wrap.style.cssText = `width:${W+PAD*2}px;height:${H+PAD*2+FT}px;padding:${PAD}px;box-sizing:border-box;background:${bg};font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif`;
@@ -8111,7 +8113,17 @@ async function cardToBlobH2C(card){
   card.querySelectorAll('*').forEach(el=>{ const st = el.getAttribute('style')||''; if (/color-mix|gradient/.test(st) || /fcp/.test(el.className&&el.className.baseVal===undefined?el.className:'')){ saved.push([el,st]); const cs=getComputedStyle(el); el.style.backgroundImage='none'; el.style.backgroundColor=rgbaOf(cs.getPropertyValue('--c')||cs.backgroundColor); } });
   try{
     const bodyBg = getComputedStyle(document.body).backgroundColor;
-    const cv = await window.html2canvas(card,{backgroundColor:bodyBg, scale:Math.min(3,Math.max(2,devicePixelRatio||1)), ignoreElements:el=>el.hasAttribute&&el.hasAttribute('data-nocap')});
+    const matrix = card.hasAttribute('data-day-matrix') && card.querySelector('.dm-scroll');
+    const wide = matrix ? matrix.scrollWidth - matrix.clientWidth : 0;
+    const dayHint=matrix?(card.querySelector('[data-dm-hint]')?.offsetHeight||0):0;
+    const fullMatrix = matrix ? {width:Math.ceil(card.getBoundingClientRect().width)+wide,height:Math.ceil(card.getBoundingClientRect().height)+36-dayHint,
+      onclone:doc=>{const el=doc.querySelector('#m-dayres [data-day-matrix]'), sc=el?.querySelector('.dm-scroll');if(!sc)return;
+        const title=el.querySelector('.dm-capture-title');if(title)title.style.display='flex';
+        el.style.width=(Math.ceil(card.getBoundingClientRect().width)+wide)+'px';el.style.maxWidth='none';
+        sc.style.width=matrix.scrollWidth+'px';sc.style.maxWidth='none';sc.style.overflow='visible';sc.scrollLeft=0;
+        sc.querySelectorAll('th').forEach(th=>{th.style.position='static';});
+      }} : {};
+    const cv = await window.html2canvas(card,{...fullMatrix,backgroundColor:bodyBg, scale:Math.min(3,Math.max(2,devicePixelRatio||1)), ignoreElements:el=>el.hasAttribute&&el.hasAttribute('data-nocap')});
     const rad = (parseFloat(getComputedStyle(card).borderTopLeftRadius)||0) * (cv.width / Math.max(1, card.getBoundingClientRect().width));
     return await new Promise((res,rej)=>clipCanvas(cv, rad).toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'));
   } finally { document.documentElement.classList.remove('xp'); saved.forEach(([el,st])=>el.setAttribute('style',st)); }

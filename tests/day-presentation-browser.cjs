@@ -38,58 +38,84 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.locator('#ngGo').click();
         await p.locator('#newsGate').waitFor({state:'hidden'});
       }
-      await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();await p.locator('#thX').click();
+      await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();
+      const theme=width===320?'pixel':width===390&&colorScheme==='dark'?'comic':width===1440&&colorScheme==='dark'?'style':'classic';
+      await p.locator('#themePanel [data-pre="'+theme+'"]').click();
+      await p.locator('#thSchemeSelect').selectOption(colorScheme);
+      await p.locator('#thX').click();
+      assert.equal(await p.locator('html').getAttribute('data-theme'),colorScheme);
       if(width<600)await p.locator('#mnav [data-mt="dayres"]').click();
       else await p.locator('#tabseg [data-tab="dayres"]').click();
       const pane=p.locator('#m-dayres');
       await pane.getByRole('heading',{name:'Итоги дня',exact:true}).waitFor();
       assert.equal(await p.locator('#mgrHead').isVisible(),false);
-      assert.equal(await pane.locator('.dy-k').count(),4);
       assert.equal(await pane.locator('[data-dtop=plan]').count(),role==='tm'?1:0,'role-gated plan unchanged');
-      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
-      assert.ok(await pane.locator('.dy-kpis').evaluate(e=>e.getBoundingClientRect().bottom+60<innerHeight),'first metrics fit');
-      const labels=await pane.locator('#dySalon option').allTextContents();
-      assert.ok(labels.length>1);
-      const snapshot=await p.evaluate(()=>{
-        const sal=DATA.salons,d=DAYSEL,rows=sal.map(s=>s.dirs.find(x=>x.key==='phones')).filter(Boolean);
-        return {value:rows.reduce((t,x)=>t+(x.days.find(w=>w.d===d)?.v||0),0), date:d};
+      const matrix=pane.locator('[data-day-matrix]');
+      assert.equal(await matrix.locator('thead th[colspan="3"]').count(),5);
+      assert.equal(await matrix.locator('tbody tr').count(),2);
+      assert.equal(await matrix.locator('tfoot th').textContent(),'Итого');
+      const date=await pane.locator('#dyDate').inputValue();
+      const last=await pane.locator('#dyDate option').last().getAttribute('value');
+      assert.notEqual(date,last);
+      await pane.locator('#dyDate').selectOption(last);
+      assert.equal(await pane.locator('#dyDate').inputValue(),last);
+      const dayValues=await matrix.locator('tbody tr').first().locator('td[data-xl-number]').evaluateAll(t=>t.map(x=>+x.dataset.xlNumber));
+      const expected=await p.evaluate(()=>{
+        const x=DATA.salons[0].dirs.find(x=>x.key==='phones');
+        return [x.plan/30,x.days[0].v];
       });
-      const mainNum=await pane.locator('.dy-k').nth(1).locator('b').textContent();
-      assert.equal(Number(mainNum.replace(/[^\d.-]/g,'')),snapshot.value);
+      assert.deepEqual(dayValues.slice(0,2),expected);
+      assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
+      if(width<600){
+        const sc=matrix.locator('.dm-scroll');
+        const col=matrix.locator('tbody tr th').first();
+        const pos=(await col.boundingBox()).x;
+        await sc.evaluate(e=>e.scrollLeft=200);
+        assert.ok(await sc.evaluate(e=>e.scrollLeft>0));
+        assert.ok(Math.abs((await col.boundingBox()).x-pos)<2);
+        await sc.evaluate(e=>e.scrollLeft=0);
+      }
       if(process.env.DAY_SCREENSHOTS){
-        await p.evaluate(()=>scrollTo(0,0)); await p.waitForTimeout(120);
-        await p.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,`day-${width}-${role}-${colorScheme}.png`)});
+        await p.evaluate(()=>scrollTo(0,0)); await p.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,`day-${width}-${role}-${colorScheme}.png`)});
       }
-      const focus=pane.locator('[data-dy-under]');
-      if(await focus.count()){
-        await focus.click();
-        const tones=await pane.locator('.dy-desktop tbody .dy-grade').evaluateAll(es=>es.map(x=>x.dataset.grade));
-        assert.ok(tones.length>0&&tones.every(x=>['critical','watch'].includes(x)));
-        await pane.getByRole('button',{name:'Показать все'}).click();
+      // Exercise the real screenshot path, including the columns beyond the mobile viewport.
+      await p.evaluate(()=>{
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async entries=>{
+          const blob=await entries[0].getType('image/png'), bitmap=await createImageBitmap(blob);
+          window.testDayClipboard={width:bitmap.width,bytes:blob.size};
+        }}});
+      });
+      await pane.getByRole('button',{name:'Копировать карточку',exact:true}).click();
+      await p.waitForFunction(()=>window.testDayClipboard?.bytes>10000);
+      if(process.env.DAY_SCREENSHOTS&&width===390&&role==='tm'){
+        const capture=await matrix.evaluate(async e=>await new Promise(async resolve=>{
+          const fr=new FileReader();fr.onload=()=>resolve(fr.result.split(',')[1]);fr.readAsDataURL(await cardToBlob(e));
+        }));
+        await fs.writeFile(path.join(process.env.DAY_SCREENSHOTS,'full-daily-card.png'),Buffer.from(capture,'base64'));
       }
-      if(width<621){
-        await pane.locator('.dy-row > summary').first().click();
-        assert.equal(await pane.locator('.dy-row[open]').count(),1);
-      }else{
-        await pane.getByRole('button',{name:'Все направления'}).first().click();
-        await pane.locator('#dyDetail[open] .dy-detail-line').first().waitFor();
-        await pane.locator('#dyDetail button').click();
-      }
-      await pane.getByLabel('Направление',{exact:true}).selectOption('sim');
-      assert.match(await pane.locator('.dy-kips, .dy-kpis').innerText(),/шт\./);
+      const photo=await matrix.evaluate(async e=>{
+        const blob=await cardToBlob(e), img=await createImageBitmap(blob), sc=e.querySelector('.dm-scroll');
+        return {width:img.width, fullWidth:sc.scrollWidth,bytes:blob.size};
+      });
+      assert.ok(photo.bytes>10000&&photo.width>=photo.fullWidth*2,JSON.stringify(photo));
       const shopOpt=(await pane.locator('#dySalon option').nth(1).getAttribute('value'));
       await pane.getByRole('combobox',{name:'Салон',exact:true}).selectOption(shopOpt);
-      assert.equal(await pane.locator('.dy-desktop tbody tr').count(),1);
-      await pane.getByLabel('Период',{exact:true}).selectOption('month');
+      assert.equal(await matrix.locator('tbody tr').count(),1);
+      await pane.getByRole('button',{name:'За месяц'}).click();
       assert.equal(await pane.locator('.dy-desktop tbody tr').count(),1,'month does not broaden selected scope');
       if(role==='tm'){
-        await pane.getByRole('button',{name:'План на день'}).click();
-        assert.equal(await pane.locator('#dyDate option[value=month]').count(),0);
-        assert.equal(await pane.locator('.dy-k').count(),3);
-        assert.match(await pane.locator('.dy-main-k').innerText(),/План на выбранный день/);
+        await pane.getByRole('button',{name:'План на день',exact:true}).click();
+        assert.equal(await matrix.locator('thead th[colspan="1"]').count(),5);
+        assert.equal(await pane.locator('[aria-label="Вкладки итогов дня"] button').count(),2);
+        assert.equal(await matrix.locator('tbody tr').first().locator('td').count(),5);
+        await pane.locator('#dyDate').selectOption(last);
+        assert.equal(Number(await matrix.locator('tbody td').first().getAttribute('data-xl-number')),expected[0]);
         if(process.env.DAY_SCREENSHOTS&&width===390){
           await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,'day-plan-390.png')});
         }
+      } else {
+        await pane.getByRole('button',{name:'За день',exact:true}).click();
+        assert.equal(await pane.locator('#dyDate').inputValue(),last,'switching tabs preserves date');
       }
       await pane.getByRole('button',{name:'Экспорт'}).click();
       const exp=pane.getByRole('dialog',{name:'Экспорт'});
@@ -97,9 +123,9 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await exp.getByRole('button',{name:'Скачать Excel'}).click();
       const f=await download;
       assert.match(f.suggestedFilename(),/\.xls[x]?$/);
-      assert.match(await fs.readFile(await f.path(),'utf8'),/<table|Салон/);
+      assert.match(await fs.readFile(await f.path(),'utf8'),/Телефоны.*План на день/);
       assert.deepEqual(errors,[]);
-      console.log('PASS '+role+' at '+width+'px '+colorScheme+' — actual sales, drill-down, filters, plan permission, export');
+      console.log('PASS '+role+' at '+width+'px '+colorScheme+' — grouped tables, date, sticky salon, plan permission, complete PNG and Excel');
       await ctx.close();
     }
   } finally { if(browser) await browser.close(); await new Promise(resolve=>server.close(resolve)); }
