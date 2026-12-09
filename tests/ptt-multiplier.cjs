@@ -221,4 +221,24 @@ const atDup=copyMoney(atEco);atDup[0][5]='Аттачмент';eq(readAT(atDup).f
 const atReport=(g,src)=>moneyRows(c.salonResults_({'План':moneyPlan,kpi:{'Экономические KPI':g,'Операторские таргеты':reportOp,'Аттачмент':src}},'A'))['Аттачмент, шт/смартфон'];
 eq(atReport(atEco,atSource).plan,null);eq(atReport(atEco,atSource).fact,1.5);eq(atReport(atEco,atSource).pct,null);eq(atReport(atEco,atSource).prog,null);
 eq(atReport(atMoved,atSourceMoved).fact,1.5);eq(atReport(atZero,[]),undefined);eq(atReport(atZero,atSourceZero).fact,0);
+// 35.3.3.1: net monthly SIM is independent of the two capped/carried decade facts.
+const simPlan=[['ТМ','Бренд','Салон','SIM-карты итого за вычетом некорр ПД','SIM-карты 1 декада','SIM-карты 2 декада'],['T','БЛН','A',100,30,40]];
+const simOp=[['','','','','1 декада','','','2 декада','','','Итого','',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План','Факт','Прогноз','План','Факт','Прогноз','План','Факт','Прогноз,%'],[],['T','БЛН','A','001',30,20,.8,40,10,.5,100,35,.6]];
+const readSim=(p,o)=>c.kpiResultSim_(p,o,p.at(-1),o.at(-1));
+const simResult=readSim(simPlan,simOp);
+for(const [id,pl,f] of [['sim1',30,20],['sim2',40,10],['simT',100,35]]){eq(simResult.values[id].plan,pl);eq(simResult.values[id].fact,f)}
+eq(simResult.issues.length,0);
+const simMovedP=mperm(simPlan,[3,5,0,2,4,1]),simMovedO=mperm(simOp,[10,12,11,0,1,2,3,7,9,8,4,6,5]);
+for(const id of Object.keys(simResult.values)){eq(readSim(simMovedP,simMovedO).values[id].plan,simResult.values[id].plan);eq(readSim(simMovedP,simMovedO).values[id].fact,simResult.values[id].fact)}
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(simOp);g[3][11]=v;eq(readSim(simPlan,g).values.simT.fact,x)}
+const simMissing=copyMoney(simOp);simMissing[1][11]='Прогноз';eq(readSim(simPlan,simMissing).values.simT.fact,null);eq(readSim(simPlan,simMissing).values.sim1.fact,20);
+const simDup=copyMoney(simOp);simDup[1][12]='Факт';eq(readSim(simPlan,simDup).values.simT.fact,null);
+const simMismatch=copyMoney(simPlan);simMismatch[1][3]=101;eq(readSim(simMismatch,simOp).values.simT.plan,101);eq(readSim(simMismatch,simOp).issues.some(x=>x.includes('расходятся')),true);
+const simNoPlan=copyMoney(simPlan);simNoPlan[1][3]='';eq(readSim(simNoPlan,simOp).values.simT.plan,null);eq(c.kpiResultSim_(simPlan,simOp,simPlan.at(-1),null).values.simT.fact,null);
+const simReport=(p,o)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':moneyEco,'Операторские таргеты':o}},'A'));
+eq(simReport(simPlan,simOp)['Сим декада 1'].fact,20);eq(simReport(simPlan,simOp)['Сим декада 2'].fact,10);
+eq(simReport(simPlan,simOp)['Сим итого'].plan,100);eq(simReport(simPlan,simOp)['Сим итого'].fact,35);
+eq(simReport(simPlan,simOp)['Сим итого'].rest,65);eq(simReport(simPlan,simOp)['Сим итого'].pct,35);
+eq(simReport(simMovedP,simMovedO)['Сим итого'].fact,35);eq(simReport(simPlan,simMissing)['Сим итого'].fact,null);
+eq(simReport(simPlan,simMissing)['Сим итого'].pct,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
