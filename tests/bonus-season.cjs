@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8');
+const range=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i);return src.slice(i,j)};
+const ctx=vm.createContext({catFor_:(T,s)=>s,lcase_:s=>s.toLowerCase(),isPhoneRow_:()=>true,GOLD_:'gold'});
+vm.runInContext(range('function bonusSeason_','const CARD_DEFS_')+range('function rowBonus_','// «Доход сотрудника»:'),ctx);
+const T={rates:{'кнопочные телефоны':{'Стандарт':.05,'Дота1':.075,'Дота2':.1},'услуги | настройки':{'Стандарт':.2},'аксессуары и носимая электроника 10%':{'Стандарт':.1},'страхование остальное / ксж /':{'Стандарт':.08},'gold':{'Стандарт':100},'addon':{'Стандарт':50}},tariffs:{sim:{grp:'gold',abon:'addon'}}};
+let n=0;const eq=(a,b)=>{assert.ok(Math.abs(a-b)<1e-8, a+' != '+b);n++};
+const f={L:'мобильный',serv:0,excl:0};
+for(const [date,season] of [['30.06.2026',1.1],['01.07.2026',.9],['31.12.2025',.9],['01.01.2027',1.1]]){
+ eq(ctx.bonusSeason_(date),season);
+ for(const [s,rate] of [['Стандарт',.05],['Дота1',.075],['Дота2',.1]])eq(ctx.rowBonus_({d:date,g:'Телефоны и планшеты',s,k:1000},f,T),1000*rate*season);
+ for(const [g,rate] of [['Аксессуары',.1],['Страхование и защита',.08],['Финансовые продукты',.003]])eq(ctx.rowBonus_({d:date,g,s:'Стандарт',k:1000},f,T),1000*rate*(g==='Финансовые продукты'?1:season));
+ eq(ctx.rowBonus_({d:date,g:'Услуги',s:'Стандарт',k:1000},{...f,serv:1},T),200*season);
+ eq(ctx.rowBonus_({d:date,g:'Сим-карты',s:'Стандарт',n:'sim',k:0},f,T),150*season);
+ eq(ctx.rowBonus_({d:date,g:'Телефоны и планшеты',s:'Стандарт',k:-1000},{...f,L:'смартфон'},T),-10*season);
+}
+assert.equal(ctx.bonusSeason_('01.13.2026'),null);assert.throws(()=>ctx.rowBonus_({d:'',g:'Аксессуары',s:'Стандарт',k:1000},f,T));console.log('PASS '+(n+2)+' bonus seasonal and rate assertions');
