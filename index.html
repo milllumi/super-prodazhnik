@@ -5252,6 +5252,7 @@ function setTab(t){
   ATTACH_PAGE=nextAttachPage;
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
+  if(t!=='bonus'||ROLE!=='manager')window.RutCalculator?.unmount();
   WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
   syncDesignShell(t);
   const sectionName=$('#vmrCrumb b');if(sectionName)sectionName.textContent=t==='dayres'?'Итоги дня':'ВМР';
@@ -5439,6 +5440,7 @@ async function loadData(silent,fresh,token,identity){
   }
 }
 function switchRole(role,d){
+  if(role!=='manager'||!['РТТ','УТТ'].includes(d?.roleTitle)||d?.guest)window.RutCalculator?.unmount();
   const want = role+':'+tabsFor(role,d).map(x=>x[0]).join();
   if (ROLE===role && $('#tabseg').children.length && TABSET===want) return;
   const cur = WRAP.dataset.tab;
@@ -5971,14 +5973,14 @@ function ensureTmb(){
 }
 let calcReady=false;
 function ensureCalc(){
-  if(!DATA||DATA.role!=='manager')return;
+  if(!DATA||DATA.role!=='manager'||ROLE!=='manager'||WRAP.dataset.tab!=='bonus'){window.RutCalculator?.unmount();return;}
   const pane=$('#m-bonus'),calc=$('#calc');
   const config=window.RUT_CALCULATOR_CONFIG,host=$('#rut-calculator');
   const enabled=config?.enabled===true&&config.apiUrl===API_URL&&['РТТ','УТТ'].includes(DATA.roleTitle)&&!DATA.guest&&!!window.RutCalculator;
   if(enabled){
     pane.querySelector('[data-calc-pending]')?.remove();calc.hidden=true;
     const token=store.get('token'),login=store.get('login'),identity=JSON.stringify([token,login,DATA.name,DATA.roleTitle]);
-    const isLive=()=>token===store.get('token')&&login===store.get('login')&&identity===JSON.stringify([token,login,DATA?.name,DATA?.roleTitle])&&DATA?.role==='manager'&&!DATA?.guest&&!$('#app').hidden;
+    const isLive=()=>token===store.get('token')&&login===store.get('login')&&identity===JSON.stringify([token,login,DATA?.name,DATA?.roleTitle])&&DATA?.role==='manager'&&ROLE==='manager'&&WRAP.dataset.tab==='bonus'&&!DATA?.guest&&!$('#app').hidden&&window.RUT_CALCULATOR_CONFIG?.enabled===true&&window.RUT_CALCULATOR_CONFIG?.apiUrl===API_URL;
     window.RutCalculator.mount(host,{identity,isLive,api:(body,opts)=>api({...body,token},opts),wait:reportWait});return;
   }
   window.RutCalculator?.unmount();
