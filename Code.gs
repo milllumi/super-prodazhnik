@@ -1497,6 +1497,20 @@ function kpiResultProgress_(plan,fact,specialRest){
  else {const pct=fact/plan*100;if(Number.isFinite(pct))out.pct=pct;}
  return out;
 }
+// The period ends on its own deadline, not at month end.
+// Before a period starts no positive-target forecast exists, even with carryover.
+function kpiResultForecast_(id,plan,pct,calendar){
+ if(!Number.isFinite(plan)||plan<0||!Number.isFinite(pct)||!calendar)return null;
+ const {day,dim}=calendar;
+ if(!Number.isInteger(day)||!Number.isInteger(dim)||dim<28||dim>31||day<1||day>dim)return null;
+ if(id==='insShare'||id==='attach')return null;
+ if(plan===0)return 100;
+ const period=id==='sim1'?[1,10]:id==='sim2'?[11,20]:id==='act'?[1,15]:[1,dim];
+ const [start,end]=period,elapsed=Math.min(day,end)-start+1;
+ if(elapsed<=0)return null;
+ const value=pct/elapsed*(end-start+1);
+ return Number.isFinite(value)?value:null;
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1597,8 +1611,7 @@ function salonResults_(ss, salon) {
         row.rest = progress.rest;
         row.pct = progress.pct;
         if (row.rest != null && left > 0) row.perDay = row.rest / left;
-        // A waived target cannot be extrapolated to more than 100%.
-        row.prog = !sp.insuranceShare && row.pct != null && day ? (p===0 ? 100 : row.pct / day * dim) : null;
+        row.prog = kpiResultForecast_(sp.id,p,row.pct,calendar);
         rows.push(row);
       });
       if (rows.length) out.push({ title: blk.title === '@OPER' ? ('Операторка ' + (/блн/i.test(salon) ? 'БЛН' : /мтс/i.test(salon) ? 'МТС' : /т2|теле2/i.test(salon) ? 'Т2' : /мф|мегафон/i.test(salon) ? 'МФ' : '')).trim() : blk.title, rows: rows });
