@@ -80,16 +80,23 @@ function mount(host,options){
  }
  async function load(bootstrap){
   if(!live())return;
-  a.controller?.abort();a.controller=new AbortController();const seq=++a.seq;
+  a.controller?.abort();const controller=new AbortController();a.controller=controller;const seq=++a.seq;
   if(bootstrap){a.manual={admin:{}};a.schema=[];a.date=null;a.scope=null;host.innerHTML='<section class="card">'+wait()+'</section>';}
-  else{const form=host.querySelector('form');form?.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);const status=host.querySelector('[data-rut-status]');if(status)status.innerHTML=wait();}
+  else{const form=host.querySelector('form');form?.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);host.querySelector('.rut-summary').hidden=true;host.querySelector('.rut-breakdown').hidden=true;const status=host.querySelector('[data-rut-status]');if(status)status.innerHTML=wait();}
+  let timedOut=false,timer,abortHandler;
   try{
-   const r=await options.api(bootstrap?{action:'rut_calculator_get'}:{action:'rut_calculator_scenario',scope:a.scope,scenario:a.manual},{signal:a.controller.signal});
+   const cancelled=new Promise((_,reject)=>{
+    abortHandler=()=>reject(new Error('aborted'));
+    controller.signal.addEventListener('abort',abortHandler,{once:true});
+    timer=setTimeout(()=>{timedOut=true;controller.abort();},60000);
+   });
+   const r=await Promise.race([cancelled,options.api(bootstrap?{action:'rut_calculator_get'}:{action:'rut_calculator_scenario',scope:a.scope,scenario:a.manual},{signal:controller.signal})]);
    if(!live()||seq!==a.seq)return;
    if(r?.error||r?.valid!==true){error(r?.error==='auth'||r?.error==='forbidden'?'Доступ не подтверждён. Войдите заново.':r?.error==='scope_changed'?'Закрепления изменились. Обновите данные.':r?.error==='feature_disabled'?'Калькулятор пока не включён в этом окружении.':list(r?.issues)[0]||'Данные недоступны. Проверьте источник.');return;}
    if(typeof r.scope!=='string'||(!bootstrap&&(r.date!==a.date||r.scope!==a.scope))){a.manual={admin:{}};error('Дата источника или закрепления изменились. Обновите данные.');return;}
    render(r);
-  }catch(e){if(live()&&seq===a.seq&&!a.controller.signal.aborted)error('Не удалось получить расчёт.');}
+  }catch(e){if(live()&&seq===a.seq&&(timedOut||!controller.signal.aborted))error(timedOut?'Сервер не ответил вовремя. Повторите запрос.':'Не удалось получить расчёт.');}
+  finally{clearTimeout(timer);if(abortHandler)controller.signal.removeEventListener('abort',abortHandler);}
  }
  load(true);
 }
