@@ -957,7 +957,7 @@ function rutBlacklist_(input){
  add('vmr90','ВМР 90%+ два месяца подряд',choice(x.vmr90twoMonths,.05,0),0,.05);
  const complete=valid&&rows.every(r=>r.delta!==null);
  const sum=(key)=>Math.round((1+rows.reduce((a,r)=>a+r[key],0))*1e12)/1e12;
- const clamp=v=>Math.min(1.1,Math.max(.575,v));
+ const clamp=v=>Math.min(1.15,Math.max(.575,v));
  const raw=complete?sum('delta'):null;
  if(raw!==null&&raw!==clamp(raw))issues.push('ЧС: исходный коэффициент за пределами диапазона презентации');
  return {rows,complete,coefficientProvisional:true,raw,coefficient:raw===null?null:clamp(raw),
@@ -969,25 +969,27 @@ function rutIntensive_(applicable,pct){
  if(applicable!==true||!Number.isFinite(pct)||pct<0||pct>100)return null;
  return pct<80?.8:1;
 }
-// All bonus components are kept separate from the fixed salary. Applying the
-// printed "all bonus part" to personal sales is provisional pending confirmation.
-// Do not double-multiply individual blocks, and do not invent a negative pay floor.
+// Owner decisions Q12/Q15: personal sales and salary are outside the modifiers.
+// Apply the nonnegative floor to the combined economy/admin/operator bonus only.
+// Unknown inputs still block a complete scenario.
 function rutApplyModifiers_(input){
  const x=input||{},issues=[];
- const keys=['sales','economic','administrative','operator'];
+ const keys=['economic','administrative','operator'];
  const valid=keys.every(k=>Number.isFinite(x[k])&&(k==='administrative'||x[k]>=0));
- const bonus=valid?keys.reduce((a,k)=>a+x[k],0):null;
+ const rawBonus=valid?keys.reduce((a,k)=>a+x[k],0):null;
+ const bonus=Number.isFinite(rawBonus)?Math.max(0,rawBonus):null;
+ const sales=Number.isFinite(x.sales)&&x.sales>=0?x.sales:null;
  const salary=Number.isFinite(x.salary)&&x.salary>=0?x.salary:null;
- const chs=x.blacklist?.complete===true&&Number.isFinite(x.blacklist.coefficient)&&x.blacklist.coefficient>=.575&&x.blacklist.coefficient<=1.1?x.blacklist.coefficient:null;
+ const chs=x.blacklist?.complete===true&&Number.isFinite(x.blacklist.coefficient)&&x.blacklist.coefficient>=.575&&x.blacklist.coefficient<=1.15?x.blacklist.coefficient:null;
  const intensive=rutIntensive_(x.intensiveApplicable,x.intensivePct);
  if(!valid||!Number.isFinite(bonus))issues.push('Не подтверждены все бонусные составляющие');
- if(bonus!==null&&bonus<0)issues.push('Отрицательная бонусная часть: правило минимальной выплаты не подтверждено');
+ if(sales===null)issues.push('Личные продажи не подтверждены');
  if(salary===null)issues.push('Оклад не подтверждён');
  if(chs===null)issues.push('ЧС не подтверждён');
  if(intensive===null)issues.push('Управленческий интенсив не подтверждён');
  const adjusted=valid&&Number.isFinite(bonus)&&bonus>=0&&chs!==null&&intensive!==null?bonus*chs*intensive:null;
- const result=salary!==null&&Number.isFinite(adjusted)&&Number.isFinite(salary+adjusted)?salary+adjusted:null;
- return {salary,bonusBeforeModifiers:Number.isFinite(bonus)?bonus:null,chs,intensive,bonusAfterModifiers:Number.isFinite(adjusted)?adjusted:null,scenarioTotal:result,provisional:true,issues};
+ const result=salary!==null&&sales!==null&&Number.isFinite(adjusted)&&Number.isFinite(salary+sales+adjusted)?salary+sales+adjusted:null;
+ return {salary,sales,rawBonusBeforeFloor:Number.isFinite(rawBonus)?rawBonus:null,bonusBeforeModifiers:Number.isFinite(bonus)?bonus:null,chs,intensive,bonusAfterModifiers:Number.isFinite(adjusted)?adjusted:null,scenarioTotal:result,provisional:true,issues};
 }
 // RUT-6a: aggregate complete, scoped salon inputs, never average percentages.
 // Team target weighting by planned turnover is provisional pending payroll confirmation.
