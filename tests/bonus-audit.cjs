@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),a=src.indexOf('function bonusAuditRow_'),b=src.indexOf('// «Доход сотрудника»:',a);
+const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),a=src.indexOf('function bonusPayment_'),b=src.indexOf('// «Доход сотрудника»:',a);
 const c=vm.createContext({catFor_:(T,s)=>T.grade[s]||'Стандарт',norm_:s=>s,lcase_:s=>s.toLowerCase(),isPhoneRow_:()=>true,bonusProductRate_:()=> 'Смартфоны категории Standart и планшеты',bonusProductKey_:s=>s,GOLD_:'gold',ss_:()=>({}),sessionUser_:(_,t)=>t==='tm'?{roleTitle:'ТМ'}:t?{roleTitle:'ПТТ'}:null});
 vm.runInContext(src.slice(a,b),c);
 const T={grade:{shop:'Стандарт'},rates:{'смартфоны категории standart и планшеты':{'Стандарт':.01}},tariffs:{},products:{phones:{},accessories:{}}};

@@ -2609,6 +2609,17 @@ function catFor_(T, salon) {
   }
   T._cc[k] = res; return res || undefined;
 }
+// December 2026 presentation, slide 7: payment multiplier applies to portable equipment
+// (phone/Trade-In/buyback block), not to accessories, service or operator bonus.
+// Unknown payment is not zeroed; use provisional neutral factor and surface in TM audit.
+function bonusPayment_(payment){
+ const p=String(payment||'').toLowerCase().trim().replace(/ё/g,'е').replace(/\s+/g,' ');
+ if(p==='банковская карта'||p==='карта')return .75;
+ if(p==='наличные')return 1.25;
+ if(['кредит','qr','qr-код','сбп','оплата по qr'].includes(p))return 1;
+ return null;
+}
+function bonusDecember_(d){return /^\d{2}\.12\.2026$/.test(String(d||''));}
 function rowBonus_(r, f, T) {
   const cat = catFor_(T, r.s), rt = function (lbl) { const o = T.rates[lcase_(lbl)]; const x = o && o[cat]; return x === null || x === undefined ? 0 : x; };
   const g = r.g, season = bonusSeason_(r.d); let b = 0;
@@ -2616,7 +2627,7 @@ function rowBonus_(r, f, T) {
   if (f.serv === 1) b += r.k * rt('Услуги | Настройки') * season;
   if (g === 'Страхование и защита') b += r.k * rt('Страхование остальное / КСЖ /') * season;
   if (g === 'Сим-карты' && f.excl === 0) { const t = T.tariffs[lcase_(r.n.trim())]; if (t && t.grp) { b += rt(t.grp) * season; if (t.grp === GOLD_ && t.abon && t.abon !== t.grp) b += rt(t.abon) * season; } }
-  if (g === 'Телефоны и планшеты' || (g === 'нет' && isPhoneRow_(r))) b += r.k * rt(bonusProductRate_(r,f,T)) * season;
+  if (g === 'Телефоны и планшеты' || (g === 'нет' && isPhoneRow_(r))) b += r.k * rt(bonusProductRate_(r,f,T)) * season * (bonusDecember_(r.d)?(bonusPayment_(r.p)??1):1);
   if (g === 'Аксессуары') b += r.k * rt(T.products && T.products.accessories[bonusProductKey_(r.n,false)] ? 'Носимая электроника Premium 4%' : 'Аксессуары и носимая электроника 10%') * season;
   if (g === 'Финансовые продукты') b += r.k * 0.003;
   return b;
@@ -2630,6 +2641,7 @@ function bonusAuditRow_(audit,r,f,T,bonus) {
   if(g==='Сим-карты'&&f.excl===0){const t=T.tariffs[lcase_(name.trim())];if(!t||!t.grp)reasons.push('missing_tariff');else{add(t.grp);if(t.grp===GOLD_&&t.abon&&t.abon!==t.grp)add(t.abon);}}
   if(g==='Телефоны и планшеты'||(g==='нет'&&isPhoneRow_(r))){
     const label=bonusProductRate_(r,f,T), key=bonusProductKey_(name,true);add(label);
+    if(bonusDecember_(r.d)&&bonusPayment_(r.p)===null)reasons.push('unknown_payment');
     if(f.L!=='мобильный'&&f.L!=='сотовый'){
       if(T.products&&T.products.phones[key]===null)reasons.push('conflicting_product');
       else if(label==='Смартфоны категории Standart и планшеты'&&f.L==='смартфон')reasons.push('standard_unlisted');
@@ -3006,6 +3018,12 @@ function salonRate_(book, salon) {
   for (let i = 0; i < book.salons.length; i++) if (cityTok_(book.salons[i].name) === ct) return book.salons[i];
   return null;
 }
+// Slide 10: protection is capped at 180 hours, and is a top-up, never a deduction.
+function bonusProtection_(earned,hours,rate,eligible){
+ if(!Number.isFinite(earned)||!Number.isFinite(hours)||hours<0||!Number.isFinite(rate)||rate<0)return null;
+ if(eligible===false)return 0;
+ return Math.max(0,Math.min(hours,180)*rate-earned);
+}
 function dlBonusCompute_(ss) {
     const rows = dlModel_(ss).rows, inc = incomeModel_(ss), gset = {}, out = [], wkOf = {}, weeks = [], book = salaryBook_(ss);
     const MON = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
@@ -3030,12 +3048,15 @@ function dlBonusCompute_(ss) {
       // оклад = факт часов × ставка города; защита бонуса: бонус на час < ставки грейда (по салону) → бонус доводится до ставки × часы
       const sal = salonRate_(book, r.tt), gr = book.grade[r.k] || 'C', rate = sal && gr ? sal.rates[gr] : null, city = sal ? sal.city : null;
       const wH = worked || 0, pH = r.planH || 0, perH = wH > 0 ? b.gtotal / wH : null;
-      const prot = rate !== null && rate !== undefined && perH !== null && perH < rate;
-      const protNow = prot ? rate * wH - b.gtotal : 0, protFc = prot && pH > 0 ? rate * pH - fc : 0;
+      // The report is provisional: employee dismissal status and multiplier are not yet verified.
+      const dec=inc.month==='Декабрь 2026';
+      const protNow=dec?(bonusProtection_(b.gtotal,wH,rate,true)??0):(rate!=null&&perH!==null&&perH<rate?Math.max(0,rate*wH-b.gtotal):0);
+      const protFc=dec?(bonusProtection_(fc,pH,rate,true)??0):(rate!=null&&fc!==null&&pH>0?Math.max(0,rate*pH-fc):0);
+      const prot=protNow>0;
       const salary = city === null ? null : city * wH, salaryFc = city === null ? null : city * pH;
       const fcProt = fc === null ? null : fc + protFc;
       out.push({ name: r.name, role: r.role, tt: salonShort_(r.tt), ttFull: r.tt, planH: pH, workH: wH, factGraph: r.factH || 0, groups: g, total: b.gtotal, fc: fc, wk: wk, wkg: wkg,
-        grade: gr, city: city, rate: rate === undefined ? null : rate, salary: salary, salaryFc: salaryFc, perH: perH, prot: prot, protNow: protNow, protFc: protFc,
+        grade: gr, protectionProvisional: dec, city: city, rate: rate === undefined ? null : rate, salary: salary, salaryFc: salaryFc, perH: perH, prot: prot, protNow: protNow, protFc: protFc,
         totalProt: b.gtotal + protNow, fcProt: fcProt, zp: fcProt === null || salaryFc === null ? null : salaryFc + fcProt, zpNow: salary === null ? null : salary + b.gtotal + protNow });
     });
     out.forEach(function (o) { while (o.wk.length < weeks.length) o.wk.push(0); Object.keys(o.wkg).forEach(function (gn) { while (o.wkg[gn].length < weeks.length) o.wkg[gn].push(0); }); });

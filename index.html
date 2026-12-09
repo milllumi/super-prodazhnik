@@ -6923,7 +6923,7 @@ function loadDL(force){
 const bonusDay = () => { const t = new Date(Date.now()-(8*60+30)*60000); return t.getFullYear()+'-'+(t.getMonth()+1)+'-'+t.getDate(); };
 function bonusStored(k){ try{ const o = JSON.parse(store.get('bonus:'+k)||'null'); return o && o.day===bonusDay() && o.r && !o.r.error ? o.r : null; }catch(e){ return null; } }
 function bonusKeep(k, r){ try{ if (r && !r.error) store.set('bonus:'+k, JSON.stringify({day:bonusDay(), r})); }catch(e){} }
-const BONUS_AUDIT_REASONS={missing_rate:'Нет ставки',missing_salon_category:'Нет категории салона',missing_tariff:'Тариф SIM не найден',conflicting_product:'Конфликт категорий',inferred_salon_category:'Категория определена косвенно',standard_unlisted:'Смартфон вне листинга'};
+const BONUS_AUDIT_REASONS={missing_rate:'Нет ставки',missing_salon_category:'Нет категории салона',missing_tariff:'Тариф SIM не найден',conflicting_product:'Конфликт категорий',inferred_salon_category:'Категория определена косвенно',standard_unlisted:'Смартфон вне листинга',unknown_payment:'Неизвестный тип оплаты'};
 function pttMultiplierHTML(m){
  if(!m)return '';
  const money=v=>Number.isFinite(v)?fmt(v,2)+' ₽':'—',pct=v=>Number.isFinite(v)?fmt(v,1)+'%':'—',coef=v=>Number.isFinite(v)?'×'+v.toFixed(2).replace('.',','):'—',delta=v=>Number.isFinite(v)?(v>0?'+':'')+fmt(v,1)+' п.п.':'—';
@@ -6956,7 +6956,7 @@ function mountBonusAudit(el,view){
       const r=await api({action:'bonus_audit_get',token:store.get('token')});
       if(!valid())return;
       if(!r||r.error)throw Error('audit unavailable');
-      const counts=r.counts||{},critical=['missing_rate','missing_salon_category','missing_tariff','conflicting_product'].reduce((a,k)=>a+(Number(counts[k])||0),0),review=['inferred_salon_category','standard_unlisted'].reduce((a,k)=>a+(Number(counts[k])||0),0);
+      const counts=r.counts||{},critical=['missing_rate','missing_salon_category','missing_tariff','conflicting_product','unknown_payment'].reduce((a,k)=>a+(Number(counts[k])||0),0),review=['inferred_salon_category','standard_unlisted'].reduce((a,k)=>a+(Number(counts[k])||0),0);
       body.innerHTML='<div class="ba-summary"><div><span>Критические сигналы</span><b>'+critical+'</b></div><div><span>Требуют проверки</span><b>'+review+'</b></div></div><p class="note-s">Сигналы по строкам продаж; одна строка может содержать несколько причин. Листинг: '+esc(String(r.catalog||'—'))+' · период: '+esc(String(r.month||'—'))+'.'+esc(String(r.year||'—'))+'</p>'+(r.omittedLines?'<p class="note-s">Часть позиций не вошла в детализацию: '+esc(String(r.omittedLines))+' сигналов.</p>':'')+'<div class="ba-filters"><label>Причина<select class="ba-reason"><option value="">Все причины</option>'+Object.entries(BONUS_AUDIT_REASONS).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><label>Номенклатура<input class="ba-search" type="search" placeholder="Поиск товара"></label></div><div class="ba-table"></div>';
       const reason=body.querySelector('.ba-reason'),search=body.querySelector('.ba-search'),table=body.querySelector('.ba-table'),draw=()=>{if(valid())table.innerHTML=bonusAuditTable(r,reason.value,search.value);};reason.onchange=draw;search.oninput=draw;draw();
     }catch(e){if(valid())body.textContent='Не удалось загрузить диагностику. Повторите проверку.';}
@@ -7012,7 +7012,7 @@ function dlBonusPane(r, team){
       <div class="bnc-bar" title="Отработано ${fmt(x.workH)} из ${fmt(x.planH)} ч"><u style="width:${wp.toFixed(0)}%"></u></div>
       <div class="bnc-sub"><span><b>${fmt(x.workH)}</b> из ${fmt(x.planH)} ч</span><span>бонус <b>${fmt(x.total)} ₽</b></span><span><b>${p==null?'—':fmt(Math.round(p))}</b> ₽/ч</span>${prot}</div></summary>
       <div class="bnc-body">
-        <div class="bnc-k"><div><span>Оклад на сегодня</span><b>${v0(x.salary)} ₽</b><small>${fmt(x.workH)} ч × ${v0(x.city)} ₽</small></div><div><span>Грейд ${esc(x.grade||'—')}</span><b>${v0(x.rate)} ₽/ч</b><small>ставка защиты</small></div><div><span>Бонус на сегодня</span><b>${fmt(x.total)} ₽</b>${x.prot?`<small>доплата защиты ${fmt(Math.round(x.protNow))} ₽</small>`:''}</div><div><span>Бонус, прогноз</span><b>${v0(x.fcProt!=null?x.fcProt:x.fc)} ₽</b><small>на ${fmt(x.planH)} ч</small></div></div>
+        <div class="bnc-k"><div><span>Оклад на сегодня</span><b>${v0(x.salary)} ₽</b><small>${fmt(x.workH)} ч × ${v0(x.city)} ₽</small></div><div><span>Грейд ${esc(x.grade||'—')}</span><b>${v0(x.rate)} ₽/ч</b><small>ставка защиты</small></div><div><span>Бонус на сегодня</span><b>${fmt(x.total)} ₽</b>${x.prot?`<small>расчётная доплата защиты ${fmt(Math.round(x.protNow))} ₽</small>`:''}</div><div><span>Бонус, прогноз</span><b>${v0(x.fcProt!=null?x.fcProt:x.fc)} ₽</b><small>на ${fmt(x.planH)} ч</small></div></div>
         <div class="bnc-h">Бонус по группам</div>${groups}
         ${weeks?`<div class="bnc-h">По неделям, ₽</div>${weeks}`:''}
       </div></details>`; };
