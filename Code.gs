@@ -852,7 +852,6 @@ function rutAdmin_(input){
    if(earned===null)issues.push('Административный блок: '+(v==null?'ручное значение не заполнено — ':'недопустимая сумма — ')+label+(salon?' / '+salon:''));
    rows.push({id,label,salon,brand,budget,allowed,earned,source:'manual'});
  };
- common.forEach(spec=>add('common',spec));
  const shops=Array.isArray(x.salons)?x.salons:[],seen=new Set();
  if(shops.length<1||shops.length>3){valid=false;issues.push('Административный блок: необходимо подтвердить от одного до трёх салонов');}
  for(const s of shops){
@@ -861,11 +860,16 @@ function rutAdmin_(input){
      valid=false;issues.push('Административный блок: салон или бренд отсутствует либо повторяется');continue;
    }
    seen.add(code);
+   const prefix='common:'+encodeURIComponent(code);
+   common.forEach(([key,label,total])=>add(prefix,[key,label,total/shops.length],name));
    byBrand[brand].forEach(spec=>add('salon:'+encodeURIComponent(code)+':'+brand,spec,name,brand));
  }
  const complete=valid&&rows.every(r=>r.earned!==null);
- const budget=valid?rows.reduce((a,r)=>a+r.budget,0):null;
- const confirmedSubtotal=rows.reduce((a,r)=>a+(r.earned??0),0);
+ // Sum in units of 1/n ruble before converting the total to rubles.
+ const divisor=shops.length||1;
+ const sumRows=field=>rows.reduce((sum,row)=>sum+Math.round((row[field]??0)*divisor),0)/divisor;
+ const budget=valid?sumRows('budget'):null;
+ const confirmedSubtotal=sumRows('earned');
  return {grade,budget,rows,complete,confirmedSubtotal,earnedBeforeModifiers:complete?confirmedSubtotal:null,issues,
    budgetProvisional:true,source:'manual'};
 }
