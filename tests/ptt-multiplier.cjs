@@ -1083,4 +1083,36 @@ try{
  eq(run('revoke').error,'auth');eq(run('changed').error,'source_changed');eq(run('scope').error,'scope_changed');eq(run('date').valid,false);
 }finally{for(const k of names){if(prev[k]===undefined)delete c[k];else c[k]=prev[k];}}
 }
+// RUT-7a: one provisional calculator; manual admin and aggregate sales only.
+{
+vm.runInContext(src.slice(src.indexOf('function rutCalculatorScenario_('),src.indexOf('function kpiGrades_(')),c);
+const date='08.12.2026',salons=[{code:'001',name:'A',brand:'т2',date}];
+const pair=(p,f=p)=>({plan:p,fact:f});
+const economic={phonesNet:pair(100000),creditApps:pair(10),accessories:pair(10000),services:pair(10000),insuranceShare:pair(.1),creditShare:pair(.2),attachment:2.5};
+const operator={complete:true,earnedBeforeModifiers:15000,issues:[]};
+const blacklist={complete:true,coefficient:1,issues:[]};
+const snap={valid:true,snapshotOnly:true,date,salons,economic,operator,blacklist,issues:[]};
+const input={date,grade:'3',category:'Стандарт',hours:160,normHours:160,salesGross:10000,intensiveApplicable:false,admin:{}};
+const schema=c.rutAdmin_({grade:'3',salons,manual:{}});
+const admin=Object.fromEntries(schema.rows.map(r=>[r.id,r.budget]));
+const run=(s=snap,m={...input,admin})=>c.rutCalculatorScenario_(s,m);
+let q=run();eq(q.valid,true);eq(q.provisional,true);eq(q.payrollConfirmed,false);eq(q.scenarioComplete,true);eq(q.base.salary,25000);eq(q.base.sales,9000);eq(q.base.salesGross,undefined);eq(q.economic.earnedBeforeModifiers,18000);eq(q.administrative.earnedBeforeModifiers,12000);eq(q.scenarioTotal,79000);eq(q.blocks.length,5);
+q=run(snap,{...input,admin,intensiveApplicable:true,intensivePct:79});eq(q.scenarioTotal,68200);eq(q.totals.salary,25000);
+q=run({...snap,blacklist:{...blacklist,coefficient:.9}});eq(q.scenarioTotal,73600);
+q=run(snap,input);eq(q.administrative.complete,false);eq(q.scenarioTotal,null);eq(q.blocks.find(r=>r.id==='administrative').amount,null);
+q=run(snap,{...input,admin:Object.fromEntries(schema.rows.map(r=>[r.id,0])),salesGross:0});eq(q.base.sales,0);eq(q.administrative.earnedBeforeModifiers,0);eq(q.scenarioTotal,58000);
+for(const s of [null,{...snap,valid:false},{...snap,salons:[]},{...snap,salons:[...salons,...salons]},{...snap,salons:[{...salons[0],date:'07.12.2026'}]}]){q=run(s);eq(q.valid,false);eq(q.scenarioTotal,null);}
+q=run(snap,{...input,admin,date:'07.12.2026'});eq(q.valid,false);
+for(const partial of [{economic:{...economic,creditApps:null}},{operator:{complete:false,earnedBeforeModifiers:15000}},{blacklist:{complete:false,coefficient:1}}]){q=run({...snap,...partial});eq(q.valid,true);eq(q.scenarioComplete,false);eq(q.scenarioTotal,null);}
+q=run(snap,{...input,admin,normHours:0});eq(q.scenarioTotal,null);
+q=run(snap,{...input,admin,operator:{complete:true,earnedBeforeModifiers:999999},economic:{},blacklist:{coefficient:100},salons:[]});eq(q.scenarioTotal,79000);
+const saved=c.rutSnapshotRequest_;
+try{
+ let args;
+ c.rutSnapshotRequest_=r=>{args=r;return snap;};
+ q=c.rutCalculatorRequest_({token:'test',salons:['foreign'],snapshot:{},scenario:{...input,admin}});eq(q.scenarioTotal,79000);eq(Object.keys(args).join(','),'token');
+ c.rutSnapshotRequest_=()=>({error:'auth'});eq(c.rutCalculatorRequest_({}).error,'auth');
+ c.rutSnapshotRequest_=()=>({valid:false,issues:['missing']});eq(c.rutCalculatorRequest_({}).scenarioTotal,null);
+}finally{c.rutSnapshotRequest_=saved;}
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
