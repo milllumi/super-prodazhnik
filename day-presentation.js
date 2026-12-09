@@ -127,6 +127,7 @@
     return year>=1900&&month>=1&&month<=12&&day>=1&&day<=dim?{day,month,year,dim}:null;
   };
   const sameMonth=(a,b)=>a&&b&&a.year===b.year&&a.month===b.month;
+  const dateOrder=p=>p?p.year*10000+p.month*100+p.day:0;
   const fullDate=(p,day)=>String(day).padStart(2,'0')+'.'+String(p.month).padStart(2,'0')+'.'+p.year;
   function matrixScope(view){
     const dates=(view.salons||[]).flatMap(s=>(s.dirs||[]).flatMap(x=>(x.days||[]).map(w=>dateParts(w.d)).filter(Boolean)));
@@ -168,13 +169,16 @@
       shops.every(s=>(s.dirs||[]).some(x=>(x.days||[]).some(w=>w.d===fullDate(current,current.day-1)&&raw(w.v)!==null)))&&
       (!cutoff||!sameMonth(cutoff,current)||cutoff.day>=current.day-1)
     );
-    return {date,dates,target,hasMonth,live:date===clock.today&&!demo,preliminary:!priorKnown};
+    // On a past date followed by a newer uploaded receipt, empty cells in the
+    // sparse sales grid may be zero, but only for a salon with its own fact that day.
+    const pastLoaded=hasMonth&&dateOrder(current)<dateOrder(dateParts(clock.today))&&dateOrder(current)<dateOrder(cutoff);
+    return {date,dates,target,hasMonth,live:date===clock.today&&!demo,preliminary:!priorKnown,pastLoaded};
   }
   function matrix(sal,state){
     const date=state.date, selected=dateParts(date), isPlan=state.mode==='plan';
     const dirs=keys;
     const shops=sal.filter(s=>!state.salon||s.name===state.salon);
-    const metrics=(shop,key)=>{
+    const metrics=(shop,key,shopDaySeen)=>{
       const x=(shop.dirs||[]).find(d=>d.key===key);
       if(!selected||state.hasMonth===false)return {plan:null,fact:null,pct:null,tone:'no-data',provisional:false};
       const source=state.sheetPlan, keyName=value=>String(value||'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
@@ -184,11 +188,18 @@
       const aliases=matches.length?matches:entries.filter(row=>keyName(row.label)===norm);
       const sheet=monthMatch&&aliases.length===1?aliases[0].directions?.[key]?.[selected.day-1]:null;
       const plan=raw(sheet?.value);
-      const fact=raw((x?.days||[]).find(w=>w.d===date)?.v);
+      const values=(x?.days||[]).filter(w=>w.d===date);
+      const known=raw(values[0]?.v);
+      // A malformed or ambiguous entry isn't evidence of zero sales.
+      const sparse=values.length===0||(values.length===1&&values[0].v==null);
+      const fact=known===null&&sparse&&shopDaySeen?0:known;
       const status=grade(fact,plan);
       return {plan,fact,pct:status.pct,tone:status.key,provisional:!!sheet&&!sheet.verified};
     };
-    const rows=shops.map(s=>({name:s.name,values:Object.fromEntries(dirs.map(k=>[k,metrics(s,k)]))}));
+    const rows=shops.map(s=>{
+      const shopDaySeen=state.pastLoaded===true&&(s.dirs||[]).some(dir=>(dir.days||[]).some(w=>w.d===date&&raw(w.v)!==null));
+      return {name:s.name,values:Object.fromEntries(dirs.map(k=>[k,metrics(s,k,shopDaySeen)]))};
+    });
     const total={name:'Итого',values:Object.fromEntries(dirs.map(k=>{
       const cells=rows.map(r=>r.values[k]), sum=field=>{
         const values=cells.map(c=>c[field]).filter(v=>v!==null);

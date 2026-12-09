@@ -20,7 +20,8 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
   let browser;
   try {
     browser=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {}), args:['--no-sandbox']});
-    for(const [width,role,colorScheme] of [[320,'manager','dark'],[390,'tm','dark'],[390,'manager','light'],[1440,'tm','light'],[1440,'tm','dark']]){
+    const cases=[[320,'manager','dark'],[390,'tm','dark'],[390,'manager','light'],[1440,'tm','light'],[1440,'tm','dark'],[1440,'tm','light',true]];
+    for(const [width,role,colorScheme,legacyLayout] of cases.filter(c=>!process.env.DAY_LEGACY_ONLY||c[3])){
       const ctx=await browser.newContext({viewport:{width,height:900},colorScheme,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:true});
       await ctx.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
       await ctx.addInitScript(()=>localStorage.setItem('ny','0'));
@@ -38,18 +39,29 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         await p.locator('#ngGo').click();
         await p.locator('#newsGate').waitFor({state:'hidden'});
       }
-      await p.locator('#btnTheme').click();await p.locator('#themeLayout').check();
-      const theme=width===320?'pixel':width===390&&colorScheme==='dark'?'comic':width===1440&&colorScheme==='dark'?'style':'classic';
+      await p.locator('#btnTheme').click();
+      await p.locator('#themeLayout').check();
+      const theme=legacyLayout?'style':width===320?'pixel':width===390&&colorScheme==='dark'?'comic':width===1440&&colorScheme==='dark'?'style':'classic';
       await p.locator('#themePanel [data-pre="'+theme+'"]').click();
       await p.locator('#thSchemeSelect').selectOption(colorScheme);
+      if(legacyLayout)await p.locator('#themeLayout').uncheck();
       await p.locator('#thX').click();
-      assert.equal(await p.locator('html').getAttribute('data-theme'),colorScheme);
+      if(!legacyLayout)assert.equal(await p.locator('html').getAttribute('data-theme'),colorScheme);
+      else assert.equal(await p.evaluate(()=>renewedDesign()),false);
       if(width<600)await p.locator('#mnav [data-mt="dayres"]').click();
       else await p.locator('#tabseg [data-tab="dayres"]').click();
       const pane=p.locator('#m-dayres');
       await pane.getByRole('heading',{name:'Итоги дня',exact:true}).waitFor();
-      assert.equal(await p.locator('#mgrHead').isVisible(),false);
+      if(!legacyLayout)assert.equal(await p.locator('#mgrHead').isVisible(),false);
       assert.equal(await pane.locator('[data-dtop=plan]').count(),role==='tm'?1:0,'role-gated plan unchanged');
+      for(const field of ['#dyDate','#dySalon']){
+        const align=await pane.locator(field).evaluate(e=>{
+          const c=getComputedStyle(e);
+          return [c.textAlign,c.textAlignLast,c.appearance==='base-select'?c.alignItems:'native'];
+        });
+        assert.deepEqual(align.slice(0,2),['center','center'],field);
+        if(align[2]!=='native')assert.equal(align[2],'center',field);
+      }
       const matrix=pane.locator('[data-day-matrix]');
       assert.equal(await matrix.locator('thead th[colspan="3"]').count(),5);
       assert.equal(await matrix.locator('tbody tr').count(),2);
@@ -67,6 +79,10 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       });
       assert.deepEqual(dayValues.slice(0,2),expected.map(Math.round));
       assert.equal(await matrix.locator('thead th').filter({hasText:/^%$/}).count(),5);
+      assert.equal(await matrix.locator(':scope > .xt').count(),0,'matrix owns copy/export, even when the general layout is off');
+      assert.equal(await pane.getByRole('button',{name:'Копировать карточку',exact:true}).count(),1);
+      assert.equal(await pane.getByRole('button',{name:'Экспорт',exact:true}).count(),1);
+      if(width>=641)assert.equal(await pane.locator('[data-dtop="sum"]').evaluate(e=>getComputedStyle(e).whiteSpace),'nowrap');
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
       if(width<600){
         const sc=matrix.locator('.dm-scroll');
@@ -136,6 +152,22 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       assert.match(f.suggestedFilename(),/\.xls[x]?$/);
       assert.match(await fs.readFile(await f.path(),'utf8'),/Телефоны.*План на день/);
 
+      if(legacyLayout){
+        await pane.getByRole('button',{name:'За день',exact:true}).click();
+        await pane.getByRole('combobox',{name:'Салон',exact:true}).selectOption(shopOpt);
+        await p.evaluate(d=>{
+          DATA.lastCheck='02.'+d.slice(3)+' 10:52';
+          const shop=DATA.salons[0], metric=shop.dirs.find(dir=>dir.key==='acc');
+          const cell=metric?.days.find(row=>row.d===d);
+          if(!cell)throw Error('Missing fixture accessory fact');
+          cell.v=null;
+        },last);
+        await pane.locator('#dyDate').selectOption(last);
+        const shown=matrix.locator('tbody tr').first().locator('td.dm-fact').nth(1);
+        assert.equal(await shown.textContent(),'0','a sparse category in the screenshot layout reads as zero');
+        assert.equal(await matrix.locator(':scope > .xt').count(),0);
+      }
+
       if(process.env.DAY_SCREENSHOTS&&role==='tm'&&colorScheme===(width===390?'dark':'light')){
         await p.addStyleTag({content:'body.isdemo::after,#xtoast,#mnav{display:none!important}'});
         for(const [button,mode] of [['За день','day'],['План на день','plan']]){
@@ -153,16 +185,16 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
               ]))
             }))};
             const report=document.querySelector('#m-dayres [data-dy-report]');
-            report.innerHTML=D.renderMatrix(D.matrix(sal,{mode,date:focusDate,sheetPlan})).content;
+            report.innerHTML=D.renderMatrix(D.matrix(sal,{mode,date:focusDate,sheetPlan,pastLoaded:true})).content;
             const port=report.querySelector('.dm-scroll'),hint=report.querySelector('[data-dm-hint]');
             hint.hidden=port.scrollWidth<=port.clientWidth+1;
           },{mode,focusDate});
           assert.equal(await matrix.locator('tbody tr').count(),11);
           if(mode==='day'){
             assert.equal(await matrix.locator('tbody tr').first().locator('td.dm-fact').nth(1).textContent(),'0');
-            assert.equal(await matrix.locator('tbody tr').nth(1).locator('td.dm-fact').nth(1).textContent(),'—');
+            assert.equal(await matrix.locator('tbody tr').nth(1).locator('td.dm-fact').nth(1).textContent(),'0');
           }
-          await pane.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,`matrix-${mode}-${width}.png`)});
+          await pane.screenshot({path:path.join(process.env.DAY_SCREENSHOTS,`matrix-${mode}-${width}${legacyLayout?'-style':''}.png`)});
         }
       }
       assert.deepEqual(errors,[]);

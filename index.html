@@ -4648,15 +4648,15 @@ window.TMBonus={
 <script src="theme-dl.js" defer></script>
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
-<link rel="stylesheet" href="day-presentation.css?v=matrix-compact2">
-<script src="day-presentation.js?v=matrix-compact2"></script>
+<link rel="stylesheet" href="day-presentation.css?v=matrix-fact1">
+<script src="day-presentation.js?v=matrix-fact1"></script>
 <script src="day-sheet-calculator.js?v=1"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
 <script src="vmr-offline.js?v=role-targets1"></script>
 <link rel="stylesheet" href="button-theme.css?v=seller-nav1">
-<link rel="stylesheet" href="dropdown-theme.css?v=select-theme1">
+<link rel="stylesheet" href="dropdown-theme.css?v=select-center2">
 <link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
 <link rel="stylesheet" href="report-density.css?v=reports-compact2">
 <link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
@@ -7995,7 +7995,7 @@ function dayComboDraw(d){
   const date=selected?.date||null, section=plan?'dayplan':'dayres';
   const source=!month&&WRAP.dataset.tab==='dayres'?daySheetPlan(d,view,section):null;
   if(DYP.salon&&!activeSal.some(x=>x.name===DYP.salon))DYP.salon='';
-  const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth,sheetPlan:source?.data});
+  const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth,pastLoaded:selected.pastLoaded,sheetPlan:source?.data});
   if(month)DYP.metric=model.metric||'phones';
   const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):D.renderMatrix(model,{...selected,sourceLoading:source?.loading,sourceError:source?.error});
   const legacy=month&&!DYP.salon?dayMonthHTML(d):'';
@@ -8108,6 +8108,8 @@ function canXl(){ return !!(DATA && DATA.role==='manager'); }
 function decorate(root=document){
   root.querySelectorAll(XSEL).forEach(el=>{
     if (el.classList.contains('hx') || el.classList.contains('empty')) return;
+    // The day matrix has dedicated copy/export controls (including its loading guard).
+    if (el.closest('[data-day-matrix]')) return;
     if (el.closest('#calc,#tmb,#login,#newsView,#m-receiptquality,#rdash-comments,#rdash-host .drill,#rdash-host .filters') || renewedDesign()&&el.closest('#anVmr,.vmr-extra,#m-dayres')) return;
     const hasT = !!el.querySelector(XHAS);
     if (!hasT && el.parentElement && el.parentElement.closest('.hx')) return;

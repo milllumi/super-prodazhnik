@@ -10,6 +10,29 @@
 html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel,#calc,#tmb) select{
   color-scheme:var(--sp-select-scheme);
 }
+/* Center the closed choice, not the rows of the open picker. Native keyboard,
+   focus, events, accessible names and form behavior stay on the original select. */
+html :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel,#calc,#tmb) select:not([multiple],[size]:not([size="1"])){
+  text-align:center;
+  text-align-last:center;
+  align-content:center;
+}
+html :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel,#calc,#tmb) select option{
+  text-align:start;
+  text-align-last:start;
+}
+html :is(.dd>.dd-b,.vm-dd>.chipb){
+  position:relative;
+  justify-content:center;
+  align-items:center;
+  padding-inline:1.55em;
+}
+html :is(.dd>.dd-b,.vm-dd>.chipb)::after{
+  position:absolute;
+  inset-inline-end:.8em;
+  inset-block-start:50%;
+  translate:0 -50%;
+}
 /* When a browser or assistive mode cannot style the popup, the native picker
    remains functional. Never replace multiselects, native listboxes or hidden
    compatibility controls. The calculator/tm legacy embeds own their UI. */
@@ -19,6 +42,15 @@ html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel
     appearance:base-select;
     min-inline-size:0;
     max-inline-size:100%;
+    align-items:center;
+    justify-content:space-between;
+    padding-inline:.62em;
+    gap:.38em;
+  }
+  html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select)::before{
+    content:"";
+    flex:0 0 .8em;
+    inline-size:.8em;
   }
   html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select)::picker(select){
     appearance:base-select;
@@ -43,7 +75,10 @@ html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel
   }
   html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select)::picker-icon{
     color:inherit;
-    flex:none;
+    flex:0 0 .8em;
+    inline-size:.8em;
+    text-align:center;
+    margin:0;
   }
   html[data-pre] :is(#app,#themePanel,#profileAvatarDialog,#tasksModal,#notifPanel) select:not([multiple],[size]:not([size="1"]),[hidden],[aria-hidden=true],[data-native-select],#calc select,#tmb select):open::picker-icon{
     rotate:.5turn;

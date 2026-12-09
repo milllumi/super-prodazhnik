@@ -64,4 +64,28 @@ const boundaryTable=D.matrix(view.salons,{mode:'plan',date:boundary.date,hasMont
 assert.equal(boundaryTable.rows[0].values.phones.plan,null);
 assert.equal(D.renderMatrix(boundaryTable,boundary).copyable,false);
 assert.equal(D.matrixSelection(view,'day',y,clock).date,y);
+{
+  const shops=['Салон А','Салон Б'].map((name,i)=>({name,dirs:[
+    {key:'acc',days:[{d,v:20+i}]},
+    ...(i?[{key:'phones',days:[{d,v:null}]}]:[]),
+  ]}));
+  const asOf=new Date('2028-02-04T10:00:00Z');
+  const past={month:'Февраль 2028',salons:shops,lastCheck:'04.02.2028 10:52'};
+  const selected=D.matrixSelection(past,'day',d,asOf);
+  assert.equal(selected.pastLoaded,true);
+  const closed=D.matrix([...shops,missing],{...selected,mode:'day',sheetPlan});
+  assert.equal(closed.rows[0].values.phones.fact,0);
+  assert.equal(closed.rows[0].values.phones.pct,0);
+  assert.equal(closed.rows[1].values.phones.fact,0,'null sparse pivot cell on covered day');
+  assert.equal(closed.rows[2].values.phones.fact,null,'never infer zero for an uncovered salon');
+  assert.equal(closed.total.values.phones.partialFact,true);
+  const total=D.matrix(shops,{...selected,mode:'day',sheetPlan}).total.values.phones;
+  assert.equal(total.fact,0);
+  assert.equal(total.pct,0);
+  assert.equal(total.partialFact,false);
+  assert.match(D.renderMatrix(closed).text(),/Салон А	200	0	0%/);
+  assert.equal(D.matrixSelection({...past,lastCheck:'03.02.2028 20:40'},'day',d,asOf).pastLoaded,false,'no completed-day evidence');
+  assert.equal(D.matrixSelection(past,'day',d,new Date('2028-02-03T19:00:00Z')).pastLoaded,false,'today is not filled from absence');
+  assert.equal(D.matrix(shops,{...selected,pastLoaded:false,mode:'day',sheetPlan}).rows[1].values.phones.fact,null);
+}
 console.log('PASS matrix: leap month, sheet plan and prior month isolation, true zeros, fallback plan, totals, all groups and export');

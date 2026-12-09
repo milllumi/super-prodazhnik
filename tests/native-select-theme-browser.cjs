@@ -39,12 +39,12 @@ reconFixture.options.forEach(o=>{o.series={traffic:[160,110,120],sim1c:[14,8,7],
    await target.and(p.locator(':open')).waitFor();
   };
   const measure=el=>el.evaluate(n=>{
-   const c=getComputedStyle(n),p=getComputedStyle(n,'::picker(select)'),s=getComputedStyle(n.selectedOptions[0]),o=getComputedStyle([...n.options].find(x=>!x.selected&&x.value));
+   const c=getComputedStyle(n),p=getComputedStyle(n,'::picker(select)'),arrow=getComputedStyle(n,'::picker-icon'),spacer=getComputedStyle(n,'::before'),s=getComputedStyle(n.selectedOptions[0]),o=getComputedStyle([...n.options].find(x=>!x.selected&&x.value));
    const div=document.createElement('span');div.style.background='var(--ct-menu-surface)';n.parentElement.append(div);
    const comparison=getComputedStyle(div).backgroundColor;div.remove();
    return {scheme:c.colorScheme,appear:c.appearance,menu:p.appearance,radius:parseInt(p.borderTopLeftRadius),border:parseInt(p.borderTopWidth),
     bg:p.backgroundColor,comparison,fg:p.color,current:s.backgroundImage+' '+s.backgroundColor,other:o.backgroundImage+' '+o.backgroundColor,
-    min:parseFloat(o.minBlockSize), pop:n.matches(':open')};
+    min:parseFloat(o.minBlockSize), pop:n.matches(':open'), align:[c.textAlign,c.textAlignLast,c.alignItems,c.justifyContent], arrow:[arrow.display,arrow.position,arrow.flexBasis,spacer.flexBasis], rowText:o.textAlign};
   });
   const enableTheme=(pre,scheme)=>p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();},[pre,scheme]);
   for(const pre of families){
@@ -55,6 +55,8 @@ reconFixture.options.forEach(o=>{o.series={traffic:[160,110,120],sim1c:[14,8,7],
     const v=await measure(field);
     assert.ok(v.pop);assert.equal(v.appear,'base-select');assert.equal(v.menu,'base-select');assert.equal(v.scheme,scheme+' only');
     assert.deepEqual([v.radius,v.border],props[pre],JSON.stringify(v));
+    assert.deepEqual(v.align,['center','center','center','space-between']);
+    assert.notEqual(v.arrow[0],'none');assert.equal(v.arrow[1],'static');assert.equal(v.arrow[2],v.arrow[3]);assert.equal(v.rowText,'start');
     assert.equal(v.bg,v.comparison);assert.notEqual(v.fg,v.bg);assert.notEqual(v.current,v.other);
     assert.ok(v.min>=44);assert.equal(await field.locator('optgroup').count(),2);
     const sizes=await field.evaluate(n=>Array.from(n.options,o=>{const b=o.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right),Math.round(b.height),innerWidth];}));
@@ -92,6 +94,7 @@ reconFixture.options.forEach(o=>{o.series={traffic:[160,110,120],sim1c:[14,8,7],
   if(w===1440){
    const report=p.locator('#rpKind');assert.equal(await report.evaluate(n=>getComputedStyle(n).appearance),'base-select');
    const dd=p.locator('#mgrHead .dd-b').filter({hasText:'Салон'}).first();await dd.click();
+   assert.deepEqual(await dd.evaluate(e=>[getComputedStyle(e).justifyContent,getComputedStyle(e,'::after').position]),['center','absolute']);
    const compact=dd.locator('xpath=..').locator('.dd-pop');await compact.waitFor();
    const c=await compact.evaluate(e=>[getComputedStyle(e).borderTopLeftRadius,getComputedStyle(e).backgroundColor]);
    const v=await measure(field);assert.deepEqual(c,[v.radius+'px',v.bg],'existing custom selector matches the themed native popup');
