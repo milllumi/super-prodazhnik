@@ -1051,7 +1051,7 @@ try{
 // RUT-6e: primary slices use exact semantic headers and unique blocks.
 {
 vm.runInContext(src.slice(src.indexOf('function rutPrimaryBlock_('),src.indexOf('function kpiGrades_(')),c);
-const h=[['','','','','8'],['junk','','MNP по ТТ'],['','','Код ТТ','Портации Факт','Заявки Факт']];
+const h=[['','','','','8'],['junk','','MNP по ТТ','',''],['','','Код ТТ','Портации Факт','Заявки Факт']];
 eq(c.rutPrimaryBlock_(h,'t2Mnp').start,3);eq(c.rutPrimaryBlock_(h,'t2Mnp').width,3);
 const dup=h.map(r=>[...r,...r]);eq(c.rutPrimaryBlock_(dup,'t2Mnp'),null);
 const bl=[['Выручка 1М','','','Выручка 1М'],['','','','','6'],['Код_Дилера','Название_Дилера','','','SUM из ']];
