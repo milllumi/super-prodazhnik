@@ -1388,20 +1388,22 @@ function kpiResultShpd_(plan,op,prow,orow){
  const ph=ps?plan[ps.start-1]:[],oh=h>=0?op[h]:[];
  const pb=kpiUniqueColumn_(ph,['Бренд']),ob=kpiUniqueColumn_(oh,['Бренд']);
  const brand=kpiBrand_(prow&&pb!=null?prow[pb]:null),actualBrand=kpiBrand_(orow&&ob!=null?orow[ob]:null);
- const specs={'т2':['ДИ Т2 + РТК','ДИ+РТК Т2','План всего','Факт Итого'],'блн':['ШПД Билайн','ШПД','План, шт','Подкл']};
+ const specs={'т2':['ДИ Т2 + РТК','ДИ+РТК Т2','План всего','Факт Итого'],'блн':['ШПД Билайн','ШПД','План, шт','Подкл'],'мтс':[null,'Конвергент','План всего','Факт всего']};
  const sp=specs[brand],issues=[];
- if(!sp)return {plan:null,fact:null,issues:['ШПД: отдельный источник для оператора '+(brand||'не определён')+' ещё не подтверждён']};
+ if(!sp)return {plan:null,fact:null,issues:[brand==='мф'?'ШПД МФ: план домашнего интернета в KPI ОСС ссылается на ЯА, факт не подтверждён':'ШПД: отдельный источник для оператора '+(brand||'не определён')+' ещё не подтверждён']};
  const [label,group,planLeaf,factLeaf]=sp,cols=h>0?kpiHeaderGroups_(op[h-1],oh):[];
  const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
  const unique=new Set(own.map(c=>c.block)).size===1;
- const pi=kpiUniqueColumn_(ph,[label]),ep=unique?kpiGroupIndex_(own,[group],[planLeaf]):-1,fi=unique?kpiGroupIndex_(own,[group],[factLeaf]):-1;
+ const pi=label?kpiUniqueColumn_(ph,[label]):-1,ep=unique?kpiGroupIndex_(own,[group],[planLeaf]):-1,fi=unique?kpiGroupIndex_(own,[group],[factLeaf]):-1;
  const read=(row,i)=>{if(!row||i==null||i<0)return null;const v=row[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
- const p=read(prow,pi),f=actualBrand===brand?read(orow,fi):null,external=actualBrand===brand?read(orow,ep):null;
- if(p===null)issues.push('План: '+label+' — отсутствует или некорректен');
+ const external=actualBrand===brand?read(orow,ep):null,f=actualBrand===brand?read(orow,fi):null;
+ // MTS local 'ШПД' occurs twice; the confirmed operator block has its own unit plan.
+ const p=brand==='мтс'?external:read(prow,pi);
+ if(p===null)issues.push('План: '+(label||group)+' — отсутствует или некорректен');
  if(orow&&actualBrand!==brand)issues.push('ШПД: бренд в источниках отсутствует или не совпадает');
  if(f===null)issues.push('Операторские таргеты: '+group+' — факт отсутствует или некорректен');
  if(p!==null&&external!==null&&p!==external)issues.push('ШПД: планы расходятся; используется локальный план');
- return {plan:p,fact:f,issues};
+ return {plan:p,fact:f,issues,label:brand==='мтс'?'Конвергент МТС':null};
 }
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
@@ -1486,7 +1488,7 @@ function salonResults_(ss, salon) {
         val[sp.id] = { plan: p, fact: f };
         if (p == null && f == null) return;                                   // нет ни плана, ни факта — строку не показываем
         const unit = sp.ratio ? 'ratio' : (sp.pctUnit || sp.share) ? 'pct' : '';
-        const row = { label: sp.label, unit: unit, plan: p, fact: f, rest: null, perDay: null, pct: null, prog: null };
+        const row = { label: sp.shpdUnits && shpdUnits.label ? shpdUnits.label : sp.label, unit: unit, plan: p, fact: f, rest: null, perDay: null, pct: null, prog: null };
         if (p != null && f != null) {
           row.rest = sp.insuranceShare ? insuranceShare.rest : p - f;
           row.perDay = row.rest / left;
