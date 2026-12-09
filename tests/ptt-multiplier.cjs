@@ -1020,6 +1020,7 @@ let q=run();eq(q.valid,true);eq(q.snapshotOnly,true);eq(q.salons.length,1);eq(q.
 for(const names of [[],['A','A'],['A',' a '],['A','B'],['A','B','C','D'],[null]]){
  q=run({salons:names});eq(q.valid,false);eq(q.economic,null);eq(q.operator,null);eq(q.blacklist,null);eq(q.salons.length,0);
 }
+for(const key of ['plan','eco','op'])for(const value of [undefined,null,[],[null]]){const z=run({[key]:value});eq(z.valid,false);eq(z.salons.length,0);eq(z.economic,null);}
 const wrong=copyMoney(x.op);wrong[6][3]='002';eq(run({op:wrong}).valid,false);
 const stale=copyMoney(x.eco);stale[0][0]='07.12.2026';eq(run({eco:stale}).valid,false);
 q=run({primary:{}});eq(q.valid,true);eq(q.operator.unknown,5);
