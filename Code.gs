@@ -1172,7 +1172,7 @@ const RES_SPEC_ = [
     { id: 'sim2', label: 'Сим декада 2', simUnits: true },
     { id: 'simT', label: 'Сим итого',    simUnits: true },
     { id: 'mnp',  label: 'МНП',          mnpUnits: true },
-    { id: 'shpd', label: 'ШПД',          plan: 'AV', fact: ['op', 'GH'] },
+    { id: 'shpd', label: 'ШПД',          shpdUnits: true },
     { id: 'act',  label: 'Актив 1-15',   plan: 'AS', fact: ['op', 'HB'] } ] },
   { title: 'Фокусное направление', rows: [
     { id: 'combo', label: 'Комбо М, шт', comboUnits: true },
@@ -1382,6 +1382,27 @@ function kpiResultMnp_(plan,op,prow,orow){
  if(p!==null&&external!==null&&p!==external)issues.push('MNP: планы расходятся; используется локальный план');
  return {plan:p,fact:f,issues};
 }
+// Broadband is operator-specific. Never substitute Beeline connections for another brand.
+function kpiResultShpd_(plan,op,prow,orow){
+ const ps=kpiResultIdentity_(plan,'plan'),os=kpiResultIdentity_(op,'op'),h=os?os.start-2:-1;
+ const ph=ps?plan[ps.start-1]:[],oh=h>=0?op[h]:[];
+ const pb=kpiUniqueColumn_(ph,['Бренд']),ob=kpiUniqueColumn_(oh,['Бренд']);
+ const brand=kpiBrand_(prow&&pb!=null?prow[pb]:null),actualBrand=kpiBrand_(orow&&ob!=null?orow[ob]:null);
+ const specs={'т2':['ДИ Т2 + РТК','ДИ+РТК Т2','План всего','Факт Итого'],'блн':['ШПД Билайн','ШПД','План, шт','Подкл']};
+ const sp=specs[brand],issues=[];
+ if(!sp)return {plan:null,fact:null,issues:['ШПД: отдельный источник для оператора '+(brand||'не определён')+' ещё не подтверждён']};
+ const [label,group,planLeaf,factLeaf]=sp,cols=h>0?kpiHeaderGroups_(op[h-1],oh):[];
+ const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+ const unique=new Set(own.map(c=>c.block)).size===1;
+ const pi=kpiUniqueColumn_(ph,[label]),ep=unique?kpiGroupIndex_(own,[group],[planLeaf]):-1,fi=unique?kpiGroupIndex_(own,[group],[factLeaf]):-1;
+ const read=(row,i)=>{if(!row||i==null||i<0)return null;const v=row[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+ const p=read(prow,pi),f=actualBrand===brand?read(orow,fi):null,external=actualBrand===brand?read(orow,ep):null;
+ if(p===null)issues.push('План: '+label+' — отсутствует или некорректен');
+ if(orow&&actualBrand!==brand)issues.push('ШПД: бренд в источниках отсутствует или не совпадает');
+ if(f===null)issues.push('Операторские таргеты: '+group+' — факт отсутствует или некорректен');
+ if(p!==null&&external!==null&&p!==external)issues.push('ШПД: планы расходятся; используется локальный план');
+ return {plan:p,fact:f,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1408,6 +1429,8 @@ function salonResults_(ss, salon) {
     identity.issues.push(...simUnits.issues);
     const mnpUnits = kpiResultMnp_(plan, grids.op, prow, frow.op);
     identity.issues.push(...mnpUnits.issues);
+    const shpdUnits = kpiResultShpd_(plan, grids.op, prow, frow.op);
+    identity.issues.push(...shpdUnits.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1450,6 +1473,9 @@ function salonResults_(ss, salon) {
         } else if (sp.mnpUnits) {
           p = mnpUnits.plan;
           f = mnpUnits.fact;
+        } else if (sp.shpdUnits) {
+          p = shpdUnits.plan;
+          f = shpdUnits.fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
