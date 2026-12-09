@@ -52,8 +52,27 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   await p.evaluate(()=>window.__rutChanged=true);await host.getByRole('button',{name:'Рассчитать сценарий'}).click();await host.getByText('Закрепления изменились. Обновите данные.').waitFor();assert.equal(await host.locator('.hero-big').count(),0);
   await host.getByRole('button',{name:'Повторить'}).click();await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();assert.equal(await field('hours').inputValue(),'');
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=false;ensureCalc();});assert.equal(await host.isVisible(),false);assert.equal(await host.locator('form').count(),0);
-  // Late scenario response must not restore a signed-out user's data.
+  // Leaving the section discards manual values and invalidates outstanding responses.
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;window.__rutPending=true;ensureCalc();});
+  await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  await field('hours').fill('160');
+  await host.getByRole('button',{name:'Рассчитать сценарий'}).click();
+  await p.waitForFunction(()=>typeof window.__rutFinish==='function');
+  await p.evaluate(async()=>{setTab('main');window.__rutFinish();await Promise.resolve();await Promise.resolve();});
+  assert.equal(await host.isVisible(),false);
+  assert.equal(await host.locator('*').count(),0);
+  const reads=await p.evaluate(()=>window.__rutCalls.filter(x=>x==='rut_calculator_get').length);
+  await p.evaluate(()=>{window.__rutPending=false;window.__rutFinish=null;setTab('bonus');});
+  await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  assert.equal(await field('hours').inputValue(),'');
+  assert.equal(await p.evaluate(()=>window.__rutCalls.filter(x=>x==='rut_calculator_get').length),reads+1);
+  // A role downgrade must clear the module even if the manager section remains selected.
+  await p.evaluate(()=>{const roleTitle=DATA.roleTitle;switchRole('manager',{...DATA,roleTitle:'ТМ'});DATA.roleTitle=roleTitle;});
+  assert.equal(await host.locator('*').count(),0);
+  await p.evaluate(()=>{setTab('bonus');});
+  await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
+  // Late scenario response must not restore a signed-out user's data.
+  await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;window.__rutPending=true;window.__rutFinish=null;ensureCalc();});
   await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
   await host.getByRole('button',{name:'Рассчитать сценарий'}).click();
   await p.waitForFunction(()=>typeof window.__rutFinish==='function');
