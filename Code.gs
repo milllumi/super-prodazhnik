@@ -1256,69 +1256,93 @@ function pctVal_(v) {                                          // '54%' → 0.54
   if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
   const n = parseFloat(t); return p ? n / 100 : n;
 }
-function ecoCols_(g) {                                         // индексы колонок «Экономических KPI» по группе + подзаголовку
-  let top = -1; for (let r = 0; r < Math.min(g.length, 30); r++) if (String(g[r][8] || '').trim() === 'Трафик') { top = r; break; }
-  if (top < 0) return null;
-  const grp = g[top], sub = g[top + 1] || [], cols = []; let cur = '';
-  for (let i = 0; i < grp.length; i++) { if (String(grp[i] || '').trim()) cur = String(grp[i]).trim(); cols.push({ g: cur, s: String(sub[i] || '').trim() }); }
-  const find = function (gr, sb, nth) { let k = 0; for (let i = 0; i < cols.length; i++) if (cols[i].g === gr && (sb == null || cols[i].s === sb)) { if (k === (nth || 0)) return i; k++; } return -1; };
-  return { telPlan: find('Тел, руб', 'План, руб'), telFact: find('Тел, руб', 'Факт, руб'), tel: find('Тел, руб', 'Прогн, %'),
-    accPlan: find('Аксесс', 'План, руб'), acc: find('Акс + Усл', 'Прогн, %'), insPlan: find('Страховки', 'План, руб'), ins: find('Страховки', 'Вып доли %'),
-    attach: find('Аттачмент', ''), credPlan: find('Кредиты', 'План, руб'), cred: find('Кредиты', 'Выпол-е,%', 0),
-    sellPlan: find('Sell_Out + TI', 'План'), sell: find('Sell_Out + TI', 'Выполнение'),
-    comboPlan: find('Комбо', 'План шт Комбо'), combo: find('Комбо', 'Прогноз вып доли Комбо'),
-    trPlan: find('Трафик', 'План, чел'), trFact: find('Трафик', 'Факт, чел'), trDev: find('Трафик', 'Откл, %'),
-    cvPlan: find('Конв', 'План, %'), cvFact: find('Конв', 'Факт, %') };
+// Shared KPI OSS contract: discover the detail header and resolve explicit semantic labels.
+// Unknown, duplicated or renamed labels are not treated as zero or guessed from position.
+function kpiDetailHeader_(grid,required){
+ const hits=[];grid.forEach((row,i)=>{if(required.every(aliases=>kpiUniqueColumn_(row,aliases)!==null))hits.push(i);});
+ return hits.length===1?hits[0]:-1;
 }
-function opColsTargets_(g) {                                   // «Операторские таргеты»: колонки по подписям второй строки заголовка
-  let h = -1; for (let r = 0; r < Math.min(g.length, 120); r++) if (String(g[r][0] || '').trim() === 'ТМ' && String(g[r][7] || '').trim() === 'Наименование ТТ') { h = r; break; }
-  if (h < 0) return null;
-  const lab = g[h + 1] || [], top = g[h] || [], res = { h: h };
-  for (let i = 0; i < lab.length; i++) {
-    const t = String(lab[i] || '').trim().toLowerCase();
-    if (t === '1 декада') res.dec1 = i; else if (t === '2 декада') res.dec2 = i;
-    else if (t === 'сим') res.sim = i; else if (t === 'hb++') { res.hb = i - 2; res.hbProg = i; }
-    else if (/^выручка 1м\s*бл/.test(t)) res.rev = i;
-  }
-  res.top = top; return res;
+function kpiRowUnique_(grid,start,col,key,normalizer){
+ if(col==null||col<0||!key)return null;
+ const norm=normalizer||norm_,matches=grid.slice(start).filter(row=>norm(row[col])===norm(key));
+ return matches.length===1?matches[0]:null;
 }
-function rdoCols_(g) {                                         // «Операторские РДО ММБ»: код ТТ → прогноз SIM (GI), Gross AS 1–15, выручка 1М (Билайн)
-  let hdr = -1; for (let r = 0; r < g.length; r++) { const a = String(g[r][0] || '').trim(), c = String(g[r][2] || ''), e = String(g[r][4] || ''); if (a === 'ТМ' && /оператор/i.test(c) && /название тт/i.test(e)) { hdr = r; break; } }
-  if (hdr < 1) return null;
-  const lab = g[hdr - 1] || [], sub = g[hdr] || [], res = { hdr: hdr };
-  const pct = function (i) { for (let j = i; j < Math.min(i + 4, sub.length); j++) if (/%\s*прогноз/i.test(sub[j] || '')) return j; return -1; };
-  for (let i = 5; i < lab.length; i++) {
-    const t = String(lab[i] || '').trim(), q = /["«»]/.test(t);
-    if (/gross as 1-15/i.test(t)) res.act = pct(i); else if (/^["«]?\s*выручка 1м/i.test(t) && !q) res.rev = pct(i);
-  }
-  for (let i = 0; i < sub.length; i++) if (/прогноз gi/i.test(sub[i] || '')) { res.gi = i; break; }
-  return res;
+function kpiGroupIndex_(cols,groups,leaves){
+ const keys=groups.map(kpiHeaderKey_),ls=leaves.map(kpiHeaderKey_);
+ const hits=cols.filter(c=>keys.includes(c.group)&&ls.includes(c.leaf));
+ return hits.length===1?hits[0].i:-1;
 }
-function kpiPrefill_(ss, names) {
-  const out = { stores: {}, eco: null, asOf: '' };
-  const kb = kpiBook_(ss); if (!kb || !names || !names.length) return out;
-  const eco = readResSheet_(kb, 'Экономические KPI', 'res:eco'), tg = readResSheet_(kb, 'Операторские таргеты', 'res:op'), rdo = readResSheet_(kb, 'Операторские РДО ММБ', 'kpi:rdo');
-  const ec = ecoCols_(eco), tc = opColsTargets_(tg), rc = rdoCols_(rdo);
-  out.asOf = String((eco[1] && eco[1][7]) || '').trim();
-  const rows = [];
-  names.forEach(function (n) {
-    const er = resFindRow_(eco, 7, n, 50), tr = tc ? resFindRow_(tg, 7, n, tc.h) : null;
-    let rr = null; if (rc) { const code = er ? String(er[4] || '').trim() : ''; for (let r = rc.hdr + 1; r < rdo.length; r++) { const x = rdo[r]; if ((code && String(x[3] || '').trim() === code) || (!code && norm_(x[4]) === norm_(n))) { rr = x; break; } } }
-    const g = function (row, i) { return row && i != null && i >= 0 ? pctVal_(row[i]) : null; };
-    const st = { name: n, brand: er ? String(er[3] || '').trim() : '', code: er ? String(er[4] || '').trim() : '' };
-    st.sim = g(rr, rc && rc.gi); if (st.sim == null) st.sim = g(tr, tc && tc.sim);
-    st.dec1 = g(tr, tc && tc.dec1); st.dec2 = g(tr, tc && tc.dec2);
-    st.hb = g(tr, tc && tc.hb);                                           // доля HB++, порог 25 %
-    st.rev = g(rr, rc && rc.rev); if (st.rev == null) st.rev = g(tr, tc && tc.rev);
-    st.act = g(rr, rc && rc.act);
-    out.stores[norm_(n)] = st;
-    if (er && ec) rows.push(er);
-  });
-  if (ec && rows.length) {                                                  // экономика по салонам руководителя: среднее, взвешенное планом
-    const w = function (vk, wk) { let sw = 0, sv = 0; rows.forEach(function (r) { const v = pctVal_(r[ec[vk]]), p = pctVal_(r[ec[wk]]); if (v != null && p > 0) { sv += v * p; sw += p; } }); return sw ? sv / sw : null; };
-    out.eco = { tel: w('tel', 'telPlan'), sell: w('sell', 'sellPlan'), acc: w('acc', 'accPlan'), ins: w('ins', 'insPlan'), credit: w('cred', 'credPlan'), attach: w('attach', 'telFact'), combo: w('combo', 'comboPlan') };
-  }
-  return out;
+function kpiLabeledIndex_(cols,groups,leaves,labels,names){
+ const keys=groups.map(kpiHeaderKey_),ls=leaves.map(kpiHeaderKey_),ns=names.map(kpiHeaderKey_);
+ const hits=cols.filter(c=>keys.includes(c.group)&&ls.includes(c.leaf)&&ns.includes(kpiHeaderKey_(labels[c.i])));
+ return hits.length===1?hits[0].i:-1;
+}
+function ecoCols_(g){
+ const h=kpiDetailHeader_(g,[['ТМ'],['Бренд'],['Наименование ТТ','Название ТТ']]);if(h<1)return null;
+ const sub=g[h],tag=g[h+1]||[],cols=kpiHeaderGroups_(g[h-1],sub);
+ const find=(gr,sb)=>kpiGroupIndex_(cols,Array.isArray(gr)?gr:[gr],[sb]);
+ // Credit share attainment and credit application attainment have identical leaf labels.
+ const cred=kpiLabeledIndex_(cols,['Кредиты'],['Выпол-е,%'],tag,['Доля кредитов']);
+ return {h,start:h+2,salon:kpiUniqueColumn_(sub,['Наименование ТТ','Название ТТ']),brand:kpiUniqueColumn_(sub,['Бренд']),code:kpiUniqueColumn_(sub,['Код','Код ТТ']),manager:kpiUniqueColumn_(sub,['Руководитель']),
+    telPlan:find('Тел, руб','План, руб'),telFact:find('Тел, руб','Факт, руб'),tel:find('Тел, руб','Прогн, %'),
+    accPlan:find('Аксесс','План, руб'),acc:find('Акс + Усл','Прогн, %'),insPlan:find('Страховки','План, руб'),ins:find('Страховки','Вып доли %'),
+    attach:find('Аттачмент',''),credPlan:find('Кредиты','План, руб'),cred,
+    sellPlan:find(['Sell_Out + TI','Sell_Out'],'План'),sell:find(['Sell_Out + TI','Sell_Out'],'Выполнение'),
+    comboPlan:find('Комбо','План шт Комбо'),combo:find('Комбо','Прогноз вып доли Комбо'),
+    trPlan:find('Трафик','План, чел'),trFact:find('Трафик','Факт, чел'),trDev:find('Трафик','Откл, %'),
+    cvPlan:find(['Конв','Конверсия'],'План, %'),cvFact:find(['Конв','Конверсия'],'Факт, %')};
+}
+function opColsTargets_(g){
+ const h=kpiDetailHeader_(g,[['ТМ'],['Бренд'],['Наименование ТТ','Название ТТ']]);if(h<1)return null;
+ const sub=g[h],tag=g[h+1]||[],cols=kpiHeaderGroups_(g[h-1],sub);
+ const label=(g,s,t)=>kpiLabeledIndex_(cols,g,s,tag,t);
+ return {h,start:h+2,salon:kpiUniqueColumn_(sub,['Наименование ТТ','Название ТТ']),
+    dec1:label(['1 декада'],['Прогноз','Прогноз,%'],['1 декада']),
+    dec2:label(['2 декада'],['Прогноз','Прогноз,%'],['2 декада']),
+    sim:label(['Итого'],['Прогноз,%'],['Сим']),
+    hb:kpiGroupIndex_(cols,['НВ++','HB++'],['Доля,%']),
+    hbProg:label(['НВ++','HB++'],['Прогноз,%'],['HB++']),
+    rev:label(['Выручка 1М'],['Прогноз,%'],['Выручка 1М БЛН']),top:sub};
+}
+function rdoCols_(g){
+ // Some current RDO exports contain no code/operator header, only «Салоны».
+ // Never infer an unlabelled code column; exact unique salon matching is the safe alternative.
+ const h=kpiDetailHeader_(g,[['Салоны','Название ТТ','Наименование ТТ'],['Прогноз GI']]);if(h<1)return null;
+ const sub=g[h],cols=kpiHeaderGroups_(g[h-1],sub);
+ return {hdr:h,start:h+1,salon:kpiUniqueColumn_(sub,['Салоны','Название ТТ','Наименование ТТ']),
+    code:kpiUniqueColumn_(sub,['Код ТТ','Код']),gi:kpiGroupIndex_(cols,['Факт SIM Gross (Активные)'],['Прогноз GI']),
+    act:kpiGroupIndex_(cols,['Gross AS 1-15'],['% прогноз']),
+    rev:kpiGroupIndex_(cols,['Выручка 1М'],['% прогноз'])};
+}
+function kpiPrefill_(ss,names){
+ const out={stores:{},eco:null,asOf:'',schemaIssues:[]};
+ const kb=kpiBook_(ss);if(!kb||!names||!names.length)return out;
+ const eco=readResSheet_(kb,'Экономические KPI','res:eco'),tg=readResSheet_(kb,'Операторские таргеты','res:op'),rdo=readResSheet_(kb,'Операторские РДО ММБ','kpi:rdo');
+ const ec=ecoCols_(eco),tc=opColsTargets_(tg),rc=rdoCols_(rdo);
+ const check=(name,spec,keys)=>{if(!spec){out.schemaIssues.push(name+': header missing or ambiguous');return;}keys.forEach(k=>{if(spec[k]==null||spec[k]<0)out.schemaIssues.push(name+': '+k+' missing or ambiguous');});};
+ check('eco',ec,['salon','brand','code','telPlan','telFact','tel','accPlan','acc','insPlan','ins','attach','credPlan','cred','sellPlan','sell','comboPlan','combo']);
+ check('targets',tc,['salon','dec1','dec2','sim','hb','rev']);check('rdo',rc,['salon','gi','act','rev']);
+ try{const sh=sheetByName_(kb,'Экономические KPI');if(sh)out.asOf=kpiReportDate_(sh.getRange(2,1,1,sh.getLastColumn()).getDisplayValues())||'';}catch(e){}
+ if(!out.asOf)out.schemaIssues.push('eco: report date missing or ambiguous');
+ const rows=[],unique=[...new Map(names.map(n=>[norm_(n),n])).values()];
+ unique.forEach(n=>{
+   const er=ec?kpiRowUnique_(eco,ec.start,ec.salon,n):null,tr=tc?kpiRowUnique_(tg,tc.start,tc.salon,n):null;
+   const code=er&&ec.code!==null?String(er[ec.code]??'').trim():'';
+   const rr=rc?(code&&rc.code!==null?kpiRowUnique_(rdo,rc.start,rc.code,code,v=>String(v??'').trim()):kpiRowUnique_(rdo,rc.start,rc.salon,n)):null;
+   const get=(row,i)=>row&&i!=null&&i>=0?pctVal_(row[i]):null;
+   const st={name:n,brand:er&&ec.brand!==null?String(er[ec.brand]??'').trim():'',code};
+   st.sim=get(rr,rc&&rc.gi);if(st.sim==null)st.sim=get(tr,tc&&tc.sim);
+   st.dec1=get(tr,tc&&tc.dec1);st.dec2=get(tr,tc&&tc.dec2);st.hb=get(tr,tc&&tc.hb);
+   st.rev=get(rr,rc&&rc.rev);if(st.rev==null)st.rev=get(tr,tc&&tc.rev);
+   st.act=get(rr,rc&&rc.act);out.stores[norm_(n)]=st;
+   if(er)rows.push(er);
+ });
+ if(ec&&rows.length===unique.length){
+   // A missing salon or value must not inflate the weighted team KPI by shrinking the denominator.
+   const w=(vk,wk)=>{let sw=0,sv=0;for(const row of rows){const v=pctVal_(row[ec[vk]]),p=pctVal_(row[ec[wk]]);if(!Number.isFinite(p)||p<0)return null;if(p===0)continue;if(!Number.isFinite(v))return null;sw+=p;sv+=v*p;}return sw?sv/sw:null;};
+   out.eco={tel:w('tel','telPlan'),sell:w('sell','sellPlan'),acc:w('acc','accPlan'),ins:w('ins','insPlan'),credit:w('cred','credPlan'),attach:w('attach','telFact'),combo:w('combo','comboPlan')};
+ }else if(unique.length)out.schemaIssues.push('eco: incomplete or ambiguous salon matching');
+ return out;
 }
 
 /* ---------- Weekly Pulse (ТМ): инвентаризации и блоки «Экономических KPI» (L4L, M2M, трафик, конверсия, средняя цена, кредит) ---------- */
@@ -1368,19 +1392,18 @@ function nearKukmorOwner_(name) {
 function nearSalons_(ss, names, additionalNearby) {
   const kb = kpiBook_(ss); if (!kb || !names || !names.length) return null;
   const eco = readResSheet_(kb, 'Экономические KPI', 'res:eco'), ec = ecoCols_(eco); if (!ec) return null;
-  let hdr = -1; for (let r = 0; r < eco.length; r++) if (String(eco[r][0] || '').trim() === 'ТМ' && String(eco[r][3] || '').trim() === 'Бренд') { hdr = r; break; }
-  if (hdr < 0) return null;
+  const hdr=ec.h;
   const dim = Number(eco[1] && eco[1][0]) || 0, passed = Number(eco[1] && eco[1][4]) || 0;   // A2 — дней в месяце, E2 — прошло дней
   const g = function (row, i) { return i != null && i >= 0 ? pctVal_(row[i]) : null; };
   const rows = [];
   for (let r = hdr + 2; r < eco.length; r++) {
-    const nm = String(eco[r][7] || '').trim(); if (!nm || /^закрыт/i.test(nm) || nm === 'ТЦ' || nm === 'Стрит') continue;
-    const br = brandOf_(String(eco[r][3] || '').trim()) || brandOf_(nm); if (!br) continue;
+    const nm = String(eco[r][ec.salon] || '').trim(); if (!nm || /^закрыт/i.test(nm) || nm === 'ТЦ' || nm === 'Стрит') continue;
+    const br = brandOf_(String(eco[r][ec.brand] || '').trim()) || brandOf_(nm); if (!br) continue;
     rows.push({ name: nm, brand: br, base: baseOf_(nm), row: eco[r] });
   }
   const item = function (x) {
     const w = x.row, fact = g(w, ec.trFact), plan = g(w, ec.trPlan);
-    return { name: x.name, brand: x.brand, code: String(w[4] || '').trim(), mgr: String(w[2] || '').trim(),
+    return { name: x.name, brand: x.brand, code: String(w[ec.code] || '').trim(), mgr: String(w[ec.manager] || '').trim(),
       tr: { plan: plan, fact: fact, dev: g(w, ec.trDev), fc: (fact != null && passed > 0 && dim > 0) ? Math.round(fact / passed * dim) : null },
       cv: { plan: g(w, ec.cvPlan), fact: g(w, ec.cvFact) },
       fc: { tel: g(w, ec.tel), acc: g(w, ec.acc), ins: g(w, ec.ins), combo: g(w, ec.combo) } };
@@ -1397,8 +1420,8 @@ function nearSalons_(ss, names, additionalNearby) {
       const owners = rows.filter(function (x) { return nearKukmorOwner_(x.name); });
       const peers = rows.filter(function (x) { return norm_(x.name) === norm_(NEAR_KUKMOR_.peerName); });
       // Ambiguous labels or an unverified brand must not expose another salon's data.
-      if (owners.length === 1 && brandOf_(own.row[3]) === 'блн' &&
-        peers.length === 1 && brandOf_(peers[0].row[3]) === 'т2') {
+      if (owners.length === 1 && brandOf_(own.row[ec.brand]) === 'блн' &&
+        peers.length === 1 && brandOf_(peers[0].row[ec.brand]) === 'т2') {
         near.push(Object.assign(item(peers[0]), { relation: 'nearby-address' }));
       }
     }
