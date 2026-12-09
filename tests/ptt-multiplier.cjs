@@ -241,4 +241,19 @@ eq(simReport(simPlan,simOp)['Сим итого'].plan,100);eq(simReport(simPlan,
 eq(simReport(simPlan,simOp)['Сим итого'].rest,65);eq(simReport(simPlan,simOp)['Сим итого'].pct,35);
 eq(simReport(simMovedP,simMovedO)['Сим итого'].fact,35);eq(simReport(simPlan,simMissing)['Сим итого'].fact,null);
 eq(simReport(simPlan,simMissing)['Сим итого'].pct,null);
+// 35.3.3.2: distinguish actual MNP from submitted applications and projections.
+const mnPlan=[['ТМ','Бренд','Салон','MNP'],['T','БЛН','A',12]],mnOp=[['','','','','MNP','','','',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План','Заявки,шт','Факт','Факт,%','Прогноз,%'],[],['T','БЛН','A','001',12,20,7,.58,.8]];
+const readMnp=(p,o)=>c.kpiResultMnp_(p,o,p.at(-1),o.at(-1));
+eq(readMnp(mnPlan,mnOp).plan,12);eq(readMnp(mnPlan,mnOp).fact,7);eq(readMnp(mnPlan,mnOp).issues.length,0);
+const mnMovedP=mperm(mnPlan,[3,2,0,1]),mnMovedO=mperm(mnOp,[2,3,0,1,4,8,6,5,7]);
+eq(readMnp(mnMovedP,mnMovedO).plan,12);eq(readMnp(mnMovedP,mnMovedO).fact,7);
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(mnOp);g[3][6]=v;eq(readMnp(mnPlan,g).fact,x)}
+const mnMissing=copyMoney(mnOp);mnMissing[1][6]='Прогноз';eq(readMnp(mnPlan,mnMissing).fact,null);
+const mnDup=copyMoney(mnOp);mnDup[1][5]='Факт';eq(readMnp(mnPlan,mnDup).fact,null);
+const mnMismatch=copyMoney(mnPlan);mnMismatch[1][3]=13;eq(readMnp(mnMismatch,mnOp).plan,13);eq(readMnp(mnMismatch,mnOp).issues.some(x=>x.includes('расходятся')),true);
+const mnNoPlan=copyMoney(mnPlan);mnNoPlan[1][3]='';eq(readMnp(mnNoPlan,mnOp).plan,null);eq(c.kpiResultMnp_(mnPlan,mnOp,mnPlan.at(-1),null).fact,null);
+eq(simReport(mnPlan,mnOp)['МНП'].plan,12);eq(simReport(mnPlan,mnOp)['МНП'].fact,7);
+eq(simReport(mnPlan,mnOp)['МНП'].rest,5);eq(Math.abs(simReport(mnPlan,mnOp)['МНП'].pct-700/12)<1e-10,true);
+eq(simReport(mnMovedP,mnMovedO)['МНП'].fact,7);eq(simReport(mnPlan,mnMissing)['МНП'].fact,null);
+eq(simReport(mnPlan,mnMissing)['МНП'].pct,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
