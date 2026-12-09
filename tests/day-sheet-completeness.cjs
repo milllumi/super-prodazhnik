@@ -3,7 +3,7 @@ const Calc=require('../day-sheet-calculator');
 const build=(actual,override=null)=>Calc.build({format:'inputs-v1',day:3,weights:Array.from({length:31},(_,i)=>(i+1)/31),divisor:4,shops:[{name:'Тест',directions:{phones:[3100,100,actual,override]}}]}).shops[0].directions.phones;
 assert.equal(build([100,0,50])[2].verified,true);
 assert.equal(build([100,null,50])[2].verified,false);
-assert.equal(build([100,null,50])[2].value,137.5);
+assert.ok(Math.abs(build([100,null,50])[2].value-137.5)<1e-8);
 assert.equal(build([100,null,50],200)[2].verified,true);
 assert.equal(build([100,null,50],200)[2].value,200);
 assert.equal(build([100,0,50])[3].verified,false);

@@ -7,7 +7,7 @@
 #tasksModal .tk-mc{width:min(920px,100%);max-height:min(90vh,850px);max-height:min(90dvh,850px);border-radius:18px}
 #tasksModal .tk-h{padding:18px 20px;align-items:flex-start;border-color:var(--line)}
 #tasksModal .tk-h h2{color:var(--text);font-size:clamp(23px,3vw,31px);line-height:1.04;margin:4px 0 6px}
-#tasksModal .tk-eyebrow{font-weight:750;letter-spacing:.065em;text-transform:uppercase;font-size:10px;color:var(--task-accent)}
+#tasksModal .tk-eyebrow{font-weight:750;letter-spacing:.065em;text-transform:uppercase;font-size:12px;color:var(--task-accent)}
 #tasksModal .tk-tabs{padding:8px 14px;gap:4px;border-bottom:1px solid var(--line)}
 .tk-tab,.tk-receipt-action{font:inherit;font-weight:700;font-size:14px;cursor:pointer;min-height:44px;background:transparent;color:var(--text);border:1px solid transparent;border-radius:8px;padding:4px 9px}
 .tk-tab[aria-pressed=true]{background:var(--task-tint);color:var(--task-accent)}
@@ -31,7 +31,7 @@
 .tk-state{display:inline-block;font-size:12px;color:var(--text);background:var(--track);border-radius:6px;padding:4px 7px;font-weight:700}
 .tk-state[data-state=pending]{color:var(--task-att);background:var(--task-att-bg)}
 .tk-state[data-state=confirmed]{color:var(--task-ok);background:var(--task-ok-bg)}
-.tk-receipt-action{min-height:40px;font-size:12px;border-color:var(--line);background:var(--card);color:var(--task-accent);text-align:left}
+.tk-receipt-action{min-height:44px;font-size:12px;border-color:var(--line);background:var(--card);color:var(--task-accent);text-align:left}
 .tk-receipt-action:hover{background:var(--task-tint)}
 #tasksModal .tk-empty{padding:12px 10px;border:1px dashed var(--line);border-radius:8px}
 #atq .atq-in{max-height:92dvh;overscroll-behavior:contain}
@@ -39,7 +39,7 @@
  #tasksModal .tk-mc{max-height:95vh;max-height:95dvh;border-radius:16px 16px 0 0}
  #tasksModal .tk-h{padding:12px 13px}
  #tasksModal .tk-tabs{padding:5px 8px}
- .tk-tab{min-height:40px;font-size:13px;padding:4px 7px}
+ .tk-tab{min-height:44px;font-size:13px;padding:4px 7px}
  #tasksModal .tk-b{padding:11px 12px calc(13px + env(safe-area-inset-bottom))}
  .tk-controls [data-receipt-slices]{margin-inline-start:0}
  .tk-receipt{grid-template-columns:30px minmax(0,1fr) auto;gap:5px 8px}

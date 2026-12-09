@@ -33,4 +33,9 @@ const plan=D.build(shops,{mode:'plan',date:'07.12.2026',metric:'sim',salon:'Са
 assert.equal(plan.total.plan,(100-7-9)/25);assert.equal(plan.total.rem,84);assert.equal(plan.unit,'шт.');
 assert.equal(D.options(shops,true)[0],'07.12.2026');
 assert.equal(D.options(shops,false)[0],b);
+assert.equal(D.options([{dirs:[{days:[{d:b,v:0}]}]}],false)[0],b,'zero is an observed date');
+const missingPlan=D.build([mk('A',100,1000),mk('B',100,null)],{mode:'month',metric:'phones'},c.dayPlanOf);
+assert.equal(missingPlan.total.rating.key,'no-plan');assert.equal(missingPlan.total.gap,null);
+const dup=mk('A',100);dup.dirs[0].days.push({d:b,v:200});
+assert.equal(D.build([dup],{mode:'day',date:b,metric:'phones'},c.dayPlanOf).total.fact,null);
 console.log('PASS daily grade boundaries, no data / no plan / zero, original daily plan formula, scope, same units and missing-fact safeguards');

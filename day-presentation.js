@@ -34,7 +34,7 @@
   }
   const chip=r=>`<span class="dy-grade" data-grade="${r.key}"><span aria-hidden="true">${G[r.key][1]}</span> ${G[r.key][0]}</span>`;
   function options(sal,plan){
-    const dates=[...new Set(sal.flatMap(s=>(s.dirs||[]).flatMap(x=>(x.days||[]).filter(z=>z.v&&stamp.test(String(z.d))).map(z=>z.d))))];
+    const dates=[...new Set(sal.flatMap(s=>(s.dirs||[]).flatMap(x=>(x.days||[]).filter(z=>raw(z.v)!==null&&stamp.test(String(z.d))).map(z=>z.d))))];
     dates.sort((a,b)=>a.slice(6).localeCompare(b.slice(6))||a.slice(3,5).localeCompare(b.slice(3,5))||a.slice(0,2).localeCompare(b.slice(0,2)));
     if(!plan)return dates.slice(-12).reverse();
     if(!dates.length)return [];
@@ -51,7 +51,8 @@
       if(!x||!month&&!date)return {plan:null,fact:null,rem:null,gap:null,rating:grade(null,null)};
       const calc=month?null:planOf(x,date);
       const target=month?raw(x.plan):raw(calc.day);
-      const rawDay=(x.days||[]).find(z=>z.d===date);
+      const dayRows=(x.days||[]).filter(z=>z.d===date);
+      const rawDay=dayRows.length===1?dayRows[0]:null;
       const rem=plan?raw(calc.rem):null;
       const actual=plan?null:month?raw(x.fact):raw(rawDay?.v);
       return {plan:target,fact:actual,rem,gap:actual===null||target===null||target<=0?null:actual-target,rating:grade(actual,target)};
@@ -63,8 +64,9 @@
     };
     const total=Object.fromEntries(['plan','fact','rem'].map(f=>[f,totalFor(f)]));
     const missing=rows.filter(r=>r.values[metric]?.fact===null).length;
-    total.rating=grade(missing?null:total.fact,total.plan);
-    total.gap=missing||total.fact===null||total.plan===null||total.plan<=0?null:total.fact-total.plan;
+    const missingPlan=rows.some(r=>raw(r.values[metric]?.plan)===null);
+    total.rating=grade(missing?null:total.fact,missingPlan?null:total.plan);
+    total.gap=missing||missingPlan||total.fact===null||total.plan===null||total.plan<=0?null:total.fact-total.plan;
     const unplanned=rows.filter(r=>r.values[metric]?.rating.key==='no-plan').length;
     return {rows,dirs,metric,total,plan,month,missing,unplanned,unit:metric==='sim'?'шт.':'₽'};
   }
