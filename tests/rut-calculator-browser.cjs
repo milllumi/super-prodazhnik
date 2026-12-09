@@ -58,7 +58,7 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   await field('hours').fill('160');
   await host.getByRole('button',{name:'Рассчитать сценарий'}).click();
   await p.waitForFunction(()=>typeof window.__rutFinish==='function');
-  await p.evaluate(async()=>{setTab('main');window.__rutFinish();await Promise.resolve();await Promise.resolve();});
+  await p.evaluate(async()=>{setTab('results');window.__rutFinish();await Promise.resolve();await Promise.resolve();});
   assert.equal(await host.isVisible(),false);
   assert.equal(await host.locator('*').count(),0);
   const reads=await p.evaluate(()=>window.__rutCalls.filter(x=>x==='rut_calculator_get').length);
@@ -67,9 +67,9 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   assert.equal(await field('hours').inputValue(),'');
   assert.equal(await p.evaluate(()=>window.__rutCalls.filter(x=>x==='rut_calculator_get').length),reads+1);
   // A role downgrade must clear the module even if the manager section remains selected.
-  await p.evaluate(()=>{const roleTitle=DATA.roleTitle;switchRole('manager',{...DATA,roleTitle:'ТМ'});DATA.roleTitle=roleTitle;});
+  await p.evaluate(()=>{window.__rutRole=DATA.roleTitle;DATA.roleTitle='ТМ';switchRole('manager',DATA);});
   assert.equal(await host.locator('*').count(),0);
-  await p.evaluate(()=>{setTab('bonus');});
+  await p.evaluate(()=>{DATA.roleTitle=window.__rutRole;switchRole('manager',DATA);setTab('bonus');});
   await host.getByRole('heading',{name:'Калькулятор бонуса'}).waitFor();
   // Late scenario response must not restore a signed-out user's data.
   await p.evaluate(()=>{window.RUT_CALCULATOR_CONFIG.enabled=true;window.__rutChanged=false;window.__rutPending=true;window.__rutFinish=null;ensureCalc();});
