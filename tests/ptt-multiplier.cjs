@@ -642,4 +642,51 @@ eq(doneRow.rest,-10);eq(doneRow.perDay,0);
 eq(moneyRows(dateReport(mnPlan,mnpDated,dateHeads))['МНП'].perDay,1);
 eq(moneyRows(dateReport(mnPlan,mnpDated,{}))['МНП'].perDay,null);
 eq(moneyRows(dateReport(zeroMnp,mnpDated,{}))['МНП'].perDay,0);
+// RUT-1a: source-confirmed fixed rates, grade boundaries and sales limits.
+vm.runInContext(src.slice(src.indexOf('function rutGradeKey_('),src.indexOf('function kpiGrades_(')),c);
+const rpay=(x={})=>c.rutBasePay_({grade:'3',category:'Стандарт',hours:80,normHours:160,salesGross:10000,...x});
+for(const [g,f] of [['3',25000],['2',28000],['1',31000],['Ф',34000],['Ф+',37000],['Флагман +',37000],['Грейд 1',31000],['2 грейд',28000]]){
+ const q=rpay({grade:g});eq(q.fixed,f);eq(q.salary,f/2);
+}
+for(const [category,cap] of [['Стандарт',9000],['Дота1',12000],['Дота 1',12000],['Дота2',15000],['Дота 2',15000]]){
+ const q=rpay({category,salesGross:20000});eq(q.cap,cap);eq(q.sales,cap);eq(q.subtotalBeforeModifiers,12500+cap);
+}
+for(const [turnover,reserve,g] of [[1199999,false,'3'],[1200000,false,'2'],[1799999,false,'2'],[1800000,false,'1'],[3399999,false,'1'],[3400000,false,'Ф'],[3999999,true,'Ф'],[4000000,false,'Ф'],[4000000,true,'Ф+'],[4000000,null,null],[3999999,null,'Ф']]){
+ const q=c.rutQuarterGrade_(0,turnover,reserve);eq(q.points,turnover);eq(q.grade,g);
+}
+eq(c.rutQuarterGrade_(200,200000,true).grade,'2');
+eq(c.rutQuarterGrade_(200,200000,true).points,1200000);
+eq(c.rutQuarterGrade_(null,200000,true),null);
+eq(c.rutQuarterGrade_(-1,200000,true),null);
+eq(c.rutQuarterGrade_(1.5,200000,true),null);
+eq(c.rutQuarterGrade_(100,null,true),null);
+eq(c.rutQuarterGrade_(100,Infinity,true),null);
+eq(rpay({hours:0}).salary,0);
+eq(rpay({hours:160}).salary,25000);
+eq(rpay({hours:80,normHours:168}).salary,25000*80/168);
+eq(rpay({hours:80,normHours:176}).salary,25000*80/176);
+eq(rpay({hours:null}).salary,null);
+eq(rpay({hours:-1}).salary,null);
+eq(rpay({hours:'80'}).salary,null);
+eq(rpay({normHours:null}).salary,null);
+eq(rpay({normHours:0}).salary,null);
+eq(rpay({normHours:-1}).salary,null);
+eq(rpay({grade:'4'}).salary,null);
+eq(rpay({grade:'1 неизвестно'}).salary,null);
+eq(rpay({grade:null}).salary,null);
+eq(rpay({category:null}).sales,null);
+eq(rpay({category:'Дота 3'}).sales,null);
+eq(rpay({salesGross:0}).sales,0);
+eq(rpay({salesGross:5000}).sales,5000);
+eq(rpay({salesGross:9000}).sales,9000);
+eq(rpay({salesGross:-40}).sales,null);
+eq(rpay({salesGross:null}).sales,null);
+eq(rpay({salesGross:'5000'}).sales,null);
+eq(rpay({salesGross:Infinity}).sales,null);
+eq(rpay({normHours:null}).subtotalBeforeModifiers,null);
+eq(rpay({category:null}).subtotalBeforeModifiers,null);
+eq(rpay({category:null}).salary,12500);
+eq(rpay({normHours:null}).sales,9000);
+eq(rpay().issues.length,0);
+eq(c.rutBasePay_({}).subtotalBeforeModifiers,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
