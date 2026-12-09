@@ -17,7 +17,7 @@ function getForm(form,date){
    const k=e.dataset.rutField,v=e.value;
    values[k]=k==='intensiveApplicable'?v===''?null:v==='true':k==='grade'||k==='category'?v||null:empty(v);
  });
- form.querySelectorAll('[data-rut-admin]').forEach(e=>{if(e.value!=='')values.admin[e.dataset.rutAdmin]=Number(e.value);});
+ form.querySelectorAll('[data-rut-admin]').forEach(e=>{if(!e.disabled&&e.value!=='')values.admin[e.dataset.rutAdmin]=Number(e.value);});
  return values;
 }
 function status(s){return s===true?'Подтверждён':s===false?'Не выполнен':'Нет данных';}
@@ -54,7 +54,7 @@ function mount(host,options){
  if(!host||typeof options?.api!=='function'||typeof options?.isLive!=='function')return;
  if(active?.host===host&&active.identity===options.identity&&options.isLive()){host.hidden=false;return;}
  unmount();
- const a={host,identity:options.identity,controller:null,date:null,schema:[],manual:{admin:{}},seq:0};active=a;host.hidden=false;
+ const a={host,identity:options.identity,controller:null,date:null,scope:null,schema:[],manual:{admin:{}},seq:0};active=a;host.hidden=false;
  const live=()=>active===a&&host.isConnected&&options.isLive();
  const wait=()=>options.wait?options.wait('rut-calc','Загружаем расчёт…'):'<p role="status">Загружаем расчёт…</p>';
  function error(message){
@@ -64,7 +64,7 @@ function mount(host,options){
  }
  function render(r){
   if(!live())return;
-  a.date=r.date;
+  a.date=r.date;a.scope=r.scope;
   if(Array.isArray(r.adminSchema))a.schema=r.adminSchema;
   if(!a.schema.length)a.schema=list(r.administrative?.rows);
   host.innerHTML='<header class="rut-head"><div><div class="eyebrow">Мотивация · РТТ/УТТ</div><h1>Калькулятор бонуса</h1><p class="note-s">'+text(r.date)+' · '+text(list(r.salons).map(s=>s.name).join(' · '))+'</p></div><div class="rut-actions"><button type="button" class="chipb" data-rut-reload>Обновить</button></div></header><div class="rut-layout"><div class="rut-summary">'+summary(r)+'</div><form class="rut-form">'+formHTML(r,a.manual,a.schema)+'<div class="rut-actions"><button type="submit" class="chipb rut-primary">Рассчитать сценарий</button></div><div role="status" data-rut-status></div></form><div class="rut-breakdown">'+breakdown(r)+'</div></div>';
@@ -73,6 +73,8 @@ function mount(host,options){
    form.querySelectorAll('[data-rut-training="1"]').forEach(label=>{label.hidden=e.target.value!=='Ф+';const input=label.querySelector('select');input.disabled=label.hidden;if(label.hidden)input.value='';});
   };
   form.querySelector('[data-rut-field="grade"]').dispatchEvent(new Event('change'));
+  const intensity=form.querySelector('[data-rut-field="intensiveApplicable"]'),intensityPct=form.querySelector('[data-rut-field="intensivePct"]');intensityPct.max='100';const syncIntensity=()=>{intensityPct.disabled=intensity.value!=='true';if(intensityPct.disabled)intensityPct.value='';};intensity.onchange=syncIntensity;syncIntensity();
+  const stale=()=>{host.querySelector('.rut-summary').hidden=true;host.querySelector('.rut-breakdown').hidden=true;host.querySelector('[data-rut-status]').textContent='Параметры изменены. Рассчитайте сценарий заново.';};form.addEventListener('input',stale);form.addEventListener('change',stale);
   host.querySelector('[data-rut-reload]').onclick=()=>{a.manual={admin:{}};load(true);};
   form.onsubmit=e=>{e.preventDefault();a.manual=getForm(form,a.date);load(false);};
  }
@@ -82,10 +84,10 @@ function mount(host,options){
   if(bootstrap)host.innerHTML='<section class="card">'+wait()+'</section>';
   else{const form=host.querySelector('form');form?.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);const status=host.querySelector('[data-rut-status]');if(status)status.innerHTML=wait();}
   try{
-   const r=await options.api(bootstrap?{action:'rut_calculator_get'}:{action:'rut_calculator_scenario',scenario:a.manual},{signal:a.controller.signal});
+   const r=await options.api(bootstrap?{action:'rut_calculator_get'}:{action:'rut_calculator_scenario',scope:a.scope,scenario:a.manual},{signal:a.controller.signal});
    if(!live()||seq!==a.seq)return;
-   if(r?.error||r?.valid!==true){error(r?.error==='auth'||r?.error==='forbidden'?'Доступ не подтверждён. Войдите заново.':list(r?.issues)[0]||'Данные недоступны. Проверьте источник.');return;}
-   if(!bootstrap&&r.date!==a.date){a.manual={admin:{}};error('Дата источника изменилась. Обновите данные.');return;}
+   if(r?.error||r?.valid!==true){error(r?.error==='auth'||r?.error==='forbidden'?'Доступ не подтверждён. Войдите заново.':r?.error==='scope_changed'?'Закрепления изменились. Обновите данные.':r?.error==='feature_disabled'?'Калькулятор пока не включён в этом окружении.':list(r?.issues)[0]||'Данные недоступны. Проверьте источник.');return;}
+   if(typeof r.scope!=='string'||(!bootstrap&&(r.date!==a.date||r.scope!==a.scope))){a.manual={admin:{}};error('Дата источника или закрепления изменились. Обновите данные.');return;}
    render(r);
   }catch(e){if(live()&&seq===a.seq&&!a.controller.signal.aborted)error('Не удалось получить расчёт.');}
  }
