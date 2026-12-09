@@ -1332,10 +1332,12 @@ function kpiResultAttachment_(eco,erow,source,salon){
  const fi=own.length===1?kpiGroupIndex_(own,['Аттачмент'],['']):-1;
  // The source has repeated smartphone headings in other sections. Resolve only
  // the primary TT block by the adjacent, explicitly named ratio column.
- const headers=source[0]||[],si=kpiUniqueColumn_(headers,['ТТ']),ri=kpiUniqueColumn_(headers,['Проник-е допов']);
- // Smartphone columns repeat elsewhere; the primary block is bounded by TT and ratio.
- const indices=ri!=null&&si!=null&&si<ri?headers.slice(si+1,ri).map((v,i)=>({v,i:i+si+1})).filter(x=>kpiHeaderKey_(x.v)===kpiHeaderKey_('Смартфоны')):[];
- const ni=indices.length===1?indices[0].i:-1;
+ const headers=source[0]||[],si=kpiUniqueColumn_(headers,['ТТ']);
+ const sectionKeys=['ТТ','КУ','ФИО','Регион','Названия строк','Сотрудник'].map(kpiHeaderKey_);
+ const end=si==null?-1:headers.findIndex((v,i)=>i>si&&sectionKeys.includes(kpiHeaderKey_(v)));
+ const section=si==null?[]:headers.slice(si+1,end<0?headers.length:end);
+ const relativeRatio=kpiUniqueColumn_(section,['Проник-е допов']),relativeCount=kpiUniqueColumn_(section,['Смартфоны']);
+ const ri=relativeRatio==null?-1:si+1+relativeRatio,ni=relativeCount==null?-1:si+1+relativeCount;
  const row=si!=null?kpiRowUnique_(source,1,si,salon):null;
  const read=(r,i)=>{if(!r||i==null||i<0)return null;const v=r[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isFinite(n)&&n>=0?n:null;};
  const count=read(row,ni),primary=read(row,ri),reported=read(erow,fi);
