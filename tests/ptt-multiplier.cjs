@@ -115,6 +115,7 @@ const originalOperatorDateReader=c.readOperatorDateHeaders_;
 c.readOperatorDateHeaders_=book=>book.operatorHeaders||{};
 const originalSimSeasonReader=c.readSimSeasonSource_;
 c.readSimSeasonSource_=book=>book['План по трафику и конверсии']||[];
+c.readMoneySeasonSource_=book=>book.moneySeason||[];
 const reportOp=[['ТМ','Бренд','Код ТТ','Наименование ТТ'],[],['T','БЛН','001','A']];
 const moneyReport=(p,e)=>c.salonResults_({'План':p,kpi:{'Экономические KPI':e,'Операторские таргеты':reportOp}},'A');
 const moneyRows=x=>Object.fromEntries(x.blocks.flatMap(b=>b.rows.map(r=>[r.label,r])));
@@ -363,7 +364,7 @@ eq(c.kpiResultCalendar_([['other','08.12.2026']],dateGrid('08.12.2026'),true,tru
 c.readSchedule_=()=>({cal:dateCal});c.Utilities={formatDate:()=> '09.12.2026'};
 const calendarReport=(eDate,oDate)=>c.salonResults_({'План':moneyPlan,kpi:{'Экономические KPI':[[eDate],...moneyEco],'Операторские таргеты':[[oDate],...reportOp]}},'A');
 const dated=calendarReport('08.12.2026','08.12.2026'),datedRow=moneyRows(dated)['Телефоны руб'];
-eq(dated.found,true);eq(dated.date,'08.12.2026');eq(dated.daysPassed,8);eq(dated.daysTotal,31);eq(datedRow.perDay,20/23);eq(datedRow.prog,80/8*31);
+eq(dated.found,true);eq(dated.date,'08.12.2026');eq(dated.daysPassed,8);eq(dated.daysTotal,31);eq(datedRow.perDay,20/23);eq(datedRow.prog,null);
 const undated=calendarReport('08.12.2026','07.12.2026'),undatedRow=moneyRows(undated)['Телефоны руб'];
 eq(undated.date,null);eq(undated.daysPassed,null);eq(undatedRow.perDay,null);eq(undatedRow.prog,null);eq(undatedRow.pct,80);eq(undatedRow.rest,20);
 // 35.3.4.2: zero target is valid, confirmed fact means 100%.
@@ -403,7 +404,7 @@ prRow=moneyRows(invalidPlanReport)['Телефоны руб'];
 eq(prRow.plan,-100);eq(prRow.fact,-20);eq(prRow.pct,null);eq(prRow.rest,null);eq(prRow.perDay,null);eq(prRow.prog,null);
 eq(invalidPlanReport.schemaIssues.some(s=>s.includes('отрицательный план')),true);
 // 35.3.4.3a: fixed period projections, independent of monthly horizon.
-const fc=(id,p,pct,day,dim=31)=>c.kpiResultForecast_(id,p,pct,{day,dim});
+const fc=(id,p,pct,day,dim=31)=>c.kpiResultForecast_(id,p,pct,{day,dim},null,day/dim);
 for(const [id,p,pct,day,expected] of [
  ['sim1',100,30,1,300],['sim1',100,30,5,60],['sim1',100,30,8,37.5],
  ['sim1',100,120,10,120],['sim1',100,120,11,120],['sim1',100,120,31,120],
@@ -545,4 +546,52 @@ eq(moneyRows(dateReport(yaPlan,datedYa,{},yaRaw))['ЯА'].prog,null);
 const primaryReadCalls=[];c.sheetByName_=(book,name)=>({getLastRow:()=>1000,getLastColumn:()=>25,getRange:(r,col,n,w)=>{primaryReadCalls.push([name,r,col,n,w]);return {getValues:()=>name==='Т2'?opHeaderT2:name==='Билайн'?opHeaderBln:opHeaderMf};}});
 const primaryBook={getId:()=> 'date-test',getSpreadsheetTimeZone:()=> 'Europe/Moscow'};
 eq(originalOperatorDateReader(primaryBook).t2.length,3);eq(primaryReadCalls.map(x=>x.slice(1).join(',')).join('|'),'1,1,3,25|1,1,3,25|19,1,2,25');
+// 35.3.4.3g: use source monetary seasonality and independent economic dates.
+const cashWeights=[.025,.019,.02,.02,.028,.023,.022,.02,.021,.021,.024,.031,.031,.026,.026,.027,.022,.031,.036,.032,.026,.024,.033,.034,.037,.054,.056,.04,.05,.07,.069];
+const cashCurve=(year,month,weights,serial=false)=>{
+ let sum=0;return [['Дата','','','Дата','%'],...weights.map((w,i)=>{
+ sum+=w;const d=i+1,dt=serial?(Date.UTC(year,month-1,d)-Date.UTC(1899,11,30))/86400000:String(d).padStart(2,'0')+'.'+String(month).padStart(2,'0')+'.'+year;return [d,sum,'',dt,w];
+ })];
+};
+const cashDec=cashCurve(2026,12,cashWeights,true),cashCal={date:'08.12.2026',day:8,dim:31,left:23};
+const cashFactor=(g,cal=cashCal)=>c.kpiResultMoneySeason_(g,cal);
+eq(Math.abs(cashFactor(cashDec)-.177)<1e-10,true);
+eq(Math.abs(cashFactor(cashCurve(2026,12,cashWeights))-.177)<1e-10,true);
+eq(cashFactor(cashDec,{...cashCal,date:'31.12.2026',day:31}),1);
+eq(cashFactor(cashDec.slice(0,-1)),null);eq(cashFactor([...cashDec,cashDec[3]]),null);
+eq(cashFactor(cashDec,{...cashCal,date:'08.11.2026',dim:30}),null);
+for(const [i,col,val] of [[0,0,'День'],[0,4,'Сим'],[8,0,9],[8,1,.5],[8,3,'08.12'],[8,4,-.01],[8,4,null]]){
+ const q=copyMoney(cashDec);q[i][col]=val;eq(cashFactor(q),null);
+}
+eq(cashFactor(cashCurve(2026,12,Array(31).fill(.03))),null);
+for(const [y,m,dim] of [[2024,2,29],[2026,2,28],[2026,4,30],[2027,1,31]]){
+ const q=cashCurve(y,m,Array(dim).fill(1/dim)),date='08.'+String(m).padStart(2,'0')+'.'+y;
+ eq(Math.abs(cashFactor(q,{date,day:8,dim})-8/dim)<1e-10,true);
+}
+for(const id of ['phones','acc','serv','accserv','credRev']){
+ eq(Math.abs(c.kpiResultForecast_(id,100,30,cashCal,null,.177)-30/.177)<1e-10,true);
+ eq(c.kpiResultForecast_(id,100,30,cashCal,null,null),null);
+ eq(c.kpiResultForecast_(id,0,100,cashCal,null,null),100);
+ eq(c.kpiResultForecast_(id,100,30,{day:31,dim:31},null,null),30);
+}
+eq(c.kpiResultForecast_('combo',100,30,cashCal,null,.177),116.25);
+eq(c.kpiResultForecast_('sellout',100,30,cashCal,null,.177),116.25);
+eq(c.kpiResultForecast_('insShare',100,30,cashCal,null,.177),null);
+const datesMixed=[[],['08.12.2026','На дату:','26.12.2000','На дату:','08.12.2026'],['08.12.2026']];
+eq(c.kpiResultGeneralDate_(datesMixed),'08.12.2026');
+eq(c.kpiResultGeneralDate_([['08.12.2026','07.12.2026']]),null);
+eq(c.kpiResultGeneralDate_([['На дату:','08.12.2026']]),null);
+eq(c.kpiResultCalendar_(datesMixed,[['08.12.2026']],true,true,dateCal,'09.12.2026').day,8);
+const cashReport=c.salonResults_({'План':moneyPlan,kpi:{'Экономические KPI':[['08.12.2026'],...moneyEco],'Операторские таргеты':[['08.12.2026'],...reportOp],moneySeason:cashDec}},'A');
+eq(Math.abs(moneyRows(cashReport)['Телефоны руб'].prog-80/.177)<1e-10,true);
+const appDateGrid=[['08.12.2026'],[null,null,null,null,null,null,null,'На дату:','26.12.2000','На дату:','08.12.2026'],[],['','','','','Кредиты','','','','','Sell_Out',''],['ТМ','Бренд','Наименование ТТ','Код','План заявок','Факт заявок','Прогн,%','Выпол-е,%','Прогн,%','Выполнение','Остаток'],[],['T','БЛН','A','001',20,8,.4,.4,.5,.5,12]];
+// Duplicate forecast leaves after the application fact are ambiguous.
+eq(c.kpiResultEconomicCalendar_('credApp',appDateGrid,cashCal),null);
+const fixedAppGrid=copyMoney(appDateGrid);fixedAppGrid[4][6]='Факт,%';
+eq(c.kpiResultEconomicCalendar_('credApp',fixedAppGrid,cashCal),null);
+fixedAppGrid[1][8]='06.12.2026';
+eq(c.kpiResultEconomicCalendar_('credApp',fixedAppGrid,cashCal).day,6);
+eq(c.kpiResultEconomicCalendar_('sellout',fixedAppGrid,cashCal).day,8);
+fixedAppGrid[1][10]='09.12.2026';
+eq(c.kpiResultEconomicCalendar_('sellout',fixedAppGrid,cashCal),null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
