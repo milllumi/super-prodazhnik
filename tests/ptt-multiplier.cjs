@@ -991,6 +991,15 @@ eq(dated(30).blacklistSnapshot.simPct,null);
 eq(dated(31).blacklistSnapshot.simPct,35);
 const bp=copyMoney(p),bo=copyMoney(op);bp[2][1]='БЛН';bo[6][1]='БЛН';
 r=get(bo,bp);eq(r.metrics.revenue.verified,true);eq(r.metrics.revenue.date,'06.12.2026');eq(r.metrics.hb.verified,false);eq(r.metrics.active.verified,false);eq(r.blacklistSnapshot.active15Pct,null);
+// Real report has separate MF and BLN revenue blocks with identical titles.
+const two=copyMoney(bo);
+two[0][17]='МФ';two[0][20]='БЛН';
+two[6][18]=999;
+two[3].push('Выручка 1М','');two[4].push('План всего','Факт всего');two[6].push(100,125.7);
+eq(get(two,bp).metrics.revenue.verified,true);
+eq(get(two,bp).metrics.revenue.fact,125.7);
+const noMark=copyMoney(two);noMark[0][20]='';eq(get(noMark,bp).metrics.revenue.verified,false);
+const dupBln=copyMoney(two);dupBln[3].push('Выручка 1М','');dupBln[4].push('План всего','Факт всего');dupBln[6].push(100,125.7);eq(get(dupBln,bp).metrics.revenue.verified,false);
 bo[6][18]=0;eq(get(bo,bp).metrics.revenue.verified,false);
 eq(get(op,p,{...cal,day:7}),null);
 }
