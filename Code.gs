@@ -1563,6 +1563,87 @@ function kpiResultForecast_(id,plan,pct,calendar,simSeason){
  const value=pct/elapsed*(end-start+1);
  return Number.isFinite(value)?value:null;
 }
+// Operator feeds have independent cutoffs. Read just their semantic header
+// blocks; a missing/ambiguous/future source date is never today's date.
+function readOperatorDateHeaders_(book){
+ try{
+   if(!book)return {};
+   return cached_('res:operator-dates-v1:'+book.getId(),TTL_,function(){
+     const read=(name,r,n)=>{try{
+       const sh=sheetByName_(book,name);if(!sh||sh.getLastRow()<r+n-1)return [];
+       const tz=book.getSpreadsheetTimeZone()||Session.getScriptTimeZone();
+       return sh.getRange(r,1,n,sh.getLastColumn()).getValues().map(row=>row.map(v=>v instanceof Date?Utilities.formatDate(v,tz,'dd.MM.yyyy'):v));
+     }catch(e){return [];}};
+     return {t2:read('Т2',1,3),bln:read('Билайн',1,3),mf:read('Мегафон',19,2)};
+   });
+ }catch(e){return {};}
+}
+function kpiOperatorDateDay_(value,calendar){
+ if(!calendar||!calendar.date||!Number.isInteger(calendar.day)||!Number.isInteger(calendar.dim))return null;
+ const general=kpiReportDate_([[calendar.date]]);if(!general)return null;
+ const [gd,m,y]=general.split('.').map(Number);
+ if(gd!==calendar.day||calendar.dim!==new Date(Date.UTC(y,m,0)).getUTCDate())return null;
+ let d=null;
+ if(typeof value==='number'&&Number.isSafeInteger(value)&&value>=1&&value<=31)d=value;
+ else if(typeof value==='string'&&/^\d{1,2}$/.test(value.trim()))d=Number(value.trim());
+ else {
+   const date=kpiReportDate_([[value]]);if(!date)return null;
+   const [day,mo,yr]=date.split('.').map(Number);if(mo!==m||yr!==y)return null;d=day;
+ }
+ return Number.isInteger(d)&&d>=1&&d<=gd&&d<=calendar.dim?d:null;
+}
+function kpiOperatorHeaderDay_(grid,group,leaf,calendar){
+ const cols=kpiHeaderGroups_(grid?.[1]||[],grid?.[2]||[]);
+ const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+ if(new Set(own.map(c=>c.block)).size!==1)return null;
+ const i=kpiGroupIndex_(own,[group],[leaf]);
+ return i>=0?kpiOperatorDateDay_(grid?.[0]?.[i],calendar):null;
+}
+function kpiResultOperatorCalendar_(id,brand,op,orow,heads,calendar,fact){
+ if(!calendar||!calendar.date||!Number.isFinite(fact))return null;
+ const spec=kpiResultIdentity_(op,'op'),h=spec?spec.start-2:-1;
+ if(h<1||!orow)return null;
+ const ob=kpiUniqueColumn_(op[h],['Бренд']);
+ if(ob==null||kpiBrand_(orow[ob])!==brand)return null;
+ const cols=kpiHeaderGroups_(op[h-1],op[h]),t2=heads?.t2||[],bln=heads?.bln||[],mf=heads?.mf||[];
+ const find=(group,leaf)=>{
+   const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+   return new Set(own.map(c=>c.block)).size===1?kpiGroupIndex_(own,[group],[leaf]):-1;
+ };
+ const reportDay=(group,leaf,r)=>{const i=find(group,leaf);return i>=0?kpiOperatorDateDay_(op[r]?.[i],calendar):null;};
+ let day=null;
+ if(id==='ya'&&(brand==='т2'||brand==='блн')){
+   day=kpiOperatorHeaderDay_(t2,'Яндекс Адаптер','Транзакции',calendar);
+ }else if(id==='mnp'){
+   if(brand==='т2'){
+     const d=kpiOperatorHeaderDay_(t2,'MNP по ТТ','Заявки Факт',calendar);
+     const f=kpiGroupIndex_(kpiHeaderGroups_(t2[1]||[],t2[2]||[]),['MNP по ТТ'],['Портации Факт']);
+     const linked=reportDay('MNP','Прогноз,%',0);
+     if(f>=0&&d!==null&&d===linked)day=d;
+   }else if(brand==='блн'){
+     const top=bln[1]||[],leaf=bln[2]||[];
+     const hits=top.map((v,i)=>kpiHeaderKey_(v)==='факт'&&kpiHeaderKey_(top[i+1])==='перенос номера'&&!kpiHeaderKey_(top[i+2])&&kpiHeaderKey_(leaf[i+2])==='кол-во портаций'?i+2:-1).filter(i=>i>=0);
+     if(hits.length===1)day=kpiOperatorDateDay_(bln[0]?.[hits[0]],calendar);
+   }else if(brand==='мф'){
+     const header=mf[1]||[],hits=header.map((v,i)=>kpiHeaderKey_(v)==='мнп факт'&&kpiHeaderKey_(header[i+1])==='sum'?i+1:-1).filter(i=>i>=0);
+     if(hits.length===1)day=kpiOperatorDateDay_(mf[0]?.[hits[0]],calendar);
+   }
+   // MTS: no verified portation date in current source.
+ }else if(id==='shpd'){
+   if(brand==='т2'){
+     const di=find('ДИ+РТК Т2','Алладин'),rtk=find('ДИ+РТК Т2','РТК'),raw=di>=0?orow[di]:null;
+     const a=raw==null||raw===''?0:raw,b=rtk>=0?orow[rtk]:null;
+     const dr=kpiOperatorHeaderDay_(t2,'Подключения РТК','Транзакции',calendar);
+     const dd=kpiOperatorHeaderDay_(t2,'Подключения ДИ','Транзакции',calendar);
+     const linked=reportDay('РТК подкл','Прогноз,%',1);
+     if(di>=0&&rtk>=0&&Number.isSafeInteger(a)&&a>=0&&Number.isSafeInteger(b)&&b>=0&&a+b===fact&&dr!==null&&dr===linked&&(a===0||dd===dr))day=dr;
+   }else if(brand==='блн')day=reportDay('ШПД','Прогноз,%',1);
+   else if(brand==='мтс')day=reportDay('Конвергент','Прогноз,%',1);
+ }
+ if(day===null)return null;
+ const date=String(day).padStart(2,'0')+calendar.date.slice(2);
+ return {...calendar,date,day,left:calendar.dim-day};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1600,6 +1681,11 @@ function salonResults_(ss, salon) {
     const calendar = kpiResultCalendar_(grids.eco, grids.op, !!frow.eco, !!frow.op, cal, today);
     identity.issues.push(...calendar.issues);
     const {day,dim,left}=calendar;
+    const planSpec=kpiResultIdentity_(plan,'plan');
+    const brandCol=planSpec?kpiUniqueColumn_(plan[planSpec.start-1],['Бренд']):null;
+    const brand=brandCol==null?'':kpiBrand_(prow[brandCol]);
+    const needsOperatorDate=[mnpUnits,shpdUnits,yaUnits].some(x=>Number.isFinite(x.fact));
+    const opHeads=day!=null&&needsOperatorDate?readOperatorDateHeaders_(kb):{};
     const monthlySim=simUnits.values.simT;
     let simSeason=null;
     if(day!=null&&day!==dim&&monthlySim.plan>0&&Number.isFinite(monthlySim.fact)){
@@ -1668,8 +1754,15 @@ function salonResults_(ss, salon) {
         const progress = kpiResultProgress_(p, f, sp.insuranceShare ? insuranceShare.rest : undefined);
         row.rest = progress.rest;
         row.pct = progress.pct;
-        if (row.rest != null && left > 0) row.perDay = row.rest / left;
-        row.prog = kpiResultForecast_(sp.id,p,row.pct,calendar,simSeason);
+        const separateDate=['mnp','shpd','ya'].includes(sp.id);
+        const rowCalendar=separateDate?kpiResultOperatorCalendar_(sp.id,brand,grids.op,frow.op,opHeads,calendar,f):calendar;
+        if(separateDate){
+          row.factDate=rowCalendar?rowCalendar.date:null;
+          if(Number.isFinite(p)&&p>0&&Number.isFinite(f)&&!rowCalendar)identity.issues.push('Дата факта не подтверждена: '+row.label);
+        }
+        if (row.rest != null && rowCalendar && rowCalendar.left > 0) row.perDay = row.rest / rowCalendar.left;
+        // A waived target with confirmed fact does not depend on elapsed time.
+        row.prog = kpiResultForecast_(sp.id,p,row.pct,p===0?calendar:rowCalendar,simSeason);
         rows.push(row);
       });
       if (rows.length) out.push({ title: blk.title === '@OPER' ? ('Операторка ' + (/блн/i.test(salon) ? 'БЛН' : /мтс/i.test(salon) ? 'МТС' : /т2|теле2/i.test(salon) ? 'Т2' : /мф|мегафон/i.test(salon) ? 'МФ' : '')).trim() : blk.title, rows: rows });
