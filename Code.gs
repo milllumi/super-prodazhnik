@@ -1065,6 +1065,72 @@ function rutEconomicSourceRow_(plan,eco,attachment,salon,calendar){
    combo:kpiResultCombo_(plan,eco,p.row,e.row),
    attachment:{smartphones:a.smartphones,ratio:a.fact},buyback};
 }
+// RUT-6b: verified source snapshots, never final payroll outcomes.
+// Missing lookup keys or incompatible dates do not become zero.
+function rutOperatorPrimary_(grid,kind,key,calendar){
+ if(!Array.isArray(grid)||!key)return null;
+ const h=grid[2]||[],t2=kind==='t2Mnp';
+ if(t2){
+   if(kpiHeaderKey_(grid[1]?.[0])!=='mnp по тт'||kpiHeaderKey_(h[0])!=='код тт'||kpiHeaderKey_(h[1])!=='портации факт'||kpiHeaderKey_(h[2])!=='заявки факт')return null;
+ }else if(kind==='blnRevenue'){
+   if(kpiHeaderKey_(grid[0]?.[0])!=='выручка 1м'||!/^sum из(?: |$)/.test(kpiHeaderKey_(h[1])))return null;
+ }else return null;
+ const day=kpiOperatorDateDay_(t2?grid[0]?.[2]:grid[1]?.[1],calendar);
+ if(day===null)return null;
+ const normalize=t2?v=>String(v??'').trim():norm_;
+ const row=kpiRowUnique_(grid,3,0,key,normalize),v=row?.[1];
+ if(!Number.isFinite(v)||(t2&&(!Number.isSafeInteger(v)||v<0)))return null;
+ return {fact:v,date:String(day).padStart(2,'0')+calendar.date.slice(2)};
+}
+function rutOperatorSourceRow_(plan,op,primary,salon,calendar){
+ const ps=kpiResultIdentity_(plan,'plan'),os=kpiResultIdentity_(op,'op');
+ const p=kpiResultRow_(plan,ps,salon),o=kpiResultRow_(op,os,salon);
+ if(!p||!o||!calendar?.date||kpiOperatorDateDay_(calendar.date,calendar)!==calendar.day||kpiResultGeneralDate_(op)!==calendar.date)return null;
+ const h=os.start-2,ph=plan[ps.start-1],oh=op[h];
+ const pi=kpiUniqueColumn_(ph,['Бренд']),oi=kpiUniqueColumn_(oh,['Бренд']),brand=pi===null?'':kpiBrand_(p.row[pi]);
+ if(!brand||oi===null||brand!==kpiBrand_(o.row[oi])||(p.code&&p.code!==o.code))return null;
+ const cols=kpiHeaderGroups_(op[h-1],oh),issues=[],metrics={},observed={};
+ const number=i=>i!=null&&i>=0&&Number.isFinite(o.row[i])?o.row[i]:null;
+ const idx=(group,leaf)=>{
+   const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+   return new Set(own.map(c=>c.block)).size===1?kpiGroupIndex_(own,[group],[leaf]):-1;
+ };
+ const reportPair=(group,pLeaf,fLeaf)=>({plan:number(idx(group,pLeaf)),fact:number(idx(group,fLeaf))});
+ const put=(key,pair,kind,verified,date=null)=>{
+   const m=pair||{},valid=rutEcoMetric_(m,kind)!==null;
+   observed[key]={plan:m.plan??null,fact:m.fact??null,date};
+   metrics[key]={...observed[key],verified:valid&&verified===true&&!!date};
+   if(!metrics[key].verified)issues.push('Операторский KPI не подтверждён: '+key);
+ };
+ const sims=kpiResultSim_(plan,op,p.row,o.row).values;
+ const simPct=rutEcoMetric_(sims.simT,'units'),d1=rutEcoMetric_(sims.sim1,'units'),d2=rutEcoMetric_(sims.sim2,'units');
+ const failed1=calendar.day>=10&&d1!==null&&d1<100,failed2=calendar.day>=20&&d2!==null&&d2<100;
+ const decadeFailed=failed1||failed2?true:calendar.day>=20&&d1!==null&&d2!==null?false:null;
+ // Current monthly percentages are observations; do not apply final penalties before closure.
+ const blacklistSnapshot={code:o.code,brand,simPct:calendar.day===calendar.dim?simPct:null,decadeFailed,active15Pct:null,vmrPct:null,q2mPassed:null,simConversionPct:null,tnpsPct:null,mfYotaRevenuePct:null};
+ if(['т2','мтс','мф'].includes(brand)){
+   const m=kpiResultMnp_(plan,op,p.row,o.row),v=brand==='т2'?rutOperatorPrimary_(primary?.t2Mnp,'t2Mnp',o.code,calendar):null;
+   const linked=brand==='т2'?kpiOperatorDateDay_(op[0]?.[idx('MNP','Прогноз,%')],calendar):null;
+   put('mnp',m,'units',!!v&&v.fact===m.fact&&Number(v.date.slice(0,2))===linked,v?.date??null);
+ }
+ if(brand==='т2')put('shpd',kpiResultShpd_(plan,op,p.row,o.row),'units',false);
+ else if(brand==='мтс'){
+   put('convergent',kpiResultShpd_(plan,op,p.row,o.row),'units',false);
+   put('super',reportPair('МТС Супер','План всего','Факт всего'),'units',false);
+ }else if(brand==='мф')put('abon',reportPair('Абон МФ + Yota','План, шт','Факт'),'units',false);
+ else if(brand==='блн'){
+   const active=kpiResultFirstHalfSim_(plan,op,p.row,o.row);
+   // Previously audited report calculation; label as report observation, not primary.
+   put('active',active,'units',false,calendar.date);
+   const rev=reportPair('Выручка 1М','План всего','Факт всего'),v=rutOperatorPrimary_(primary?.blnRevenue,'blnRevenue',salon,calendar);
+   put('revenue',rev,'money',!!v&&Number.isFinite(rev.fact)&&Math.abs(v.fact-rev.fact)<1e-8,v?.date??null);
+   const share=number(idx('НВ++','Доля, %'));
+   observed.hb={share,date:null};
+   metrics.hb={share,verified:false,date:null};
+   issues.push('HB++: дата числителя и знаменателя не подтверждена');
+ }
+ return {code:o.code,name:salon,brand,date:calendar.date,snapshotOnly:true,metrics,observed,sim:sims,simPct,blacklistSnapshot,issues};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
