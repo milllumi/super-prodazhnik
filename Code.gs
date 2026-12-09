@@ -1465,8 +1465,13 @@ function kpiResultYa_(plan,op,prow,orow,source,salon){
 }
 // Report time is data time, not the current shift/calendar day.
 // The two source reports must agree when both contribute facts.
+// "На дату:" in an individual KPI header is not the common report date.
+function kpiResultGeneralDate_(grid){
+ const headers=(grid||[]).slice(0,3).map(row=>row.map((v,i)=>/^на дату\s*:?$/.test(kpiHeaderKey_(row[i-1]))?'':v));
+ return kpiReportDate_(headers);
+}
 function kpiResultCalendar_(eco,op,useEco,useOp,cal,today){
- const issues=[],ecoDate=kpiReportDate_((eco||[]).slice(0,3)),opDate=kpiReportDate_((op||[]).slice(0,3));
+ const issues=[],ecoDate=kpiResultGeneralDate_(eco),opDate=kpiResultGeneralDate_(op);
  const dates=[...(useEco?[ecoDate]:[]),...(useOp?[opDate]:[])];
  const date=dates.length&&dates.every(d=>d&&d===dates[0])?dates[0]:null;
  const result={date:null,day:null,dim:null,left:null,ecoDate,opDate,issues};
@@ -1546,7 +1551,75 @@ function kpiResultSimSeason_(source,calendar){
  if(Math.abs(sum-1)>eps||!(factor>0))return null;
  return d===dim?1:factor;
 }
-function kpiResultForecast_(id,plan,pct,calendar,simSeason){
+// Read the actual monthly money curve (day/cumulative plus dated daily shares).
+function readMoneySeasonSource_(book){
+ try{
+   if(!book)return [];
+   return cached_('res:money-season-v1:'+book.getId(),TTL_,function(){
+     const sh=sheetByName_(book,'План по трафику и конверсии');if(!sh)return [];
+     const header=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0]||[];
+     const hits=header.map((v,i)=>kpiHeaderKey_(v)==='дата'&&!kpiHeaderKey_(header[i+1])&&!kpiHeaderKey_(header[i+2])&&kpiHeaderKey_(header[i+3])==='дата'&&kpiHeaderKey_(header[i+4])==='%'?i:-1).filter(i=>i>=0);
+     if(hits.length!==1)return [];
+     const tz=book.getSpreadsheetTimeZone()||Session.getScriptTimeZone();
+     return sh.getRange(1,hits[0]+1,Math.min(33,sh.getLastRow()),5).getValues().map(r=>r.map(v=>v instanceof Date?Utilities.formatDate(v,tz,'dd.MM.yyyy'):v));
+   });
+ }catch(e){return [];}
+}
+function kpiResultMoneySeason_(source,calendar){
+ if(!calendar||!calendar.date||!Number.isInteger(calendar.day)||!Number.isInteger(calendar.dim))return null;
+ const date=kpiReportDate_([[calendar.date]]);if(!date)return null;
+ const [d,m,y]=date.split('.').map(Number),dim=new Date(Date.UTC(y,m,0)).getUTCDate();
+ if(d!==calendar.day||dim!==calendar.dim)return null;
+ const h=source?.[0]||[];
+ if(kpiHeaderKey_(h[0])!=='дата'||kpiHeaderKey_(h[1])||kpiHeaderKey_(h[2])||kpiHeaderKey_(h[3])!=='дата'||kpiHeaderKey_(h[4])!=='%')return null;
+ const days=new Map(),eps=1e-8;
+ for(const r of source.slice(1)){
+   if(r.every(v=>v==null||v===''))continue;
+   let dt=r[3];
+   if(typeof dt==='number'&&Number.isSafeInteger(dt)&&dt>=1&&dt<2958466){
+     const x=new Date(Date.UTC(1899,11,30)+dt*86400000);
+     dt=[String(x.getUTCDate()).padStart(2,'0'),String(x.getUTCMonth()+1).padStart(2,'0'),x.getUTCFullYear()].join('.');
+   }
+   const key=kpiReportDate_([[dt]]);if(!key)return null;
+   const [day,mo,yr]=key.split('.').map(Number),w=r[4],cum=r[1];
+   if(mo!==m||yr!==y||r[0]!==day||days.has(day)||!Number.isFinite(w)||w<0||w>1||!Number.isFinite(cum)||cum<0||cum>1.005)return null;
+   days.set(day,[w,cum]);
+ }
+ if(days.size!==dim)return null;
+ let sum=0,factor=null;
+ for(let i=1;i<=dim;i++){const pair=days.get(i);if(!pair)return null;sum+=pair[0];if(Math.abs(sum-pair[1])>eps)return null;if(i===d)factor=sum;}
+ // Explicit 0.5 percentage-point tolerance for rounded source shares, never normalize mid-month.
+ if(Math.abs(sum-1)>0.005+eps||!(factor>0)||factor>1)return null;
+ return d===dim?1:factor;
+}
+// Credit applications have their own cutoff; Sell out has its own dated source.
+// Locate the explicit label immediately left of the metric date, not arbitrary dates.
+function kpiResultEconomicCalendar_(id,eco,calendar){
+ if(!calendar||!calendar.date||!Number.isInteger(calendar.day)||!Number.isInteger(calendar.dim))return null;
+ const es=kpiResultIdentity_(eco,'eco'),h=es?es.start-2:-1;
+ if(h<1)return null;
+ const cols=kpiHeaderGroups_(eco[h-1],eco[h]);
+ let i=-1;
+ if(id==='credApp'){
+   const own=cols.filter(c=>c.group===kpiHeaderKey_('Кредиты'));
+   if(new Set(own.map(c=>c.block)).size!==1)return null;
+   const f=kpiGroupIndex_(own,['Кредиты'],['Факт заявок']);
+   const hit=own.filter(c=>c.i>f&&c.leaf===kpiHeaderKey_('Прогн,%'));
+   if(f>=0&&hit.length===1)i=hit[0].i;
+ }else if(id==='sellout'){
+   const own=cols.filter(c=>c.group===kpiHeaderKey_('Sell_Out'));
+   if(new Set(own.map(c=>c.block)).size!==1)return null;
+   i=kpiGroupIndex_(own,['Sell_Out'],['Остаток']);
+ }
+ if(i<1)return null;
+ const matches=(eco||[]).slice(0,3).filter(r=>/^на дату\s*:?$/.test(kpiHeaderKey_(r[i-1])));
+ if(matches.length!==1)return null;
+ // Only full dates are accepted for these sources (not bare days or years).
+ const date=kpiReportDate_([[matches[0][i]]]);if(!date)return null;
+ const day=kpiOperatorDateDay_(date,calendar);if(day===null)return null;
+ return {...calendar,date,day,left:calendar.dim-day};
+}
+function kpiResultForecast_(id,plan,pct,calendar,simSeason,moneySeason){
  if(!Number.isFinite(plan)||plan<0||!Number.isFinite(pct)||!calendar)return null;
  const {day,dim}=calendar;
  if(!Number.isInteger(day)||!Number.isInteger(dim)||dim<28||dim>31||day<1||day>dim)return null;
@@ -1556,6 +1629,11 @@ function kpiResultForecast_(id,plan,pct,calendar,simSeason){
    if(day===dim)return pct;
    if(!Number.isFinite(simSeason)||simSeason<=0||simSeason>1)return null;
    const value=pct/simSeason;return Number.isFinite(value)?value:null;
+ }
+ if(['phones','acc','serv','accserv','credRev'].includes(id)){
+   if(day===dim)return pct;
+   if(!Number.isFinite(moneySeason)||moneySeason<=0||moneySeason>1)return null;
+   const value=pct/moneySeason;return Number.isFinite(value)?value:null;
  }
  const period=id==='sim1'?[1,10]:id==='sim2'?[11,20]:id==='act'?[1,15]:[1,dim];
  const [start,end]=period,elapsed=Math.min(day,end)-start+1;
@@ -1692,6 +1770,11 @@ function salonResults_(ss, salon) {
       simSeason=kpiResultSimSeason_(readSimSeasonSource_(kb),calendar);
       if(simSeason===null)identity.issues.push('SIM: накопительная сезонность месяца отсутствует или некорректна');
     }
+    let moneySeason=null;
+    if(day!=null&&day!==dim&&Object.entries(money.values).some(([id,x])=>id!=='ins'&&x.plan>0&&Number.isFinite(x.fact))){
+      moneySeason=kpiResultMoneySeason_(readMoneySeasonSource_(kb),calendar);
+      if(moneySeason===null)identity.issues.push('Экономика: накопительная сезонность месяца отсутствует или некорректна');
+    }
     const val = {};   // id -> { plan, fact }
     const out = [];
     RES_SPEC_.forEach(function (blk) {
@@ -1754,15 +1837,15 @@ function salonResults_(ss, salon) {
         const progress = kpiResultProgress_(p, f, sp.insuranceShare ? insuranceShare.rest : undefined);
         row.rest = progress.rest;
         row.pct = progress.pct;
-        const separateDate=['mnp','shpd','ya'].includes(sp.id);
-        const rowCalendar=separateDate?kpiResultOperatorCalendar_(sp.id,brand,grids.op,frow.op,opHeads,calendar,f):calendar;
+        const operatorDate=['mnp','shpd','ya'].includes(sp.id),economicDate=['credApp','sellout'].includes(sp.id),separateDate=operatorDate||economicDate;
+        const rowCalendar=operatorDate?kpiResultOperatorCalendar_(sp.id,brand,grids.op,frow.op,opHeads,calendar,f):economicDate?kpiResultEconomicCalendar_(sp.id,grids.eco,calendar):calendar;
         if(separateDate){
           row.factDate=rowCalendar?rowCalendar.date:null;
           if(Number.isFinite(p)&&p>0&&Number.isFinite(f)&&!rowCalendar)identity.issues.push('Дата факта не подтверждена: '+row.label);
         }
         if (row.rest != null && rowCalendar && rowCalendar.left > 0) row.perDay = row.rest / rowCalendar.left;
         // A waived target with confirmed fact does not depend on elapsed time.
-        row.prog = kpiResultForecast_(sp.id,p,row.pct,p===0?calendar:rowCalendar,simSeason);
+        row.prog = kpiResultForecast_(sp.id,p,row.pct,p===0?calendar:rowCalendar,simSeason,moneySeason);
         rows.push(row);
       });
       if (rows.length) out.push({ title: blk.title === '@OPER' ? ('Операторка ' + (/блн/i.test(salon) ? 'БЛН' : /мтс/i.test(salon) ? 'МТС' : /т2|теле2/i.test(salon) ? 'Т2' : /мф|мегафон/i.test(salon) ? 'МФ' : '')).trim() : blk.title, rows: rows });
