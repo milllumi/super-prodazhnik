@@ -1,0 +1,14 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),a=src.indexOf('function bonusAuditRow_'),b=src.indexOf('// «Доход сотрудника»:',a);
+const c=vm.createContext({catFor_:(T,s)=>T.grade[s]||'Стандарт',norm_:s=>s,lcase_:s=>s.toLowerCase(),isPhoneRow_:()=>true,bonusProductRate_:()=> 'Смартфоны категории Standart и планшеты',bonusProductKey_:s=>s,GOLD_:'gold',ss_:()=>({}),sessionUser_:(_,t)=>t==='tm'?{roleTitle:'ТМ'}:t?{roleTitle:'ПТТ'}:null});
+vm.runInContext(src.slice(a,b),c);
+const T={grade:{shop:'Стандарт'},rates:{'смартфоны категории standart и планшеты':{'Стандарт':.01}},tariffs:{},products:{phones:{},accessories:{}}};
+const audit={counts:{},items:Object.create(null),omittedLines:0};const r={g:'Телефоны и планшеты',n:'Unlisted',s:'shop',k:1000,e:'private'},f={L:'смартфон',serv:0,excl:0};
+c.bonusAuditRow_(audit,r,f,T,9);c.bonusAuditRow_(audit,{...r,k:-1000},f,T,-9);
+assert.equal(audit.counts.standard_unlisted,2);const item=Object.values(audit.items)[0];assert.equal(item.lines,2);assert.equal(item.sales,0);assert.equal(item.appliedBonus,0);assert.ok(!JSON.stringify(audit).includes('private'));
+T.products.phones.Unlisted=null;c.bonusAuditRow_(audit,r,f,T,9);assert.equal(audit.counts.conflicting_product,1);
+c.bonusAuditRow_(audit,{...r,g:'Сим-карты'},f,T,0);assert.equal(audit.counts.missing_tariff,1);
+c.bonusAuditRow_(audit,{...r,g:'Аксессуары',s:'other'},f,T,0);assert.equal(audit.counts.missing_rate,1);assert.equal(audit.counts.inferred_salon_category,1);
+assert.equal(c.bonusAuditGet_({token:''}).error,'auth');assert.equal(c.bonusAuditGet_({token:'seller'}).error,'forbidden');assert.ok(src.includes("req.action === 'bonus_audit_get'"));
+console.log('PASS 12 bonus audit assertions');

@@ -153,6 +153,7 @@ function doPost(e) {
     else if (req.action === 'att_confirm') out = attConfirm_(req);
     else if (req.action === 'notif_list') out = notifList_(req);
     else if (req.action === 'tariffs_get') out = tariffsGet_(req);
+    else if (req.action === 'bonus_audit_get') out = bonusAuditGet_(req);
     else if (req.action === 'tariffs_set') out = tariffsSet_(req);
     else out = { error: 'bad_request' };
   } catch (err) { out = { error: 'server', message: String(err) }; }
@@ -2531,6 +2532,42 @@ function rowBonus_(r, f, T) {
   if (g === 'Аксессуары') b += r.k * rt(T.products && T.products.accessories[bonusProductKey_(r.n,false)] ? 'Носимая электроника Premium 4%' : 'Аксессуары и носимая электроника 10%') * season;
   if (g === 'Финансовые продукты') b += r.k * 0.003;
   return b;
+}
+// Read-only diagnostic: no employee identifiers, no mutation of bonus amounts.
+function bonusAuditRow_(audit,r,f,T,bonus) {
+  const cat=catFor_(T,r.s), reasons=[], rates=[], g=r.g, name=String(r.n||'');
+  const add=label=>{rates.push(label);const table=T.rates[lcase_(label)];if(!table||!Number.isFinite(table[cat]))reasons.push('missing_rate');};
+  if(f.serv===1)add('Услуги | Настройки');
+  if(g==='Страхование и защита')add('Страхование остальное / КСЖ /');
+  if(g==='Сим-карты'&&f.excl===0){const t=T.tariffs[lcase_(name.trim())];if(!t||!t.grp)reasons.push('missing_tariff');else{add(t.grp);if(t.grp===GOLD_&&t.abon&&t.abon!==t.grp)add(t.abon);}}
+  if(g==='Телефоны и планшеты'||(g==='нет'&&isPhoneRow_(r))){
+    const label=bonusProductRate_(r,f,T), key=bonusProductKey_(name,true);add(label);
+    if(f.L!=='мобильный'&&f.L!=='сотовый'){
+      if(T.products&&T.products.phones[key]===null)reasons.push('conflicting_product');
+      else if(label==='Смартфоны категории Standart и планшеты'&&f.L==='смартфон')reasons.push('standard_unlisted');
+    }
+  }
+  if(g==='Аксессуары')add(T.products&&T.products.accessories[bonusProductKey_(name,false)]?'Носимая электроника Premium 4%':'Аксессуары и носимая электроника 10%');
+  if(rates.length&&!T.grade[norm_(r.s)])reasons.push(cat?'inferred_salon_category':'missing_salon_category');
+  const unique=Array.from(new Set(reasons));
+  unique.forEach(reason=>{
+    const key=JSON.stringify([reason,g,name,cat||'',rates]), old=audit.items[key];
+    audit.counts[reason]=(audit.counts[reason]||0)+1;
+    if(!old&&Object.keys(audit.items).length>=500){audit.omittedLines++;return;}
+    const item=old||(audit.items[key]={reason,group:g,product:name,category:cat||'',rates,lines:0,sales:0,appliedBonus:0});
+    item.lines++;item.sales+=Number(r.k)||0;item.appliedBonus+=bonus;
+  });
+}
+function bonusAudit_(ss) {
+  const data=salesRows_(ss),m=salesModel_(ss),T=ratesBook_(ss),audit={counts:{},items:Object.create(null),omittedLines:0};
+  data.rows.forEach(r=>{const p=r.d.split('.');if(Number(p[1])+Number(p[2])*12!==m.month+m.year*12||T.fil[norm_(r.e)]!==1)return;const f=saleFlags_(r,data.excl);bonusAuditRow_(audit,r,f,T,rowBonus_(r,f,T));});
+  return {month:m.month,year:m.year,catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
+}
+function bonusAuditGet_(req) {
+  const ss=ss_(),user=sessionUser_(ss,req.token);
+  if(!user)return {error:'auth'};
+  if(user.roleTitle!=='ТМ')return {error:'forbidden'};
+  return bonusAudit_(ss);
 }
 // «Доход сотрудника»: { byName: { norm(ФИО): { days:[{d,v}], groups:[{name,v}], gtotal } }, month }
 function incomeModel_(ss) {
