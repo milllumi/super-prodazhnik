@@ -823,6 +823,51 @@ function rutEconomy_(input){
  // Black-list and intensive adjustments belong to the separate total.
  return {grade,budget,creditPct,creditFactor,attachFactor,rows,complete,confirmedSubtotal,earnedBeforeModifiers:complete?confirmedSubtotal:null,issues};
 }
+// RUT-3: manual administrative awards only, slide 11, December 2026.
+// Detailed per-salon budgets are provisional: the slide example conflicts.
+function rutAdmin_(input){
+ const x=input||{},grade=rutGradeKey_(x.grade),issues=[];
+ const common=[
+   ['recommend','Выполнение плана по рекомендациям (дошедшие на ПД)',3000],
+   ['card','Доля продаж по карте ≤ 25%',1000],
+   ['dov','Чек-лист ДОВ',2000],
+   ['testing','Ежемесячное тестирование',1000]
+ ];
+ const byBrand={
+   'т2':[['photo','Фотоотчёт Теле2 ≥ 100%',2000,-1000],['service','Выполнение критериев получения бонуса за сервис',2000],['txv','Доля проверок ТхВ от WS ≥ 40%',1000]],
+   'мтс':[['photo','Фотоотчёт МТС ≥ 90% / тайный покупатель МТС ≥ 89%',2000,-1000],['inactive','Доля неактивных SIM ≤ 5%',2000],['credit','Выполнение плана заявок на кредит',1000]],
+   'мф':[['photo','Фотоотчёт МФ ≥ 80%',2000,-1000],['mystery','Тайный покупатель и АВК МФ ≥ 89%',2000],['credit','Выполнение плана заявок на кредит',1000]],
+   'блн':[['photo','Фотоотчёт Билайн ≥ 80%',2000],['inactive','Доля неактивных SIM ≤ 5%',2000],['credit','Выполнение плана заявок на кредит',1000]]
+ };
+ const rows=[],manual=x.manual&&typeof x.manual==='object'&&!Array.isArray(x.manual)?x.manual:{};
+ let valid=!!grade;
+ if(!grade)issues.push('Административный блок: грейд не подтверждён');
+ if(grade==='Ф+')common.push(['training','Бонус за проведение тренинга по технике продаж',3000]);
+ const add=(prefix,spec,salon=null,brand=null)=>{
+   const [key,label,budget,penalty]=spec,id=prefix+':'+key;
+   const allowed=penalty===undefined?[0,budget]:[penalty,0,budget];
+   const provided=Object.prototype.hasOwnProperty.call(manual,id),v=provided?manual[id]:null;
+   const earned=allowed.includes(v)?v:null;
+   if(earned===null)issues.push('Административный блок: '+(v==null?'ручное значение не заполнено — ':'недопустимая сумма — ')+label+(salon?' / '+salon:''));
+   rows.push({id,label,salon,brand,budget,allowed,earned,source:'manual'});
+ };
+ common.forEach(spec=>add('common',spec));
+ const shops=Array.isArray(x.salons)?x.salons:[],seen=new Set();
+ if(shops.length<1||shops.length>3){valid=false;issues.push('Административный блок: необходимо подтвердить от одного до трёх салонов');}
+ for(const s of shops){
+   const code=typeof s?.code==='string'?s.code.trim():'',name=typeof s?.name==='string'?s.name.trim():'',brand=kpiBrand_(s?.brand);
+   if(!code||!name||!Object.prototype.hasOwnProperty.call(byBrand,brand)||seen.has(code)){
+     valid=false;issues.push('Административный блок: салон или бренд отсутствует либо повторяется');continue;
+   }
+   seen.add(code);
+   byBrand[brand].forEach(spec=>add('salon:'+encodeURIComponent(code)+':'+brand,spec,name,brand));
+ }
+ const complete=valid&&rows.every(r=>r.earned!==null);
+ const budget=valid?rows.reduce((a,r)=>a+r.budget,0):null;
+ const confirmedSubtotal=rows.reduce((a,r)=>a+(r.earned??0),0);
+ return {grade,budget,rows,complete,confirmedSubtotal,earnedBeforeModifiers:complete?confirmedSubtotal:null,issues,
+   budgetProvisional:true,source:'manual'};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
