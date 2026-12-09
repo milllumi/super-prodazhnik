@@ -1499,12 +1499,64 @@ function kpiResultProgress_(plan,fact,specialRest){
 }
 // The period ends on its own deadline, not at month end.
 // Before a period starts no positive-target forecast exists, even with carryover.
-function kpiResultForecast_(id,plan,pct,calendar){
+// Read only the unique Date / SIM / cumulative-share block, never another
+// traffic curve. Keep full dates before caching (Apps Script Date -> string).
+function readSimSeasonSource_(book){
+ try{
+   if(!book)return [];
+   return cached_('res:sim-season-v1:'+book.getId(),TTL_,function(){
+     const sh=sheetByName_(book,'План по трафику и конверсии');if(!sh)return [];
+     const header=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0]||[];
+     const hits=header.map((v,i)=>kpiHeaderKey_(v)==='дата'&&kpiHeaderKey_(header[i+1])==='сим'&&!kpiHeaderKey_(header[i+2])&&i+2<header.length?i:-1).filter(i=>i>=0);
+     if(hits.length!==1)return [];
+     const grid=sh.getRange(1,hits[0]+1,Math.min(33,sh.getLastRow()),3).getValues();
+     const tz=book.getSpreadsheetTimeZone()||Session.getScriptTimeZone();
+     return grid.map(r=>r.map(v=>v instanceof Date?Utilities.formatDate(v,tz,'dd.MM.yyyy'):v));
+   });
+ }catch(e){return [];}
+}
+// A forecast must use a complete, internally consistent curve for its own month.
+function kpiResultSimSeason_(source,calendar){
+ if(!calendar||!calendar.date||!Number.isInteger(calendar.day)||!Number.isInteger(calendar.dim))return null;
+ const date=kpiReportDate_([[calendar.date]]);if(!date)return null;
+ const [d,m,y]=date.split('.').map(Number),dim=new Date(Date.UTC(y,m,0)).getUTCDate();
+ if(d!==calendar.day||dim!==calendar.dim)return null;
+ const header=source?.[0]||[];
+ if(kpiHeaderKey_(header[0])!=='дата'||kpiHeaderKey_(header[1])!=='сим'||kpiHeaderKey_(header[2]))return null;
+ const byDay=new Map(),eps=1e-8;
+ for(const row of source.slice(1)){
+   if(row.every(v=>v==null||v===''))continue;
+   let dt=row[0];
+   if(typeof dt==='number'&&Number.isSafeInteger(dt)&&dt>=1&&dt<2958466){
+     const x=new Date(Date.UTC(1899,11,30)+dt*86400000);
+     dt=[String(x.getUTCDate()).padStart(2,'0'),String(x.getUTCMonth()+1).padStart(2,'0'),x.getUTCFullYear()].join('.');
+   }
+   const key=kpiReportDate_([[dt]]);if(!key)return null;
+   const [day,mo,yr]=key.split('.').map(Number),w=row[1],cum=row[2];
+   if(mo!==m||yr!==y||byDay.has(day)||!Number.isFinite(w)||w<0||w>1||!Number.isFinite(cum)||cum<0||cum>1+eps)return null;
+   byDay.set(day,[w,cum]);
+ }
+ if(byDay.size!==dim)return null;
+ let sum=0,factor=null;
+ for(let i=1;i<=dim;i++){
+   const pair=byDay.get(i);if(!pair)return null;
+   sum+=pair[0];if(Math.abs(sum-pair[1])>eps)return null;
+   if(i===d)factor=sum;
+ }
+ if(Math.abs(sum-1)>eps||!(factor>0))return null;
+ return d===dim?1:factor;
+}
+function kpiResultForecast_(id,plan,pct,calendar,simSeason){
  if(!Number.isFinite(plan)||plan<0||!Number.isFinite(pct)||!calendar)return null;
  const {day,dim}=calendar;
  if(!Number.isInteger(day)||!Number.isInteger(dim)||dim<28||dim>31||day<1||day>dim)return null;
  if(id==='insShare'||id==='attach')return null;
  if(plan===0)return 100;
+ if(id==='simT'){
+   if(day===dim)return pct;
+   if(!Number.isFinite(simSeason)||simSeason<=0||simSeason>1)return null;
+   const value=pct/simSeason;return Number.isFinite(value)?value:null;
+ }
  const period=id==='sim1'?[1,10]:id==='sim2'?[11,20]:id==='act'?[1,15]:[1,dim];
  const [start,end]=period,elapsed=Math.min(day,end)-start+1;
  if(elapsed<=0)return null;
@@ -1548,6 +1600,12 @@ function salonResults_(ss, salon) {
     const calendar = kpiResultCalendar_(grids.eco, grids.op, !!frow.eco, !!frow.op, cal, today);
     identity.issues.push(...calendar.issues);
     const {day,dim,left}=calendar;
+    const monthlySim=simUnits.values.simT;
+    let simSeason=null;
+    if(day!=null&&day!==dim&&monthlySim.plan>0&&Number.isFinite(monthlySim.fact)){
+      simSeason=kpiResultSimSeason_(readSimSeasonSource_(kb),calendar);
+      if(simSeason===null)identity.issues.push('SIM: накопительная сезонность месяца отсутствует или некорректна');
+    }
     const val = {};   // id -> { plan, fact }
     const out = [];
     RES_SPEC_.forEach(function (blk) {
@@ -1611,7 +1669,7 @@ function salonResults_(ss, salon) {
         row.rest = progress.rest;
         row.pct = progress.pct;
         if (row.rest != null && left > 0) row.perDay = row.rest / left;
-        row.prog = kpiResultForecast_(sp.id,p,row.pct,calendar);
+        row.prog = kpiResultForecast_(sp.id,p,row.pct,calendar,simSeason);
         rows.push(row);
       });
       if (rows.length) out.push({ title: blk.title === '@OPER' ? ('Операторка ' + (/блн/i.test(salon) ? 'БЛН' : /мтс/i.test(salon) ? 'МТС' : /т2|теле2/i.test(salon) ? 'Т2' : /мф|мегафон/i.test(salon) ? 'МФ' : '')).trim() : blk.title, rows: rows });
