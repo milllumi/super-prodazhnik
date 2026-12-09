@@ -1146,6 +1146,9 @@ function rutPortfolioSource_(input){
  if(!Array.isArray(names)||names.length<1||names.length>3||names.some(n=>typeof n!=='string'||!n.trim())||new Set(names.map(norm_)).size!==names.length){
    issues.push('РТТ/УТТ: подтвердить уникальные 1–3 закреплённых салона');return out;
  }
+ if(![x.plan,x.eco,x.op].every(g=>Array.isArray(g)&&g.length>0&&g.every(Array.isArray))){
+   issues.push('РТТ/УТТ: обязательный источник отсутствует или некорректен');return out;
+ }
  const eco=[],op=[],codes=new Set();
  for(const name of names){
    const e=rutEconomicSourceRow_(x.plan,x.eco,x.attachment,name,x.calendar);
@@ -2422,7 +2425,8 @@ function pctVal_(v) {                                          // '54%' → 0.54
 // Shared KPI OSS contract: discover the detail header and resolve explicit semantic labels.
 // Unknown, duplicated or renamed labels are not treated as zero or guessed from position.
 function kpiDetailHeader_(grid,required){
- const hits=[];grid.forEach((row,i)=>{if(required.every(aliases=>kpiUniqueColumn_(row,aliases)!==null))hits.push(i);});
+ if(!Array.isArray(grid)||!Array.isArray(required))return -1;
+ const hits=[];grid.forEach((row,i)=>{if(Array.isArray(row)&&required.every(aliases=>kpiUniqueColumn_(row,aliases)!==null))hits.push(i);});
  return hits.length===1?hits[0]:-1;
 }
 function kpiRowUnique_(grid,start,col,key,normalizer){
