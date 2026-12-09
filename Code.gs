@@ -988,6 +988,83 @@ function rutApplyModifiers_(input){
  const result=salary!==null&&Number.isFinite(adjusted)&&Number.isFinite(salary+adjusted)?salary+adjusted:null;
  return {salary,bonusBeforeModifiers:Number.isFinite(bonus)?bonus:null,chs,intensive,bonusAfterModifiers:Number.isFinite(adjusted)?adjusted:null,scenarioTotal:result,provisional:true,issues};
 }
+// RUT-6a: aggregate complete, scoped salon inputs, never average percentages.
+// Team target weighting by planned turnover is provisional pending payroll confirmation.
+function rutEconomicAggregate_(shops){
+ const issues=[],out={phonesNet:null,creditApps:null,accessories:null,services:null,insuranceShare:null,creditShare:null,attachment:null,issues,provisional:true};
+ if(!Array.isArray(shops)||shops.length<1||shops.length>3){issues.push('Экономика: подтвердить 1–3 салона');return out;}
+ const seen=new Set(),date=shops[0]?.date;
+ for(const s of shops){
+   if(typeof s?.code!=='string'||!s.code.trim()||seen.has(s.code.trim())||!kpiBrand_(s.brand)||!date||s.date!==date||kpiReportDate_([[date]])!==date){
+     issues.push('Экономика: неоднозначная точка или разные даты');return out;
+   }
+   seen.add(s.code.trim());
+ }
+ const sum=(values)=>values.every(Number.isFinite)&&Number.isFinite(values.reduce((a,v)=>a+v,0))?values.reduce((a,v)=>a+v,0):null;
+ const pair=(key,kind)=>{
+   const a=shops.map(s=>s[key]);
+   if(a.some(v=>rutEcoMetric_(v,kind)===null)){issues.push('Экономика: неполные данные — '+key);return null;}
+   const plan=sum(a.map(v=>v.plan)),fact=sum(a.map(v=>v.fact));
+   return rutEcoMetric_({plan,fact},kind)===null?null:{plan,fact};
+ };
+ const ratio=(numerator,denominator)=>Number.isFinite(numerator)&&Number.isFinite(denominator)&&denominator>0&&Number.isFinite(numerator/denominator)?numerator/denominator:null;
+ const shares=(key,planNumerator,planDenominator,factNumerator,factDenominator)=>{
+   const p=sum(shops.map(planNumerator)),pd=sum(shops.map(planDenominator)),f=sum(shops.map(factNumerator)),fd=sum(shops.map(factDenominator));
+   const plan=ratio(p,pd),fact=ratio(f,fd);
+   if(plan===null||plan<0||plan>1||fact===null){issues.push('Экономика: не подтверждены числитель или знаменатель — '+key);return null;}
+   return {plan,fact};
+ };
+ out.phonesNet=pair('phonesNet','money');
+ out.accessories=pair('accessories','money');out.services=pair('services','money');
+ out.creditApps=pair('creditApps','units');out.combo=pair('combo','units');
+ // Insurance target uses planned phone turnover; actual uses net phone turnover.
+ out.insuranceShare=shares('insuranceShare',s=>s.insurance?.plan,s=>s.phonesNet?.plan,s=>s.insurance?.fact,s=>s.phonesNet?.fact);
+ // Explicit credit share target is weighted by planned total turnover.
+ out.creditShare=shares('creditShare',s=>Number.isFinite(s.creditSharePlan)&&s.creditSharePlan>=0&&s.creditSharePlan<=1&&Number.isFinite(s.turnover?.plan)&&s.turnover.plan>=0?s.creditSharePlan*s.turnover.plan:null,s=>s.turnover?.plan,s=>s.creditRevenue,s=>s.turnover?.fact);
+ const counts=shops.map(s=>s.attachment?.smartphones);
+ const validAttach=shops.every(s=>Number.isSafeInteger(s.attachment?.smartphones)&&s.attachment.smartphones>0&&Number.isFinite(s.attachment.ratio)&&s.attachment.ratio>=0);
+ if(validAttach)out.attachment=ratio(sum(shops.map(s=>s.attachment.smartphones*s.attachment.ratio)),sum(counts));
+ if(out.attachment===null)issues.push('Экономика: неполный первичный аттачмент');
+ return out;
+}
+// Exact source mapping. Does not publish or certify payroll; source cutoffs are
+// required and missing facts remain unknown. Buyback is never Trade-in.
+function rutEconomicSourceRow_(plan,eco,attachment,salon,calendar){
+ const p=kpiResultRow_(plan,kpiResultIdentity_(plan,'plan'),salon),e=kpiResultRow_(eco,kpiResultIdentity_(eco,'eco'),salon);
+ if(!p||!e||!calendar?.date||!Number.isInteger(calendar.day)||kpiResultGeneralDate_(eco)!==calendar.date)return null;
+ const ps=kpiResultIdentity_(plan,'plan'),es=kpiResultIdentity_(eco,'eco'),h=es.start-2,ph=plan[ps.start-1],eh=eco[h];
+ const pi=kpiUniqueColumn_(ph,['Бренд']),ei=kpiUniqueColumn_(eh,['Бренд']);
+ const brand=pi===null?'':kpiBrand_(p.row[pi]);
+ if(!brand||ei===null||brand!==kpiBrand_(e.row[ei])||(p.code&&p.code!==e.code))return null;
+ const cols=kpiHeaderGroups_(eco[h-1],eh),read=(i,share=false)=>{
+   if(i===null||i<0)return null;const v=e.row[i];
+   if(typeof v!=='number'&&typeof v!=='string'||!share&&typeof v==='string'&&/%/.test(v))return null;
+   const n=pctVal_(v);return Number.isFinite(n)?n:null;
+ };
+ const idx=(group,leaf)=>{
+   const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+   return new Set(own.map(c=>c.block)).size===1?kpiGroupIndex_(own,[group],[leaf]):-1;
+ };
+ const money=kpiResultMoney_(plan,eco,p.row,e.row).values;
+ const buyback=read(idx('Сумма выкуп',''));
+ const phonesNet={plan:money.phones.plan,fact:Number.isFinite(money.phones.fact)&&Number.isFinite(buyback)&&buyback>=0?money.phones.fact-buyback:null};
+ const sum=values=>values.every(Number.isFinite)&&Number.isFinite(values.reduce((a,v)=>a+v,0))?values.reduce((a,v)=>a+v,0):null;
+ const planTotal=sum(['phones','acc','serv','ins'].map(k=>money[k].plan));
+ const factTotal=sum(['phones','acc','serv','ins'].map(k=>money[k].fact));
+ const sourcePlan=read(idx('Итого','План, руб')),sourceFact=read(idx('Итого','Факт, руб'));
+ const reconcile=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(a))?a:null;
+ const a=kpiResultAttachment_(eco,e.row,attachment,salon),apps=kpiResultCreditApps_(eco,e.row),appsCal=kpiResultEconomicCalendar_('credApp',eco,calendar);
+ // Date alone does not establish primary application data. Retain the report
+ // observation separately; do not promote lookup-generated zero to a verified fact.
+ const creditAppsReported={plan:apps.plan,fact:apps.fact,date:appsCal?.date??null};
+ return {code:e.code,brand,date:calendar.date,phonesNet,accessories:money.acc,services:money.serv,insurance:money.ins,
+   turnover:{plan:reconcile(planTotal,sourcePlan),fact:reconcile(factTotal,sourceFact)},
+   creditSharePlan:read(idx('Кредиты','Доля кредитов,план'),true),
+   creditRevenue:money.credRev.fact,
+   creditApps:{plan:apps.plan,fact:null},creditAppsReported,
+   combo:kpiResultCombo_(plan,eco,p.row,e.row),
+   attachment:{smartphones:a.smartphones,ratio:a.fact},buyback};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
@@ -1612,7 +1689,7 @@ function kpiResultAttachment_(eco,erow,source,salon){
  const valid=Number.isSafeInteger(count)&&count>0&&primary!==null&&reported!==null&&Math.abs(primary-reported)<1e-8;
  const issues=['Аттачмент: подтверждённый норматив не найден'];
  if(!valid)issues.push('Аттачмент: первичный источник отсутствует, неоднозначен или не совпадает с KPI ОСС');
- return {plan:null,fact:valid?primary:null,issues};
+ return {plan:null,fact:valid?primary:null,smartphones:valid?count:null,issues};
 }
 // Monthly SIM fact is the official net/adjusted total, not the sum of decades.
 // Local monthly and decade plans retain their distinct meanings.
