@@ -848,7 +848,7 @@ eq(c.rutOperator_({salons:filled(three),blackList:.5,intensive:.8,manual:{}}).ea
 // RUT-5: confirmed inputs only, weighted penalties and one common multiplier.
 {
 vm.runInContext(src.slice(src.indexOf('function rutBlacklist_('),src.indexOf('function kpiGrades_(')),c);
-const shop=(code,brand,extra={})=>({code,brand,simPct:100,decadeFailed:false,vmrPct:90,q2mPassed:true,simConversionPct:100,tnpsPct:100,mfYotaRevenuePct:95,active15Pct:100,...extra});
+const shop=(code,brand,extra={})=>({code,brand,simPct:100,decade1Failed:false,decade2Failed:false,vmrPct:90,q2mPassed:true,simConversionPct:100,tnpsPct:100,mfYotaRevenuePct:95,active15Pct:100,...extra});
 const base={salons:[shop('001','Т2')],extraExceeded:false,simTotalPct:100,quality4mPct:60,vmr90twoMonths:false};
 const run=(x={})=>c.rutBlacklist_({...base,...x});
 const near=(a,b)=>eq(Math.abs(a-b)<1e-10,true);
@@ -866,14 +866,24 @@ for(const [brand,field,p] of [['Т2','simConversionPct',100],['МТС','tnpsPct'
  eq(run({salons:[shop('1',brand,{[field]:null})]}).coefficient,null);
 }
 eq(run({extraExceeded:true}).coefficient,.975);
-eq(run({salons:[shop('1','Т2',{decadeFailed:true})]}).coefficient,.975);
+for(const [a,b,k] of [[false,false,1],[true,false,.975],[false,true,.975],[true,true,.95],[true,null,null],[null,false,null]]){
+ const q=run({salons:[shop('1','Т2',{decade1Failed:a,decade2Failed:b})]});
+ eq(q.coefficient,k);eq(q.rows.find(r=>r.id==='1:dec1').delta,a===null?null:a?-.025:0);eq(q.rows.find(r=>r.id==='1:dec2').delta,b===null?null:b?-.025:0);
+}
+for(const count of [2,3]){
+ const salons=Array.from({length:count},(_,i)=>shop(String(i+1),'Т2',i===0?{decade1Failed:true,decade2Failed:true}:{}));
+ const q=run({salons});near(q.coefficient,1-.05/count);eq(q.rows.filter(r=>/:dec[12]$/.test(r.id)).length,2*count);
+}
+const half=run({salons:[shop('1','Т2',{decade1Failed:true,decade2Failed:null})]});
+eq(half.complete,false);eq(half.low,.95);eq(half.high,.975);
+eq(run({salons:[shop('1','Т2',{decade1Failed:undefined,decade2Failed:undefined,decadeFailed:true})]}).coefficient,null);
 eq(run({simTotalPct:109.99}).coefficient,1);eq(run({simTotalPct:110}).coefficient,1.05);
 eq(run({quality4mPct:60}).coefficient,1);eq(run({quality4mPct:60.01}).coefficient,1.05);
 eq(run({quality4mPct:101}).coefficient,null);
 eq(run({vmr90twoMonths:true}).coefficient,1.05);
 const max=run({simTotalPct:110,quality4mPct:61,vmr90twoMonths:true});eq(max.raw,1.15);eq(max.coefficient,1.15);eq(max.issues.length,0);
-const min=run({salons:[shop('1','Т2',{simPct:0,decadeFailed:true,vmrPct:0,q2mPassed:false,simConversionPct:0})],extraExceeded:true});
-eq(min.raw,.55);eq(min.coefficient,.575);eq(min.issues.length,1);
+const min=run({salons:[shop('1','Т2',{simPct:0,decade1Failed:true,decade2Failed:true,vmrPct:0,q2mPassed:false,simConversionPct:0})],extraExceeded:true});
+eq(min.raw,.525);eq(min.coefficient,.575);eq(min.issues.length,1);
 const mix=run({salons:[shop('1','Т2',{simPct:89,vmrPct:79,q2mPassed:false}),shop('2','МТС',{simPct:95,tnpsPct:99}),shop('3','МФ',{vmrPct:89})]});
 near(mix.coefficient,1-(.15+.1+.1+.05+.1+.1)/3);
 const unknown=run({salons:[shop('1','Т2',{simPct:null,q2mPassed:null})],extraExceeded:null});eq(unknown.complete,false);eq(unknown.coefficient,null);eq(unknown.low,.775);eq(unknown.high,1);
@@ -973,7 +983,7 @@ const leaf=['ТМ','Бренд','Наименование ТТ','Код ТТ','�
 const row=['T','Т2','A','001',20,10,30,5,100,35,10,5,1,5,2,20,7,100,125.7,.3];
 const op=[['08.12.2026',null,null,null,null,null,null,null,null,null,null,null,8],[],[],top,leaf,[],row];
 const get=(g=op,pp=p,cl=cal,primary={t2Mnp:pri,blnRevenue:rev})=>c.rutOperatorSourceRow_(pp,g,primary,'A',cl);
-let r=get();eq(r.code,'001');eq(r.brand,'т2');eq(r.snapshotOnly,true);eq(r.metrics.mnp.verified,true);eq(r.metrics.mnp.fact,5);eq(r.metrics.mnp.date,'08.12.2026');eq(r.metrics.shpd.verified,false);eq(r.simPct,35);eq(r.blacklistSnapshot.simPct,null);eq(r.blacklistSnapshot.decadeFailed,null);
+let r=get();eq(r.code,'001');eq(r.brand,'т2');eq(r.snapshotOnly,true);eq(r.metrics.mnp.verified,true);eq(r.metrics.mnp.fact,5);eq(r.metrics.mnp.date,'08.12.2026');eq(r.metrics.shpd.verified,false);eq(r.simPct,35);eq(r.blacklistSnapshot.simPct,null);eq(r.blacklistSnapshot.decade1Failed,null);eq(r.blacklistSnapshot.decade2Failed,null);
 eq(get(op,p,cal,{}).metrics.mnp.verified,false);
 let a=copyMoney(op);a[6][11]=0;eq(get(a).metrics.mnp.verified,false);
 a=copyMoney(op);a[0][12]=7;eq(get(a).metrics.mnp.verified,false);
@@ -984,13 +994,12 @@ const dated=(day,dec1=10,dec2=5)=>{
  g[0][0]=date;g[6][5]=dec1;g[6][7]=dec2;
  return get(g,p,{date,day,dim:31,left:31-day});
 };
-eq(dated(9).blacklistSnapshot.decadeFailed,null);
-eq(dated(10).blacklistSnapshot.decadeFailed,true);
-eq(dated(10,20).blacklistSnapshot.decadeFailed,null);
-eq(dated(19,20).blacklistSnapshot.decadeFailed,null);
-eq(dated(20,20,30).blacklistSnapshot.decadeFailed,false);
-eq(dated(20,20,5).blacklistSnapshot.decadeFailed,true);
-eq(dated(20,20,null).blacklistSnapshot.decadeFailed,null);
+for(const [day,f1,f2,a,b] of [[9,10,5,null,null],[10,10,5,true,null],[10,20,5,false,null],[19,20,5,false,null],[20,20,30,false,false],[20,20,5,false,true],[20,10,5,true,true],[20,20,null,false,null],[20,null,30,null,false],[31,20,30,false,false]]){
+ const s=dated(day,f1,f2).blacklistSnapshot;eq(s.decade1Failed,a);eq(s.decade2Failed,b);
+}
+const zeroPlan=copyMoney(p),zeroOp=copyMoney(op);zeroPlan[2][3]=0;zeroOp[0][0]='10.12.2026';zeroOp[6][4]=0;zeroOp[6][5]=0;
+eq(get(zeroOp,zeroPlan,{date:'10.12.2026',day:10,dim:31,left:21}).blacklistSnapshot.decade1Failed,false);
+zeroOp[6][5]=null;eq(get(zeroOp,zeroPlan,{date:'10.12.2026',day:10,dim:31,left:21}).blacklistSnapshot.decade1Failed,null);
 eq(dated(30).blacklistSnapshot.simPct,null);
 eq(dated(31).blacklistSnapshot.simPct,35);
 const bp=copyMoney(p),bo=copyMoney(op);bp[2][1]='БЛН';bo[6][1]='БЛН';
