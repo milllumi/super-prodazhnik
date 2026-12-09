@@ -835,7 +835,7 @@ function rutAdmin_(input){
    ['testing','Ежемесячное тестирование',1000]
  ];
  const byBrand={
-   'т2':[['photo','Фотоотчёт Теле2 ≥ 100%',2000,-1000],['service','Выполнение критериев получения бонуса за сервис',2000],['txv','Доля проверок ТхВ от WS ≥ 40%',1000]],
+   'т2':[['photo','Фотоотчёт Теле2 ≥ 100%',2000,-1000],['service','Выполнение критериев получения бонуса за сервис',2000],['txv','Доля проверок ТхВ от WS ≥ 40%',1000],['focus','Фокусные процедуры Т2',2000]],
    'мтс':[['photo','Фотоотчёт МТС ≥ 90% / тайный покупатель МТС ≥ 89%',2000,-1000],['inactive','Доля неактивных SIM ≤ 5%',2000],['credit','Выполнение плана заявок на кредит',1000]],
    'мф':[['photo','Фотоотчёт МФ ≥ 80%',2000,-1000],['mystery','Тайный покупатель и АВК МФ ≥ 89%',2000],['credit','Выполнение плана заявок на кредит',1000]],
    'блн':[['photo','Фотоотчёт Билайн ≥ 80%',2000],['inactive','Доля неактивных SIM ≤ 5%',2000],['credit','Выполнение плана заявок на кредит',1000]]
@@ -846,7 +846,7 @@ function rutAdmin_(input){
  if(grade==='Ф+')common.push(['training','Бонус за проведение тренинга по технике продаж',3000]);
  const add=(prefix,spec,salon=null,brand=null)=>{
    const [key,label,budget,penalty]=spec,id=prefix+':'+key;
-   const allowed=penalty===undefined?[0,budget]:[penalty,0,budget];
+   const allowed=penalty===undefined?[0,budget]:[penalty,budget];
    const provided=Object.prototype.hasOwnProperty.call(manual,id),v=provided?manual[id]:null;
    const earned=allowed.includes(v)?v:null;
    if(earned===null)issues.push('Административный блок: '+(v==null?'ручное значение не заполнено — ':'недопустимая сумма — ')+label+(salon?' / '+salon:''));
