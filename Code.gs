@@ -1722,6 +1722,23 @@ function kpiResultOperatorCalendar_(id,brand,op,orow,heads,calendar,fact){
  const date=String(day).padStart(2,'0')+calendar.date.slice(2);
  return {...calendar,date,day,left:calendar.dim-day};
 }
+// Signed remainder is diagnostic; daily need is nonnegative and period-specific.
+// The average is a calendar-day target, not a shift schedule or a forecast.
+function kpiResultDailyNeed_(id,plan,rest,calendar){
+ if(!Number.isFinite(plan)||plan<0||!Number.isFinite(rest)||!calendar)return null;
+ const {day,dim}=calendar;
+ if(!Number.isInteger(day)||!Number.isInteger(dim)||dim<28||dim>31||day<1||day>dim)return null;
+ // A share's money equivalent depends on future turnover. No fixed daily goal.
+ if(['insShare','attach','bp','packages'].includes(id))return null;
+ const [start,end]=id==='sim1'?[1,10]:id==='sim2'?[11,20]:id==='act'?[1,15]:[1,dim];
+ const days=Math.max(0,end-Math.max(day,start-1));
+ if(plan===0||rest<=0)return 0;
+ if(days===0)return null;
+ const rate=rest/days;
+ if(!Number.isFinite(rate))return null;
+ const units=['sim1','sim2','simT','act','mnp','shpd','ya','credApp','sellout','combo'];
+ return units.includes(id)?Math.ceil(rate):rate;
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1843,7 +1860,7 @@ function salonResults_(ss, salon) {
           row.factDate=rowCalendar?rowCalendar.date:null;
           if(Number.isFinite(p)&&p>0&&Number.isFinite(f)&&!rowCalendar)identity.issues.push('Дата факта не подтверждена: '+row.label);
         }
-        if (row.rest != null && rowCalendar && rowCalendar.left > 0) row.perDay = row.rest / rowCalendar.left;
+        row.perDay = kpiResultDailyNeed_(sp.id,p,row.rest,p===0?calendar:rowCalendar);
         // A waived target with confirmed fact does not depend on elapsed time.
         row.prog = kpiResultForecast_(sp.id,p,row.pct,p===0?calendar:rowCalendar,simSeason,moneySeason);
         rows.push(row);
