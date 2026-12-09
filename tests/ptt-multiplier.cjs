@@ -277,4 +277,19 @@ eq(shReport(shPlan,shOp,'A').plan,12);eq(shReport(shPlan,shOp,'A').fact,7);eq(sh
 eq(shReport(shPlan,shOp,'B').plan,20);eq(shReport(shPlan,shOp,'B').fact,5);eq(shReport(shPlan,shOp,'B').pct,25);
 eq(shReport(shPlan,shOp,'C'),undefined);eq(shReport(shMovedP,shMovedO,'A').fact,7);eq(shReport(shMovedP,shMovedO,'B').fact,5);
 eq(shReport(shPlan,shMissing,'A').fact,null);eq(shReport(shPlan,shMissing,'A').pct,null);
+// 35.3.3.3b: MTS convergent plan and actual are an exact separate KPI; invalid MF source stays unknown.
+const cvPlan=[['ТМ','Бренд','Салон','ЯА','ШПД','ШПД'],['T','МТС','A',12,7,999],['T','МФ','B',12,999,4]];
+const cvOp=[['','','','','Конвергент','','','Домашний интернет','','ШПД',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План всего','Факт всего','Прогноз,%','План, шт','Факт','План, шт','Подкл'],[],['T','МТС','A','001',7,3,.8,99,98,88,87],['T','МФ','B','002',98,97,.8,12,0,88,87]];
+const readCv=(p,o,i=1,j=i+2)=>c.kpiResultShpd_(p,o,p[i],o[j]);
+eq(readCv(cvPlan,cvOp).plan,7);eq(readCv(cvPlan,cvOp).fact,3);eq(readCv(cvPlan,cvOp).label,'Конвергент МТС');eq(readCv(cvPlan,cvOp).issues.length,0);
+eq(readCv(cvPlan,cvOp,2).plan,null);eq(readCv(cvPlan,cvOp,2).fact,null);eq(readCv(cvPlan,cvOp,2).issues[0].includes('ЯА'),true);
+const cvMovedP=mperm(cvPlan,[5,3,2,0,4,1]),cvMovedO=mperm(cvOp,[9,10,7,8,2,1,0,3,4,6,5]);
+eq(readCv(cvMovedP,cvMovedO).plan,7);eq(readCv(cvMovedP,cvMovedO).fact,3);
+for(const [v,x] of [[0,0],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null]]){const g=copyMoney(cvOp);g[3][5]=v;eq(readCv(cvPlan,g).fact,x)}
+const cvDup=copyMoney(cvOp);cvDup[1][6]='Факт всего';eq(readCv(cvPlan,cvDup).fact,null);
+const cvLost=copyMoney(cvOp);cvLost[1][4]='Прогноз';eq(readCv(cvPlan,cvLost).plan,null);eq(readCv(cvPlan,cvLost).fact,3);
+eq(readCv(cvPlan,cvOp,1,4).fact,null);eq(readCv(cvPlan,cvOp,1,4).plan,null);
+const cvReport=(p,o,name)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o}},name));
+eq(cvReport(cvPlan,cvOp,'A')['Конвергент МТС'].plan,7);eq(cvReport(cvPlan,cvOp,'A')['Конвергент МТС'].fact,3);eq(cvReport(cvPlan,cvOp,'A')['Конвергент МТС'].rest,4);
+eq(cvReport(cvPlan,cvOp,'A')['ШПД'],undefined);eq(cvReport(cvPlan,cvOp,'B')['ШПД'],undefined);eq(cvReport(cvMovedP,cvMovedO,'A')['Конвергент МТС'].fact,3);
 console.log('PASS '+n+' PTT and shared KPI assertions');
