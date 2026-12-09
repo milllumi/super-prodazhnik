@@ -1165,7 +1165,7 @@ const RES_SPEC_ = [
     { id: 'ya',     label: 'ЯА',           plan: 'AE', fact: ['op', 'HF'] },
     { id: 'attach', label: 'Аттачмент, шт/смартфон', fact: ['eco', 'BP'], planConst: 2, ratio: true },
     { id: 'credRev', label: 'Кредитная выручка', money: true },
-    { id: 'credApp', label: 'Кредитная заявка',  planFact: ['eco', 'BY'], fact: ['eco', 'BZ'] },
+    { id: 'credApp', label: 'Кредитная заявка',  creditApps: true },
     { id: 'sellout', label: 'Sell out и трудный сток', plan: 'Q', fact: ['eco', 'CD'] } ] },
   { title: '@OPER', rows: [
     { id: 'sim1', label: 'Сим декада 1', plan: 'G', fact: ['op', 'K'] },
@@ -1239,6 +1239,17 @@ function kpiResultMoney_(plan,eco,prow,erow){
  });
  return out;
 }
+// Credit applications are counts, not rubles, credit contracts, share or forecasts.
+function kpiResultCreditApps_(eco,erow){
+ const es=kpiResultIdentity_(eco,'eco'),h=es?es.start-2:-1;
+ const cols=h>0?kpiHeaderGroups_(eco[h-1],eco[h]):[];
+ const pi=kpiGroupIndex_(cols,['Кредиты'],['План заявок']),fi=kpiGroupIndex_(cols,['Кредиты'],['Факт заявок']);
+ const read=i=>{if(!erow||i<0)return null;const v=erow[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+ const plan=read(pi),fact=read(fi),issues=[];
+ if(plan===null)issues.push('Экономические KPI: план кредитных заявок отсутствует или некорректен');
+ if(fact===null)issues.push('Экономические KPI: факт кредитных заявок отсутствует или некорректен');
+ return {plan,fact,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1249,6 +1260,8 @@ function salonResults_(ss, salon) {
     const frow = { eco: identity.eco, op: identity.op };
     const money = kpiResultMoney_(plan, grids.eco, prow, frow.eco);
     identity.issues.push(...money.issues);
+    const creditApps = kpiResultCreditApps_(grids.eco, frow.eco);
+    identity.issues.push(...creditApps.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1271,6 +1284,9 @@ function salonResults_(ss, salon) {
         } else if (sp.money) {
           p = money.values[sp.id].plan;
           f = money.values[sp.id].fact;
+        } else if (sp.creditApps) {
+          p = creditApps.plan;
+          f = creditApps.fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
