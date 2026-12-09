@@ -797,4 +797,52 @@ eq(adm({manual:{'common:recommend':3000},kpi:{photo:100}}).confirmedSubtotal,300
 eq(adm({...three,salons:[admShop('001','МТС'),...three.salons.slice(1)],manual:am}).earnedBeforeModifiers,null);
 eq(adm({...three,manual:{...am,blackList:.5,intensive:.8}}).earnedBeforeModifiers,22000);
 }
+// RUT-4: exact brand KPI counts, strict HB share, unknown range and table tiers.
+{
+vm.runInContext(src.slice(src.indexOf('function rutOperatorTier_('),src.indexOf('function kpiGrades_(')),c);
+const opShop=(code,brand)=>({code,name:'Test '+code,brand,metrics:{}});
+const rop=salons=>c.rutOperator_({salons});
+const filled=(salons,closed=Infinity)=>{
+ const r=rop(salons);let n=0;
+ return salons.map(s=>({...s,metrics:Object.fromEntries(r.rows.filter(k=>k.code===s.code).map(k=>{
+   const met=n++<closed;return [k.key,k.kind==='share'?{verified:true,share:met?.26:.25}:k.kind==='composite'?{verified:true,pct:met?100:99}:{verified:true,plan:100,fact:met?100:99}];
+ }))}));
+};
+for(const [brand,count] of [['Т2',5],['МТС',5],['МФ',3],['БЛН',3]]){
+ const shops=[opShop('001',brand)],r=rop(shops);
+ eq(r.total,count);eq(r.rows.length,count);eq(r.budget,15000);eq(r.done,0);eq(r.unknown,count);
+ eq(r.complete,false);eq(r.earnedBeforeModifiers,null);eq(r.earnedLow,0);eq(r.earnedHigh,15000);
+ const full=rop(filled(shops));eq(full.done,count);eq(full.unknown,0);eq(full.complete,true);eq(full.pct,100);eq(full.tier,1);eq(full.earnedBeforeModifiers,15000);
+ const none=rop(filled(shops,0));eq(none.done,0);eq(none.complete,true);eq(none.earnedBeforeModifiers,0);
+}
+const three=[opShop('001','Т2'),opShop('002','Т2'),opShop('003','Билайн')];
+for(const [closed,coef] of [[0,0],[5,0],[6,.2],[7,.2],[8,.5],[9,.5],[10,.5],[11,.8],[12,1],[13,1]]){
+ const r=rop(filled(three,closed));eq(r.total,13);eq(r.done,closed);eq(r.budget,21000);eq(r.tier,coef);eq(r.earnedBeforeModifiers,21000*coef);
+}
+eq(rop(filled(three,11)).earnedBeforeModifiers,16800);
+const two=[opShop('1','МТС'),opShop('2','Т2')];
+for(const [done,tier] of [[0,0],[3,0],[4,.2],[5,.2],[6,.5],[7,.5],[8,.8],[9,1],[10,1]]){
+ const r=rop(filled(two,done));eq(r.total,10);eq(r.tier,tier);eq(r.earnedBeforeModifiers,18000*tier);
+}
+for(const [d,t,k] of [[4,10,.2],[6,10,.5],[8,10,.8],[9,10,1],[0,1,0],[1,1,1],[1,0,null],[-1,3,null],[4,3,null],[1.5,3,null],[1,3.5,null],[null,3,null],['3',3,null],[16,16,null]])eq(c.rutOperatorTier_(d,t),k);
+const hb=filled([opShop('01','БЛН')])[0];
+for(const [share,closed] of [[.25,false],[.25000001,true],[0,false],[1,true],[-.1,null],[1.1,null],[null,null],['0.3',null],[NaN,null]]){
+ const r=rop([{...hb,metrics:{...hb.metrics,hb:{verified:true,share}}}]);eq(r.rows.find(x=>x.key==='hb').closed,closed);
+}
+const m=filled([opShop('1','МТС')])[0];
+for(const [p,f,verified,closed] of [[0,0,true,true],[0,1,true,true],[0,null,true,null],[0,0,false,null],[1,0,true,false],[2,2,true,true],[2,3,true,true],[2,1.5,true,null],[2,-1,true,null],[-1,0,true,null],[2,null,true,null],['2',2,true,null]]){
+ const r=rop([{...m,metrics:{...m.metrics,convergent:{plan:p,fact:f,verified}}}]);eq(r.rows.find(x=>x.key==='convergent').closed,closed);
+}
+const t2=filled([opShop('1','Т2')])[0];
+for(const [value,expected] of [[{verified:true,pct:100},true],[{verified:true,pct:99.99},false],[{verified:true,pct:120},true],[{verified:false,pct:120},null],[{verified:true,plan:1,fact:2},null],[{verified:true,pct:null},null],[{verified:true,pct:-1},null]]){
+ const r=rop([{...t2,metrics:{...t2.metrics,digitalSub:value}}]);eq(r.rows.find(x=>x.key==='digitalSub').closed,expected);
+}
+const partial=filled(three,11);delete partial[0].metrics.digitalSub;delete partial[0].metrics.goldFtp;
+let rr=rop(partial);eq(rr.total,13);eq(rr.done,9);eq(rr.unknown,2);eq(rr.complete,false);eq(rr.tier,null);eq(rr.earnedBeforeModifiers,null);eq(rr.earnedLow,10500);eq(rr.earnedHigh,16800);
+eq(rop(filled(three).slice().reverse()).earnedBeforeModifiers,21000);
+for(const invalid of [[],null,[opShop('1','bad')],[opShop('1','Т2'),opShop('1','БЛН')],[opShop('','Т2')],[opShop(1,'МТС')],[...three,opShop('4','МФ')]]){
+ rr=rop(invalid);eq(rr.complete,false);eq(rr.budget,null);eq(rr.earnedBeforeModifiers,null);eq(rr.earnedLow,null);eq(rr.earnedHigh,null);
+}
+eq(c.rutOperator_({salons:filled(three),blackList:.5,intensive:.8,manual:{}}).earnedBeforeModifiers,21000);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
