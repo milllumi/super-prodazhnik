@@ -110,6 +110,7 @@ c.readSchedule_=()=>({cal:{dim:31,today:8}});
 c.Utilities={formatDate:()=> '08.12.2026'};
 c.Session={getScriptTimeZone:()=> 'Europe/Moscow'};
 vm.runInContext(src.slice(src.indexOf('const RES_SPEC_'),src.indexOf('function readResSheet_'))+src.slice(src.indexOf('function salonResults_'),src.indexOf('/* ---------- данные калькулятора бонуса',src.indexOf('function salonResults_'))),c);
+c.readYaSource_=book=>book['Т2']||[];
 const reportOp=[['ТМ','Бренд','Код ТТ','Наименование ТТ'],[],['T','БЛН','001','A']];
 const moneyReport=(p,e)=>c.salonResults_({'План':p,kpi:{'Экономические KPI':e,'Операторские таргеты':reportOp}},'A');
 const moneyRows=x=>Object.fromEntries(x.blocks.flatMap(b=>b.rows.map(r=>[r.label,r])));
@@ -310,4 +311,27 @@ eq(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].plan,30);eq(fhReport(fhP
 eq(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].rest,16);eq(Math.abs(fhReport(fhPlan,fhOp,'A')['SIM 1–15 Билайн'].pct-1400/30)<1e-10,true);
 eq(fhReport(fhPlan,fhOp,'B')['SIM 1–15 Билайн'],undefined);eq(fhReport(fhMovedP,fhMovedO,'A')['SIM 1–15 Билайн'].fact,14);
 eq(fhReport(fhPlan,fhMissing,'A')['SIM 1–15 Билайн'].fact,null);eq(fhReport(fhPlan,fhMissing,'A')['SIM 1–15 Билайн'].pct,null);
+// 35.3.3.5: Yandex Adapter units are brand-specific; IFERROR lookup zeros must be verified.
+const yaPlan=[['ТМ','Бренд','Салон','ЯА'],['T','Т2','A',2],['T','БЛН','B',3],['T','МФ','C',9],['T','МТС','D',9]];
+const yaOp=[['','','','','ЯА','','','ЯА','','','Другое',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План всего','Факт всего','Прогноз,%','План всего','Факт,шт','Факт,%','План всего','Факт,шт'],[],['T','Т2','A','001',2,1,.5,99,88,.8,99,99],['T','БЛН','B','002',99,88,.5,3,0,0,99,99],['T','МФ','C','003',9,9,.5,9,9,.8,99,99],['T','МТС','D','004',9,9,.5,9,9,.8,99,99]];
+const yaRaw=[[null,6],['Яндекс Адаптер'],['Код точки','Транзакции'],['A',1],['B',0]];
+const readYa=(p=yaPlan,o=yaOp,s=yaRaw,i=1,j=i+2)=>c.kpiResultYa_(p,o,p[i],o[j],s,yaPlan[i][2]);
+eq(readYa().plan,2);eq(readYa().fact,1);eq(readYa().issues.length,0);
+eq(readYa(yaPlan,yaOp,yaRaw,2).plan,3);eq(readYa(yaPlan,yaOp,yaRaw,2).fact,0);
+for(const i of [3,4]){eq(readYa(yaPlan,yaOp,yaRaw,i).plan,null);eq(readYa(yaPlan,yaOp,yaRaw,i).fact,null)}
+const yaMovedP=mperm(yaPlan,[3,2,0,1]),yaMovedO=mperm(yaOp,[7,9,8,2,3,0,1,4,6,5,10,11]);
+for(const i of [1,2]){eq(readYa(yaMovedP,yaMovedO,yaRaw,i).plan,readYa(yaPlan,yaOp,yaRaw,i).plan);eq(readYa(yaMovedP,yaMovedO,yaRaw,i).fact,readYa(yaPlan,yaOp,yaRaw,i).fact)}
+for(const v of ['',null,'#N/A',-1,1.5,'100%',NaN,Infinity]){const g=copyMoney(yaRaw);g[4][1]=v;eq(readYa(yaPlan,yaOp,g,2).fact,null)}
+eq(readYa(yaPlan,yaOp,yaRaw.slice(0,3),2).fact,null);
+eq(readYa(yaPlan,yaOp,[...yaRaw,['B',0]],2).fact,null);
+eq(readYa(yaPlan,yaOp,[...yaRaw.slice(0,4),[],['B',0]],2).fact,null);
+const yaWrong=copyMoney(yaRaw);yaWrong[3][1]=2;eq(readYa(yaPlan,yaOp,yaWrong).fact,null);
+const yaDup=copyMoney(yaOp);yaDup[0][10]='ЯА';eq(readYa(yaPlan,yaDup,yaRaw,2).fact,null);
+const yaLost=copyMoney(yaOp);yaLost[1][5]='Прогноз';eq(readYa(yaPlan,yaLost).fact,null);
+eq(readYa(yaPlan,yaOp,yaRaw,1,4).fact,null);
+const yaMismatch=copyMoney(yaPlan);yaMismatch[1][3]=4;eq(readYa(yaMismatch).plan,4);eq(readYa(yaMismatch).issues.some(x=>x.includes('расходятся')),true);
+const yaNoPlan=copyMoney(yaPlan);yaNoPlan[1][3]='100%';eq(readYa(yaNoPlan).plan,null);eq(readYa(yaNoPlan).fact,1);
+const yaReport=(p,o,s,name)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o,'Т2':s}},name))['ЯА'];
+eq(yaReport(yaPlan,yaOp,yaRaw,'A').plan,2);eq(yaReport(yaPlan,yaOp,yaRaw,'A').fact,1);eq(yaReport(yaPlan,yaOp,yaRaw,'A').rest,1);eq(yaReport(yaPlan,yaOp,yaRaw,'A').pct,50);
+eq(yaReport(yaMovedP,yaMovedO,yaRaw,'B').fact,0);eq(yaReport(yaPlan,yaOp,[],'B').fact,null);eq(yaReport(yaPlan,yaOp,[],'B').pct,null);eq(yaReport(yaPlan,yaOp,yaRaw,'C'),undefined);
 console.log('PASS '+n+' PTT and shared KPI assertions');
