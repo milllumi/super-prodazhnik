@@ -398,4 +398,40 @@ const invalidPlanReport=progressReport();
 prRow=moneyRows(invalidPlanReport)['Телефоны руб'];
 eq(prRow.plan,-100);eq(prRow.fact,-20);eq(prRow.pct,null);eq(prRow.rest,null);eq(prRow.perDay,null);eq(prRow.prog,null);
 eq(invalidPlanReport.schemaIssues.some(s=>s.includes('отрицательный план')),true);
+// 35.3.4.3a: fixed period projections, independent of monthly horizon.
+const fc=(id,p,pct,day,dim=31)=>c.kpiResultForecast_(id,p,pct,{day,dim});
+for(const [id,p,pct,day,expected] of [
+ ['sim1',100,30,1,300],['sim1',100,30,5,60],['sim1',100,30,8,37.5],
+ ['sim1',100,120,10,120],['sim1',100,120,11,120],['sim1',100,120,31,120],
+ ['sim2',100,30,1,null],['sim2',100,30,8,null],['sim2',100,30,10,null],
+ ['sim2',100,30,11,300],['sim2',100,30,15,60],['sim2',100,30,20,30],['sim2',100,120,31,120],
+ ['act',100,40,8,75],['act',100,40,15,40],['act',100,40,16,40],
+ ['act',100,0,31,0],['sim2',0,100,8,100],['sim1',0,100,8,100],
+ ['sim1',0,null,8,null],['sim1',100,null,8,null],['sim1',null,10,8,null],
+ ['sim1',100,30,null,null],['sim1',100,30,0,null],['sim1',100,30,32,null],
+ ['sim1',-1,30,8,null],['sim1',100,Infinity,8,null],
+ ['insShare',100,30,8,null],['attach',100,30,8,null],
+ ['phones',100,30,8,116.25],['phones',100,-20,8,-77.5],
+ ['phones',0,100,8,100],['phones',100,100,31,100]
+])eq(fc(id,p,pct,day),expected);
+for(const dim of [28,29,30,31]){
+ eq(fc('sim1',100,30,8,dim),37.5);eq(fc('sim2',100,30,15,dim),60);
+ eq(fc('act',100,40,8,dim),75);eq(fc('phones',100,100,dim,dim),100);
+}
+eq(fc('sim1',100,30,8,27),null);
+eq(fc('sim1',100,30,8,32),null);
+eq(c.kpiResultForecast_('sim1',100,30,null),null);
+const periodReport=(p,o,date)=>c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':[[date],...o]}},'A');
+c.Utilities={formatDate:()=> '01.01.2027'};
+for(const [date,first,second] of [['08.12.2026',100*20/30/8*10,null],['10.12.2026',100*20/30,null],['15.12.2026',100*20/30,50],['20.12.2026',100*20/30,25],['31.12.2026',100*20/30,25]]){
+ const q=moneyRows(periodReport(simPlan,simOp,date));
+ eq(Math.abs(q['Сим декада 1'].prog-first)<1e-10,true);
+ eq(q['Сим декада 2'].prog,second);
+}
+for(const [date,expected] of [['08.12.2026',100*14/30/8*15],['15.12.2026',100*14/30],['31.12.2026',100*14/30]]){
+ const r=moneyRows(periodReport(fhPlan,fhOp,date))['SIM 1–15 Билайн'];
+ eq(Math.abs(r.prog-expected)<1e-10,true);
+}
+const waivedPeriod=copyMoney(simPlan);waivedPeriod[1][5]=0;
+eq(moneyRows(periodReport(waivedPeriod,simOp,'08.12.2026'))['Сим декада 2'].prog,100);
 console.log('PASS '+n+' PTT and shared KPI assertions');
