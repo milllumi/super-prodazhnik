@@ -536,7 +536,7 @@ convGrid[1][6]=7;eq(c.kpiResultOperatorCalendar_('shpd','мтс',convGrid,convRo
 // End-to-end MNP and YA report path: retain fact and pct when date absent.
 const dateReport=(p,o,heads,ya=[],name='A')=>c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o,'Т2':ya,operatorHeaders:heads}},name);
 let mnpRes=dateReport(mnPlan,mnpDated,dateHeads),mnpRow=moneyRows(mnpRes)['МНП'];
-eq(mnpRes.found,true);eq(mnpRow.fact,7);eq(mnpRow.factDate,'06.12.2026');eq(Math.abs(mnpRow.prog-7/12*100/6*31)<1e-10,true);eq(mnpRow.perDay,5/25);
+eq(mnpRes.found,true);eq(mnpRow.fact,7);eq(mnpRow.factDate,'06.12.2026');eq(Math.abs(mnpRow.prog-7/12*100/6*31)<1e-10,true);eq(mnpRow.perDay,1);
 mnpRes=dateReport(mnPlan,mnpDated,{});mnpRow=moneyRows(mnpRes)['МНП'];
 eq(mnpRow.fact,7);eq(mnpRow.factDate,null);eq(mnpRow.prog,null);eq(mnpRow.perDay,null);eq(mnpRow.rest,5);eq(mnpRes.schemaIssues.some(s=>s.includes('Дата факта не подтверждена: МНП')),true);
 const zeroMnp=copyMoney(mnPlan);zeroMnp[1][3]=0;eq(moneyRows(dateReport(zeroMnp,mnpDated,{}))['МНП'].prog,100);
@@ -594,4 +594,52 @@ eq(c.kpiResultEconomicCalendar_('credApp',fixedAppGrid,cashCal).day,6);
 eq(c.kpiResultEconomicCalendar_('sellout',fixedAppGrid,cashCal).day,8);
 fixedAppGrid[1][10]='09.12.2026';
 eq(c.kpiResultEconomicCalendar_('sellout',fixedAppGrid,cashCal),null);
+// 35.3.4.4: daily requirement uses the real deadline, not the monthly denominator.
+const need=(id,p,r,day,dim=31)=>c.kpiResultDailyNeed_(id,p,r,{day,dim});
+for(const [id,p,r,day,expected] of [
+ ['sim1',50,21,8,11],['sim1',50,1,8,1],['sim1',50,21,9,21],
+ ['sim1',50,21,10,null],['sim1',50,0,10,0],['sim1',50,-5,11,0],
+ ['sim2',50,21,1,3],['sim2',50,21,8,3],['sim2',50,21,10,3],
+ ['sim2',50,21,11,3],['sim2',50,21,15,5],['sim2',50,21,19,21],
+ ['sim2',50,21,20,null],['sim2',50,0,21,0],
+ ['act',50,21,8,3],['act',50,21,14,21],['act',50,21,15,null],
+ ['simT',100,1,8,1],['sellout',10,1,8,1],['combo',10,2,8,1],
+ ['mnp',10,5,6,1],['shpd',10,3,6,1],['ya',10,1,6,1],
+ ['credApp',10,1,8,1],['phones',100,20,8,20/23],
+ ['phones',100,120,8,120/23],['phones',100,-20,8,0],
+ ['phones',100,20,31,null],['phones',100,0,31,0],
+ ['phones',0,20,8,0],['phones',0,-20,8,0],['sim2',0,1,31,0],
+ ['insShare',12,40,8,null],['attach',2,1,8,null],
+ ['bp',10,1,8,null],['packages',10,1,8,null],
+ ['phones',null,20,8,null],['phones',100,null,8,null],['phones',-1,20,8,null],
+ ['phones',100,Infinity,8,null],['phones',100,20,0,null],['phones',100,20,32,null]
+])eq(need(id,p,r,day),expected);
+for(const dim of [28,29,30,31]){
+ eq(need('sim1',100,21,8,dim),11);
+ eq(need('sim2',100,21,8,dim),3);
+ eq(need('act',100,21,8,dim),3);
+ eq(need('phones',100,20,dim-1,dim),20);
+ eq(need('phones',100,20,dim,dim),null);
+}
+eq(c.kpiResultDailyNeed_('sim1',100,10,null),null);
+eq(need('sim1',100,10,8,27),null);
+eq(need('sim1',100,10,8,32),null);
+c.Utilities={formatDate:()=> '01.01.2027'};
+for(const [date,first,second,monthly] of [
+ ['08.12.2026',5,3,3],['10.12.2026',null,3,4],['15.12.2026',null,6,5],
+ ['20.12.2026',null,null,6],['31.12.2026',null,null,null]
+]){
+ const r=moneyRows(periodReport(simPlan,simOp,date));
+ eq(r['Сим декада 1'].perDay,first);eq(r['Сим декада 2'].perDay,second);eq(r['Сим итого'].perDay,monthly);
+ eq(r['Сим декада 1'].rest,10);eq(r['Сим декада 2'].rest,30);
+}
+eq(moneyRows(periodReport(fhPlan,fhOp,'08.12.2026'))['SIM 1–15 Билайн'].perDay,3);
+eq(moneyRows(periodReport(fhPlan,fhOp,'15.12.2026'))['SIM 1–15 Билайн'].perDay,null);
+eq(moneyRows(periodReport(waivedPeriod,simOp,'08.12.2026'))['Сим декада 2'].perDay,0);
+const donePlan=copyMoney(simPlan);donePlan[1][4]=10;
+let doneRow=moneyRows(periodReport(donePlan,simOp,'08.12.2026'))['Сим декада 1'];
+eq(doneRow.rest,-10);eq(doneRow.perDay,0);
+eq(moneyRows(dateReport(mnPlan,mnpDated,dateHeads))['МНП'].perDay,1);
+eq(moneyRows(dateReport(mnPlan,mnpDated,{}))['МНП'].perDay,null);
+eq(moneyRows(dateReport(zeroMnp,mnpDated,{}))['МНП'].perDay,0);
 console.log('PASS '+n+' PTT and shared KPI assertions');
