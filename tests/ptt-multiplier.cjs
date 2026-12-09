@@ -188,4 +188,21 @@ eq(suReport(suEco)['БП, шт'].pct,null);eq(suReport(suEco)['Пакетные 
 eq(suReport(suEco)['БП и Пакетные услуги'],undefined);
 eq(suReport(suMoved)['БП, шт'].fact,7);eq(suReport(suMoved)['Пакетные услуги, шт'].fact,3);
 eq(suReport(suMissing)['Пакетные услуги, шт'],undefined);eq(suReport(suMissing)['БП, шт'].fact,7);
+// 35.3.2.6: salon-specific insurance share, ruble gap, and no linear projection of a ratio.
+const isEco=[['','','','','Страховки','','','Тел, руб',''],['ТМ','Бренд','Наименование ТТ','Код','План доля, %','Факт Доля,%','Вып доли %','План, руб','Факт, руб'],[],['T','БЛН','A','001',.12,.08,2/3,2000,1000]];
+const isMoney=(ph=1000,ins=80)=>({phones:{fact:ph},ins:{fact:ins}});
+const readIS=(g,m=isMoney())=>c.kpiResultInsuranceShare_(g,g.at(-1),m);
+eq(readIS(isEco).plan,12);eq(readIS(isEco).fact,8);eq(readIS(isEco).rest,40);eq(readIS(isEco).issues.length,0);
+const isMoved=mperm(isEco,[2,3,0,1,7,8,4,6,5]);eq(readIS(isMoved).plan,12);eq(readIS(isMoved).fact,8);eq(readIS(isMoved).rest,40);
+for(const [v,x] of [[0,0],['6,3%',6.3],['0.12',12],['',null],['#N/A',null],[null,null],[-.1,null],[12,null],[NaN,null],[Infinity,null]]){const g=copyMoney(isEco);g[3][4]=v;const a=readIS(g).plan;eq(typeof x==='number'&&typeof a==='number'?Math.abs(a-x)<1e-10:a===x,true)}
+eq(readIS(isEco,isMoney(0,0)).fact,null);eq(readIS(isEco,isMoney(null,80)).rest,null);eq(readIS(isEco,isMoney(1000,null)).fact,null);eq(readIS(isEco,isMoney(1000,0)).fact,0);eq(readIS(isEco,isMoney(1000,150)).rest,-30);
+const isDup=copyMoney(isEco);isDup[1][6]='План доля, %';eq(readIS(isDup).plan,null);eq(readIS(isDup).fact,8);eq(readIS(isDup).rest,null);
+const isMissing=copyMoney(isEco);isMissing[1][4]='Вып доли %';eq(readIS(isMissing).plan,null);
+const isReportEco=[['','','','','Страховки','','','','Тел, руб',''],['ТМ','Бренд','Наименование ТТ','Код','План доля, %','Факт Доля,%','План, руб','Факт, руб','План, руб','Факт, руб'],[],['T','БЛН','A','001',.12,.08,240,80,2000,1000]];
+const isRow=g=>moneyRows(moneyReport(moneyPlan,g))['Страховки доля'];
+eq(isRow(isReportEco).plan,12);eq(isRow(isReportEco).fact,8);eq(isRow(isReportEco).rest,40);eq(isRow(isReportEco).unit,'pct');
+eq(Math.abs(isRow(isReportEco).pct-100*8/12)<1e-10,true);eq(isRow(isReportEco).prog,null);
+const isReportMoved=mperm(isReportEco,[2,3,0,1,8,9,4,7,5,6]);eq(isRow(isReportMoved).plan,12);eq(isRow(isReportMoved).rest,40);
+const isReportZero=copyMoney(isReportEco);isReportZero[3][9]=0;eq(isRow(isReportZero).fact,null);eq(isRow(isReportZero).rest,null);
+const isNoTarget=copyMoney(isReportEco);isNoTarget[3][4]='';eq(isRow(isNoTarget).plan,null);eq(isRow(isNoTarget).fact,8);eq(isRow(isNoTarget).rest,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
