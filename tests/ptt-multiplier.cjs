@@ -205,4 +205,20 @@ eq(Math.abs(isRow(isReportEco).pct-100*8/12)<1e-10,true);eq(isRow(isReportEco).p
 const isReportMoved=mperm(isReportEco,[2,3,0,1,8,9,4,7,5,6]);eq(isRow(isReportMoved).plan,12);eq(isRow(isReportMoved).rest,40);
 const isReportZero=copyMoney(isReportEco);isReportZero[3][9]=0;eq(isRow(isReportZero).fact,null);eq(isRow(isReportZero).rest,null);
 const isNoTarget=copyMoney(isReportEco);isNoTarget[3][4]='';eq(isRow(isNoTarget).plan,null);eq(isRow(isNoTarget).fact,8);eq(isRow(isNoTarget).rest,null);
+// 35.3.2.7: verify attachment against primary TT block; do not infer a target.
+const atEco=[['','','','','Аттачмент','Кредиты'],['ТМ','Бренд','Наименование ТТ','Код','','План, руб'],[],['T','БЛН','A','001',1.5,1000]];
+const atSource=[['ТТ','Смартфоны','Проник-е допов','','КУ','ФИО','Смартфоны','Допы','Проник-е допов'],['A',2,1.5,'','K','F',10,99,9.9]];
+const readAT=(g=atEco,src=atSource)=>c.kpiResultAttachment_(g,g.at(-1),src,'A');
+eq(readAT().plan,null);eq(readAT().fact,1.5);eq(readAT().issues.length,1);
+const atMoved=mperm(atEco,[4,5,2,3,0,1]);eq(readAT(atMoved).fact,1.5);
+const atSourceMoved=mperm(atSource,[4,5,6,7,8,0,2,1,3]);eq(readAT(atMoved,atSourceMoved).fact,1.5);
+const atZero=copyMoney(atEco);atZero[3][4]=0;const atSourceZero=copyMoney(atSource);atSourceZero[1][2]=0;
+eq(readAT(atZero,atSourceZero).fact,0);eq(readAT(atZero,[]).fact,null);eq(readAT(atZero,atSource).fact,null);
+const atMissing=copyMoney(atSource);atMissing[1][0]='B';eq(readAT(atEco,atMissing).fact,null);eq(readAT(atEco,[...atSource,atSource[1]]).fact,null);
+for(const v of [0,null,'',-1,1.5]){const g=copyMoney(atSource);g[1][1]=v;eq(readAT(atEco,g).fact,null)}
+for(const v of [null,'','#N/A','150%',-1,NaN,Infinity]){const g=copyMoney(atSource);g[1][2]=v;eq(readAT(atEco,g).fact,null)}
+const atDup=copyMoney(atEco);atDup[0][5]='Аттачмент';eq(readAT(atDup).fact,null);
+const atReport=(g,src)=>moneyRows(c.salonResults_({'План':moneyPlan,kpi:{'Экономические KPI':g,'Операторские таргеты':reportOp,'Аттачмент':src}},'A'))['Аттачмент, шт/смартфон'];
+eq(atReport(atEco,atSource).plan,null);eq(atReport(atEco,atSource).fact,1.5);eq(atReport(atEco,atSource).pct,null);eq(atReport(atEco,atSource).prog,null);
+eq(atReport(atMoved,atSourceMoved).fact,1.5);eq(atReport(atZero,[]),undefined);eq(atReport(atZero,atSourceZero).fact,0);
 console.log('PASS '+n+' PTT and shared KPI assertions');
