@@ -256,4 +256,25 @@ eq(simReport(mnPlan,mnOp)['МНП'].plan,12);eq(simReport(mnPlan,mnOp)['МНП']
 eq(simReport(mnPlan,mnOp)['МНП'].rest,5);eq(Math.abs(simReport(mnPlan,mnOp)['МНП'].pct-700/12)<1e-10,true);
 eq(simReport(mnMovedP,mnMovedO)['МНП'].fact,7);eq(simReport(mnPlan,mnMissing)['МНП'].fact,null);
 eq(simReport(mnPlan,mnMissing)['МНП'].pct,null);
+// 35.3.3.3a: broadband sources must be matched to the actual operator.
+const shPlan=[['ТМ','Бренд','Салон','ДИ Т2 + РТК','ШПД Билайн','ШПД','ШПД'],['T','Т2','A',12,99,88,77],['T','БЛН','B',98,20,88,77],['T','МФ','C',98,99,4,7]];
+const shOp=[['','','','','ДИ+РТК Т2','','','','ШПД','','','Домашний интернет',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План всего','Факт Итого','РТК','Прогноз,%','План, шт','Подкл','Факт,%','План, шт','Факт'],[],['T','Т2','A','001',12,7,3,.8,99,98,.9,88,87],['T','БЛН','B','002',98,97,96,.8,20,5,.9,88,87],['T','МФ','C','003',98,97,96,.8,99,98,.9,4,3]];
+const readSh=(p,o,i=1,j=i+2)=>c.kpiResultShpd_(p,o,p[i],o[j]);
+eq(readSh(shPlan,shOp).plan,12);eq(readSh(shPlan,shOp).fact,7);eq(readSh(shPlan,shOp).issues.length,0);
+eq(readSh(shPlan,shOp,2).plan,20);eq(readSh(shPlan,shOp,2).fact,5);eq(readSh(shPlan,shOp,2).issues.length,0);
+eq(readSh(shPlan,shOp,3).plan,null);eq(readSh(shPlan,shOp,3).fact,null);
+const shMovedP=mperm(shPlan,[6,4,2,0,3,1,5]),shMovedO=mperm(shOp,[8,10,9,0,3,2,1,11,12,4,7,5,6]);
+for(const i of [1,2]){eq(readSh(shMovedP,shMovedO,i).plan,readSh(shPlan,shOp,i).plan);eq(readSh(shMovedP,shMovedO,i).fact,readSh(shPlan,shOp,i).fact)}
+for(const [v,x] of [[0,0],['0',0],['1 234',1234],['',null],['#N/A',null],[null,null],[-1,null],[1.5,null],['20%',null],[NaN,null],[Infinity,null]]){const g=copyMoney(shOp);g[3][5]=v;eq(readSh(shPlan,g).fact,x)}
+const shDup=copyMoney(shOp);shDup[1][6]='Факт Итого';eq(readSh(shPlan,shDup).fact,null);
+const shMissing=copyMoney(shOp);shMissing[1][5]='Прогноз';eq(readSh(shPlan,shMissing).fact,null);
+eq(readSh(shPlan,shOp,1,4).fact,null);eq(readSh(shPlan,shOp,1,4).issues.some(x=>x.includes('бренд')),true);
+const shMismatch=copyMoney(shPlan);shMismatch[1][3]=13;eq(readSh(shMismatch,shOp).plan,13);eq(readSh(shMismatch,shOp).issues.some(x=>x.includes('расходятся')),true);
+const shNoPlan=copyMoney(shPlan);shNoPlan[1][3]='';eq(readSh(shNoPlan,shOp).plan,null);
+eq(c.kpiResultShpd_(shPlan,shOp,shPlan[1],null).fact,null);
+const shReport=(p,o,name)=>moneyRows(c.salonResults_({'План':p,kpi:{'Экономические KPI':[],'Операторские таргеты':o}},name))['ШПД'];
+eq(shReport(shPlan,shOp,'A').plan,12);eq(shReport(shPlan,shOp,'A').fact,7);eq(shReport(shPlan,shOp,'A').rest,5);
+eq(shReport(shPlan,shOp,'B').plan,20);eq(shReport(shPlan,shOp,'B').fact,5);eq(shReport(shPlan,shOp,'B').pct,25);
+eq(shReport(shPlan,shOp,'C'),undefined);eq(shReport(shMovedP,shMovedO,'A').fact,7);eq(shReport(shMovedP,shMovedO,'B').fact,5);
+eq(shReport(shPlan,shMissing,'A').fact,null);eq(shReport(shPlan,shMissing,'A').pct,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
