@@ -189,7 +189,7 @@
       const sheet=monthMatch&&aliases.length===1?aliases[0].directions?.[key]?.[selected.day-1]:null;
       const plan=raw(sheet?.value);
       const values=(x?.days||[]).filter(w=>w.d===date);
-      const known=raw(values[0]?.v);
+      const known=values.length===1?raw(values[0]?.v):null;
       // A malformed or ambiguous entry isn't evidence of zero sales.
       const sparse=values.length===0||(values.length===1&&values[0].v==null);
       const fact=known===null&&sparse&&shopDaySeen?0:known;
@@ -217,16 +217,17 @@
     const title=isPlan?'План на день':'Итоги за день', width=isPlan?1:3;
     const whole=v=>raw(v)===null?null:Math.sign(v)*Math.round(Math.abs(v))||0;
     const num=v=>whole(v)===null?'—':n(whole(v));
-    const pctText=v=>whole(v)===null?'—':num(v)+'%';
+    // Use the same threshold-safe formatting as the daily summary cards.
+    const pctText=(v,tone)=>showPct({pct:raw(v),key:tone}).replace(/&lt;/g,'<');
     const fields=isPlan?['plan']:['plan','fact','pct'];
     const headers=['План','Факт','%'];
     const group=(k,i)=>`<th scope="${isPlan?'col':'colgroup'}" class="dm-group" colspan="${width}" id="dm-g${i}" title="${k==='sim'?'Количество, шт.':'Сумма, ₽'}">${labels[k]}</th>`;
     const td=(c,f,i,j,rowId)=>{
       const v=c[f],partial=(f==='plan'?c.partialPlan:f==='fact'?c.partialFact:false)&&v!==null;
-      const rounded=whole(v), crossing=c.tone==='critical'&&rounded>=85||c.tone==='watch'&&rounded>=100;
+      const rounded=f==='pct'?raw(v):whole(v), crossing=c.tone==='critical'&&rounded>=85||c.tone==='watch'&&rounded>=100;
       const statusText=({critical:'Ниже 85%',watch:'От 85% до 100%',met:'План выполнен','no-data':'Нет полного факта','no-plan':'Нет положительного плана'})[c.tone]||'';
       const text=f==='pct'
-        ?`<span class="dm-pct" data-tone="${c.tone}" title="${statusText}${crossing?' (оценка до округления)':''}">${pctText(v)}</span>`
+        ?`<span class="dm-pct" data-tone="${c.tone}" title="${statusText}${crossing?' (оценка до округления)':''}">${esc(pctText(v,c.tone))}</span>`
         :num(v);
       return `<td class="${[j===0?'dm-start':'',f==='fact'?'dm-fact':'',rounded===null?'dm-unknown':''].filter(Boolean).join(' ')}" headers="${rowId} dm-g${i}${isPlan?'':' dm-c'+i+'-'+j}" data-xl-number="${rounded??''}">${text}${partial?'<sup title="Неполная сумма">*</sup>':''}</td>`;
     };
@@ -239,7 +240,7 @@
     for(const row of [...rows,total])for(const key of dirs)for(const f of fields){
       const c=row.values[key], v=c[f];
       if(whole(v)===null)continue;
-      if(f==='pct')shareCh=Math.max(shareCh,pctText(v).length+1); // % can be wider than one digit
+      if(f==='pct')shareCh=Math.max(shareCh,pctText(v,c.tone).length+1); // % can be wider than one digit
       else valueCh=Math.max(valueCh,num(v).length+Number(f==='plan'?!!c.partialPlan:!!c.partialFact));
     }
     const noFact=!isPlan&&!rows.some(r=>dirs.some(k=>r.values[k].fact!==null));
@@ -262,7 +263,7 @@
       ['Салон',...dirs.flatMap(k=>isPlan?[labels[k]]:fields.map((_,i)=>labels[k]+' · '+headers[i]))].join('\t'),
       ...[...rows,total].map(r=>[r.name,...dirs.flatMap(k=>fields.map(f=>{
         const c=r.values[k];
-        return f==='pct'?pctText(c.pct):num(c[f])+((f==='plan'?c.partialPlan:c.partialFact)&&c[f]!==null?'*':'');
+        return f==='pct'?pctText(c.pct,c.tone):num(c[f])+((f==='plan'?c.partialPlan:c.partialFact)&&c[f]!==null?'*':'');
       }))].join('\t'))
     ].join('\n');
     return {content,text,copyable};

@@ -25,10 +25,10 @@
 #m-cards .rd-with-toolbar>.xt{max-width:100%;margin:0;gap:3px;align-items:center}
 #m-cards .rd-with-toolbar>.xt .cc-copy-slot{flex:none}
 #m-cards .rp-dir .rp-dh{gap:2px 6px;min-width:0}
-#m-cards .rp-dir .rp-dh .eyebrow{font-size:11px;line-height:1.18}
+#m-cards .rp-dir .rp-dh .eyebrow{font-size:12px;line-height:1.18}
 #m-cards .rp-dir .rp-dh h2{margin-block:2px 0;line-height:1.19}
 #m-cards .rp-dir .rp-dh .rp-big{font-size:20px;line-height:1.13}
-#m-cards .rp-dir .rp-dh .rp-big small{font-size:11px;line-height:1.2}
+#m-cards .rp-dir .rp-dh .rp-big small{font-size:12px;line-height:1.2}
 #m-cards .cc-card .rp-dh .rp-big{white-space:normal;overflow-wrap:anywhere;margin-inline-start:0}
 #m-cards .cc-layout{gap:7px;min-width:0}
 #m-cards .cc-chart{padding:4px 5px 2px;border-radius:var(--cards-radius)}

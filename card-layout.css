@@ -178,7 +178,7 @@ html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn 
   width:auto;height:auto;white-space:nowrap;margin:0;padding:3px 6px!important;
   border:var(--rb-stroke,var(--ct-border,1px)) solid var(--rb-line,var(--line))!important;
   border-radius:var(--rb-action-r,var(--ct-chip-r,8px))!important;
-  font:680 11.5px/1.2 var(--rb-family,system-ui)!important
+  font:600 12px/1.2 var(--rb-family,system-ui)!important
 }
 #app :is(.xt[data-rb-tools] button,.rb-daily-rail button,.rb-overflow-panel button){
   --rb-managed-min:var(--rb-action-h,var(--card-rail-height,34px))

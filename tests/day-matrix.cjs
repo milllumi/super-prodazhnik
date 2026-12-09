@@ -41,9 +41,9 @@ assert.match(D.renderMatrix(sliced).content,/data-xl-number="">—/);
 const decimal=D.renderMatrix(D.matrix([mk('Дробный',100,[{d,v:19.97}])],{mode:'day',date:d,sheetPlan:{
  period:'02.2028',shops:[{name:'Дробный',directions:{phones:[null,null,{value:20.01,verified:true}]}}]
 }}));
-assert.match(decimal.text(),/Дробный	20	20	100%/);
-assert.match(decimal.content,/data-xl-number="100"/);
-assert.match(decimal.content,/data-tone="watch" title="От 85% до 100% \(оценка до округления\)">100%/);
+assert.match(decimal.text(),/Дробный	20	20	99,8%/);
+assert.ok(decimal.content.includes(`data-xl-number="${19.97/20.01*100}"`));
+assert.match(decimal.content,/data-tone="watch" title="От 85% до 100% \(оценка до округления\)">99,8%/);
 assert.match(h.content,/data-tone="met" title="План выполнен">110%/);
 assert.match(h.content,/data-tone="critical" title="Ниже 85%">0%/);
 assert.match(h.content,/data-tone="no-data" title="Нет полного факта">—/);
@@ -98,5 +98,11 @@ assert.equal(D.matrixSelection(view,'day',y,clock).date,y);
   assert.equal(D.matrixSelection({...past,lastCheck:'03.02.2028 20:40'},'day',d,asOf).pastLoaded,false,'no completed-day evidence');
   assert.equal(D.matrixSelection(past,'day',d,new Date('2028-02-03T19:00:00Z')).pastLoaded,false,'today is not filled from absence');
   assert.equal(D.matrix(shops,{...selected,pastLoaded:false,mode:'day',sheetPlan}).rows[1].values.phones.fact,null);
+}
+const duplicate=D.matrix([mk('Дубль',100,[{d,v:20},{d,v:30}])],{mode:'day',date:d,sheetPlan});
+assert.equal(duplicate.rows[0].values.phones.fact,null,'duplicate dates are ambiguous, not first-row wins');
+for(const [v,expected] of [[99.999,'<100%'],[84.999,'<85%'],[99.6,'99,6%']]){
+ const m=D.renderMatrix(D.matrix([mk('Порог',100,[{d,v}])],{mode:'day',date:d,sheetPlan:{period:'02.2028',shops:[{name:'Порог',directions:{phones:[null,null,{value:100,verified:true}]}}]}}));
+ assert.ok(m.text().includes(expected));assert.ok(m.content.includes(expected.replace('<','&lt;')));
 }
 console.log('PASS matrix: leap month, sheet plan and prior month isolation, true zeros, fallback plan, totals, all groups and export');
