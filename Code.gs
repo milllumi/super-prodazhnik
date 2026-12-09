@@ -720,6 +720,48 @@ function kpiSpreadsheetIdRaw_(ss) {
   return null;
 }
 // { 'название салона': 'грейд' } из листа «Сопоставления» (KPI ОСС): E — салон, J — «3 грейд»
+// RUT-1a. December 2026 motivation, slides 4 and 6.
+// Keep salon grade and sales category distinct. A confirmed norm is required;
+// these functions do not infer it from the month or a different employee.
+function rutGradeKey_(grade){
+ const k=kpiHeaderKey_(grade).replace(/\s*\+\s*$/,'+');
+ const keys={'3':'3','3 грейд':'3','грейд 3':'3','2':'2','2 грейд':'2','грейд 2':'2','1':'1','1 грейд':'1','грейд 1':'1','ф':'Ф','флагман':'Ф','ф+':'Ф+','флагман+':'Ф+'};
+ return Object.prototype.hasOwnProperty.call(keys,k)?keys[k]:null;
+}
+function rutQuarterGrade_(sim,turnover,reserve){
+ if(!Number.isSafeInteger(sim)||sim<0||!Number.isFinite(turnover))return null;
+ const points=sim*5000+turnover;
+ if(!Number.isFinite(points)||!Number.isSafeInteger(sim*5000))return null;
+ if(points>=4000000&&typeof reserve!=='boolean')return {points,grade:null};
+ const grade=points>=4000000&&reserve===true?'Ф+':points>=3400000?'Ф':points>=1800000?'1':points>=1200000?'2':'3';
+ return {points,grade};
+}
+function rutSalesCategory_(value){
+ const k=kpiHeaderKey_(value);
+ if(k==='стандарт')return 'standard';
+ if(k==='дота1'||k==='дота 1')return 'dota1';
+ if(k==='дота2'||k==='дота 2')return 'dota2';
+ return null;
+}
+function rutBasePay_(input){
+ const x=input||{},grade=rutGradeKey_(x.grade),category=rutSalesCategory_(x.category),issues=[];
+ const fixedRates={'3':25000,'2':28000,'1':31000,'Ф':34000,'Ф+':37000},caps={standard:9000,dota1:12000,dota2:15000};
+ const fixed=grade?fixedRates[grade]:null,cap=category?caps[category]:null;
+ const hours=Number.isFinite(x.hours)&&x.hours>=0?x.hours:null,norm=Number.isFinite(x.normHours)&&x.normHours>0?x.normHours:null;
+ if(fixed===null)issues.push('Грейд РТТ/УТТ не подтверждён');
+ if(hours===null||norm===null)issues.push('Факт или норма часов не подтверждены');
+ // Category of the entire calculation must be explicitly confirmed, never
+ // guessed from the first assigned salon or multiplied by salon count.
+ if(cap===null)issues.push('Категория для лимита продаж не подтверждена');
+ const gross=Number.isFinite(x.salesGross)?x.salesGross:null;
+ if(gross===null||gross<0)issues.push('Бонус продаж отсутствует или отрицательный итог требует подтверждения');
+ const calculated=fixed!==null&&hours!==null&&norm!==null?fixed*hours/norm:null;
+ const salary=Number.isFinite(calculated)?calculated:null;
+ const sales=cap!==null&&gross!==null&&gross>=0?Math.min(gross,cap):null;
+ // Before black-list and intensive adjustments. Never label this final pay.
+ const total=salary!==null&&sales!==null&&Number.isFinite(salary+sales)?salary+sales:null;
+ return {grade,category,fixed,cap,hours,normHours:norm,salary,salesGross:gross,sales,subtotalBeforeModifiers:total,issues};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
