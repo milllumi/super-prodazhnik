@@ -1168,9 +1168,9 @@ const RES_SPEC_ = [
     { id: 'credApp', label: 'Кредитная заявка',  creditApps: true },
     { id: 'sellout', label: 'Sell out', sellOut: true } ] },
   { title: '@OPER', rows: [
-    { id: 'sim1', label: 'Сим декада 1', plan: 'G', fact: ['op', 'K'] },
-    { id: 'sim2', label: 'Сим декада 2', plan: 'H', fact: ['op', 'P'] },
-    { id: 'simT', label: 'Сим итого',    plan: 'F', sum: ['sim1', 'sim2'], sumPlanOwn: true },
+    { id: 'sim1', label: 'Сим декада 1', simUnits: true },
+    { id: 'sim2', label: 'Сим декада 2', simUnits: true },
+    { id: 'simT', label: 'Сим итого',    simUnits: true },
     { id: 'mnp',  label: 'МНП',          plan: 'S', fact: ['op', 'BH'] },
     { id: 'shpd', label: 'ШПД',          plan: 'AV', fact: ['op', 'GH'] },
     { id: 'act',  label: 'Актив 1-15',   plan: 'AS', fact: ['op', 'HB'] } ] },
@@ -1346,6 +1346,27 @@ function kpiResultAttachment_(eco,erow,source,salon){
  if(!valid)issues.push('Аттачмент: первичный источник отсутствует, неоднозначен или не совпадает с KPI ОСС');
  return {plan:null,fact:valid?primary:null,issues};
 }
+// Monthly SIM fact is the official net/adjusted total, not the sum of decades.
+// Local monthly and decade plans retain their distinct meanings.
+function kpiResultSim_(plan,op,prow,orow){
+ const ps=kpiResultIdentity_(plan,'plan'),os=kpiResultIdentity_(op,'op'),h=os?os.start-2:-1;
+ const ph=ps?plan[ps.start-1]:[],cols=h>0?kpiHeaderGroups_(op[h-1],op[h]):[];
+ const specs={sim1:['SIM-карты 1 декада','1 декада'],sim2:['SIM-карты 2 декада','2 декада'],simT:['SIM-карты итого за вычетом некорр ПД','Итого']};
+ const read=(row,i)=>{if(!row||i==null||i<0)return null;const v=row[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+ const values={},issues=[];
+ for(const [id,[label,group]] of Object.entries(specs)){
+   const own=cols.filter(c=>c.group===kpiHeaderKey_(group));
+   const unique=new Set(own.map(c=>c.block)).size===1;
+   const pi=kpiUniqueColumn_(ph,[label]),fi=unique?kpiGroupIndex_(own,[group],['Факт']):-1;
+   const ep=unique?kpiGroupIndex_(own,[group],['План']):-1;
+   const p=read(prow,pi),f=read(orow,fi),external=read(orow,ep);
+   if(p===null)issues.push('План: '+label+' — отсутствует или некорректен');
+   if(f===null)issues.push('Операторские таргеты: '+group+' — факт отсутствует или некорректен');
+   if(p!==null&&external!==null&&p!==external)issues.push('SIM: '+group+' — планы расходятся; используется локальный план');
+   values[id]={plan:p,fact:f};
+ }
+ return {values,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1368,6 +1389,8 @@ function salonResults_(ss, salon) {
     identity.issues.push(...serviceUnits.issues);
     const attachment = kpiResultAttachment_(grids.eco, frow.eco, readResSheet_(kb, 'Аттачмент', 'res:attach:'+ (kb&&typeof kb.getId==='function'?kb.getId():'')), salon);
     identity.issues.push(...attachment.issues);
+    const simUnits = kpiResultSim_(plan, grids.op, prow, frow.op);
+    identity.issues.push(...simUnits.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1404,6 +1427,9 @@ function salonResults_(ss, salon) {
         } else if (sp.attachment) {
           p = attachment.plan;
           f = attachment.fact;
+        } else if (sp.simUnits) {
+          p = simUnits.values[sp.id].plan;
+          f = simUnits.values[sp.id].fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
