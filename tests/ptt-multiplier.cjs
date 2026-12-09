@@ -102,4 +102,27 @@ for(const [v,expected] of [[0,0],['',null],['#N/A',null],['85%',null],['1 234,5'
 const mpDup=copyMoney(moneyPlan);mpDup[1][4]='Телефоны';eq(readMoney(mpDup,moneyEco).values.phones.plan,null);
 const meDup=copyMoney(moneyEco);meDup[1][4]='Факт, руб';eq(readMoney(moneyPlan,meDup).values.phones.fact,null);
 const meMissing=copyMoney(moneyEco);meMissing[1][5]='Прогноз';eq(readMoney(moneyPlan,meMissing).values.phones.fact,null);
+// Exercise the actual salon report, not only the semantic reader; Apps Script dependencies are mocked.
+c.num_=v=>v==null||v===''?null:Number(v)||0;
+c.readResSheet_=(book,name)=>book[name]||[];
+c.kpiBook_=ss=>ss.kpi;
+c.readSchedule_=()=>({cal:{dim:31,today:8}});
+c.Utilities={formatDate:()=> '08.12.2026'};
+c.Session={getScriptTimeZone:()=> 'Europe/Moscow'};
+vm.runInContext(src.slice(src.indexOf('const RES_SPEC_'),src.indexOf('function readResSheet_'))+src.slice(src.indexOf('function salonResults_'),src.indexOf('/* ---------- данные калькулятора бонуса',src.indexOf('function salonResults_'))),c);
+const reportOp=[['ТМ','Бренд','Код ТТ','Наименование ТТ'],[],['T','БЛН','001','A']];
+const moneyReport=(p,e)=>c.salonResults_({'План':p,kpi:{'Экономические KPI':e,'Операторские таргеты':reportOp}},'A');
+const moneyRows=x=>Object.fromEntries(x.blocks.flatMap(b=>b.rows.map(r=>[r.label,r])));
+const reportOriginal=moneyReport(moneyPlan,moneyEco),reportMoved=moneyReport(mperm(moneyPlan,mp),mperm(moneyEco,me));
+eq(reportOriginal.found,true);eq(reportMoved.found,true);
+const mr1=moneyRows(reportOriginal),mr2=moneyRows(reportMoved);
+for(const [i,l] of ['Телефоны руб','Аксессуары','Услуги','Страховки','Кредитная выручка'].entries()){
+ eq(mr1[l].plan,(i+1)*100);eq(mr1[l].fact,(i+1)*100-20);eq(mr1[l].rest,20);
+ eq(mr2[l].plan,mr1[l].plan);eq(mr2[l].fact,mr1[l].fact);eq(mr2[l].pct,mr1[l].pct);
+}
+eq(mr1['АКС+Услуги'].plan,500);eq(mr1['АКС+Услуги'].fact,460);eq(mr2['АКС+Услуги'].fact,460);
+const reportMissing=copyMoney(moneyEco);reportMissing[3][5]='';
+const reportNull=moneyReport(moneyPlan,reportMissing);
+eq(moneyRows(reportNull)['Телефоны руб'].fact,null);eq(moneyRows(reportNull)['Телефоны руб'].pct,null);
+eq(reportNull.schemaIssues.some(x=>x.includes('значение факта отсутствует')),true);
 console.log('PASS '+n+' PTT and shared KPI assertions');
