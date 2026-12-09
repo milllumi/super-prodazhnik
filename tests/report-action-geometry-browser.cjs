@@ -59,7 +59,7 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
           headingRects.push(...[...heading.querySelectorAll('button,input,select,a')].filter(visible).map(rank));
         }
         for(const [i,b] of buttons.entries()){
-          const q=rank(b), label=b.querySelector('.copy-card-label'), rect=label?rank(label):null;
+          const q=rank(b), label=b.querySelector('.copy-card-label'), rect=label&&visible(label)?rank(label):null;
           const item={card:heading?text(heading).slice(0,55):owner.className,action:text(b),q};
           if(b.scrollWidth>b.clientWidth+1||rect&&(rect.x<q.x-1||rect.end>q.end+1))fail.push(['caption',item]);
           if(q.x<c.x-1||q.end>c.end+1||q.x< -1||q.end>innerWidth+1)fail.push(['owner/viewport',item,{c}]);
