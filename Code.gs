@@ -1194,8 +1194,8 @@ function kpiResultIdentity_(grid,kind){
  if(h<0)return null;
  const header=grid[h],codeLabels=['Код','Код ТТ'];
  const codes=header.filter(x=>codeLabels.map(kpiHeaderKey_).includes(kpiHeaderKey_(x)));
- if(codes.length>1)return null;
- return {start:h+(local?1:2),salon:kpiUniqueColumn_(header,names),code:kpiUniqueColumn_(header,codeLabels)};
+ if(codes.length>1||(!local&&codes.length!==1))return null;
+ return {start:h+(local?1:2),salon:kpiUniqueColumn_(header,names),code:kpiUniqueColumn_(header,codeLabels),requireCode:!local};
 }
 function kpiResultRow_(grid,spec,salon){
  if(!spec||!norm_(salon))return null;
@@ -1203,6 +1203,8 @@ function kpiResultRow_(grid,spec,salon){
  if(!row)return null;
  const key=v=>String(v??'').trim();
  const code=spec.code==null?'':key(row[spec.code]);
+ // The local plan has no TT code; external detail reports must have a verified, nonempty code.
+ if(spec.requireCode&&(!code||/^#|^(?:nan|null|undefined|[-–—])$/i.test(code)))return null;
  if(code&&!kpiRowUnique_(grid,spec.start,spec.code,code,key))return null;
  return {row,code};
 }
