@@ -868,6 +868,63 @@ function rutAdmin_(input){
  return {grade,budget,rows,complete,confirmedSubtotal,earnedBeforeModifiers:complete?confirmedSubtotal:null,issues,
    budgetProvisional:true,source:'manual'};
 }
+// RUT-4. December 2026 motivation, slide 13. Use the tabular budget/tier
+// provisionally, not the contradictory narrative example. No guessed KPIs.
+// Each input must be verified by the source adapter or explicitly a scenario.
+// Composite KPI percent is supplied only after its official formula is confirmed.
+function rutOperatorTier_(done,total){
+ if(!Number.isSafeInteger(done)||!Number.isSafeInteger(total)||total<1||total>15||done<0||done>total)return null;
+ return 10*done>=9*total?1:10*done>=8*total?.8:10*done>=6*total?.5:10*done>=4*total?.2:0;
+}
+function rutOperator_(input){
+ const x=input||{},issues=[],rows=[],seen=new Set();
+ const byBrand={
+   'т2':[['digitalSub','ЦС, руб × Подписки','composite'],['shpd','ШПД Т2 (ДИТ и РТК), шт','units'],['goldFtp','ЗН и абонементы × ФТП','composite'],['mnp','MNP','units'],['control','Контр план ТТ (ВН)','composite']],
+   'мтс':[['convergent','Конвергент','units'],['progress','ФТП 2 Прогресс','units'],['super','ФТП 1 Супер','units'],['abonPromo','Абон × Акции','composite'],['mnp','MNP','units']],
+   'мф':[['ftp','ФТП','units'],['mnp','MNP','units'],['abon','Абонементы','units']],
+   'блн':[['hb','HB++ (доля > 25%)','share'],['revenue','Выручка 1М','money'],['active','Актив с 1 по 15','units']]
+ };
+ const shops=Array.isArray(x.salons)?x.salons:[],validCount=shops.length>=1&&shops.length<=3;
+ let valid=validCount;
+ if(!validCount)issues.push('Операторский блок: необходимо подтвердить 1–3 салона');
+ for(const s of shops){
+   const code=typeof s?.code==='string'?s.code.trim():'',name=typeof s?.name==='string'?s.name.trim():'',brand=kpiBrand_(s?.brand);
+   if(!code||!name||!Object.prototype.hasOwnProperty.call(byBrand,brand)||seen.has(code)){
+     valid=false;issues.push('Операторский блок: салон или бренд отсутствует либо повторяется');continue;
+   }
+   seen.add(code);
+   for(const [key,label,kind] of byBrand[brand]){
+     const m=s.metrics&&Object.prototype.hasOwnProperty.call(s.metrics,key)?s.metrics[key]:null;
+     let pct=null,closed=null;
+     if(m?.verified===true){
+       if(kind==='share'){
+         const share=m.share;
+         if(Number.isFinite(share)&&share>=0&&share<=1){pct=share*100;closed=share>.25;}
+       }else if(kind==='composite'){
+         if(Number.isFinite(m.pct)&&m.pct>=0){pct=m.pct;closed=rutEcoBoundary_(pct,[100])>=100;}
+       }else{
+         const p=m.plan,f=m.fact;
+         if(Number.isFinite(p)&&p>=0&&Number.isFinite(f)&&(kind!=='units'||Number.isSafeInteger(p)&&Number.isSafeInteger(f)&&f>=0)){
+           const value=p===0?100:f/p*100;
+           if(Number.isFinite(value)){pct=value;closed=p===0||f>=p;}
+         }
+       }
+     }
+     if(closed===null)issues.push('Операторский блок: не подтверждён '+label+' / '+name);
+     rows.push({id:'salon:'+encodeURIComponent(code)+':'+brand+':'+key,key,code,salon:name,brand,label,kind,pct,closed});
+   }
+ }
+ const total=valid?rows.length:null,done=rows.filter(r=>r.closed===true).length,unknown=rows.filter(r=>r.closed===null).length;
+ const budget=valid?({1:15000,2:18000,3:21000})[shops.length]:null;
+ const low=valid?rutOperatorTier_(done,total):null,high=valid?rutOperatorTier_(done+unknown,total):null;
+ const complete=valid&&unknown===0;
+ const tier=complete?low:null;
+ return {budget,budgetProvisional:true,rows,total,done,unknown,complete,tier,
+   pct:complete?done/total*100:null,
+   pctLow:valid?done/total*100:null,pctHigh:valid?(done+unknown)/total*100:null,
+   earnedLow:low===null?null:budget*low,earnedHigh:high===null?null:budget*high,
+   earnedBeforeModifiers:complete?budget*tier:null,issues};
+}
 function kpiGrades_(ss) {
   const cache = CacheService.getScriptCache(), hit = cache.get('kpiGrades');
   if (hit) return JSON.parse(hit);
