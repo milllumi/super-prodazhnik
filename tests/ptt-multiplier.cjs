@@ -87,4 +87,19 @@ for(const value of ['',null,'#N/A','#REF!','nan','—']){
 const zeroCodeGrid=[identityEco[0],identityEco[1],[],[0,'A','tm','БЛН']];
 eq(c.kpiResultRow_(zeroCodeGrid,c.kpiResultIdentity_(zeroCodeGrid,'eco'),'A').code,'0');
 eq(identities(identityPlan,identityEco,identityOp).plan,identityPlan[2]);
+// 35.3.2.1: monetary plan and fact source contracts.
+const moneyPlan=[['meta'],['ТМ','Бренд','Салон','Телефоны','Аксесс','Услуги','Страховки','Кредитование'],['T','БЛН','A',100,200,300,400,500]];
+const moneyEco=[['','','','','Тел, руб','','Аксесс','','Услуги','','Страховки','','Кредиты',''],['ТМ','Бренд','Наименование ТТ','Код','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб','План, руб','Факт, руб'],[],['T','БЛН','A','001',999,80,999,180,999,280,999,380,999,480]];
+const readMoney=(p,e)=>c.kpiResultMoney_(p,e,p.at(-1),e.at(-1));
+const moneyResult=readMoney(moneyPlan,moneyEco);
+for(const [i,k] of ['phones','acc','serv','ins','credRev'].entries()){eq(moneyResult.values[k].plan,(i+1)*100);eq(moneyResult.values[k].fact,(i+1)*100-20)}
+eq(moneyResult.issues.length,0);
+const mp=[7,2,4,0,6,5,1,3],me=[12,13,8,9,0,1,2,3,4,5,6,7,10,11],mperm=(g,p)=>g.map(r=>p.map(i=>r[i]??''));
+const movedMoney=readMoney(mperm(moneyPlan,mp),mperm(moneyEco,me));
+for(const k of Object.keys(moneyResult.values)){eq(movedMoney.values[k].plan,moneyResult.values[k].plan);eq(movedMoney.values[k].fact,moneyResult.values[k].fact)}
+const copyMoney=g=>g.map(r=>r.slice());
+for(const [v,expected] of [[0,0],['',null],['#N/A',null],['85%',null],['1 234,5',1234.5],[-5,-5],[NaN,null],[Infinity,null]]){const g=copyMoney(moneyEco);g[3][5]=v;eq(readMoney(moneyPlan,g).values.phones.fact,expected)}
+const mpDup=copyMoney(moneyPlan);mpDup[1][4]='Телефоны';eq(readMoney(mpDup,moneyEco).values.phones.plan,null);
+const meDup=copyMoney(moneyEco);meDup[1][4]='Факт, руб';eq(readMoney(moneyPlan,meDup).values.phones.fact,null);
+const meMissing=copyMoney(moneyEco);meMissing[1][5]='Прогноз';eq(readMoney(moneyPlan,meMissing).values.phones.fact,null);
 console.log('PASS '+n+' PTT and shared KPI assertions');
