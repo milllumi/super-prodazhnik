@@ -1171,7 +1171,7 @@ const RES_SPEC_ = [
     { id: 'sim1', label: 'Сим декада 1', simUnits: true },
     { id: 'sim2', label: 'Сим декада 2', simUnits: true },
     { id: 'simT', label: 'Сим итого',    simUnits: true },
-    { id: 'mnp',  label: 'МНП',          plan: 'S', fact: ['op', 'BH'] },
+    { id: 'mnp',  label: 'МНП',          mnpUnits: true },
     { id: 'shpd', label: 'ШПД',          plan: 'AV', fact: ['op', 'GH'] },
     { id: 'act',  label: 'Актив 1-15',   plan: 'AS', fact: ['op', 'HB'] } ] },
   { title: 'Фокусное направление', rows: [
@@ -1367,6 +1367,21 @@ function kpiResultSim_(plan,op,prow,orow){
  }
  return {values,issues};
 }
+// MNP is the completed portability count, never the number of submitted applications.
+function kpiResultMnp_(plan,op,prow,orow){
+ const ps=kpiResultIdentity_(plan,'plan'),os=kpiResultIdentity_(op,'op'),h=os?os.start-2:-1;
+ const ph=ps?plan[ps.start-1]:[],cols=h>0?kpiHeaderGroups_(op[h-1],op[h]):[];
+ const own=cols.filter(c=>c.group===kpiHeaderKey_('MNP'));
+ const unique=new Set(own.map(c=>c.block)).size===1;
+ const pi=kpiUniqueColumn_(ph,['MNP']),fi=unique?kpiGroupIndex_(own,['MNP'],['Факт']):-1;
+ const ep=unique?kpiGroupIndex_(own,['MNP'],['План']):-1;
+ const read=(row,i)=>{if(!row||i==null||i<0)return null;const v=row[i];if(typeof v!=='number'&&typeof v!=='string')return null;if(typeof v==='string'&&/%/.test(v))return null;const n=pctVal_(v);return Number.isSafeInteger(n)&&n>=0?n:null;};
+ const p=read(prow,pi),f=read(orow,fi),external=read(orow,ep),issues=[];
+ if(p===null)issues.push('План: MNP — отсутствует или некорректен');
+ if(f===null)issues.push('Операторские таргеты: факт MNP отсутствует или некорректен');
+ if(p!==null&&external!==null&&p!==external)issues.push('MNP: планы расходятся; используется локальный план');
+ return {plan:p,fact:f,issues};
+}
 function salonResults_(ss, salon) {
   if (!salon) return { found: false, salon: '' };
   try {
@@ -1391,6 +1406,8 @@ function salonResults_(ss, salon) {
     identity.issues.push(...attachment.issues);
     const simUnits = kpiResultSim_(plan, grids.op, prow, frow.op);
     identity.issues.push(...simUnits.issues);
+    const mnpUnits = kpiResultMnp_(plan, grids.op, prow, frow.op);
+    identity.issues.push(...mnpUnits.issues);
     const cal = readSchedule_(ss).cal, now = new Date();
     const dim = cal.dim || new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const day = cal.today >= 99 ? dim : (cal.today || now.getDate());   // 99 — график прошлого месяца
@@ -1430,6 +1447,9 @@ function salonResults_(ss, salon) {
         } else if (sp.simUnits) {
           p = simUnits.values[sp.id].plan;
           f = simUnits.values[sp.id].fact;
+        } else if (sp.mnpUnits) {
+          p = mnpUnits.plan;
+          f = mnpUnits.fact;
         } else {
           if (sp.plan) p = resNum_(prow[colIdx_(sp.plan)]);
           if (p == null && sp.planFact && frow[sp.planFact[0]]) p = resNum_(frow[sp.planFact[0]][colIdx_(sp.planFact[1])]);
