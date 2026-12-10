@@ -9,7 +9,7 @@ Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93
 | attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | attachment, attachmentReview, attachmentHistory | partial | Собственные/разрешённые чеки, месяц/неделя, фильтры, смартфоны/акции, экспорт и подписанный разбор/история. Промо-источник, запись, полный legacy состав и newcomer scope открыты. См. AUDIT-ATTACHMENT-EVIDENCE-V59H.md. |
 | vmr | СП ПТТ НОВИЧОК РТТ УТТ ТМ | vmrOfficial, vmrManual, vmrAnalytics, vmrCoach, vmrInbox | partial | Фильтры и отработки, история и запись; ручные замеры исключены из бонуса. |
 | bonus | СП ПТТ НОВИЧОК | motivation | partial | Полный расчёт/защита/мультипликатор и рекомендации; подтверждение источников. |
-| rating | СП ПТТ НОВИЧОК | sellerRating | partial | СП/ПТТ: семь номинаций, Top-5/первое и своё место, закрепление ПК/мобильное меню, объяснение, защищённые фото выбранной номинации; live source, legacy tie-break/coverage, newcomer scope и производительность открыты. |
+| rating | СП ПТТ НОВИЧОК | sellerRating | partial | СП/ПТТ: семь номинаций, Top-5/первое и своё место, закрепление ПК/мобильное меню, объяснение, защищённые фото выбранной номинации; основной отчёт открывается до вторичного рейтинга. Live source, legacy tie-break/coverage, newcomer scope и измерение реальной производительности открыты. |
 | results | РТТ УТТ ТМ | managerPersonal | partial | Месяц по салонам, выбор всех/одной точки, прогноз; ТМ отсутствует. |
 | dayres | РТТ УТТ ТМ | dayResults, dayPlan | partial | ТМ demo only; За месяц, полный отчёт, фильтр салона, scoped РТТ/УТТ. |
 | days | РТТ УТТ ТМ | — | missing | По дням: тренды, данные по всем точкам и направлениям. |

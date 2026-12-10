@@ -68,3 +68,6 @@
 /* Rating review: fit the leading five in the desktop dock; cap tablet reading width. */
 @media(min-width:901px){.seller-rail .nav{max-height:180px}.seller-rail #pinned-rating .rating-list{max-height:344px}.seller-rail .seller-rating .rating-row{padding:5px 6px;row-gap:0}.seller-rail .seller-rating .rating-row.first{padding:4px 5px}.seller-rail .seller-rating .rating-me{display:inline;margin-left:4px}}
 @media(min-width:620px) and (max-width:900px){.report-body>.seller-rating-card{width:min(100%,640px);margin-inline:auto}.seller-rating-card .rating-row{grid-template-columns:30px 38px minmax(0,1fr) auto;gap:8px;align-items:center}.seller-rating-card .rating-place,.seller-rating-card .avatar{grid-row:auto}.seller-rating-card .rating-score{grid-column:auto;text-align:right}}
+
+/* The secondary dock has a local, non-blocking loading state. */
+#pinned-rating[aria-busy=true]{min-height:110px}

@@ -249,10 +249,30 @@ function render(c,id,d){if(id==='personal'||id==='managerPersonal'){c.append(el(
  else if(id==='avatarSelf'){if(d.hasAvatar===true&&!d.unavailable&&Q34ClientRating.jpeg(d.avatar)){const a=el('div','self-avatar'),im=el('img');im.alt='Мой аватар (демо)';im.src='data:image/jpeg;base64,'+d.avatar;a.append(im);c.append(a,el('p','muted','Аватар доступен. Изменение фотографии не подключено.'));}else c.append(logo(),el('p','muted',d.unavailable?'Аватар недоступен. Изменение фотографии не подключено.':'Аватар отсутствует. Изменение фотографии не подключено.'));}
 }
 async function open(section,params={},variant){if(screen!=='workspace')return;if(section==='rating'&&desktop()){section='main';params={};variant=undefined;}const id=++seq;controller.cancel();busy(false);current={section,params,variant};const content=shell(section),model=controller.menu(desktop()),item=[...model.menu,...model.pinned].find(x=>x.id===section),c=card(item?.label??'Раздел');content.append(c);const modes=variants[section]??[],report=modes.some(x=>x[0]===variant)||detailVariants[section]===variant&&typeof variant==='string'?variant:sectionReports[section];if(modes.length&&model.reports.some(r=>r.id===report)){const tools=el('div','report-controls');for(const [v,label] of modes){if(!model.reports.some(r=>r.id===v))continue;const b=button(label,()=>open(section,section==='attach'?{receiptOptions:{filter:params.receiptOptions?.filter??{}}}:variantParams(v),v));b.setAttribute('aria-pressed',String(v===report));tools.append(b);}content.prepend(tools);}const hasReport=!!report&&model.reports.some(r=>r.id===report),hasDock=model.pinned.length>0&&model.reports.some(r=>r.id==='sellerRating');if(!hasReport)c.append(el('p','muted','Раздел ожидает интеграции. Данные не подставляются.'));if(!hasReport&&!hasDock)return;
- busy(true,'report','Загрузка отчёта',item?.label??'Подготавливаем данные');let r,pinned;try{await paintLoading();if(id!==seq)return;if(hasReport)r=await controller.load(report,period,report==='sellerRating'?{nomination:sellerNomination}:params);if(id!==seq)return;if(hasDock)pinned=await controller.load('sellerRating',period,{nomination:sellerNomination});}catch(e){r=r??{state:'unavailable'};}finally{if(id===seq)busy(false);}if(id!==seq)return;
- if(hasDock){const dock=content.parentElement.querySelector('#pinned-rating');dock.replaceChildren(el('h2','','Рейтинг'));if(pinned?.state==='partial'&&pinned.data)sellerRatingView(dock,pinned.data);else dock.append(el('p','muted','Рейтинг временно недоступен.'),button('Обновить рейтинг',()=>open(section,params,variant)));}
- if(!hasReport)return;
- if(!r||!['ready','partial'].includes(r.state)||!r.data){c.append(el('p','muted','Данные недоступны в тестовой оболочке.'),button('Обновить',()=>open(section,params,variant)));return;}c.append(el('p','muted',r.state==='partial'?'Предварительные или неполные данные · декабрь 2026':'Демонстрационные данные · декабрь 2026'));render(c,report,r.data);if(Q34PreviewReportExport.supported(report)){const m=Q34PreviewReportExport.project(report,r.data);if(m)Q34PreviewExport.mount(c,()=>m,Q34PreviewCharts.geometry,{tableOnly:true,label:report==='pulse'?'Экспорт всего Weekly Pulse':report==='point'?'Экспорт всего отчёта «Мой салон»':'Экспорт отчёта'});}focus(c);}
+ const dock=hasDock?content.parentElement.querySelector('#pinned-rating'):null;
+ if(dock){dock.setAttribute('aria-busy','true');dock.replaceChildren(el('h2','','Рейтинг'),el('p','muted','Подготавливаем рейтинг'));}
+ busy(true,'report','Загрузка отчёта',item?.label??'Подготавливаем данные');
+ let r;try{await paintLoading();if(id!==seq)return;if(hasReport)r=await controller.load(report,period,report==='sellerRating'?{nomination:sellerNomination}:params);}catch(e){r={state:'unavailable'};}finally{if(id===seq)busy(false);}
+ if(id!==seq)return;
+ if(hasReport){
+  if(!r||!['ready','partial'].includes(r.state)||!r.data)c.append(el('p','muted','Данные недоступны в тестовой оболочке.'),button('Обновить',()=>open(section,params,variant)));
+  else{c.append(el('p','muted',r.state==='partial'?'Предварительные или неполные данные · декабрь 2026':'Демонстрационные данные · декабрь 2026'));render(c,report,r.data);if(Q34PreviewReportExport.supported(report)){const m=Q34PreviewReportExport.project(report,r.data);if(m)Q34PreviewExport.mount(c,()=>m,Q34PreviewCharts.geometry,{tableOnly:true,label:report==='pulse'?'Экспорт всего Weekly Pulse':report==='point'?'Экспорт всего отчёта «Мой салон»':'Экспорт отчёта'});}focus(c);}
+ }
+ // Render the verified primary report before reading the secondary dock.
+ // Never retain an old dock on navigation or skip any reader scope checks.
+ if(dock){
+  let pending=false;
+  async function refreshDock(){
+   if(pending||id!==seq||!dock.isConnected)return;
+   pending=true;dock.setAttribute('aria-busy','true');dock.replaceChildren(el('h2','','Рейтинг'),el('p','muted','Обновляем рейтинг…'));
+   let pinned;try{await paintLoading();if(id!==seq||!dock.isConnected)return;pinned=await controller.load('sellerRating',period,{nomination:sellerNomination});}catch(e){pinned={state:'unavailable'};}finally{pending=false;}
+   if(id!==seq||!dock.isConnected)return;
+   dock.setAttribute('aria-busy','false');dock.replaceChildren(el('h2','','Рейтинг'));
+   if(pinned?.state==='partial'&&pinned.data)sellerRatingView(dock,pinned.data);else dock.append(el('p','muted','Рейтинг временно недоступен.'),button('Обновить рейтинг',refreshDock));
+  }
+  await refreshDock();
+ }
+}
 preset.addEventListener('change',()=>{document.documentElement.dataset.pre=preset.value;});scheme.addEventListener('click',()=>{const d=document.documentElement.dataset;d.theme=d.theme==='dark'?'light':'dark';scheme.textContent=d.theme==='dark'?'Светлая':'Тёмная';});exit.addEventListener('click',async()=>{seq++;await controller.logout();role=null;read=false;avatar=false;loginView();});
 matchMedia('(min-width:901px)').addEventListener('change',()=>{if(screen==='workspace'&&current)open(current.section,current.params,current.variant);});
 loginView();
