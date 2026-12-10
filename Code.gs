@@ -138,6 +138,7 @@ function doPost(e) {
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
+    else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
     else if (req.action === 'import_checks') out = importChecks_(req);
@@ -1502,6 +1503,86 @@ function q34ScopeRoute_(req){
    if(!b||q34ScopeFingerprint_(first,a)!==q34ScopeFingerprint_(second,b))return {error:'scope_changed'};
    // Do not return actor names, other employees, grant history, source IDs or report data.
    return {ok:true,section:b.section,period:second.period,until:b.until===null?null:new Date(b.until).toISOString(),salons:b.shops.map(s=>({name:s.name,code:s.code,brand:s.brand})),scopeOnly:true};
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v57: TM-only grant administration, one atomic revisioned record per target and KPI book.
+function q34AdminTarget_(ss,ctx,target){
+ if(ctx?.error||ctx.user?.roleTitle!=='ТМ'||ctx.user.manager!==true||typeof target!=='string'||!target||norm_(target)!==target)return null;
+ const hits=ctx.access.filter(u=>u.key===target);
+ if(hits.length!==1||hits[0].roleTitle!=='СП'||hits[0].manager!==false)return null;
+ const book=SpreadsheetApp.openById(ctx.bookId),sh=sheetByName_(book,'Рабочее время сотрудников');
+ if(!sh||sh.getLastRow()<2)return null;
+ const h=sh.getRange(1,1,sh.getLastRow(),5).getValues(),work=pttHoursSummary_(h[0],h.slice(1),target);
+ const scope=q34UserScope_(ctx.index,ctx.access,hits[0],work);
+ if(!scope||scope.owner!==ctx.user.key||kpiSpreadsheetIdRaw_(ss)!==ctx.bookId)return null;
+ return {target,work,scope};
+}
+function q34AdminState_(raw,bookId,target){
+ if(raw==null)return {revision:0,history:[]};
+ let g;try{g=JSON.parse(raw);}catch(e){return null;}
+ if(!g||g.bookId!==bookId||g.period!=='2026-12'||g.target!==target||!Number.isSafeInteger(g.revision)||g.revision<1||!Array.isArray(g.history)||g.history.length!==g.revision||g.history.length>40)return null;
+ const valid=h=>h&&typeof h.owner==='string'&&!!h.owner&&typeof h.revoked==='boolean'&&Number.isSafeInteger(h.until)&&Array.isArray(h.sections)&&h.sections.length>0&&new Set(h.sections).size===h.sections.length&&h.sections.every(s=>['dayres','dayplan'].includes(s))&&Array.isArray(h.shopKeys)&&h.shopKeys.length>0&&new Set(h.shopKeys).size===h.shopKeys.length&&h.shopKeys.every(s=>typeof s==='string'&&!!s&&norm_(s)===s);
+ if(!valid(g))return null;
+ for(let i=0;i<g.history.length;i++){
+   const h=g.history[i];
+   if(!valid(h)||h.revision!==i+1||!Number.isSafeInteger(h.at)||h.actor!==h.owner||!['issue','revoke'].includes(h.action)||h.revoked!==(h.action==='revoke'))return null;
+ }
+ const last=g.history[g.history.length-1];
+ if(['owner','until','revoked','sections','shopKeys'].some(k=>JSON.stringify(g[k])!==JSON.stringify(last[k])))return null;
+ return g;
+}
+function q34AdminChange_(state,ctx,target,req,now){
+ if(!state||!Number.isSafeInteger(req.revision)||req.revision!==state.revision)return {error:'revision_conflict'};
+ if(!Number.isSafeInteger(now)||!ctx?.user?.key||target?.scope?.owner!==ctx.user.key)return {error:'forbidden'};
+ const owner=ctx.user.key,action=req.action==='q34_grant_issue'?'issue':req.action==='q34_grant_revoke'?'revoke':null;
+ if(!action)return {error:'bad_request'};
+ let until,sections,shopKeys,revoked;
+ if(action==='revoke'){
+   if(!state.revision||state.owner!==owner)return {error:'forbidden'};
+   if(state.revoked)return {ok:true,unchanged:true,state};
+   ({until,sections,shopKeys}=state);revoked=true;
+ }else{
+   until=req.until;sections=req.sections;shopKeys=req.shopKeys;revoked=false;
+   if(!Number.isSafeInteger(until)||until<=now||until>now+60*86400000||!Array.isArray(sections)||!sections.length||new Set(sections).size!==sections.length||sections.some(s=>!['dayres','dayplan'].includes(s))||!Array.isArray(shopKeys)||!shopKeys.length||new Set(shopKeys).size!==shopKeys.length||shopKeys.some(k=>typeof k!=='string'||!target.scope.shops.some(s=>s.key===k)))return {error:'bad_scope'};
+   sections=sections.slice().sort();shopKeys=shopKeys.slice().sort();
+ }
+ if(state.history.length>=40)return {error:'history_limit'};
+ const revision=state.revision+1,record={owner,until,sections,shopKeys,revoked,revision,at:now,actor:owner,action};
+ const next={bookId:ctx.bookId,period:ctx.period,target:target.target,owner,until,sections,shopKeys,revoked,revision,history:[...state.history,record]};
+ if(encodeURIComponent(JSON.stringify(next)).replace(/%[0-9A-F]{2}/g,'x').length>7500)return {error:'history_limit'};
+ return {ok:true,state:next};
+}
+function q34AdminResponse_(state,ctx,target,now){
+ const own=state.owner===ctx.user.key,available=new Set(target.scope.shops.map(s=>s.key));
+ return {ok:true,target:target.target,period:ctx.period,revision:state.revision,availableSalons:target.scope.shops.map(s=>({key:s.key,name:s.name,code:s.code,brand:s.brand})),grant:own?{until:state.until,sections:state.sections,shopKeys:state.shopKeys,revoked:state.revoked,active:!state.revoked&&state.until>now&&state.shopKeys.every(k=>available.has(k))}:null,history:state.history.filter(h=>h.owner===ctx.user.key).map(h=>({revision:h.revision,action:h.action,at:h.at,actor:h.actor,until:h.until,sections:h.sections,shopKeys:h.shopKeys})),historyLimit:40};
+}
+function q34AdminRoute_(req){
+ try{
+   if(!['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   if(first.user.roleTitle!=='ТМ'||first.user.manager!==true)return {error:'forbidden'};
+   const a=q34AdminTarget_(ss,first,req.target);
+   if(!a)return {error:'forbidden'};
+   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return {error:'busy'};
+   try{
+     const second=q34FreshContext_(ss,req.token);
+     if(second.error||second.user.key!==first.user.key||second.user.roleTitle!=='ТМ'||second.user.manager!==true||second.bookId!==first.bookId||second.period!==first.period)return {error:'scope_changed'};
+     if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+     const b=q34AdminTarget_(ss,second,req.target);
+     const fp=x=>JSON.stringify([x.target,x.work.salonKey,x.scope.owner,x.scope.shops.map(s=>[s.key,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+     if(!b||fp(a)!==fp(b))return {error:'scope_changed'};
+     const key=q34GrantKey_(second.bookId,b.target),state=q34AdminState_(props.getProperty(key),second.bookId,b.target);
+     if(!state)return {error:'state_invalid'};
+     const now=Date.now();
+     if(req.action==='q34_grant_get')return q34AdminResponse_(state,second,b,now);
+     const result=q34AdminChange_(state,second,b,req,now);
+     if(!result.ok)return result;
+     if(!result.unchanged)props.setProperty(key,JSON.stringify(result.state));
+     return q34AdminResponse_(result.state,second,b,now);
+   }finally{lock.releaseLock();}
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
