@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const src=read('Code.gs'),a=read('audit-spec/management-source-b1d.cjs'),b=read('audit-spec/management-snapshot-b1c.cjs');
 const api=new Function('DriveApp','SpreadsheetApp','Utilities',src+`
-return {q34ManagementBuildPair_,q34ManagementProject_,q34ManagementOrchestrate_,q34ManagementAuditRead_,q34SessionRouteAllowed_,
+return {q34ManagementBuildPair_,q34ManagementProject_,q34ManagementOrchestrate_,q34ManagementAuditRead_,q34ManagementMonthAuditRead_,q34SessionRouteAllowed_,
  setup(o){q34SessionMode_=o.mode;sessionUser_=o.session;kpiSpreadsheetIdRaw_=o.link;readScheduleRaw_=o.schedule;}}
 `);
 let checks=0;
@@ -31,7 +31,7 @@ function exercise(p,scope){
  const seller={name:'Продавец Демо',key:'продавец демо',roleTitle:'СП',manager:false,reset:false};
  const h=['к л','ТТ УТ','Код ТТ','','Салон','Зона','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер','Грейд салона','','','Руководитель'];
  const mapping=[h,...scope.ownerShops.map((s,i)=>['','',s.code,'',s.name,'',s.name,'БЛН','Миллер','','','',i<2?local.name:i===2?utt.name:''])];
- function scenario(kind,actor=owner){
+ function scenario(kind,actor=owner,monthly=false){
   let reads=0,rawReads=0,revision=100,mode=true,packets=0;
   const calls=[];
   const sheets=Object.entries(nameToGrid).map(([name,[rows,start,col,width]],i)=>makeSheet(name,rows,start,col,width,i+1));
@@ -65,7 +65,7 @@ function exercise(p,scope){
     const u=kind==='reset'?{...actor,reset:true}:actor;c.access=[owner,local,utt,seller];if(kind==='duplicate-user')c.access.push(actor);return u;},
    link:()=>kind==='link-change'&&reads===3?'changed-id':'mapping-id',schedule:()=>({cal:{year:2026,month:12}})
   });
-  const result=runtime.q34ManagementAuditRead_(ss,'test-token');
+  const result=monthly?runtime.q34ManagementMonthAuditRead_(ss,'test-token'):runtime.q34ManagementAuditRead_(ss,'test-token');
   return {result,reads,rawReads,calls,packets};
  }
  let r=scenario('ok');ck(r.result.shops?.length===11,'TM full territory');ck(r.reads===3&&r.packets===2,'three context / two packet reads');ck(!r.result.servingReady&&!r.result.sourceComplete,'not serving');
@@ -80,6 +80,28 @@ function exercise(p,scope){
   ['receipt-drift','source_changed'],['sheet-replaced','source_changed'],['source-revision','source_changed'],
   ['duplicate-sheet','source_unavailable'],['same-sheet-id','source_unavailable'],['raw-over-limit','source_unavailable'],['wrong-tz','source_unavailable']
  ]){const x=scenario(kind,actor);ck(x.result.error===error,kind+' got '+JSON.stringify(x.result).slice(0,100));}
+
+ // v59h2b2c-c: same trusted orchestration for the private full-scope monthly DTO.
+ for(const actor of [owner,local,utt]){
+  const m=scenario('ok',actor,true),s=scenario('ok',actor);
+  const size=actor===owner?11:actor===local?2:1;
+  ck(m.result.format==='management-month-audit-v1'&&m.result.rows.length===size,'monthly authorized scope');
+  ck(m.reads===3&&m.packets===2,'monthly independent reads');
+  ck(m.result.selection===null&&m.result.scopeShopCount===size&&m.result.selectedShopCount===size,'monthly full scope only');
+  ck(m.result.auditOnly===true&&!m.result.servingReady&&!m.result.sourceComplete&&!m.result.payrollConfirmed,'monthly fail closed');
+  ck(JSON.stringify(m.result.rows.map(r=>r.shop))===JSON.stringify(s.result.shops.map(r=>r.shop)),'same identity');
+  for(const id of ['phones','acc','serv','sim','ins']){
+   const a=m.result.scopeTotals[id],b=s.result.shops.map(x=>x.directions[id]),known=b.filter(x=>x.observedSubtotal!==null);
+   ck(a.observedSubtotal===(known.length?known.reduce((n,x)=>n+x.observedSubtotal,0):null),'monthly observed subtotal');
+   ck(a.observedCells===b.reduce((n,x)=>n+x.observedDays,0)&&a.expectedCells===size*s.result.day,'monthly coverage');
+   ck(a.fact===null&&a.pct===null&&a.forecast===null&&a.complete===false,'monthly no fabricated facts');
+  }
+ }
+ for(const [kind,error,actor] of [['legacy-mode','scope_unavailable'],['reset','scope_unavailable'],['duplicate-user','scope_unavailable'],['ok','scope_unavailable',seller],['revoked','scope_changed'],['assignment-drift','scope_changed',local],['mode-change','scope_changed'],['link-change','source_unavailable'],['receipt-drift','source_changed'],['sheet-replaced','source_changed'],['source-revision','source_changed'],['duplicate-sheet','source_unavailable'],['same-sheet-id','source_unavailable'],['raw-over-limit','source_unavailable'],['wrong-tz','source_unavailable']]){
+  ck(scenario(kind,actor,true).result.error===error,'monthly '+kind);
+ }
+ ck(!pure.q34SessionRouteAllowed_('q34_management_month_get')&&!pure.q34SessionRouteAllowed_('q34_management_month_audit_get'),'monthly not routable');
+
  ck(!pure.q34SessionRouteAllowed_('q34_management_get')&&!pure.q34SessionRouteAllowed_('q34_management_audit_get'),'not routable');
 }
 console.log('PASS '+checks+' Q34 management read orchestration assertions');
