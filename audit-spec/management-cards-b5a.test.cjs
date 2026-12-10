@@ -65,6 +65,21 @@ function run(legacy){
  const p=clone(f.packet);mutate(p);ck(cards(p,f.scope,q)===null,'invalid packet');
  }
  const v=cards({...f.packet,rows:[],schedule:null},f.scope,q);ck(v.cards.every(c=>c.selectedSubtotal===null&&c.legacyMonthTotal===0&&c.rows.length===11&&c.rows.every(r=>r.values.every(x=>x===null))),'empty not zero');
+ const e=fixture('ТМ',2,legacy.ownerTag),t={...e.packet,rows:[
+ {shop:'S0',employee:'E0',day:1,product:'Защитное стекло',quantity:0,ownerTag:legacy.ownerTag},
+ {shop:'S0',employee:'E0',day:2,product:'Защитная плёнка',quantity:-2,ownerTag:legacy.ownerTag},
+ {shop:'S0',employee:'E0',day:2,product:'Внешний аккумулятор',quantity:-9,ownerTag:legacy.ownerTag},
+ {shop:'S1',employee:'E2',day:1,product:'Внешний аккумулятор',quantity:3,ownerTag:legacy.ownerTag},
+ {shop:'S0',employee:'E2',day:1,product:'Смартфон Демо',quantity:1,ownerTag:legacy.ownerTag}
+ ],schedule:[{employee:'E2',shop:'S1',day:1,shift:'I'},{employee:'E2',shop:'S1',day:2,shift:'I'}]};
+ const z=cards(t,e.scope,q),screen=z.cards[0],pzu=z.cards[1];
+ ck(screen.rows[0].shop.code==='S0'&&screen.rows[0].observedSubtotal===-2&&screen.rows[0].values[0]===0&&screen.rows[0].values[1]===-2&&screen.rows[0].values[2]===null,'explicit zero negative missing');
+ ck(screen.rows[1].observedSubtotal===null&&screen.rows[1].legacyMonthTotal===0,'unknown distinct from zero');
+ ck(pzu.selectedSubtotal===2,'legacy line count even negative quantity');
+ const local=cards(t,e.scope,{by:'emp',selection:'S0'}).cards[1].rows.find(r=>r.employee.id==='E2');
+ ck(local.days===1&&local.scheduleShifts===null&&local.observedSubtotal===null&&local.perShift===null,'exclude other salon schedule and sales');
+ const full=cards(t,e.scope,{by:'emp',selection:null}).cards[1].rows.find(r=>r.employee.id==='E2');
+ ck(full.days===2&&full.perShift===.5&&full.confirmedPerShift===null,'scoped schedule provisional');
  return {assertions,cases};
 }
 module.exports={run,fixture};
