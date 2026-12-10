@@ -121,6 +121,9 @@ function doPost(e) {
     FRESH_ = !!req.fresh && !/^avatar_/.test(req.action); MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
     if (FRESH_ && !freshAllowed_(req.action)) { FRESH_ = false; softDrop_(req); }   // не чаще раза в 3 минуты на всех: одновременные полные пересчёты упираются в лимит 6 минут
     if (q34LegacyReportBlocked_(req.action)) out = {error:'territory_route_pending'};
+    else if (q34SessionMode_() && ['start','setpin','login','data','avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete'].includes(req.action)) out = {error:'session_route_pending'};
+    else if (req.action === 'q34_session_login') out = q34SessionLogin_(req);
+    else if (req.action === 'q34_session_logout' || req.action === 'q34_session_revoke_all') out = q34SessionEnd_(req);
     else if (req.action === 'start') out = start_(req);
     else if (req.action === 'setpin') out = setpin_(req);
     else if (req.action === 'login') out = login_(req);
@@ -705,7 +708,112 @@ function grantsSet_(req) {
 }
 
 /* ---------- ссылки: редактировать может только ТМ ---------- */
+
+// v58h2g: opt-in strict sessions, isolated namespace and server-side expiry.
+// Epoch provisioning and account recovery are separate SYSTEM operations.
+function q34SessionMode_(){
+ return PropertiesService.getScriptProperties().getProperty('Q34_SESSION_ENABLED')==='1';
+}
+function q34SessionEnabled_(props){
+ return props.getProperty('Q34_SESSION_ENABLED')==='1'&&props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_SYSTEM_ENABLED')==='1';
+}
+function q34SessionUuid_(v){return typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);}
+function q34SessionEpochKey_(key){return 'q34:session-epoch:v1:'+key;}
+function q34SessionAccount_(ss,props,key){
+ if(typeof key!=='string'||!key||key!==norm_(key)||key.length>160)return null;
+ const access=readAccessRaw_(ss),m=access.filter(u=>u.key===key);
+ if(m.length!==1)return null;
+ const u=m[0];
+ if(u.reset!==false||norm_(u.name)!==key||!Number.isSafeInteger(u.row)||u.row<1||!(u.manager===true&&['ТМ','РТТ','УТТ'].includes(u.roleTitle)||u.manager===false&&['СП','ПТТ','НОВИЧОК'].includes(u.roleTitle)))return null;
+ const epoch=props.getProperty(q34SessionEpochKey_(key)),pin=props.getProperty('pin:'+key),salt=props.getProperty('salt');
+ if(!q34SessionUuid_(epoch)||typeof pin!=='string'||!/^[a-f0-9]{64}$/.test(pin)||typeof salt!=='string'||!salt)return null;
+ const stamp=tariffRevision_(['q34-session-v1',epoch,key,u.name,u.row,u.roleTitle,u.manager,pin,salt]);
+ return {user:u,access,epoch,pin,salt,stamp};
+}
+function q34SessionRecord_(raw,now){
+ if(typeof raw!=='string'||!raw||!Number.isFinite(now))return null;
+ let r;try{r=JSON.parse(raw);}catch(e){return null;}
+ if(!r||Object.keys(r).sort().join('|')!=='expires|issued|key|stamp|version'||r.version!==1||typeof r.key!=='string'||!r.key||r.key!==norm_(r.key)||typeof r.stamp!=='string'||!/^[a-f0-9]{64}$/.test(r.stamp)||!Number.isSafeInteger(r.issued)||!Number.isSafeInteger(r.expires)||r.issued>now||r.expires<=now||r.expires-r.issued!==CONFIG.TOKEN_TTL*1000)return null;
+ return r;
+}
+function q34SessionValidate_(ss,token,context){
+ try{
+  if(!q34SessionUuid_(token))return null;
+  const props=PropertiesService.getScriptProperties();if(!q34SessionEnabled_(props))return null;
+  const cache=CacheService.getScriptCache(),key='q34:session:v1:'+token,raw=cache.get(key),r=q34SessionRecord_(raw,Date.now());
+  if(!r)return null;
+  const account=q34SessionAccount_(ss,props,r.key);
+  if(!account||account.stamp!==r.stamp||cache.get(key)!==raw||!q34SessionEnabled_(props)||r.expires<=Date.now())return null;
+  if(context)context.access=account.access;AUTH_LIVE_=true;
+  return account.user;
+ }catch(e){return null;}
+}
+function q34SessionPinMatch_(account,pin){
+ const hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,account.salt+'|'+account.user.key+'|'+pin).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');
+ let diff=0;for(let i=0;i<64;i++)diff|=hash.charCodeAt(i)^account.pin.charCodeAt(i);
+ return diff===0;
+}
+function q34SessionFailureState_(raw,now){
+ if(raw===null||raw==='')return {count:0,until:0};
+ let s;try{s=JSON.parse(raw);}catch(e){return null;}
+ if(!s||Object.keys(s).sort().join('|')!=='count|until'||!Number.isSafeInteger(s.count)||s.count<1||s.count>CONFIG.MAX_FAILS||!Number.isSafeInteger(s.until)||s.until>now+600000)return null;
+ return s.until<=now?{count:0,until:0}:s;
+}
+function q34SessionLogin_(req){
+ let lock=null,locked=false;
+ try{
+  if(req?.action!=='q34_session_login'||Object.keys(req).some(k=>!['action','login','pin'].includes(k))||typeof req.login!=='string'||!req.login.trim()||req.login.length>160||typeof req.pin!=='string'||!/^\d{4}$/.test(req.pin))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties();if(!q34SessionEnabled_(props))return {error:'feature_disabled'};
+  const key=norm_(req.login),ss=ss_();
+  lock=LockService.getScriptLock();locked=lock.tryLock(10000);if(!locked)return {error:'busy'};
+  if(!q34SessionEnabled_(props))return {error:'feature_disabled'};
+  const a=q34SessionAccount_(ss,props,key);if(!a)return {error:'bad_credentials'};
+  const now=Date.now(),fkey='q34:session-fail:v1:'+key,fail=q34SessionFailureState_(props.getProperty(fkey),now);
+  if(!fail||fail.count>=CONFIG.MAX_FAILS)return {error:'locked'};
+  if(!q34SessionPinMatch_(a,req.pin)){
+   props.setProperty(fkey,JSON.stringify({count:fail.count+1,until:now+600000}));
+   return {error:'bad_credentials'};
+  }
+  const b=q34SessionAccount_(ss,props,key);
+  if(!b||a.stamp!==b.stamp||!q34SessionEnabled_(props))return {error:'scope_changed'};
+  const token=Utilities.getUuid(),issued=Date.now(),cache=CacheService.getScriptCache(),ck='q34:session:v1:'+token;
+  if(!q34SessionUuid_(token)||cache.get(ck)!==null)return {error:'source_unavailable'};
+  const raw=JSON.stringify({version:1,key,stamp:b.stamp,issued,expires:issued+CONFIG.TOKEN_TTL*1000});
+  cache.put(ck,raw,CONFIG.TOKEN_TTL);
+  if(cache.get(ck)!==raw)return {error:'source_unavailable'};
+  props.deleteProperty(fkey);
+  return {ok:true,token,role:b.user.manager?'manager':'seller',roleTitle:b.user.roleTitle,expires:new Date(issued+CONFIG.TOKEN_TTL*1000).toISOString()};
+ }catch(e){return {error:'source_unavailable'};}
+ finally{if(locked)try{lock.releaseLock();}catch(e){}}
+}
+function q34SessionEnd_(req){
+ let lock=null,locked=false;
+ try{
+  if(!['q34_session_logout','q34_session_revoke_all'].includes(req?.action)||!q34SessionUuid_(req.token)||Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties();if(!q34SessionEnabled_(props))return {error:'feature_disabled'};
+  const ss=ss_(),first=q34SessionValidate_(ss,req.token);if(!first)return {error:'auth'};
+  const a=q34SessionAccount_(ss,props,first.key);if(!a)return {error:'auth'};
+  lock=LockService.getScriptLock();locked=lock.tryLock(10000);if(!locked)return {error:'busy'};
+  const second=q34SessionValidate_(ss,req.token),b=second&&q34SessionAccount_(ss,props,second.key);
+  if(!b||a.stamp!==b.stamp)return {error:'scope_changed'};
+  if(!q34SessionEnabled_(props))return {error:'feature_disabled'};
+  const all=req.action==='q34_session_revoke_all';
+  if(all){
+   const epoch=Utilities.getUuid(),key=q34SessionEpochKey_(b.user.key);
+   if(!q34SessionUuid_(epoch)||epoch===b.epoch)return {error:'source_unavailable'};
+   props.setProperty(key,epoch);
+   if(props.getProperty(key)!==epoch)return {error:'write_unconfirmed'};
+  }
+  const cache=CacheService.getScriptCache(),key='q34:session:v1:'+req.token;
+  cache.remove(key);
+  if(cache.get(key)!==null)return {error:'write_unconfirmed'};
+  return {ok:true,allSessions:all};
+ }catch(e){return {error:'write_unconfirmed'};}
+ finally{if(locked)try{lock.releaseLock();}catch(e){}}
+}
+
 function sessionUser_(ss, token, context) {
+  if(q34SessionMode_())return q34SessionValidate_(ss,token,context);
   const raw = CacheService.getScriptCache().get('t:' + token);
   if (!raw) return null;
   const key = JSON.parse(raw).key, access = readAccessRaw_(ss);

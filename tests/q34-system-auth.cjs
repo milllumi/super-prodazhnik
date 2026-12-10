@@ -156,4 +156,35 @@ c.q34TariffCatalogRead_=(ss,page)=>{const a=originalTariffRead(ss,page);if(tarif
 const trq={action:'q34_tariff_catalog_get',token},tariffRoute=(m='',r=trq)=>{tariffMode=m;tariffReads=auth=0;mode='';return c.q34TariffCatalogRoute_(r);};
 eq(tariffRoute().ok,true);eq(auth,3);eq(tariffReads,2);eq(tariffRoute('',{...trq,revision:snap.revision}).ok,true);eq(tariffRoute('',{...trq,revision:'0'.repeat(64)}).error,'conflict');eq(tariffRoute('change').error,'source_changed');eq(tariffRoute('',{...trq,changes:[]}).error,'bad_request');current=sp;eq(tariffRoute().error,'forbidden');eq(tariffReads,0);current=tm;tariffFlag='0';eq(tariffRoute().error,'feature_disabled');eq(auth,0);tariffFlag='1';
 
+
+// New VM: exercise real cache record validation and session dispatch helpers.
+const sc=vm.createContext({});vm.runInContext(src,sc);
+const sk='тест сессии',sessionUser={key:sk,name:'Тест Сессии',roleTitle:'СП',manager:false,row:2,reset:false};
+const e1='11111111-1111-1111-1111-111111111111',e2='22222222-2222-2222-2222-222222222222',tok1='33333333-3333-3333-3333-333333333333',tok2='44444444-4444-4444-4444-444444444444';
+const saltFixture='fixture-salt',pinHash=p=>crypto.createHash('sha256').update(saltFixture+'|'+sk+'|'+p).digest('hex');
+const spStore=new Map([['Q34_SESSION_ENABLED','1'],['Q34_GUEST_ENABLED','1'],['Q34_SYSTEM_ENABLED','1'],['salt',saltFixture],['pin:'+sk,pinHash('1234')],['q34:session-epoch:v1:'+sk,e1]]),sessionCache=new Map();
+let sessionRoster=[sessionUser],nextId=tok1,sessionLocks=0,sessionReleases=0,sessionBusy=false;
+const sprops={getProperty:k=>spStore.get(k)??null,setProperty:(k,v)=>spStore.set(k,v),deleteProperty:k=>spStore.delete(k)};
+sc.PropertiesService={getScriptProperties:()=>sprops};sc.CacheService={getScriptCache:()=>({get:k=>sessionCache.get(k)??null,put:(k,v)=>sessionCache.set(k,v),remove:k=>sessionCache.delete(k)})};
+sc.Utilities={DigestAlgorithm:{SHA_256:'sha256'},computeDigest:(_a,v)=>[...crypto.createHash('sha256').update(v).digest()],getUuid:()=>nextId};
+sc.LockService={getScriptLock:()=>({tryLock:()=>{sessionLocks++;return !sessionBusy;},releaseLock:()=>{sessionReleases++;}})};
+sc.readAccessRaw_=()=>sessionRoster;sc.ss_=()=>({});
+const loginReq={action:'q34_session_login',login:sessionUser.name,pin:'1234'},login=(p='1234')=>sc.q34SessionLogin_({...loginReq,pin:p}),validate=t=>sc.sessionUser_({},t);
+const ek='q34:session-epoch:v1:'+sk,ck=t=>'q34:session:v1:'+t,fk='q34:session-fail:v1:'+sk;
+eq(login().ok,true);eq(validate(tok1).key,sk);eq(sessionLocks,1);eq(sessionReleases,1);
+eq(JSON.stringify(sessionCache.get(ck(tok1))).includes(pinHash('1234')),false);eq(sc.q34SessionRecord_(sessionCache.get(ck(tok1)),Date.now()+21600001),null);
+sessionCache.set('t:'+tok2,JSON.stringify({key:sk}));eq(validate(tok2),null);nextId=tok2;eq(login().ok,true);eq(validate(tok2).key,sk);
+sessionRoster=[{...sessionUser,roleTitle:'ПТТ'}];eq(validate(tok1),null);sessionRoster=[sessionUser];spStore.set('pin:'+sk,pinHash('9876'));eq(validate(tok1),null);spStore.set('pin:'+sk,pinHash('1234'));
+sessionRoster=[{...sessionUser,reset:true}];eq(validate(tok1),null);sessionRoster=[sessionUser,sessionUser];eq(validate(tok1),null);sessionRoster=[];eq(validate(tok1),null);sessionRoster=[sessionUser];
+eq(sc.q34SessionEnd_({action:'q34_session_logout',token:tok1}).ok,true);eq(validate(tok1),null);eq(validate(tok2).key,sk);
+nextId=e2;eq(sc.q34SessionEnd_({action:'q34_session_revoke_all',token:tok2}).allSessions,true);eq(spStore.get(ek),e2);eq(validate(tok2),null);
+for(let i=0;i<5;i++)eq(login('0000').error,'bad_credentials');eq(login().error,'locked');eq(JSON.parse(spStore.get(fk)).count,5);
+spStore.delete(fk);nextId=tok1;eq(login().ok,true);eq(validate(tok1).key,sk);
+spStore.delete(ek);eq(validate(tok1),null);eq(login().error,'bad_credentials');spStore.set(ek,e2);
+spStore.set('Q34_GUEST_ENABLED','0');eq(validate(tok1),null);eq(login().error,'feature_disabled');spStore.set('Q34_GUEST_ENABLED','1');
+spStore.set('Q34_SESSION_ENABLED','0');eq(validate(tok1),null);eq(login().error,'feature_disabled');spStore.set('Q34_SESSION_ENABLED','1');
+sessionBusy=true;eq(login().error,'busy');sessionBusy=false;
+eq(sc.q34SessionLogin_({...loginReq,role:'ТМ'}).error,'bad_request');eq(sc.q34SessionEnd_({action:'q34_session_revoke_all',token:tok1,target:'другой'}).error,'bad_request');
+eq(sc.q34SessionFailureState_('broken',Date.now()),null);eq(sc.q34SessionFailureState_(JSON.stringify({count:1,until:Date.now()-1}),Date.now()).count,0);
+
 console.log('PASS '+n+' Q34 system authorization assertions');
