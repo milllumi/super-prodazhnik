@@ -1784,6 +1784,25 @@ function pttLive_(ss,sess,base,cal){
  }catch(e){return {...pttMultiplier_(input,protectedBase),notes:['Не удалось подтвердить источники данных мультипликатора']};}
 }
 
+// Q32/Q33: standalone senior seller bonus, never included in PTT or protected sales.
+function spBonus_(input){
+ const x=input||{},rows=[],work=x.work;
+ const salon=typeof work?.salon==='string'&&work.salon.trim()&&typeof work.salonKey==='string'&&norm_(work.salon)===work.salonKey&&Number.isFinite(work.hours)&&work.hours>0?work.salon:null;
+ const scoped=!!salon&&x.salonKey===work.salonKey&&/^2026-12$/.test(String(x.period||''));
+ const add=(id,label,budget,passed,source)=>{
+   const earned=scoped&&typeof passed==='boolean'?(passed?budget:0):null;
+   rows.push({id,label,budget,earned,source,status:earned===null?'unknown':earned>0?'passed':'failed'});
+ };
+ const metric=(m,units)=>m?.verified===true&&m.closed===true&&Number.isFinite(m.plan)&&m.plan>=0&&Number.isFinite(m.fact)&&m.fact>=0&&(!units||(Number.isSafeInteger(m.plan)&&Number.isSafeInteger(m.fact)))?m.fact>=m.plan:null;
+ const dov=x.dov,manual=!!dov&&dov.salonKey===work?.salonKey&&dov.period===x.period&&Number.isFinite(dov.pct)&&dov.pct>=0&&dov.pct<=100;
+ const d1=metric(x.sim1,true),d2=metric(x.sim2,true);
+ add('dov','Чек-лист ДОВ',1000,manual?dov.pct>=90:null,'manual');
+ add('sim','Обе SIM-декады',1000,d1===false||d2===false?false:d1===true&&d2===true?true:null,'salon');
+ add('services','Услуги',2000,metric(x.services,false),'salon');
+ add('mnp','MNP',2000,metric(x.mnp,true),'salon');
+ const complete=scoped&&rows.every(r=>r.earned!==null),subtotal=rows.reduce((sum,r)=>sum+(r.earned??0),0),upper=subtotal+rows.reduce((sum,r)=>sum+(r.earned===null?r.budget:0),0);
+ return {period:x.period||null,salon,complete,earned:complete?subtotal:null,confirmedSubtotal:subtotal,upper,budget:6000,rows,provisional:!complete};
+}
 function sellerData_(ss, sess, access) {
   const allowed = {};
   access.forEach(function (a) { if (!a.manager) allowed[a.key] = true; });
