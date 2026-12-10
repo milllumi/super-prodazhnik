@@ -1840,9 +1840,9 @@ function spLive_(ss,sess,cal,access){
    const id=kpiSpreadsheetIdRaw_(ss);if(!id)return fail('Источник KPI не найден');
    const book=SpreadsheetApp.openById(id);
    if(!/^kpi осс декабрь (?:20)?26(?:\s*\([^)]*\))?$/i.test(book.getName().trim()))return fail('Месячная книга KPI не подтверждена');
-   const time=sheetByName_(ss,'Рабочее время сотрудников');
-   if(!time||time.getLastRow()<3)return fail('Источник часов не найден');
-   const hours=time.getRange(2,1,time.getLastRow()-1,5).getValues();
+   const time=sheetByName_(book,'Рабочее время сотрудников');
+   if(!time||time.getLastRow()<2)return fail('Источник часов не найден');
+   const hours=time.getRange(1,1,time.getLastRow(),5).getValues();
    const work=pttHoursSummary_(hours[0],hours.slice(1),sess.key);
    if(!work)return fail('Основной салон не определён');
    const plan=rutFreshGrid_(ss,'План'),eco=rutFreshGrid_(book,'Экономические KPI'),op=rutFreshGrid_(book,'Операторские таргеты');
