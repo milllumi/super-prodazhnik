@@ -40,7 +40,7 @@ function run(){
  const salon=cards(f.packet,f.scope,{by:'salons',selection:null});ck(ui.read(salon,{...s,canStaff:false},{by:'salons',selection:null})!==null,'salons without staff rights');
  }
  const f=fixture('ТМ',11,'DEMO OWNER'),s=scopeOf(f.scope),q={by:'salons',selection:null},d=cards(f.packet,f.scope,q);
- for(const mutate of [x=>x.servingReady=true,x=>x.cards.pop(),x=>x.cards[0].rows.pop(),x=>x.cards[0].rows[0].shop.code='foreign',x=>x.cards[0].rows[0].observedSubtotal=999,x=>x.cards[0].daily[2]=0,x=>x.cards[0].rows[0].fact=0,x=>x.cards[0].rows[0].noSaleDays=2,x=>x.cards[0].plan[0]=1,x=>x.cards[0].rows[0].values[0]=NaN,x=>x.filters.reverse(),x=>x.cards[0].rows[0].secret='demo']){
+ for(const mutate of [x=>x.servingReady=true,x=>x.cards.pop(),x=>x.cards[0].rows.pop(),x=>x.cards[0].rows[0].shop.code='foreign',x=>x.cards[0].rows[0].observedSubtotal=999,x=>x.cards[0].daily[2]=0,x=>x.cards[0].rows[0].fact=0,x=>x.cards[0].rows[0].noSaleDays=2,x=>x.cards[0].plan[0]=1,x=>x.cards[0].rows[0].values[0]=NaN,x=>x.filters.reverse(),x=>x.cards[0].rows[0].secret='demo',x=>delete x.cards[0].rows[0].values[2],x=>delete x.cards[0].plan[0],x=>delete x.cards[0].daily[2]]){
  const z=clone(d);mutate(z);ck(ui.read(z,s,q)===null,'reject forged DTO');
  }
  const eQ={by:'emp',selection:null},e=cards(f.packet,f.scope,eQ);
