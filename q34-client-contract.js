@@ -14,7 +14,10 @@
   q34_avatar_self_get:'q34-avatar-self-v1',q34_avatar_rating_get:'q34-avatar-rating-v1',q34_avatar_admin_get:'q34-avatar-admin-get-v1',q34_avatar_admin_list:'q34-avatar-admin-list-v1',
   q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
  });
+ const sectionRoutes=Object.freeze({q34_scope_get:'scope',q34_daily_get:'daily'});
+ const sectionOK=v=>v==='dayres'||v==='dayplan';
  const allowed=Object.freeze({
+  q34_scope_get:['section'],q34_daily_get:['section'],
   q34_data_get:[],q34_rating_get:[],q34_personal_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
   q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
   q34_receipt_analytics_get:['filter'],q34_receipt_tasks_get:['filter','page','ref','review'],q34_receipt_history_get:['filter','page','ref'],q34_receipt_inbox_get:['filter','page'],
@@ -32,13 +35,19 @@
   busy:['unavailable','Источник занят'],bad_request:['invalid_request','Некорректный запрос'],bad_filter:['invalid_request','Некорректный фильтр'],bad_value:['invalid_request','Некорректное значение'],not_found:['unavailable','Запись не найдена'],
   write_unconfirmed:['unknown_write','Результат сохранения неизвестен'],write_status_unknown:['unknown_write','Результат сохранения неизвестен']
  });
- function classify(action,response){
-  if(!own(route,action)||!obj(response))return failure('invalid_response','Ответ не соответствует контракту');
+ function classify(action,response,params={}){
+  const scoped=own(sectionRoutes,action);
+  if((!own(route,action)&&!scoped)||!obj(response))return failure('invalid_response','Ответ не соответствует контракту');
   if(own(response,'error')){
    const pair=typeof response.error==='string'&&own(errors,response.error)?errors[response.error]:['unavailable','Не удалось получить данные'];
    return failure(...pair);
   }
-  if(response.ok!==true||response.format!==route[action])return failure('invalid_response','Ответ не соответствует контракту');
+  if(scoped){
+   if(!obj(params)||!sectionOK(params.section)||response.ok!==true||response.section!==params.section)return failure('invalid_response','Ответ не соответствует контракту');
+   if(action==='q34_scope_get'){
+    if(response.scopeOnly!==true||own(response,'format'))return failure('invalid_response','Ответ не соответствует контракту');
+   }else if(response.status!=='ok'||response.format!==(params.section==='dayplan'?'q34-plan-v1':'q34-results-v1'))return failure('invalid_response','Ответ не соответствует контракту');
+  }else if(response.ok!==true||response.format!==route[action])return failure('invalid_response','Ответ не соответствует контракту');
   if(response.sourceStatus==='unavailable')return failure('unavailable','Источник недоступен');
   const provisional=response.incomplete===true||response.provisional===true||response.payrollConfirmed===false||response.sourceStatus==='partial_observed'||response.effectiveDateVerified===false;
   return {state:provisional?'partial':'ready',message:provisional?'Предварительные или неполные данные':null,data:response};
@@ -53,7 +62,7 @@
   function clear(){token=null;epoch++;sequence.clear();}
   function start(value){clear();if(!tokenOK(value))return false;token=value;return true;}
   async function read(action,params={},channel=action){
-   if(!own(route,action)||!obj(params)||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
+   if((!own(route,action)&&!own(sectionRoutes,action))||!obj(params)||(own(sectionRoutes,action)&&!sectionOK(params.section))||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
    if(!token)return failure('signed_out','Войдите снова');
    let body;
    try{body=JSON.parse(JSON.stringify({...params,action,token}));}
@@ -64,7 +73,7 @@
    try{response=await transport(body);}
    catch(err){return stale()?failure('stale','Запрос устарел'):failure('unavailable','Не удалось получить данные');}
    if(stale())return failure('stale','Запрос устарел');
-   const result=classify(action,response);
+   const result=classify(action,response,body);
    if(result.state==='signed_out')clear();
    // A changed scope invalidates all other in-flight results from this session.
    if(result.state==='scope_changed'){epoch++;sequence.clear();}
@@ -72,5 +81,5 @@
   }
   return Object.freeze({start,clear,read});
  }
- return Object.freeze({routes:route,classify,numberCell,create});
+ return Object.freeze({routes:route,sectionRoutes,classify,numberCell,create});
 });

@@ -11,6 +11,7 @@
  const roles=Object.freeze({seller:['СП','ПТТ','НОВИЧОК'],manager:['ТМ','РТТ','УТТ']});
  function loginResponse(r,now){
   if(!r||typeof r!=='object'||Array.isArray(r)||own(r,'error')||r.ok!==true||!uuid(r.token)||!own(roles,r.role)||!roles[r.role].includes(r.roleTitle)||typeof r.expires!=='string')return null;
+  if(!Number.isFinite(now))return null;
   const expires=Date.parse(r.expires);
   if(!Number.isFinite(expires)||new Date(expires).toISOString()!==r.expires||expires<=now||expires>now+21660000)return null;
   return {token:r.token,role:r.role,roleTitle:r.roleTitle,expires};
@@ -33,6 +34,9 @@
    expire();
    return {state:phase,role:current?.role??null,roleTitle:current?.roleTitle??null,expires:current?new Date(current.expires).toISOString():null};
   }
+  // A closure binds a multi-request operation to this exact session generation.
+  function capture(){expire();const g=generation,active=current!==null&&phase==='active';return ()=>{expire();return active&&generation===g&&current!==null&&phase==='active';};}
+  function discardScope(){expire();return current&&phase==='active'?invalidate('scope_changed'):false;}
   async function login(login,pin){
    expire();
    if(phase==='authenticating'||phase==='ending')return fail('busy','Дождитесь завершения операции');
@@ -93,7 +97,7 @@
    if(!confirmedServer)return {state:'unknown_write',message:'Локальный доступ закрыт. Серверное завершение не подтверждено',data:null,serverConfirmed:false};
    return {state:'signed_out',message:null,data:null,serverConfirmed:true,allSessions:all};
   }
-  return Object.freeze({status,login,read,logout:()=>end(false,true),revokeAll:confirmed=>end(true,confirmed)});
+  return Object.freeze({status,capture,discardScope,login,read,logout:()=>end(false,true),revokeAll:confirmed=>end(true,confirmed)});
  }
  return Object.freeze({create,loginResponse});
 });

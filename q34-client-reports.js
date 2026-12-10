@@ -100,6 +100,11 @@
   }
   return {state:'partial',data:{period,kind,asOf:response.asOf,shops,missing,payrollConfirmed:false,productionReady:false}};
  }
+ function tmScope(response,period){
+  if(!obj(response)||own(response,'error')||response.ok!==true||response.format!=='q34-data-v1'||!month(period)||response.period!==period||!obj(response.profile)||!str(response.profile.name)||response.profile.role!=='ТМ'||response.profile.manager!==true||response.incomplete!==true||response.payrollConfirmed!==false)return fail('invalid_response');
+  const map=index(response.shops);if(!map)return fail('invalid_response');
+  return {state:'ready',data:{period,actor:response.profile.name,salons:[...map.values()]}};
+ }
  function safeDaily(response,expected){try{return daily(response,expected);}catch(e){return fail('invalid_response');}}
- return Object.freeze({scope,daily:safeDaily,kpi});
+ return Object.freeze({scope,tmScope,daily:safeDaily,kpi});
 });
