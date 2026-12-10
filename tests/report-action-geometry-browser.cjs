@@ -13,7 +13,7 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
  try{
  const themes=['classic','pixel','style','comic'];
  const cases=[[1440,'light'],[1440,'dark'],[390,'light'],[320,'dark']];
- await Promise.all(cases.map(async([width,scheme])=>{
+ for(const [width,scheme] of cases){
   const c=await browser.newContext({viewport:{width,height:900},hasTouch:width<600,colorScheme:scheme,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:true});
   await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
   await c.addInitScript(()=>localStorage.setItem('ny','0'));
@@ -105,6 +105,6 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
   }
   assert.deepEqual(error,[]);
   await c.close();
- }));
+ }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(err=>{console.error(err);process.exit(1)});
