@@ -1,0 +1,76 @@
+/* v59a: isolated read-only integration adapter. No endpoint, storage or legacy fallback. */
+(function(root,factory){
+ 'use strict';
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.Q34ClientContract=api;
+})(typeof globalThis==='object'?globalThis:this,function(){
+ 'use strict';
+ const route=Object.freeze({
+  q34_data_get:'q34-data-v1',q34_rating_get:'q34-rating-v1',q34_personal_get:'q34-personal-v1',q34_motivation_get:'q34-motivation-v1',
+  q34_kpi_get:'q34-kpi-v1',q34_team_get:'q34-team-v1',q34_pulse_get:'q34-pulse-v1',
+  q34_vmr_get:'q34-vmr-v1',q34_vmr_manual_get:'q34-vmr-manual-v1',q34_vmr_coach_get:'q34-vmr-coach-v1',q34_vmr_inbox_get:'q34-vmr-inbox-v1',q34_vmr_analytics_get:'q34-vmr-analytics-v1',
+  q34_receipt_analytics_get:'q34-receipt-analytics-v1',q34_receipt_tasks_get:'q34-receipt-tasks-v1',q34_receipt_history_get:'q34-receipt-history-v1',q34_receipt_inbox_get:'q34-receipt-inbox-v1',
+  q34_avatar_self_get:'q34-avatar-self-v1',q34_avatar_rating_get:'q34-avatar-rating-v1',q34_avatar_admin_get:'q34-avatar-admin-get-v1',q34_avatar_admin_list:'q34-avatar-admin-list-v1',
+  q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
+ });
+ const allowed=Object.freeze({
+  q34_data_get:[],q34_rating_get:[],q34_personal_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
+  q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
+  q34_receipt_analytics_get:['filter'],q34_receipt_tasks_get:['filter','page','ref','review'],q34_receipt_history_get:['filter','page','ref'],q34_receipt_inbox_get:['filter','page'],
+  q34_avatar_self_get:[],q34_avatar_rating_get:['names'],q34_avatar_admin_get:['key'],q34_avatar_admin_list:[],
+  q34_source_registry_get:[],q34_auth_activity_get:['page'],q34_tariff_catalog_get:['page','revision']
+ });
+ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+ const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
+ const tokenOK=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+ const failure=(state,message)=>({state,message,data:null});
+ const errors=Object.freeze({
+  auth:['signed_out','Войдите снова'],forbidden:['forbidden','Нет доступа'],scope_changed:['scope_changed','Полномочия изменились'],scope_unavailable:['unavailable','Область доступа не подтверждена'],
+  feature_disabled:['unavailable','Раздел ещё недоступен'],territory_route_pending:['unavailable','Раздел ещё недоступен'],session_route_pending:['unavailable','Раздел ещё недоступен'],
+  source_unavailable:['unavailable','Источник недоступен'],source_changed:['conflict','Данные изменились. Обновите отчёт'],revision_changed:['conflict','Версия изменилась. Обновите отчёт'],conflict:['conflict','Версия изменилась. Обновите отчёт'],
+  busy:['unavailable','Источник занят'],bad_request:['invalid_request','Некорректный запрос'],bad_filter:['invalid_request','Некорректный фильтр'],bad_value:['invalid_request','Некорректное значение'],not_found:['unavailable','Запись не найдена'],
+  write_unconfirmed:['unknown_write','Результат сохранения неизвестен'],write_status_unknown:['unknown_write','Результат сохранения неизвестен']
+ });
+ function classify(action,response){
+  if(!own(route,action)||!obj(response))return failure('invalid_response','Ответ не соответствует контракту');
+  if(own(response,'error')){
+   const pair=typeof response.error==='string'&&own(errors,response.error)?errors[response.error]:['unavailable','Не удалось получить данные'];
+   return failure(...pair);
+  }
+  if(response.ok!==true||response.format!==route[action])return failure('invalid_response','Ответ не соответствует контракту');
+  if(response.sourceStatus==='unavailable')return failure('unavailable','Источник недоступен');
+  const provisional=response.incomplete===true||response.provisional===true||response.payrollConfirmed===false||response.sourceStatus==='partial_observed'||response.effectiveDateVerified===false;
+  return {state:provisional?'partial':'ready',message:provisional?'Предварительные или неполные данные':null,data:response};
+ }
+ function numberCell(value){
+  if(value===null||value===undefined)return {state:'missing',value:null};
+  return typeof value==='number'&&Number.isFinite(value)?{state:'value',value}:{state:'invalid',value:null};
+ }
+ function create(transport){
+  if(typeof transport!=='function')throw new TypeError('Transport required');
+  let token=null,epoch=0;const sequence=new Map();
+  function clear(){token=null;epoch++;sequence.clear();}
+  function start(value){clear();if(!tokenOK(value))return false;token=value;return true;}
+  async function read(action,params={},channel=action){
+   if(!own(route,action)||!obj(params)||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
+   if(!token)return failure('signed_out','Войдите снова');
+   let body;
+   try{body=JSON.parse(JSON.stringify({...params,action,token}));}
+   catch(e){return failure('invalid_request','Некорректный запрос');}
+   const e=epoch,n=(sequence.get(channel)||0)+1;sequence.set(channel,n);
+   const stale=()=>epoch!==e||sequence.get(channel)!==n;
+   let response;
+   try{response=await transport(body);}
+   catch(err){return stale()?failure('stale','Запрос устарел'):failure('unavailable','Не удалось получить данные');}
+   if(stale())return failure('stale','Запрос устарел');
+   const result=classify(action,response);
+   if(result.state==='signed_out')clear();
+   // A changed scope invalidates all other in-flight results from this session.
+   if(result.state==='scope_changed'){epoch++;sequence.clear();}
+   return result;
+  }
+  return Object.freeze({start,clear,read});
+ }
+ return Object.freeze({routes:route,classify,numberCell,create});
+});
