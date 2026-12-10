@@ -1462,12 +1462,14 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  ctx.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='SP_DOV_ENABLED'?(mode==='disabled'?'0':'1'):store.get(k)??null,setProperty:(k,v)=>{writes++;store.set(k,v)}})};
  ctx.ss_=()=>({});ctx.sessionUser_=(_ss,_token,context)=>{authCalls++;if(mode==='noauth'||mode==='revoked'&&authCalls>1)return null;const u={key:'tm',roleTitle:role,manager};context.access=mode==='duplicate'?[u,u]:[u];return u;};
  ctx.spDovScope_=(_ss,code)=>{scopeCalls++;if(code!=='001')return null;return mode==='changed'&&scopeCalls>1?{...scope,bookId:'new'}:scope;};
+ ctx.spDovTerritory_=()=>mode!=='foreign'&&!(mode==='transfer'&&authCalls>1);
  ctx.LockService={getScriptLock:()=>({tryLock:()=>{locks++;return mode!=='busy'},releaseLock:()=>unlocks++})};
  const get={action:'sp_dov_get',token:'t',period:'2026-12',code:'001'},save={...get,action:'sp_dov_save',pct:90,revision:0};
  const run=(req=get,m='')=>{mode=m;authCalls=scopeCalls=0;return ctx.spDovRoute_(req)};
  for(const [req,m,error] of [[get,'disabled','feature_disabled'],[get,'noauth','auth'],[get,'duplicate','forbidden'],[{...get,period:'2026-11'},'','bad_request'],[{...get,code:'002'},'','scope_unavailable'],[save,'busy','busy'],[save,'revoked','forbidden'],[save,'changed','scope_changed'],[{...save,pct:'90'},'','bad_value'],[{...save,revision:-1},'','bad_value']])eq(run(req,m).error,error);
  for(const r of ['СП','ПТТ','РТТ','УТТ','']){role=r;eq(run(save).error,'forbidden');}
  role='ТМ';manager=false;eq(run(save).error,'forbidden');manager=true;eq(writes,0);
+ eq(run(save,'foreign').error,'forbidden');eq(run(save,'transfer').error,'scope_changed');eq(writes,0);
  eq(run().pct,null);eq(run().revision,0);eq(run(save).pct,90);eq(writes,1);
  eq(run(save).error,'revision_conflict');eq(writes,1);eq(run({...save,revision:1}).revision,1);eq(writes,1);
  eq(run({...save,revision:1,pct:null}).pct,null);eq(writes,2);eq(run().revision,2);eq(run().payrollConfirmed,false);
@@ -1525,6 +1527,7 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  ctx.ss_=()=>({});let role='ТМ',manager=true,authCalls=0,scopeCalls=0;
  ctx.sessionUser_=(_ss,_token,context)=>{authCalls++;if(mode==='revoked'&&authCalls>1)return null;const u={key:'tm',roleTitle:role,manager};context.access=[u];return u;};
  ctx.spDovScope_=()=>{scopeCalls++;return mode==='changed'&&scopeCalls>1?{...scope,bookId:'other'}:scope;};
+ ctx.spDovTerritory_=()=>mode!=='foreign'&&!(mode==='transfer'&&authCalls>1);
  ctx.LockService={getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})};
  const req={action:'sp_dov_history',token:'t',period:'2026-12',code:'001'};
  const run=(m='')=>{mode=m;authCalls=scopeCalls=0;return ctx.spDovRoute_(req);};
@@ -1532,6 +1535,7 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  for(const r of ['СП','ПТТ','РТТ','УТТ','']){role=r;eq(run().error,'forbidden');}
  role='ТМ';manager=false;eq(run().error,'forbidden');manager=true;
  eq(run('revoked').error,'forbidden');eq(run('changed').error,'scope_changed');
+ eq(run('foreign').error,'forbidden');eq(run('transfer').error,'scope_changed');
  enabled=false;eq(run().error,'feature_disabled');enabled=true;
  eq(writes,0);
  eq(src.includes("req.action === 'sp_dov_history'"),true);
@@ -1689,5 +1693,32 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(v.q34GrantRead_({getProperty:()=>raw},'id',sp.key).revoked,true);
  eq(v.q34GrantRead_({getProperty:()=>JSON.stringify({...state,history:[]})},'id',sp.key),null);
  eq(src.includes("'q34_grant_get','q34_grant_issue','q34_grant_revoke'"),true);
+}
+// Q34 v58b: DOV uses canonical territory even when guest mode is disabled.
+{
+ const v=vm.createContext({...c});
+ vm.runInContext(src.slice(src.indexOf('function spDovTerritory_('),src.indexOf('function sellerData_(')),v);
+ const h=['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'];
+ const tm={key:'иванов иван',roleTitle:'ТМ',manager:true},other={key:'петров петр',roleTitle:'ТМ',manager:true};
+ const access=[tm,other],base=[h,['001','A','A','Т2','Иванов'],['002','B','B','МТС','Петров'],['','C','C','БЛН','Иванов']];
+ let rows=base,id='id',reads=0,mode='';
+ v.SpreadsheetApp={openById:k=>{eq(k,'id');return {};}};v.kpiSpreadsheetIdRaw_=()=>++reads>1&&mode==='changed'?'other':id;
+ v.rutFreshGrid_=(_book,name,display)=>{eq(name,'Сопоставления');eq(display,true);return rows;};
+ const scope={period:'2026-12',bookId:'id',code:'001',salon:'A',salonKey:'a',brand:'т2'};
+ const run=(u=tm,a=access,s=scope)=>{reads=0;return v.spDovTerritory_({},u,a,s);};
+ eq(run(),true);eq(run(other),false);eq(run({...tm,manager:false}),false);eq(run({...tm,roleTitle:'СП'}),false);
+ eq(run(tm,[...access,tm]),false);eq(run(tm,[other]),false);
+ for(const change of [{code:'1'},{code:'002'},{code:''},{salonKey:'b'},{salonKey:'c',code:'003',brand:'блн'},{brand:'мтс'},{brand:null},{bookId:'other'},{period:'2026-11'}])eq(run(tm,access,{...scope,...change}),false);
+ rows=[h,['001','A','A','Т2','Петров'],...base.slice(2)];eq(run(),false);
+ rows=[...base,['001','D','D','Т2','Иванов']];eq(run(),false);
+ rows=[...base,['005','A','A','Т2','Иванов']];eq(run(),false);
+ rows=base;mode='changed';eq(run(),false);mode='';id='other';eq(run(),false);id='id';
+ vm.runInContext(src.slice(src.indexOf('function q34LegacyReportBlocked_('),src.indexOf('function doPost(')),v);
+ let flag='0',propReads=0;v.PropertiesService={getScriptProperties:()=>({getProperty:k=>{eq(k,'Q34_GUEST_ENABLED');propReads++;return flag;}})};
+ for(const action of ['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set']){
+  flag='0';eq(v.q34LegacyReportBlocked_(action),false);flag='1';eq(v.q34LegacyReportBlocked_(action),true);
+ }
+ const before=propReads;for(const action of ['q34_daily_get','q34_scope_get','q34_grant_get','sp_dov_get','login','data'])eq(v.q34LegacyReportBlocked_(action),false);eq(propReads,before);
+ eq(src.includes("if (q34LegacyReportBlocked_(req.action)) out = {error:'territory_route_pending'};"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
