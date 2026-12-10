@@ -1440,4 +1440,38 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  eq(run('wrongMonth').observed.mnp,undefined);eq(run('changed').observed.mnp,undefined);eq(run('revoked'),null);
  eq(src.includes('spBonus: spLive_(ss,sess,sched.cal,access)'),true);
 }
+// Q33 DOV storage: versioned, atomic, scoped and role-gated.
+{
+ const scope={period:'2026-12',bookId:'id',code:'001',salon:'A',salonKey:'a'},at='2026-12-10T00:00:00.000Z';
+ let state=c.spDovState_(null,scope);
+ eq(state.revision,0);eq(state.pct,null);
+ for(const pct of [0,89.9999,90,100,null,92]){
+   const prev=state,next=c.spDovChange_(state,scope,pct,state.revision,'tm',at);
+   eq(next.ok,true);state=next.state;eq(state.revision,prev.revision+1);eq(state.pct,pct);eq(state.history.at(-1).before,prev.pct);eq(state.history.at(-1).after,pct);
+   eq(c.spDovState_(JSON.stringify(state),scope).pct,pct);
+ }
+ for(const v of [-1,101,NaN,Infinity,'90',undefined,{},true])eq(c.spDovChange_(state,scope,v,state.revision,'tm',at).error,'bad_value');
+ for(const rev of [-1,0,1,7,NaN,'6',null])eq(c.spDovChange_(state,scope,50,rev,'tm',at).error,'revision_conflict');
+ eq(c.spDovChange_(state,scope,92,state.revision,'tm',at).unchanged,true);
+ eq(c.spDovChange_(state,scope,90,state.revision,'',at).error,'bad_context');
+ eq(c.spDovChange_(state,scope,90,state.revision,'tm','bad').error,'bad_context');
+ for(const raw of ['bad','{}','null',JSON.stringify({...state,pct:101}),JSON.stringify({...state,revision:99}),JSON.stringify({...state,history:[]}),JSON.stringify({...state,history:state.history.map((v,i)=>i===1?{...v,before:99}:v)})])eq(c.spDovState_(raw,scope),null);
+ for(const key of ['bookId','period','code','salonKey'])eq(c.spDovState_(JSON.stringify(state),{...scope,[key]:'other'}),null);
+ const ctx=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function spDovRoute_('),src.indexOf('function sellerData_(')),ctx);
+ const store=new Map();let writes=0,unlocks=0,locks=0,mode='',authCalls=0,scopeCalls=0,role='ТМ',manager=true;
+ ctx.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='SP_DOV_ENABLED'?(mode==='disabled'?'0':'1'):store.get(k)??null,setProperty:(k,v)=>{writes++;store.set(k,v)}})};
+ ctx.ss_=()=>({});ctx.sessionUser_=(_ss,_token,context)=>{authCalls++;if(mode==='noauth'||mode==='revoked'&&authCalls>1)return null;const u={key:'tm',roleTitle:role,manager};context.access=mode==='duplicate'?[u,u]:[u];return u;};
+ ctx.spDovScope_=(_ss,code)=>{scopeCalls++;if(code!=='001')return null;return mode==='changed'&&scopeCalls>1?{...scope,bookId:'new'}:scope;};
+ ctx.LockService={getScriptLock:()=>({tryLock:()=>{locks++;return mode!=='busy'},releaseLock:()=>unlocks++})};
+ const get={action:'sp_dov_get',token:'t',period:'2026-12',code:'001'},save={...get,action:'sp_dov_save',pct:90,revision:0};
+ const run=(req=get,m='')=>{mode=m;authCalls=scopeCalls=0;return ctx.spDovRoute_(req)};
+ for(const [req,m,error] of [[get,'disabled','feature_disabled'],[get,'noauth','auth'],[get,'duplicate','forbidden'],[{...get,period:'2026-11'},'','bad_request'],[{...get,code:'002'},'','scope_unavailable'],[save,'busy','busy'],[save,'revoked','forbidden'],[save,'changed','scope_changed'],[{...save,pct:'90'},'','bad_value'],[{...save,revision:-1},'','bad_value']])eq(run(req,m).error,error);
+ for(const r of ['СП','ПТТ','РТТ','УТТ','']){role=r;eq(run(save).error,'forbidden');}
+ role='ТМ';manager=false;eq(run(save).error,'forbidden');manager=true;eq(writes,0);
+ eq(run().pct,null);eq(run().revision,0);eq(run(save).pct,90);eq(writes,1);
+ eq(run(save).error,'revision_conflict');eq(writes,1);eq(run({...save,revision:1}).revision,1);eq(writes,1);
+ eq(run({...save,revision:1,pct:null}).pct,null);eq(writes,2);eq(run().revision,2);eq(run().payrollConfirmed,false);
+ eq(JSON.parse([...store.values()][0]).history.length,2);eq(unlocks,locks-1);
+ eq(src.includes("req.action === 'sp_dov_get' || req.action === 'sp_dov_save'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
