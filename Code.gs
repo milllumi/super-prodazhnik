@@ -148,7 +148,7 @@ function doPost(e) {
     else if (req.action === 'q34_kpi_get') out = q34KpiRoute_(req);
     else if (req.action === 'q34_team_get') out = q34TeamRoute_(req);
     else if (req.action === 'q34_data_get' || req.action === 'q34_rating_get') out = q34DataRoute_(req);
-    else if (req.action === 'q34_personal_get') out = q34PersonalRoute_(req);
+    else if (req.action === 'q34_personal_get' || req.action === 'q34_motivation_get') out = q34PersonalRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
@@ -1951,13 +1951,89 @@ function q34PersonalSales_(ctx,grid,today,tz,rates,excl){
  const result=q34TeamSales_(team,[{key:a.user.key,name:a.user.name,role:a.user.roleTitle,salon:main.name,code:main.code,hours:w.hours,mainHours:w.salonHours,salonCount:w.salonCount}],grid,today,tz,rates,excl);
  return result?.length===1&&Number.isFinite(result[0].salesBonusEstimate)?result[0].salesBonusEstimate:null;
 }
+// v58e-c2: read-only motivation projection. A provisional estimate is not payroll.
+function q34PersonalProtection_(ctx,estimate,rateGrid,gradeGrid){
+ const fail={grade:null,rate:null,hours:null,protectedHours:null,minimum:null,topUpIfEligible:null,baseIfEligible:null,base:null};
+ const a=ctx?.scope,w=a?.work;if(!a||a.user.roleTitle!=='ПТТ'||!w||!Array.isArray(rateGrid)||!Array.isArray(gradeGrid)||!Array.isArray(gradeGrid[1]))return fail;
+ const main=a.shops.find(x=>x.key===w.salonKey);
+ if(!main||!Array.isArray(rateGrid[0])||rateGrid[0].length<13)return fail;
+ const grade=sellerGradeMap_(gradeGrid[1],gradeGrid.slice(2))[a.user.key];
+ if(!['A','B','C'].includes(grade))return fail;
+ const rows=rateGrid.slice(1).filter(r=>Array.isArray(r)&&norm_(r[6])===main.key);
+ if(rows.length!==1)return {...fail,grade};
+ const raw=rows[0][10+['A','B','C'].indexOf(grade)];
+ const str=String(raw??'').replace(/\s/g,'').replace(',','.');
+ const rate=/^\d+(?:\.\d+)?$/.test(str)?Number(str):null;
+ if(!Number.isFinite(rate)||rate<0||!Number.isFinite(w.hours)||w.hours<=0)return {...fail,grade};
+ const protectedHours=Math.min(w.hours,180),minimum=protectedHours*rate;
+ const topUp=bonusProtection_(estimate,w.hours,rate,true);
+ return {grade,rate,hours:w.hours,protectedHours,minimum,topUpIfEligible:topUp,baseIfEligible:topUp===null?null:estimate+topUp,base:topUp===0?estimate:null};
+}
+function q34PersonalDov_(ctx,props){
+ const a=ctx?.scope,w=a?.work,shop=a?.shops.find(x=>x.key===w?.salonKey);
+ const fail=status=>({status,value:null});
+ if(!shop||a.user.roleTitle!=='СП'||ctx.period!=='2026-12')return fail('scope_unavailable');
+ if(props.getProperty('SP_DOV_ENABLED')!=='1')return fail('disabled');
+ const scope={bookId:ctx.bookId,period:ctx.period,code:shop.code,salonKey:shop.key};
+ const state=spDovState_(props.getProperty(spDovKey_(scope)),scope);
+ if(!state)return fail('state_invalid');
+ if(state.pct===null)return fail('missing');
+ // Do not inherit a recorded value from another territorial manager.
+ if(state.history.some(h=>h.actor!==a.owner.key))return fail('owner_unconfirmed');
+ return {status:'recorded',value:{period:ctx.period,salonKey:shop.key,pct:state.pct}};
+}
+function q34PersonalMotivation_(ctx,estimate,inputs){
+ const a=ctx?.scope,w=a?.work,shop=a?.shops.find(x=>x.key===w?.salonKey);
+ if(!shop||a.user.manager||ctx.period!=='2026-12')return null;
+ const x=inputs||{},team={user:a.owner,access:ctx.access,index:{valid:true,shops:[shop]},period:ctx.period};
+ const eco=q34KpiProject_(team,'eco',x.plan,x.eco,x.today),op=q34KpiProject_(team,'op',x.plan,x.op,x.today);
+ const coherent=eco?.shops.length===1&&op?.shops.length===1&&eco.asOf===op.asOf;
+ if(a.user.roleTitle==='СП'){
+   let data={period:ctx.period,work:w,salonKey:w.salonKey};
+   if(coherent){
+     const cal=kpiResultCalendar_(x.eco,x.op,true,true,{year:2026,month:12,dim:31},x.today);
+     const observed=spSource_(w,x.plan,x.eco,x.op,cal,x.primary);
+     if(observed.code===shop.code&&observed.salonKey===shop.key)data=observed;
+   }
+   const dov=x.dov;
+   if(dov?.status==='recorded'&&dov.value?.period===ctx.period&&dov.value?.salonKey===shop.key)data.dov=dov.value;
+   const result=spBonus_(data);
+   return {role:'СП',additional:{...result,provisional:true,dovStatus:dov?.status||'unconfirmed',dovPct:data.dov?.pct??null},payrollConfirmed:false};
+ }
+ if(a.user.roleTitle!=='ПТТ')return null;
+ const protection=q34PersonalProtection_(ctx,estimate,x.rates,x.grades);
+ // Only a scoped economic observation is available; personal SIM, conversion,
+ // focus and credit exception are not confirmed by the present source contract.
+ const m=coherent?eco.shops[0].metrics:null,metric=id=>m?pttMetric_(m[id]?.plan,m[id]?.fact):null;
+ const acc=metric('acc'),serv=metric('serv');
+ const input={phones:metric('phones'),accserv:acc&&serv?pttMetric_(acc.plan+serv.plan,acc.fact+serv.fact):null,insurance:metric('insuranceShare')};
+ const result=pttMultiplier_(input,protection.base);
+ const conditional=pttMultiplier_(input,protection.baseIfEligible);
+ return {role:'ПТТ',protection:{...protection,eligibilityConfirmed:false,provisional:true},multiplier:{...result,provisional:true,sourceStatus:coherent?'partial_observed':'unconfirmed',conditionalAdjusted:conditional.adjusted},payrollConfirmed:false};
+}
+function q34PersonalMotivationRead_(ss,ctx,estimate){
+ const a=ctx.scope,book=SpreadsheetApp.openById(ctx.bookId);
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','dd.MM.yyyy');
+ const inputs={today,plan:rutFreshGrid_(ss,'План'),eco:rutFreshGrid_(book,'Экономические KPI'),op:rutFreshGrid_(book,'Операторские таргеты')};
+ if(a.user.roleTitle==='СП'){
+   inputs.dov=q34PersonalDov_(ctx,PropertiesService.getScriptProperties());
+   // Primary adapters are read-only; only spSource_'s scoped verified outcome is used.
+   inputs.primary={t2Mnp:rutReadPrimary_(book,'Т2','t2Mnp'),blnMnp:spReadBlnMnp_(book),headers:readOperatorDateHeaders_(book)};
+ }else if(a.user.roleTitle==='ПТТ'){
+   inputs.rates=rutFreshGrid_(ss,RAW_.RATES,true);
+   inputs.grades=rutFreshGrid_(book,'Показатели сотрудников',true);
+ }
+ return q34PersonalMotivation_(ctx,estimate,inputs);
+}
 function q34PersonalRoute_(req){
  try{
-   if(req?.action!=='q34_personal_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   if(!['q34_personal_get','q34_motivation_get'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
    const props=PropertiesService.getScriptProperties();
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
    const ss=ss_(),first=q34PersonalContext_(ss,req.token);
    if(first.error)return {error:first.error};
+   const motivation=req.action==='q34_motivation_get';
+   if(motivation&&first.user.manager)return {error:'forbidden'};
    let estimate=null,excl=null,readSales=false;
    if(!first.user.manager){
      const sh=sheetByName_(ss,RAW_.SHEET),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
@@ -1975,7 +2051,15 @@ function q34PersonalRoute_(req){
    if(second.error)return {error:second.error};
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
    if(q34PersonalFingerprint_(first)!==q34PersonalFingerprint_(second)||readSales&&JSON.stringify(q34RatingExclusionsRead_(ss))!==JSON.stringify(excl))return {error:'scope_changed'};
-   return q34PersonalProject_(second,estimate);
+   const profile=q34PersonalProject_(second,estimate);
+   if(!motivation)return profile;
+   const detail=q34PersonalMotivationRead_(ss,second,estimate);
+   const third=q34PersonalContext_(ss,req.token);
+   if(third.error)return {error:third.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(q34PersonalFingerprint_(second)!==q34PersonalFingerprint_(third))return {error:'scope_changed'};
+   if(!detail)return {error:'source_unavailable'};
+   return {...profile,format:'q34-motivation-v1',motivation:detail};
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
