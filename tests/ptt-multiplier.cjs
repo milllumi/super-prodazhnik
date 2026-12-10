@@ -2012,6 +2012,46 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  const prior=v.q34PersonalContext_;v.q34PersonalContext_=(ss,token)=>{const o=prior(ss,token);if(auth===3&&mode==='lateChange')o.bookId='other';return o;};
  eq(call(mr,'lateChange').error,'scope_changed');
  eq(src.includes("req.action === 'q34_motivation_get'"),true);
+
+ // Q34 v58e-c3: exact operator source observations and primary reconciliation.
+ v.kpiResultCalendar_=c.kpiResultCalendar_;
+ const makeOperator=(brand='блн')=>{
+   const cx=ctx(),shop={...cx.scope.shops[0],brand};cx.scope={...cx.scope,shops:[shop]};
+   const e=[['10.12.2026'],['','','','','Кредиты',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','Доля План %','Дол Факт, %'],[],['Миллер',brand,'A','001',.20,.25]];
+   const o=[['10.12.2026'],['','','','','Конв без Экстра план','Конв без Экстра','Выручка 1М','','50% плана сим с 1 по 15','','Цифровые сервисы','','Подписки ( Wink, Eset, Абон Mixx)','','Абон МФ + Yota','','tNPS','','Абонементы',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План,%','Факт,%','План всего','Факт всего','План всего','Факт,шт','План всего','Факт обор РТК','План всего','Факт всего','План, шт','Факт','План всего','Факт всего','План всего','Факт всего'],[],['Миллер',brand,'A','001',.30,.27,100,125,20,7,100,120,100,80,10,9,10,11,100,90]];
+   const projection={asOf:'10.12.2026',shops:[{name:'A',code:'001',brand,metrics:{mnp:{plan:10,fact:12},shpd:{plan:10,fact:5}}}]};
+   return {cx,x:{eco:e,op:o,today:'10.12.2026',primary:{}},ep:projection,op:projection};
+ };
+ const observe=z=>v.q34PttOperatorInputs_(z.cx,z.x,z.ep,z.op);
+ let z=makeOperator(),o=observe(z);
+ eq(o.operator,'БЛН');eq(o.asOf,'10.12.2026');eq(o.conversion.plan,30);eq(o.conversion.fact,27);eq(o.conversion.pct,90);eq(o.creditClosed,true);
+ eq(o.observations.creditShare.fact,25);eq(o.observations.focus[0].fact,7);eq(o.observations.focus[1].fact,125);eq(o.observations.focus[2].fact,12);eq(o.focus.every(x=>x===null),true);
+ z.x.eco.at(-1)[5]=.19;eq(observe(z).creditClosed,false);
+ z.x.eco.at(-1)[5]=.20;eq(observe(z).creditClosed,true);
+ z.x.eco.at(-1)[5]=0;eq(observe(z).creditClosed,false);
+ z.x.eco.at(-1)[5]='';eq(observe(z).creditClosed,null);
+ z.x.eco.at(-1)[5]=1.01;eq(observe(z).creditClosed,null);
+ z.x.op.at(-1)[5]=0;eq(observe(z).conversion.pct,0);
+ z.x.op.at(-1)[5]=null;eq(observe(z).conversion,null);
+ z.x.op.at(-1)[5]=1.1;eq(observe(z).conversion,null);
+ z=makeOperator();z.x.op.at(-1)[3]='1';eq(observe(z).asOf,null);
+ z=makeOperator();z.x.op.push(z.x.op.at(-1).slice());eq(observe(z).asOf,null);
+ z=makeOperator();z.x.op[0][0]='09.12.2026';eq(observe(z).asOf,null);
+ z=makeOperator();z.x.today='09.12.2026';eq(observe(z).asOf,null);
+ z=makeOperator();z.op={...z.op,shops:[{...z.op.shops[0],brand:'т2'}]};eq(observe(z).asOf,null);
+ z=makeOperator();z.ep={...z.ep,shops:[{...z.ep.shops[0],code:'003'}]};eq(observe(z).asOf,null);
+ z=makeOperator();z.x.op[1].push('Конв без Экстра');z.x.op[2].push('Факт,%');z.x.op.at(-1).push(.99);eq(observe(z).conversion,null);
+ z=makeOperator('т2');o=observe(z);eq(o.operator,'Т2');eq(o.observations.focus[0].pct,50);eq(o.observations.focus[1].pct,96);eq(o.observations.focus[2],null);eq(o.focus.every(x=>x===null),true);
+ z=makeOperator('мф');o=observe(z);eq(o.operator,'МФ');eq(o.observations.focus[0].pct,90);eq(o.observations.focus[1],null);eq(o.observations.focus[2].pct,120);
+ z=makeOperator('мтс');o=observe(z);eq(o.operator,'МТС');eq(o.observations.focus[0].pct,110);eq(o.observations.focus[1],null);eq(o.observations.focus[2].pct,108);
+ // A primary match must corroborate both the value and the as-of date.
+ z=makeOperator();const rev=[['Выручка 1М'],['',10],['','SUM из '],['A',125]];
+ const ports=[[null,null,10],['факт','Перенос номера',''],['Код ТТ (формула)','Код точки продаж','Кол-во портаций'],['A','dealer-1',12]];
+ z.x.primary={blnRevenue:rev,blnMnp:ports,headers:{bln:ports.slice(0,3)}};
+ o=observe(z);eq(o.focus[1].fact,125);eq(o.focus[2].fact,12);eq(o.focus[0],null);
+ rev[3][1]=124;ports[3][2]=11;o=observe(z);eq(o.focus[1],null);eq(o.focus[2],null);eq(o.observations.focus[1].fact,125);
+ rev[3][1]=125;ports[3][2]=12;rev[1][1]=9;ports[0][2]=9;o=observe(z);eq(o.focus[1],null);eq(o.focus[2],null);
+ z=makeOperator();z.x.primary={blnRevenue:[...rev,['A',125]]};eq(observe(z).focus[1],null);
  eq(src.includes("req.action === 'q34_personal_get'"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
