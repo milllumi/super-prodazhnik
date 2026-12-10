@@ -167,6 +167,7 @@ function doPost(e) {
     else if (req.action === 'vmr_coach_assign') out = vmrCoachAssign_(req);
     else if (req.action === 'q34_receipt_analytics_get') out = q34ReceiptRoute_(req);
     else if (req.action === 'q34_receipt_tasks_get') out = q34ReceiptTasksRoute_(req);
+    else if (req.action === 'q34_receipt_comment_save' || req.action === 'q34_receipt_decision_save') out = q34ReceiptWriteRoute_(req);
     else if (req.action === 'attach') out = attachReport_(req);
     else if (req.action === 'attach_tasks') out = attTaskReport_(req);
     else if (req.action === 'receipt_dashboard') out = receiptDashReport_(req);
@@ -3171,6 +3172,91 @@ function q34ReceiptTasksRoute_(req){
   if(f!==fingerprint(last))return {error:'scope_changed'};if(!validConfig())return {error:'feature_disabled'};
   return {ok:true,...read.out};
  }catch(e){return {error:'source_unavailable'};}
+}
+
+
+// v58h1e: write candidate; separate flag and existing signed journal only.
+function q34ReceiptWriteInput_(req){
+ const kind=req?.action==='q34_receipt_comment_save'?'comment':req?.action==='q34_receipt_decision_save'?'decision':null;
+ const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const str=(v,min,max)=>typeof v==='string'&&v===v.trim()&&v.length>=min&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
+ if(!kind||!hex(req.ref)||!hex(req.revision)||Object.keys(req).some(k=>!['action','token','ref','revision',...(kind==='comment'?['reason','comment']:['decision','evidence'])].includes(k)))return null;
+ if(kind==='comment'&&(!Object.prototype.hasOwnProperty.call(Q34_RECEIPT_REASONS_,req.reason)||typeof req.reason!=='string'||!str(req.comment,3,500)))return null;
+ if(kind==='decision'&&(!['closed','violation'].includes(req.decision)||!str(req.evidence,req.decision==='violation'?3:0,500)))return null;
+ return {kind,ref:req.ref,revision:req.revision,reason:kind==='comment'?req.reason:'',comment:kind==='comment'?req.comment:'',decision:kind==='decision'?req.decision:'',evidence:kind==='decision'?req.evidence:''};
+}
+function q34ReceiptWritePlan_(ctx,task,journal,input,at){
+ if(!ctx?.user||!ctx.owner||!(journal instanceof Map)||!task||task.ref!==input.ref)return {error:'not_found'};
+ if(task.revision!==input.revision)return {error:'revision_changed'};
+ const u=ctx.user,employee=norm_(task.employee),code=task.code;
+ if(!ctx.shops.some(s=>s.code===code&&s.owner===ctx.owner.key)||!['ТМ','РТТ','УТТ','СП','ПТТ'].includes(u.roleTitle)||!employee||u.manager!==['ТМ','РТТ','УТТ'].includes(u.roleTitle)||(!u.manager&&u.key!==employee)||(u.roleTitle==='ТМ'&&u.key!==ctx.owner.key))return {error:'forbidden'};
+ if(input.kind==='decision'&&(u.roleTitle!=='ТМ'||u.key!==ctx.owner.key))return {error:'forbidden'};
+ const entry=journal.get(JSON.stringify([task.ref,task.revision]));
+ if(entry&&[4,5,6,7].some((i,j)=>entry.comment[i]!==[ctx.owner.key,code,ctx.period,employee][j]))return {error:'source_unavailable'};
+ const event=[1,input.kind,task.ref,task.revision,ctx.owner.key,code,ctx.period,employee,u.key,u.roleTitle,at,input.reason,input.comment,input.decision,input.evidence];
+ const previous=entry?.[input.kind];
+ if(previous){
+  const same=event.every((v,i)=>i===10||v===previous[i]);
+  return same?{repeat:true,event:previous}:{error:'conflict'};
+ }
+ if(input.kind==='decision'&&!entry?.comment)return {error:'comment_required'};
+ if(entry?.decision)return {error:'conflict'};
+ if(input.kind==='decision'&&at<entry.comment[10])return {error:'source_changed'};
+ return {event};
+}
+function q34ReceiptWriteSnapshot_(ss,ctx,input,secret){
+ const data=q34ReceiptTasksRead_(ss,ctx,{ref:input.ref},secret,true);
+ if(!data?.out)return {error:'source_unavailable'};if(data.out.error)return {error:data.out.error};
+ const state=q34ReceiptJournalRead_(ss,secret);if(!state)return {error:'source_unavailable'};
+ // Ensure the journal behind the projection still matches the independently read state.
+ const task=data.out.detail,review=q34ReceiptReview_(task,ctx,state.journal);
+ if(!review||JSON.stringify(review)!==JSON.stringify(task))return {error:'source_changed'};
+ return {task,journal:state.journal,signature:data.signature,journalSignature:state.signature};
+}
+function q34ReceiptAppend_(ss,secret,expected,event){
+ const sheets=ss.getSheets().filter(x=>norm_(x.getName())===norm_(Q34_RECEIPT_JOURNAL_SHEET_));
+ if(sheets.length!==1)return {error:'source_unavailable'};
+ const sh=sheets[0],state=q34ReceiptJournalRead_(ss,secret),n=sh.getLastRow();
+ if(!state||state.signature!==expected||n<1||n>=60001||sh.getLastColumn()!==2)return {error:'source_changed'};
+ const line=[JSON.stringify(event),q34ReceiptTaskHash_(secret,event)];
+ // JSON begins with '[' and the signature is hexadecimal; neither is a formula.
+ const key=JSON.stringify([event[2],event[3]]);
+ if(n>=sh.getMaxRows())return {error:'journal_capacity'};
+ const range=sh.getRange(n+1,1,1,2);
+ if(range.getValues()[0].some(v=>v!=='')||range.getFormulas()[0].some(Boolean))return {error:'source_changed'};
+ range.setValues([line]);SpreadsheetApp.flush();
+ const after=q34ReceiptJournalRead_(ss,secret),saved=after?.journal.get(key)?.[event[1]];
+ return saved&&JSON.stringify(saved)===JSON.stringify(event)?{ok:true}:{error:'write_unconfirmed'};
+}
+function q34ReceiptWriteRoute_(req){
+ let lock=null,locked=false,attempted=false;
+ try{
+  if(typeof req?.token!=='string'||!req.token)return {error:'auth'};
+  const input=q34ReceiptWriteInput_(req);if(!input)return {error:'bad_value'};
+  const props=PropertiesService.getScriptProperties(),flags=['Q34_GUEST_ENABLED','Q34_RECEIPT_ENABLED','Q34_RECEIPT_TASKS_ENABLED','Q34_RECEIPT_JOURNAL_ENABLED','Q34_RECEIPT_WRITE_ENABLED'];
+  const enabled=()=>flags.every(k=>props.getProperty(k)==='1');if(!enabled())return {error:'feature_disabled'};
+  const secret=props.getProperty('Q34_RECEIPT_REF_SECRET');if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+  const valid=()=>enabled()&&props.getProperty('Q34_RECEIPT_REF_SECRET')===secret;
+  const ss=ss_(),first=q34ReceiptScope_(ss,req.token);if(first.error)return {error:first.error};
+  if(input.kind==='decision'&&first.user.roleTitle!=='ТМ')return {error:'forbidden'};
+  const fp=c=>JSON.stringify([q34VmrFingerprint_(c),c.managers]),f=fp(first);
+  lock=LockService.getScriptLock();locked=lock.tryLock(10000);if(!locked)return {error:'busy'};
+  const second=q34ReceiptScope_(ss,req.token);if(second.error)return {error:second.error};
+  if(fp(second)!==f)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  const a=q34ReceiptWriteSnapshot_(ss,second,input,secret);if(a.error)return {error:a.error};
+  const b=q34ReceiptWriteSnapshot_(ss,second,input,secret);if(b.error)return {error:b.error};
+  if(a.signature!==b.signature||a.journalSignature!==b.journalSignature||JSON.stringify(a.task)!==JSON.stringify(b.task))return {error:'source_changed'};
+  const last=q34ReceiptScope_(ss,req.token);if(last.error)return {error:last.error};
+  if(fp(last)!==f)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  const plan=q34ReceiptWritePlan_(last,b.task,b.journal,input,new Date().toISOString());
+  if(plan.error)return plan;
+  if(plan.repeat)return {ok:true,repeat:true,ref:input.ref,revision:input.revision,notificationDelivered:false};
+  attempted=true;
+  const written=q34ReceiptAppend_(ss,secret,b.journalSignature,plan.event);
+  if(!written.ok)return written;
+  return {ok:true,repeat:false,ref:input.ref,revision:input.revision,notificationDelivered:false};
+ }catch(e){return {error:attempted?'write_unconfirmed':'source_unavailable'};}
+ finally{if(locked)try{lock.releaseLock();}catch(e){}}
 }
 
 function kpiShops_(ss, access) {

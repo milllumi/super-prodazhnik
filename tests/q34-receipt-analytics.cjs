@@ -63,4 +63,26 @@ const mockSheet={getName:()=> 'Q34 Журнал разбора чеков',getLa
 const mockBook={getSheets:()=>Array.from({length:sheetCount},()=>mockSheet)};
 eq(c.q34ReceiptJournalRead_(mockBook,secret).journal.size,1);eq(readCount,1);sheetCount=0;eq(c.q34ReceiptJournalRead_(mockBook,secret),null);sheetCount=2;eq(c.q34ReceiptJournalRead_(mockBook,secret),null);sheetCount=1;formulas=[['',''],['=1','']];eq(c.q34ReceiptJournalRead_(mockBook,secret),null);
 
+
+const creq={action:'q34_receipt_comment_save',token:'t',ref:t.ref,revision:t.revision,reason:'promoForgot',comment:'Комментарий тест'};
+const dreq={action:'q34_receipt_decision_save',token:'t',ref:t.ref,revision:t.revision,decision:'violation',evidence:'Проверено руководителем'};
+const ci=c.q34ReceiptWriteInput_(creq),di=c.q34ReceiptWriteInput_(dreq),at='2026-12-10T10:01:00.000Z';
+eq(ci.kind,'comment');eq(di.kind,'decision');
+for(const r of [{...creq,owner:tm.key},{...creq,reason:'other'},{...creq,comment:' '},{...creq,revision:'bad'},{...dreq,evidence:''},{...dreq,decision:'pending'},{...creq,comment:'x'.repeat(501)}])eq(c.q34ReceiptWriteInput_(r),null);
+const plan=(cx=ctx,j=empty,input=ci,task=t)=>c.q34ReceiptWritePlan_(cx,task,j,input,at);
+eq(plan().event[8],tm.key);eq(plan().event[9],'ТМ');eq(plan().event[4],tm.key);eq(plan().event[11],'promoForgot');
+const ownT={...ctx,user:seller};eq(plan(ownT).event[8],seller.key);eq(plan({...ctx,user:s2}).error,'forbidden');eq(plan({...ctx,user:rtt,shops:[B]}).error,'forbidden');eq(plan({...ctx,user:rtt}).event[9],'РТТ');
+eq(plan(ownT,pending,di).error,'forbidden');eq(plan(ctx,empty,di).error,'comment_required');eq(plan(ctx,pending,di).event[13],'violation');eq(plan(ownT,pending,ci).repeat,true);eq(plan(ctx,pending,ci).error,'conflict');eq(plan(ownT,pending,{...ci,comment:'Другое сообщение'}).error,'conflict');eq(plan(ctx,decided,di).repeat,true);eq(plan(ctx,decided,{...di,evidence:'Другое решение'}).error,'conflict');eq(plan(ctx,empty,ci,{...t,revision:'0'.repeat(64)}).error,'revision_changed');eq(plan(ctx,empty,ci,null).error,'not_found');
+let wflag='1',wmode='',wAuth=0,wReads=0,wWrites=0,wRelease=0,wLocks=0,wJournal=empty,wTask=t;
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_RECEIPT_REF_SECRET'?secret:k==='Q34_RECEIPT_WRITE_ENABLED'?wflag:'1'})};
+c.LockService={getScriptLock:()=>({tryLock:()=>{wLocks++;return wmode!=='busy'},releaseLock:()=>{wRelease++}})};
+c.q34ReceiptScope_=()=>{wAuth++;if(wmode==='logout'&&wAuth===3)return {error:'auth'};if(wmode==='disable'&&wAuth===3)wflag='0';return {...ctx,bookId:wmode==='scope'&&wAuth===2?'changed':'id'};};
+c.q34ReceiptWriteSnapshot_=()=>{wReads++;return {task:wTask,journal:wJournal,signature:wmode==='source'&&wReads===2?'changed':'data',journalSignature:wmode==='journal'&&wReads===2?'changed':'journal'};};
+c.q34ReceiptAppend_=(_ss,_secret,_signature,e)=>{wWrites++;if(wmode==='flush')throw Error('uncertain');return {ok:true};};
+const wr=(mode='',req=creq)=>{wmode=mode;wAuth=wReads=wWrites=wRelease=wLocks=0;return c.q34ReceiptWriteRoute_(req);};
+eq(wr().ok,true);eq(wAuth,3);eq(wReads,2);eq(wWrites,1);eq(wRelease,1);eq(wr('busy').error,'busy');eq(wWrites,0);eq(wRelease,0);
+for(const [m,e] of [['scope','scope_changed'],['source','source_changed'],['journal','source_changed'],['logout','auth'],['disable','feature_disabled']]){wflag='1';eq(wr(m).error,e);eq(wWrites,0);eq(wRelease,1);}
+wflag='1';eq(wr('flush').error,'write_unconfirmed');eq(wWrites,1);eq(wRelease,1);wflag='0';eq(wr().error,'feature_disabled');eq(wLocks,0);wflag='1';
+wJournal=parse(plan().event);eq(wr().repeat,true);eq(wWrites,0);eq(wr('',{...creq,comment:'Другой текст'}).error,'conflict');eq(wWrites,0);eq(wr('',dreq).ok,true);eq(wWrites,1);wTask={...t,revision:'0'.repeat(64)};eq(wr().error,'revision_changed');eq(wWrites,0);
+
 console.log('PASS '+n+' Q34 strict receipt analytics assertions');
