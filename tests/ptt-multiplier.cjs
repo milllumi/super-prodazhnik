@@ -1575,6 +1575,7 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
    }
  }
 }
+vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),c);
 // Q34: no cross-territory access, no implicit inheritance of the TM dashboard.
 {
  const h=['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'];
