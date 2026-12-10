@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [card-layout, report-action-geometry, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, rut-calculator, sp-motivation, q34-preview, q34-design-lab, management-month-preview]
+        suite: [card-layout, report-action-geometry, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, rut-calculator, sp-motivation, q34-preview, q34-design-lab, management-month-preview, management-daily-preview]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,6 +65,15 @@ jobs:
         with:
           name: management-month-preview-screenshots
           path: audit-month-preview-screenshots/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Retain daily preview evidence
+        if: ${{ always() && matrix.suite == 'management-daily-preview' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: management-daily-preview-screenshots
+          path: audit-daily-preview-screenshots/
           if-no-files-found: warn
           retention-days: 7
 
