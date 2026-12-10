@@ -1,0 +1,36 @@
+/* Isolated daily audit adapter; inherits the existing four preset tokens.
+   No changes to the site or existing preview CSS. */
+.daily-audit-navigation{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0;margin-bottom:10px}
+.daily-audit-navigation>button{flex:1 1 100px;min-width:0;min-height:44px;text-align:center}
+.daily-audit-navigation>label{display:grid;gap:4px;flex:1 1 140px;min-width:0;color:var(--muted);font-size:13px}
+.daily-audit-navigation select{width:100%;min-width:0;min-height:44px;text-align:center}
+[data-daily-audit]{display:grid;gap:12px;min-width:0;max-width:100%;padding:14px}
+[data-daily-audit] .dm-capture-title{display:grid;gap:4px;min-width:0}
+[data-daily-audit] .dy-note{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+[data-daily-audit] .dm-status{padding:9px 10px;border:1px solid var(--line);border-radius:var(--control);background:var(--bg)}
+[data-daily-audit] .dm-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,auto);align-items:end;gap:8px;min-width:0;max-width:100%}
+[data-daily-audit] .dm-toolbar label{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+[data-daily-audit] .dm-toolbar select,[data-daily-audit] .dy-btn{width:100%;min-width:0;min-height:44px;text-align:center;padding:6px 8px}
+[data-daily-audit] .dy-btn[aria-pressed=true]{background:var(--track);border-color:var(--blue);font-weight:700}
+[data-daily-audit] .dm-scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--line);border-radius:var(--control)}
+[data-daily-audit] .dm-table{width:100%;min-width:max-content;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+[data-daily-audit] .dm-table th,[data-daily-audit] .dm-table td{padding:9px 10px;vertical-align:middle;border-bottom:1px solid var(--line);white-space:nowrap}
+[data-daily-audit] .dm-table th[scope=row]{white-space:normal;overflow-wrap:anywhere;min-width:128px;max-width:240px}
+[data-daily-audit] .dm-table td{text-align:right}
+[data-daily-audit] .dm-table td>span{white-space:nowrap}
+[data-daily-audit] .dm-table td small{display:block;color:var(--muted);font-size:11px;white-space:normal;overflow-wrap:anywhere;min-width:112px;max-width:160px}
+[data-daily-audit] .dm-table .dm-start{border-inline-start:1px solid var(--line)}
+[data-daily-audit] .dm-table .dm-group{text-align:center;border-inline-start:1px solid var(--line);background:var(--bg)}
+[data-daily-audit] .dm-table .dm-unknown{color:var(--muted)}
+[data-daily-audit] .dm-table tfoot{background:var(--track);font-weight:650}
+[data-daily-audit] .dm-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;border-top:1px solid var(--line);padding-top:10px}
+[data-daily-audit] .dm-tools:empty{display:none}
+[data-daily-audit] .dm-tools button{white-space:nowrap}
+@media(max-width:600px){
+ .daily-audit-navigation>label{flex:1 1 100%}
+ [data-daily-audit]{padding:10px;gap:8px}
+ [data-daily-audit] .dm-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-daily-audit] .dm-toolbar>button{grid-column:1/-1}
+ [data-daily-audit] .dm-toolbar select,[data-daily-audit] .dm-tools button{font-size:13px;padding:5px}
+}
+@media(max-width:365px){[data-daily-audit] .dm-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
