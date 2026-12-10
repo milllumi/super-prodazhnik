@@ -1,9 +1,9 @@
 /* v59b: isolated session lifecycle. Transport and UI purge are supplied by the caller. */
 (function(root,factory){
  'use strict';
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-contract.js'));
- else root.Q34ClientSession=factory(root.Q34ClientContract);
-})(typeof globalThis==='object'?globalThis:this,function(contract){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-contract.js'),require('./q34-client-write.js'));
+ else root.Q34ClientSession=factory(root.Q34ClientContract,root.Q34ClientWrite);
+})(typeof globalThis==='object'?globalThis:this,function(contract,writes){
  'use strict';
  const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
  const fail=(state,message)=>({state,message,data:null});
@@ -20,6 +20,8 @@
   if(typeof transport!=='function'||typeof options?.purge!=='function'||!contract?.create)throw new TypeError('Transport and synchronous purge required');
   const now=typeof options.now==='function'?options.now:Date.now,client=contract.create(transport);
   let current=null,phase='signed_out',generation=0,cleanupOK=true;
+  // Disabled by default; coordinator never opts in. An unknown write locks this instance.
+  const writeEnabled=options.enableWrites===true;let writeLocked=false,writePending=false;
   const norm=s=>typeof s==='string'?s.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim():'';
   function matchesActor(name){expire();return !!current&&phase==='active'&&!!norm(name)&&norm(name)===current.actorKey;}
   function invalidate(reason,next='signed_out'){
@@ -80,6 +82,36 @@
    }
    return result;
   }
+  async function write(id,input,confirmed){
+   expire();
+   if(!writeEnabled||!writes?.prepare||!writes?.acknowledge)return fail('unavailable','Сохранение ещё недоступно');
+   if(writePending)return fail('busy','Сохранение уже выполняется');
+   if(!current||phase!=='active')return fail('signed_out','Войдите снова');
+   if(writeLocked)return fail('unknown_write','Результат предыдущего сохранения не подтверждён; требуется сверка');
+   if(confirmed!==true)return fail('confirmation_required','Подтвердите сохранение');
+   const p=writes.prepare(id,input,status());if(!p)return fail('invalid_request','Некорректное сохранение');
+   // Invalidate all in-flight reads before dispatch, and purge the previous view.
+   const active=current;
+   if(!invalidate('before_write','writing'))return fail('cleanup_failed','Не удалось очистить данные');
+   current=active;phase='writing';const g=generation;writePending=true;
+   let raw;try{raw=await transport({action:p.action,token:active.token,...p.params});}catch(e){raw=null;}
+   finally{writePending=false;}
+   const result=writes.acknowledge(p,raw);
+   expire();
+   if(g!==generation||!current){
+    // No result for an old account, even if the operation may have committed.
+    if(result.state==='unknown_write'||result.state==='acknowledged')writeLocked=true;
+    return fail('stale','Сеанс изменился; результат записи требует сверки');
+   }
+   if(result.state==='unknown_write')writeLocked=true;
+   if(['signed_out','scope_changed'].includes(result.state)){
+    if(!invalidate(result.state))return fail('cleanup_failed','Не удалось очистить данные');
+    return result;
+   }
+   if(!client.start(active.token)){invalidate('write_session_invalid');return fail('signed_out','Войдите снова');}
+   phase='active';
+   return result;
+  }
   async function end(all,confirmed){
    expire();
    if(phase==='authenticating'||phase==='ending')return fail('busy','Дождитесь завершения операции');
@@ -99,7 +131,7 @@
    if(!confirmedServer)return {state:'unknown_write',message:'Локальный доступ закрыт. Серверное завершение не подтверждено',data:null,serverConfirmed:false};
    return {state:'signed_out',message:null,data:null,serverConfirmed:true,allSessions:all};
   }
-  return Object.freeze({status,capture,matchesActor,discardScope,login,read,logout:()=>end(false,true),revokeAll:confirmed=>end(true,confirmed)});
+  return Object.freeze({status,capture,matchesActor,discardScope,login,read,write,logout:()=>end(false,true),revokeAll:confirmed=>end(true,confirmed)});
  }
  return Object.freeze({create,loginResponse});
 });
