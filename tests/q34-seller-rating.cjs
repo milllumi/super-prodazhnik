@@ -18,6 +18,63 @@ const index={valid:true,shops:[shop]},hours=[['магазин','сотрудни
 const scoped=c.q34PersonalScope_(sp,[tm,sp,ptt],index,[],hours);
 const cx={...context(),scope:scoped,ownHours:hours.slice(1)};
 eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,tm.key);eq(c.q34SellerRatingOwner_(cx,{valid:true,shops:[{...shop,owner:'foreign'}]},hours,[]),null);eq(c.q34SellerRatingOwner_(cx,index,[hours[0],['Демо',sp.name,11,'Демо',11]],[]),null);
+{
+ const peer=user('Участник Второй Тест','ПТТ'),absent=user('Участник Безстрок Тест','СП');
+ const access=[tm,sp,peer,absent],hh=[hours[0],...access.filter(u=>!u.manager).map(u=>['Демо',u.name,10,'Демо',10])];
+ const owner={user:tm,access,index,bookId:'synthetic-source',period:'2026-12'};
+ const head=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+ const row=(u,g,amount,qty=1,name='Тест товар',day='09.12.2026')=>[g,name,'','Миллер','Демо',u.name,'synthetic-receipt',day,'Наличные',qty,amount];
+ const grid=[head,row(sp,'Телефоны и планшеты',100.25),row(sp,'Аксессуары',20,2,'Защитная пленка'),row(sp,'Услуги',30),row(sp,'Страхование и защита',40),row(sp,'Сим-карты',9999,3,'SIM обычная'),row(sp,'Сим-карты',9999,8,'SIM исключенная'),row(sp,'Услуги',900,1,'Услуга ЦУП'),row(peer,'Аксессуары',0)];
+ const excl=c.q34RatingExclusions_([['Номенклатура','Исключение'],['SIM исключенная',1]]);
+ const calculate=(gg=grid,ee=excl,oo=owner)=>c.q34RatingProject_(oo,hh,gg,'10.12.2026','Europe/Moscow',ee);
+ const actual=calculate(),nom=id=>actual.nominations.find(x=>x.id===id);
+ eq(actual.rows.map(r=>r.turnover),[190.25,0]);
+ for(const [id,score] of [['all',190.25],['smart',100.25],['acc',20],['screen',2],['serv',30],['ins',40],['sim',3]])eq(nom(id).rows[0].score,score);
+ eq(actual.rows.some(r=>r.name===absent.name),false);
+ eq(nom('acc').rows.some(r=>r.name===peer.name),false);
+ eq(calculate(grid,null).nominations.find(x=>x.id==='sim').sourceStatus,'unavailable');
+ eq(calculate(grid,null).rows,actual.rows);
+ eq(calculate([head]).sourceStatus,'unavailable');
+ eq(calculate([['wrong header']]),null);
+ eq(calculate([...grid,row(sp,'Аксессуары',-10)]).rows[0].turnover,180.25);
+ eq(calculate([...grid,row(sp,'Аксессуары',500,1,'Тест','09.11.2026')]).rows,actual.rows);
+ for(const patch of [{3:'Другой ТМ'},{4:'Чужой салон'},{7:'11.12.2026'},{7:'31.12.2026'},{7:'31.02.2026'},{9:'1'},{10:Infinity}]){
+  const invalid=Object.assign(row(sp,'Аксессуары',1),patch);
+  eq(calculate([...grid,invalid]).rows.map(r=>r.name),[peer.name]);
+ }
+ const projected=c.q34SellerRatingProject_({...cx,access},actual,c.q34TeamRoster_(owner,hh));
+ eq(projected.nominations[0].totalObserved,2);
+ eq(projected.nominations[0].shown,2);
+ eq(projected.nominations[0].ownObserved,true);
+ eq(JSON.stringify(projected).includes('synthetic-receipt'),false);
+ eq(JSON.stringify(projected).includes(absent.name),false);
+ const client=require('../q34-client-rating.js');
+ eq(client.sellerRanking(JSON.parse(JSON.stringify(projected)),'2026-12','СП',name=>name===sp.name).state,'partial');
+ const tied=c.q34RatingNominations_([
+  {name:'Альфа Тест',all:100.25},{name:'Бета Тест',all:100.25},{name:'Гамма Тест',all:80},{name:'Дельта Тест',all:80},{name:'Елена Тест',all:0},{name:'Яков Тест',all:-1}
+ ],false)[0];
+ eq(tied.rows.map(r=>r.place),[1,1,3,3,5,6]);
+ eq(tied.leaderCandidate,null);
+ eq(tied.tieUnresolved,true);
+ eq(tied.leaderConfirmed,false);
+ const fractional=c.q34RatingNominations_([{name:sp.name,all:100.1},{name:peer.name,all:100.2}],false)[0];
+ eq(fractional.rows.map(r=>r.score),[100.2,100.1]);
+ eq(fractional.rows.map(r=>r.place),[1,2]);
+ const legacy=c.ratingsFor_([
+  {name:sp.name,metrics:[{key:'acc',fact:100,pct:50}]},
+  {name:peer.name,metrics:[{key:'acc',fact:100,pct:90}]}
+ ],sp.key,null);
+ eq(legacy.acc.map(r=>r.name),[c.short_(peer.name),c.short_(sp.name)]);
+ eq(legacy.acc.map(r=>r.place),[1,2]);
+ eq(c.q34RatingNominations_([{name:sp.name,acc:100},{name:peer.name,acc:100}],true).find(x=>x.id==='acc').rows.map(r=>r.place),[1,1]);
+ const cut=rank(long);cut.nominations[0]=c.q34RatingNominations_(long.map(p=>({name:p.name,all:100})),false)[0];
+ const cutOut=c.q34SellerRatingProject_(context(),cut,long);
+ eq(cutOut.nominations[0].totalObserved,27);
+ eq(cutOut.nominations[0].shown,25);
+ eq(cutOut.nominations[0].rows.every(r=>r.place===1),true);
+ eq(cutOut.nominations[0].rows.at(-1).me,true);
+ eq(client.sellerRanking(JSON.parse(JSON.stringify(cutOut)),'2026-12','СП',name=>name===sp.name).state,'partial');
+}
 let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp;
 c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
 c.q34PersonalContext_=(_ss,t)=>{auth++;if(t!=='token'||mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';const x=context(actor);if(mode==='scope'&&auth===2)x.scope.shops=[{...shop,code:'999'}];return x;};
