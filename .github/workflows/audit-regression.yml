@@ -57,6 +57,17 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+      - name: Run isolated analytics client export and lifecycle regressions
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for suite in management-analytics-client-b6c management-analytics-secondary-b6c management-analytics-combined-b6c management-analytics-export-b6c management-analytics-export-controller-b6c management-analytics-view-b6c management-analytics-interaction-b6c management-analytics-host-b6c management-analytics-loader-b6c; do
+            echo "::group::$suite"
+            node "audit-spec/$suite.test.cjs" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.suite == 'management-cards-preview' && 45 || 20 }}
