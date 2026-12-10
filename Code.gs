@@ -1390,6 +1390,51 @@ function kpiBook_(ss) { if (KB_ === undefined) { const id = kpiSpreadsheetId_(ss
 //     (ТМ привязан к салонам только по фамилии: в таблице имя и отчество у него не указаны);
 //  2) лист «закрепление» (если когда-нибудь появится);
 //  3) «Сотрудники по салонам» (A — сотрудник, B — магазин) — только для тех, кого нет в источниках выше (ТТ продавцов).
+// Q34: strict territory index for the new site. No fallback to a global TM or partial name.
+function q34Territory_(grid,access){
+ const fail=reason=>({valid:false,shops:[],issues:[reason]});
+ if(!Array.isArray(grid)||!Array.isArray(grid[0])||!Array.isArray(access))return fail('missing_source');
+ const h=grid[0],names=h.map((v,i)=>kpiHeaderKey_(v)==='салон'?i:-1).filter(i=>i>=0);
+ const owner=kpiUniqueColumn_(h,['РДО / ТМ / ВрИО ТМ / Партнер']),code=kpiUniqueColumn_(h,['Код ТТ']),brand=kpiUniqueColumn_(h,['Бренд']);
+ if(names.length!==2||[owner,code,brand].some(x=>x===null||x<0))return fail('ambiguous_schema');
+ const tms=access.filter(u=>u?.manager===true&&u.roleTitle==='ТМ'&&typeof u.key==='string'&&norm_(u.key)===u.key&&u.key);
+ const rows=grid.slice(1).filter(Array.isArray),shops=[],issues=[];
+ const known=v=>{const x=norm_(v);return !!x&&!x.startsWith('#')&&!['nan','null','undefined','-','—'].includes(x);};
+ for(const r of rows){
+   const name=String(r[names[0]]??'').trim(),key=norm_(name),alt=norm_(r[names[1]]),tm=norm_(r[owner]),c=String(r[code]??'').trim(),b=kpiBrand_(r[brand]);
+   if(!key&&!alt)continue;
+   if(!known(key)||key!==alt||!b||rows.filter(q=>names.some(i=>norm_(q[i])===key)).length!==1){issues.push('ambiguous_salon');continue;}
+   const matches=tms.filter(u=>u.key===tm||(!tm.includes(' ')&&u.key.split(' ')[0]===tm));
+   if(!known(tm)||matches.length!==1||access.filter(u=>u?.key===matches[0]?.key).length!==1){issues.push('owner_unconfirmed');continue;}
+   const confirmedCode=known(c)&&rows.filter(q=>String(q[code]??'').trim()===c).length===1?c:null;
+   shops.push({name,key,code:confirmedCode,brand:b,owner:matches[0].key});
+ }
+ return {valid:true,shops,issues};
+}
+function q34UserScope_(index,access,user,work){
+ if(index?.valid!==true||!Array.isArray(index.shops)||!Array.isArray(access)||!user?.key)return null;
+ const matches=access.filter(u=>u?.key===user.key);
+ if(matches.length!==1||matches[0].roleTitle!==user.roleTitle||matches[0].manager!==user.manager)return null;
+ let owner;
+ if(user.roleTitle==='ТМ'&&user.manager===true)owner=user.key;
+ else if(user.roleTitle==='СП'&&user.manager===false&&work?.salonKey&&norm_(work.salon)===work.salonKey&&Number.isFinite(work.hours)&&work.hours>0){
+   const own=index.shops.filter(s=>s.key===work.salonKey);
+   if(own.length!==1)return null;
+   owner=own[0].owner;
+ }else return null;
+ const shops=index.shops.filter(s=>s.owner===owner);
+ return shops.length?{owner,shops}:null;
+}
+function q34GuestScope_(index,access,user,work,grant,now,section){
+ // Start with aggregate salon reports only. No personal data, admin or inherited legacy grants.
+ const allowed=['dayres','dayplan'];
+ if(!allowed.includes(section)||user?.roleTitle!=='СП'||user.manager!==false||!Number.isFinite(now)||!grant||grant.target!==user.key||grant.revoked!==false||!Number.isFinite(grant.until)||grant.until<=now||!Array.isArray(grant.sections)||!grant.sections.length||grant.sections.some(x=>!allowed.includes(x))||!grant.sections.includes(section))return null;
+ const scope=q34UserScope_(index,access,user,work);
+ if(!scope||grant.owner!==scope.owner||!Array.isArray(grant.shopKeys)||!grant.shopKeys.length||new Set(grant.shopKeys).size!==grant.shopKeys.length)return null;
+ const shops=scope.shops.filter(s=>grant.shopKeys.includes(s.key));
+ if(shops.length!==grant.shopKeys.length)return null;
+ return {owner:scope.owner,shops,until:grant.until,section};
+}
 function kpiShops_(ss, access) {
   if (AUTH_LIVE_ && AUTH_SHOPS_) return AUTH_SHOPS_;
   const cache = CacheService.getScriptCache();
