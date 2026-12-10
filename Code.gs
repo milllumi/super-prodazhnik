@@ -4020,6 +4020,43 @@ function bonusPayment_(payment){
  if(['кредит','qr','qr-код','сбп','оплата по qr'].includes(p))return 1;
  return null;
 }
+// Q26 candidate: accepts verified PAYMENT allocations, never item turnover.
+// The raw sales export has not yet been validated as an allocation source.
+function bonusPaymentKind_(payment){
+  const p=String(payment||'').toLowerCase().trim().replace(/ё/g,'е').replace(/\s+/g,' ');
+  if(p==='банковская карта'||p==='карта')return 'card';
+  if(p==='наличные')return 'cash';
+  if(p==='кредит')return 'credit';
+  if(['qr','qr-код','сбп','оплата по qr'].includes(p))return 'qr';
+  return null;
+}
+function bonusReceiptPayment_(allocations){
+  if(!Array.isArray(allocations)||!allocations.length)return {status:'missing',kind:null,factor:null};
+  const sums=Object.create(null);let sign=0;
+  for(const a of allocations){
+    if(!a||!Number.isFinite(a.amount))return {status:'invalid_amount',kind:null,factor:null};
+    if(a.amount===0)continue;
+    const kind=bonusPaymentKind_(a.payment);
+    if(!kind)return {status:'unknown_payment',kind:null,factor:null};
+    const nextSign=Math.sign(a.amount);
+    if(sign&&sign!==nextSign)return {status:'mixed_sign',kind:null,factor:null};
+    sign=nextSign;
+    sums[kind]=(sums[kind]||0)+Math.abs(a.amount);
+    if(!Number.isFinite(sums[kind]))return {status:'invalid_amount',kind:null,factor:null};
+  }
+  const ranked=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]);
+  if(!ranked.length)return {status:'missing',kind:null,factor:null};
+  if(ranked.length>1&&sums[ranked[0]]===sums[ranked[1]])return {status:'tie',kind:null,factor:null};
+  const kind=ranked[0];
+  return {status:'confirmed',kind,factor:{card:.75,cash:1.25,credit:1,qr:1}[kind]};
+}
+// Explicit categories only; no product-name heuristics for Trade-in or buyback.
+function bonusPaymentScope_(category,receipt){
+  if(category==='trade_in'||category==='buyback'||category==='other')return {status:'excluded',factor:1};
+  if(category!=='portable')return {status:'unknown_category',factor:null};
+  if(!receipt||receipt.status!=='confirmed'||![.75,1,1.25].includes(receipt.factor))return {status:'unconfirmed_payment',factor:null};
+  return {status:'confirmed',factor:receipt.factor};
+}
 function bonusDecember_(d){return /^\d{2}\.12\.2026$/.test(String(d||''));}
 function rowBonus_(r, f, T) {
   const cat = catFor_(T, r.s), rt = function (lbl) { const o = T.rates[lcase_(lbl)]; const x = o && o[cat]; return x === null || x === undefined ? 0 : x; };
