@@ -4009,7 +4009,13 @@ function rowBonus_(r, f, T) {
   if (season === null) throw new Error('Invalid bonus sale date');
   if (f.serv === 1) b += r.k * rt('Услуги | Настройки') * season;
   if (g === 'Страхование и защита') b += r.k * rt('Страхование остальное / КСЖ /') * season;
-  if (g === 'Сим-карты' && f.excl === 0) { const t = T.tariffs[lcase_(r.n.trim())]; if (t && t.grp) { b += rt(t.grp) * season; if (t.grp === GOLD_ && t.abon && t.abon !== t.grp) b += rt(t.abon) * season; } }
+  if (g === 'Сим-карты' && f.excl === 0) {
+    const tariff = T.tariffs[lcase_(r.n.trim())];
+    if (tariff && tariff.grp) {
+      b += rt(tariff.grp);
+      if (tariff.grp === GOLD_ && tariff.abon && tariff.abon !== tariff.grp) b += rt(tariff.abon);
+    }
+  }
   if (g === 'Телефоны и планшеты' || (g === 'нет' && isPhoneRow_(r))) b += r.k * rt(bonusProductRate_(r,f,T)) * season * (bonusDecember_(r.d)?(bonusPayment_(r.p)??1):1);
   if (g === 'Аксессуары') b += r.k * rt(T.products && T.products.accessories[bonusProductKey_(r.n,false)] ? 'Носимая электроника Premium 4%' : 'Аксессуары и носимая электроника 10%') * season;
   if (g === 'Финансовые продукты') b += r.k * 0.003;
