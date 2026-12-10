@@ -2134,6 +2134,46 @@ function q34RatingNominations_(observed,simReady){
    return {id,tab,icon,title,unit,sourceStatus:available?'partial_observed':'unavailable',rows,leaderCandidate:candidate,leaderConfirmed:false,tieUnresolved:tied};
  });
 }
+// v59h2a4d8c: private, pure compatibility projection on the SAME observed
+// population. Evidence must be produced by a verified full legacy DL snapshot,
+// not from the seller roster denominator or the visible top-24. Not a route,
+// not a title award, not connected to the public v1 contract.
+function q34SellerLegacyCompatibility_(observed,evidence){
+ const dirs=['smart','acc','serv','ins','sim'],facts=[...dirs,'screen'];
+ const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+ if(!Array.isArray(observed)||!Array.isArray(evidence)||!observed.length||observed.length>60000||evidence.length!==observed.length)return null;
+ const inputs=new Map(),seen=new Set();
+ for(const x of observed){
+  if(!x||typeof x.name!=='string'||!x.name.trim()||x.name!==x.name.trim()||!norm_(x.name)||inputs.has(x.name)||seen.has(norm_(x.name))||!facts.every(k=>owns(x,k)&&Number.isFinite(x[k]))||!Number.isFinite(x.all)||x.all!==x.smart+x.acc+x.serv+x.ins)return null;
+  inputs.set(x.name,x);seen.add(norm_(x.name));
+ }
+ const rows=[],used=new Set();
+ for(const e of evidence){
+  if(!e||!inputs.has(e.name)||used.has(e.name)||!e.fact||!e.plan||!owns(e,'place')||!(e.place===null||Number.isFinite(e.place)&&e.place>=1&&e.place<=60000&&Number.isInteger(e.place*2)))return null;
+  const x=inputs.get(e.name),metrics={};
+  if(!facts.every(k=>owns(e.fact,k)&&Number.isFinite(e.fact[k])&&e.fact[k]===x[k]))return null;
+  for(const k of dirs){
+   if(!owns(e.plan,k)||!(e.plan[k]===null||Number.isFinite(e.plan[k])&&e.plan[k]>=0))return null;
+   const fact=Math.round(e.fact[k]),pct=e.plan[k]>0?e.fact[k]/e.plan[k]*100:0;
+   if(!Number.isFinite(fact)||!Number.isFinite(pct))return null;
+   metrics[k]={fact,pct};
+  }
+  const total=['smart','acc','serv','ins'].reduce((sum,k)=>sum+metrics[k].fact,0);
+  if(!Number.isFinite(total))return null;
+  rows.push({name:e.name,place:e.place,metrics,total,screen:e.fact.screen});used.add(e.name);
+ }
+ // dlModel_ returns rows ordered by DL place (null last), then full name.
+ // The stable sorts in sellerData_/ratingsFor_ inherit this exact order.
+ rows.sort((a,b)=>(a.place===null?1e9:a.place)-(b.place===null?1e9:b.place)||(a.name<b.name?-1:1));
+ const nominations=['all','smart','acc','screen','serv','ins','sim'].map(id=>{
+  const list=rows.slice().filter(r=>id==='all'||(id==='screen'?r.screen:r.metrics[id].fact)>0);
+  if(id==='all')list.sort((a,b)=>a.total!==b.total?b.total-a.total:(a.place||9999)-(b.place||9999));
+  else if(id==='screen')list.sort((a,b)=>b.screen-a.screen);
+  else list.sort((a,b)=>b.metrics[id].fact-a.metrics[id].fact||b.metrics[id].pct-a.metrics[id].pct);
+  return {id,leaderConfirmed:false,rows:list.map((r,i)=>({name:r.name,place:i+1,score:Math.round(id==='all'?r.total:id==='screen'?r.screen:r.metrics[id].fact)}))};
+ });
+ return {basis:'legacy-common-observed-v1',provisional:true,payrollConfirmed:false,nominations};
+}
 // Existing A:B SIM exclusions, first row is a header. Do not equate missing or
 // conflicting exclusions with an empty list; fail closed for the SIM nomination.
 function q34RatingExclusions_(grid){

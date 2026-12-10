@@ -175,6 +175,42 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  parityContext.dlModel_=()=>({rows:almost.map(x=>({name:x.name,plan:{ins:100},fact:{ins:x.ins},fc:{},day:{},rem:{},tt:'Демо'}))});
  eq(parityContext.ratingsFor_(parityContext.readPlanRaw_({}),'',null).ins.length,1);
  eq(c.q34RatingNominations_(almost,true).find(x=>x.id==='ins').rows.length,2);
+
+ // d8c: compare private compatibility helper with real legacy reader and
+ // per-nomination ranker. Full DL place is evidence, not recalculated over peers.
+ const compNames=['Демо Альфа Тест','Демо Бета Тест','Демо Гамма Тест','Демо Дельта Тест'];
+ const obs=[
+  {name:compNames[0],smart:100.1,acc:8,serv:0,ins:8,sim:3,screen:2.4},
+  {name:compNames[1],smart:100.2,acc:8,serv:0,ins:8,sim:3,screen:2.4},
+  {name:compNames[2],smart:0.49,acc:0,serv:-1,ins:0,sim:0.49,screen:0.49},
+  {name:compNames[3],smart:0,acc:0,serv:0,ins:0,sim:0,screen:0}
+ ].map(x=>({...x,all:x.smart+x.acc+x.serv+x.ins}));
+ const places=[3,1.5,null,2];
+ const evidence=obs.map((x,i)=>({name:x.name,place:places[i],fact:Object.fromEntries(['smart','acc','serv','ins','sim','screen'].map(k=>[k,x[k]])),plan:{smart:i===0?200.2:400.8,acc:i===0?16:32,serv:100,ins:i===0?32:16,sim:i===0?6:12}}));
+ const beforeCompat=JSON.stringify([obs,evidence]),compat=c.q34SellerLegacyCompatibility_(obs,evidence);
+ eq(!!compat,true);eq(compat.basis,'legacy-common-observed-v1');eq(compat.provisional,true);eq(compat.payrollConfirmed,false);eq(compat.nominations.length,7);
+ eq(JSON.stringify([obs,evidence]),beforeCompat);
+ eq(compat,c.q34SellerLegacyCompatibility_(obs.slice().reverse(),evidence.slice().reverse()));
+ const oldDL=evidence.map(e=>({name:e.name,place:e.place,plan:{...e.plan,phones:e.plan.smart},fact:{...e.fact,phones:e.fact.smart},fc:{},day:{},rem:{},tt:'Демо'})).sort((a,b)=>(a.place===null?1e9:a.place)-(b.place===null?1e9:b.place)||(a.name<b.name?-1:1));
+ parityContext.dlModel_=()=>({rows:oldDL});
+ const oldPeople=parityContext.readPlanRaw_({}),oldRanks=parityContext.ratingsFor_(oldPeople,'',name=>obs.find(x=>x.name===name).screen);
+ const oldAll=oldPeople.slice().sort((a,b)=>parityContext.turnover_(a)!==parityContext.turnover_(b)?parityContext.turnover_(b)-parityContext.turnover_(a):(a.place||9999)-(b.place||9999)).map((p,i)=>({name:c.short_(p.name),score:Math.round(parityContext.turnover_(p)),place:i+1}));
+ for(const nom of compat.nominations){
+  eq(nom.leaderConfirmed,false);
+  eq(nom.rows.map(r=>({...r,name:c.short_(r.name)})),nom.id==='all'?oldAll:oldRanks[nom.id].map(({name,score,place})=>({name,score,place})));
+ }
+ eq(compat.nominations[0].rows.map(r=>r.name),[compNames[1],compNames[0],compNames[3],compNames[2]]);
+ eq(compat.nominations.find(x=>x.id==='smart').rows[0].name,compNames[0]);
+ eq(compat.nominations.find(x=>x.id==='screen').rows.map(r=>r.name),[compNames[1],compNames[0],compNames[2]]);
+ eq(compat.nominations.find(x=>x.id==='screen').rows.at(-1).score,0);
+ eq(compat.nominations.find(x=>x.id==='sim').rows.length,2);
+ const amend=(patch)=>evidence.map((e,i)=>i===0?{...e,...patch}:e);
+ for(const invalid of [amend({place:undefined}),amend({place:0}),amend({place:1.2}),amend({place:Infinity}),amend({name:'Демо Чужой Тест'}),amend({name:compNames[1]}),amend({fact:{...evidence[0].fact,smart:100.2}}),amend({fact:{...evidence[0].fact,screen:undefined}}),amend({plan:{...evidence[0].plan,sim:undefined}}),amend({plan:{...evidence[0].plan,sim:-1}}),amend({plan:{...evidence[0].plan,sim:Infinity}}),evidence.slice(1),[...evidence,evidence[0]]])eq(c.q34SellerLegacyCompatibility_(obs,invalid),null);
+ eq(c.q34SellerLegacyCompatibility_([],[]),null);
+ eq(c.q34SellerLegacyCompatibility_(obs.map((x,i)=>i===0?{...x,all:x.all+1}:x),evidence),null);
+ eq(c.q34SellerLegacyCompatibility_(obs.map((x,i)=>i===0?{...x,smart:NaN}:x),evidence),null);
+ eq(c.q34SellerLegacyCompatibility_(obs,amend({plan:{...evidence[0].plan,smart:null}})).nominations.find(x=>x.id==='smart').rows[0].name,compNames[1]);
+ eq(c.q34SellerLegacyCompatibility_(obs,amend({plan:{...evidence[0].plan,smart:0}})).nominations.find(x=>x.id==='smart').rows[0].name,compNames[1]);
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);
  for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){
