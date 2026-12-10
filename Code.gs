@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -167,6 +167,7 @@ function doPost(e) {
     else if (req.action === 'q34_team_get') out = q34TeamRoute_(req);
     else if (req.action === 'q34_data_get' || req.action === 'q34_rating_get') out = q34DataRoute_(req);
     else if (req.action === 'q34_seller_rating_get') out = q34SellerRatingRoute_(req);
+    else if (req.action === 'q34_seller_rating_photos_get') out = q34SellerRatingPhotosRoute_(req);
     else if (req.action === 'q34_personal_get' || req.action === 'q34_motivation_get') out = q34PersonalRoute_(req);
     else if (req.action === 'q34_point_get') out = q34PointRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
@@ -2285,7 +2286,7 @@ function q34SellerRatingRead_(ss,ctx){
  const out=q34SellerRatingProject_(ctx,rank,scoped.roster);if(!out)return null;
  // Compare the exact source inputs privately; none are returned to the seller.
  const names=new Set(scoped.roster.map(x=>x.key)),visible=grid.slice(1).filter(r=>Array.isArray(r)&&names.has(norm_(r[5])));
- return {out,signature:q34VmrCoachHash_([ctx.bookId,today,tz,sh.getSheetId(),exclusions.length===1?exclusions[0].getSheetId():null,grid[0],visible,hours,scoped.scope.shops,scoped.roster,excl])};
+ return {out,photoRoster:scoped.roster.map(x=>({key:x.key,name:x.name,role:x.role})),signature:q34VmrCoachHash_([ctx.bookId,today,tz,sh.getSheetId(),exclusions.length===1?exclusions[0].getSheetId():null,grid[0],visible,hours,scoped.scope.shops,scoped.roster,excl])};
 }
 function q34SellerRatingRoute_(req){
  try{
@@ -2305,6 +2306,58 @@ function q34SellerRatingRoute_(req){
   return b.out;
  }catch(e){return {error:'source_unavailable'};}
 }
+
+
+ // v59h2a4c1: photos of visible ranking peers only, no arbitrary name/key lookup.
+ function q34SellerRatingPhotoSelection_(ctx,read,nomination){
+  if(ctx?.user?.manager!==false||ctx.user.reset!==false||!['СП','ПТТ'].includes(ctx.user.roleTitle)||!read?.out||read.out.profile?.name!==ctx.user.name||read.out.profile?.role!==ctx.user.roleTitle||read.out.scope!=='own_verified_territory'||!Array.isArray(read.photoRoster)||!Array.isArray(ctx.access))return null;
+  const n=read.out.nominations?.find(x=>x.id===nomination);if(!n||!Array.isArray(n.rows)||n.rows.length>25)return null;
+  const result=[],seen=new Set();
+  for(const r of n.rows){
+   const hits=read.photoRoster.filter(x=>short_(x.name)===r.name);
+   if(hits.length!==1)return null;
+   const p=hits[0];if(seen.has(p.key)||norm_(p.name)!==p.key||r.me!==(p.key===ctx.user.key))return null;seen.add(p.key);
+   if(r.me)continue;
+   const matches=ctx.access.filter(x=>x.key===p.key);
+   if(matches.length!==1||matches[0].name!==p.name||matches[0].manager!==false||matches[0].roleTitle!==p.role||!['СП','ПТТ'].includes(p.role))return null;
+   result.push({name:r.name,account:p.key,role:p.role,active:matches[0].reset===false});
+  }
+  return result.length<=24?result:null;
+ }
+ function q34SellerRatingPhotosRead_(ss,ctx,props,secret,nomination){
+  const read=q34SellerRatingRead_(ss,ctx);if(!read)return null;
+  const selection=q34SellerRatingPhotoSelection_(ctx,read,nomination);if(!selection)return null;
+  const entries=[];
+  for(const row of selection){
+   if(!row.active){entries.push({name:row.name,avatar:'',state:'unavailable',pointer:null});continue;}
+   const key=q34AvatarKeyRead_(secret,row.account);if(!key)return null;
+   const pointer=props.getProperty(AVATAR_POINTER_PREFIX_+key),s=avatarStatus_(props,key);
+   if(props.getProperty(AVATAR_POINTER_PREFIX_+key)!==pointer||s.hasAvatar!==!!pointer||s.missing===s.hasAvatar||s.unavailable!==(s.hasAvatar&&!s.avatar)||typeof s.avatar!=='string'||s.avatar&&!avatarDecode_(s.avatar))return null;
+   entries.push({name:row.name,avatar:s.avatar,state:s.avatar?'ready':s.missing?'missing':'unavailable',pointer:pointer??null});
+  }
+  return {read,selection,entries};
+ }
+ function q34SellerRatingPhotosRoute_(req){
+  try{
+   if(req?.action!=='q34_seller_rating_photos_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   if(Object.keys(req).some(k=>!['action','token','nomination'].includes(k))||!['all','smart','acc','screen','serv','ins','sim'].includes(req.nomination))return {error:'bad_request'};
+   const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_SELLER_RATING_ENABLED','Q34_SELLER_RATING_PHOTOS_ENABLED'].every(k=>props.getProperty(k)==='1');
+   if(!enabled())return {error:'feature_disabled'};
+   const secret=props.getProperty(AVATAR_SECRET_PROP_);if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+   const valid=()=>enabled()&&props.getProperty(AVATAR_SECRET_PROP_)===secret,ss=ss_();
+   const allowed=c=>c?.user?.manager===false&&c.user.reset===false&&['СП','ПТТ'].includes(c.user.roleTitle);
+   const first=q34PersonalContext_(ss,req.token);if(first.error)return {error:first.error};if(!allowed(first))return {error:'forbidden'};
+   const fp=q34PersonalFingerprint_(first),a=q34SellerRatingPhotosRead_(ss,first,props,secret,req.nomination);if(!a)return {error:'source_unavailable'};
+   const second=q34PersonalContext_(ss,req.token);if(second.error)return {error:second.error};
+   if(!allowed(second)||q34PersonalFingerprint_(second)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+   const b=q34SellerRatingPhotosRead_(ss,second,props,secret,req.nomination);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+   const last=q34PersonalContext_(ss,req.token);if(last.error)return {error:last.error};
+   if(!allowed(last)||q34PersonalFingerprint_(last)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+   const selected=q34SellerRatingPhotoSelection_(last,b.read,req.nomination);
+   if(!selected||JSON.stringify(selected)!==JSON.stringify(b.selection))return {error:'scope_changed'};
+   return {ok:true,format:'q34-seller-rating-photos-v1',period:b.read.out.period,nomination:req.nomination,ranking:b.read.out,avatars:b.entries.map(({pointer,...r})=>r),provisional:true};
+  }catch(e){return {error:'source_unavailable'};}
+ }
 
 // v58e-c1: personal scope, independent of guest grants and legacy data.
 function q34PersonalScope_(user,access,index,mapping,hours){

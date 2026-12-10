@@ -25,4 +25,27 @@ c.q34SellerRatingRead_=(_ss,x)=>{reads++;return {out:c.q34SellerRatingProject_(x
 const req={action:'q34_seller_rating_get',token:'token'},run=(m='',r=req)=>{mode=m;auth=reads=0;return c.q34SellerRatingRoute_(r);};
 eq(run().ok,true);eq(auth,3);eq(reads,2);eq(run('scope').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';eq(run('',{...req,owner:tm.key}).error,'bad_request');eq(auth,0);
 actor=tm;eq(run().error,'forbidden');eq(reads,0);actor=user('Демо Новичок','НОВИЧОК');eq(run().error,'forbidden');actor=ptt;eq(run().ok,true);actor=sp;flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';guest='0';eq(run().error,'feature_disabled');eq(c.q34SessionRouteAllowed_('q34_seller_rating_get'),true);
+
+// Synthetic photo test: no real account, storage, or photo data.
+const photosRead={out:c.q34SellerRatingProject_(context(),rank(),roster),photoRoster:roster,signature:'demo'};
+eq(c.q34SellerRatingPhotoSelection_(context(),photosRead,'all'),[{name:'Сотрудник Другой',account:ptt.key,role:'ПТТ',active:true}]);
+eq(c.q34SellerRatingPhotoSelection_(context(),photosRead,'acc'),[]);
+eq(c.q34SellerRatingPhotoSelection_(context(),photosRead,'bad'),null);
+eq(c.q34SellerRatingPhotoSelection_(context(tm),photosRead,'all'),null);
+eq(c.q34SellerRatingPhotoSelection_(context(),{...photosRead,photoRoster:[sp]},'all'),null);
+const noPeer=context();noPeer.access=[tm,sp];eq(c.q34SellerRatingPhotoSelection_(noPeer,photosRead,'all'),null);
+const resetPeer=context();resetPeer.access=[tm,sp,{...ptt,reset:true}];eq(c.q34SellerRatingPhotoSelection_(resetPeer,photosRead,'all')[0].active,false);
+flag=guest='1';actor=sp;let photoFlag='1',systemFlag='1',secret='synthetic-key-for-avatar-test-at-least-32',pointer='synthetic-pointer',statusReads=0;
+const props={getProperty:k=>k==='Q34_GUEST_ENABLED'?guest:k==='Q34_SYSTEM_ENABLED'?systemFlag:k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_SELLER_RATING_PHOTOS_ENABLED'?photoFlag:k==='avatar:v1:secret'?secret:k.startsWith('avatar:v1:file:')?pointer:null};
+c.PropertiesService={getScriptProperties:()=>props};
+c.q34AvatarKeyRead_=()=> 'a'.repeat(32);c.avatarDecode_=v=>v==='fixture'?[1]:null;
+c.avatarStatus_=()=>{statusReads++;return {hasAvatar:!!pointer,missing:!pointer,unavailable:false,avatar:pointer?(mode==='photo_changed'&&statusReads===2?'changed':'fixture'):''};};
+c.q34SellerRatingRead_=(_ss,x)=>{reads++;return {...photosRead,out:c.q34SellerRatingProject_(x,rank(),roster),signature:mode==='source'&&reads===2?'changed':'demo'};};
+const preq={action:'q34_seller_rating_photos_get',token:'token',nomination:'all'},pr=(m='',r=preq)=>{mode=m;auth=reads=statusReads=0;return c.q34SellerRatingPhotosRoute_(r);};
+let photo=pr();eq(photo.format,'q34-seller-rating-photos-v1');eq(photo.avatars,[{name:'Сотрудник Другой',avatar:'fixture',state:'ready'}]);eq(auth,3);eq(reads,2);eq(statusReads,2);eq(JSON.stringify(photo).includes(pointer),false);eq(JSON.stringify(photo).includes(ptt.key),false);eq(JSON.stringify(photo).includes('photoRoster'),false);
+eq(pr('',{...preq,names:[ptt.name]}).error,'bad_request');eq(auth,0);eq(pr('',{...preq,nomination:'bad'}).error,'bad_request');
+eq(pr('source').error,'source_changed');eq(pr('photo_changed').error,'source_changed');eq(pr('scope').error,'scope_changed');eq(pr('logout').error,'auth');eq(pr('disable').error,'feature_disabled');flag='1';
+pointer=null;eq(pr().avatars[0].state,'missing');pointer='synthetic-pointer';eq(pr('',{...preq,nomination:'acc'}).avatars,[]);eq(statusReads,0);
+photoFlag='0';eq(pr().error,'feature_disabled');eq(auth,0);photoFlag='1';systemFlag='0';eq(pr().error,'feature_disabled');systemFlag='1';
+actor=tm;eq(pr().error,'forbidden');eq(reads,0);actor=sp;eq(c.q34SessionRouteAllowed_('q34_seller_rating_photos_get'),true);
 console.log('PASS '+n+' Q34 seller rating assertions');
