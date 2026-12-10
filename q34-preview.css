@@ -45,3 +45,18 @@
 .loader-avatar img,.self-avatar img{width:100%;height:100%;display:block;object-fit:cover}
 .self-avatar{width:84px;height:84px;border-radius:50%;overflow:hidden;margin:auto;border:2px solid var(--line)}
 @media(max-height:350px){.loader-avatar{width:36px;height:36px}.loading .loader-title{font-size:20px}.loading .loader-detail{font-size:14px}}
+
+/* Visual review: keep the current report above the fold on mobile, without hiding menu items. */
+.entry-card{width:min(100%,760px);margin-inline:auto}
+.entry-card>.primary{justify-self:center;max-width:100%;width:min(100%,340px)}
+@media(max-width:900px){
+ .layout{gap:12px}
+ .rail{gap:8px;min-width:0}
+ .rail .nav{max-height:160px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:4px;align-content:start;border:1px solid var(--line);border-radius:var(--control)}
+ .nav .group{margin:4px 0 2px}
+ .nav button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+ .nav button:focus-visible{outline-offset:-2px}
+ .report-body{scroll-margin-top:12px}
+}
+@media(max-width:365px){.rail .nav{max-height:148px}}
+@media(max-height:350px) and (max-width:900px){.rail .nav{max-height:112px}}
