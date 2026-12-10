@@ -10262,3 +10262,251 @@ function receiptDashReport_(req) {
   });
   return Object.assign({version:1,role:u.roleTitle,salons:allowed,first:first,latest:latest,promoSource:false},report);
 }
+
+
+// v59h2b1e: private audit only, no route or serving permission.
+function q34ManagementBuildPair_(first,second,scope){
+const ids=['phones','acc','serv','sim','ins'];
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const norm=x=>String(x??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+const finite=Number.isFinite,blank=x=>x===null||x===undefined||x==='';
+const near=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+const sh=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+const ph=['Регион','ТМ','Бренд','Зона','Салон','SIM-карты итого за вычетом некорр ПД','SIM-карты 1 декада','SIM-карты 2 декада','Телефоны','Аксесс','Защита экрана шт','Носим электроника руб','Услуги','Страховки'];
+const specs={phones:[1,8,0,'телефоны'],acc:[4,9,36,'аксессуары'],serv:[7,12,72,'услуги'],sim:[13,5,108,'сим'],ins:[10,13,144,'страховки']};
+const plain=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
+const exact=(o,k)=>plain(o)&&Object.keys(o).length===k.length&&k.every(x=>own(o,x));
+const grid=(a,w,max)=>Array.isArray(a)&&a.length<=max&&Array.from(a).every(r=>Array.isArray(r)&&r.length<=w&&Array.from(r).every(v=>blank(v)||typeof v==='string'||finite(v)));
+const head=(a,b)=>b.every((v,i)=>a?.[i]===v);
+const serial=x=>{if(!finite(x)||x<1||x>100000)return null;return new Date(Date.UTC(1899,11,30)+Math.floor(x)*864e5).toISOString().slice(0,10)};
+const date=x=>{if(finite(x))return serial(x);if(typeof x!=='string'||!/^\d{2}\.\d{2}\.\d{4}$/.test(x))return null;const iso=x.split('.').reverse().join('-'),t=Date.parse(iso+'T00:00:00Z');return finite(t)&&new Date(t).toISOString().slice(0,10)===iso?iso:null};
+const dec=x=>{const d=date(x);return d?.startsWith('2026-12-')?+d.slice(8):null;};
+const opt=(x,min,max)=>blank(x)?null:finite(x)&&x>=min&&x<=max?x:undefined;
+function build(p,scope,core){
+ if(!exact(p,['period','revisions','sales','sim','goals','plan','pivot','conversion'])||p.period!=='2026-12'||scope?.period!==p.period||
+  !exact(p.revisions,['main','mapping'])||Object.values(p.revisions).some(x=>typeof x!=='string'||!x.trim())||
+  !Array.isArray(scope.ownerShops)||!scope.ownerShops.length||scope.ownerShops.length>2000||
+  !scope.ownerShops.every(s=>exact(s,['name','code','brand'])&&Object.values(s).every(x=>typeof x==='string'&&x.trim()===x&&x.length))||
+  new Set(scope.ownerShops.map(s=>s.code)).size!==scope.ownerShops.length||new Set(scope.ownerShops.map(s=>norm(s.name))).size!==scope.ownerShops.length||
+  !['salesAgg_','saleFlags_','isPhoneRow_','q34RatingExclusionsSchema_'].every(k=>typeof core?.[k]==='function')||
+  !grid(p.sales,11,60001)||!grid(p.sim,2,60000)||!grid(p.goals,19,61)||!grid(p.plan,14,1000)||!grid(p.pivot,14,179)||!grid(p.conversion,2,32)||
+  !head(p.sales[0],sh)||!head(p.plan[0],ph)||!head(p.sim[0],['Исключение'])||!blank(p.sim[0][1])||!head(p.conversion[0],['Дата','%']))return null;
+ const day=dec(p.goals[0]?.[0]);if(!day||p.goals.length<61||p.conversion.length!==32)return null;
+ const gh=p.goals[2];if(!Object.values(specs).every(([i,, ,label])=>norm(gh?.[i])===label&&norm(gh?.[i+1])==='план на день')||norm(p.goals[29]?.[0])!=='дата'||norm(p.goals[29]?.[1])!=='сим')return null;
+ const scopeMap=new Map(scope.ownerShops.map(s=>[norm(s.name),s])),goalRows=p.goals.slice(4,15),targets=new Map(),plans=new Map();
+ for(const r of goalRows){const key=norm(r[0]);if(!scopeMap.has(key)||targets.has(key))return null;targets.set(key,r);}
+ if(targets.size!==scopeMap.size)return null;
+ for(const r of p.plan.slice(1)){const k=norm(r[4]);if(!scopeMap.has(k))continue;if(plans.has(k))return null;plans.set(k,r);}
+ const calendar={goalsCumulative:Array(31).fill(null),conversionDaily:Array(31).fill(null)};
+ for(const [rows,out,col,strict] of [[p.goals.slice(30,61),calendar.goalsCumulative,2,false],[p.conversion.slice(1),calendar.conversionDaily,1,true]]){
+  const seen=new Set();for(const r of rows){if(blank(r[0])&&blank(r[col]))continue;const d=dec(r[0]),v=opt(r[col],0,1);if(!d||seen.has(d)||v===undefined)return null;seen.add(d);out[d-1]=v;}
+  if(strict&&(seen.size!==31||out.some(v=>v===null)))return null;
+ }
+ const sim=p.sim.map(r=>Array.from({length:2},(_,i)=>blank(r[i])?'':r[i]));
+ const exclusions=core.q34RatingExclusionsSchema_(sim,'legacy-exclusion-a1-v1');if(!exclusions)return null;
+ const excl=Object.assign({},exclusions),rows=[],counts=new Map();
+ const rawKey=(id,key,d)=>JSON.stringify([id,key,d]);
+ for(const r of p.sales.slice(1)){
+  if(r.every(blank))continue;
+  const dt=date(r[7]),d=dec(r[7]),key=norm(r[4]);if(!dt||!d||d>day||!scopeMap.has(key)||!finite(r[9])||!finite(r[10])||typeof r[1]!=='string'||!r[1].trim()||typeof r[3]!=='string')return null;
+  const item={g:String(r[0]??'').trim(),n:r[1].trim(),tm:r[3].trim(),s:scopeMap.get(key).name,e:'',d:dt.split('-').reverse().join('.'),q:r[9],k:r[10],c:''};
+  const f=core.saleFlags_(item,excl);
+  if(!f.tm)return null;
+  rows.push(item);
+  const hits=[core.isPhoneRow_(item)&&f.tm&&'phones',item.g==='Аксессуары'&&'acc',item.g==='Услуги'&&f.serv&&'serv',item.g==='Сим-карты'&&f.simOk&&'sim',item.g==='Страхование и защита'&&'ins'].filter(Boolean);
+  for(const id of hits){const k=rawKey(id,key,d);counts.set(k,(counts.get(k)||0)+1);}
+ }
+ const agg=core.salesAgg_({rows,excl}),shops=[];
+ for(const [key,shop] of scopeMap){
+  const directions={};
+  for(const id of ids){
+   const [gi,pi,start,label]=specs[id],pv=opt(plans.get(key)?.[pi],0,Number.MAX_VALUE),gv=opt(targets.get(key)?.[gi],0,Number.MAX_VALUE);
+   if(pv===undefined||gv===undefined||norm(p.pivot[start]?.[2])!==label)return null;
+   const h=p.pivot[start+3]||[];if(norm(h[2])!=='дата')return null;
+   const cols=h.slice(3).map((v,i)=>[norm(v),i+3]).filter(([v])=>v&&!['итого','всего','закрытие'].includes(v));
+   if(cols.some(([v])=>!scopeMap.has(v))||new Set(cols.map(x=>x[0])).size!==cols.length)return null;
+   const ci=cols.find(x=>x[0]===key)?.[1],pivot=Array(day).fill(null),seen=new Set();
+   for(const r of p.pivot.slice(start+4,start+35)){
+    const d=dec(r[2]);if(!d){if(blank(r[2])||norm(r[2])==='итого')continue;return null;}
+    if(seen.has(d)||d>day)return null;seen.add(d);
+    if(ci!==undefined){const v=r[ci];if(!blank(v)&&!finite(v))return null;pivot[d-1]=blank(v)?null:v;}
+   }
+   const raw=Array.from({length:day},(_,i)=>{
+    const n=counts.get(rawKey(id,key,i+1)),v=agg.cards[id]?.[shop.name]?.[i+1];
+    if(n===undefined&&v===undefined)return null;
+    if(!Number.isSafeInteger(n)||n<=0||!finite(v))return undefined;
+    return {value:v,lines:n};
+   });
+   if(raw.includes(undefined))return null;
+   directions[id]={planPrimary:pv,planGoals:gv,raw,pivot};
+  }
+  shops.push({shop:{...shop},directions});
+ }
+ return {format:'management-source-audit-v1',period:p.period,asOf:String(day).padStart(2,'0')+'.12.2026',day,revisions:{...p.revisions},calendar,shops};
+}
+function pair(a,b,scope,core){
+ // Validate raw packets before comparison; never compare only aggregates.
+ const x=build(a,scope,core),y=build(b,scope,core);
+ return x&&y&&JSON.stringify(a)===JSON.stringify(b)&&JSON.stringify(x)===JSON.stringify(y)?x:null;
+}
+
+ return pair(first,second,scope,{salesAgg_,saleFlags_,isPhoneRow_,q34RatingExclusionsSchema_});
+}
+function q34ManagementProject_(first,second,before,after,last){
+const ids=['phones','acc','serv','sim','ins'];
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
+const exact=(o,keys)=>plain(o)&&Object.keys(o).length===keys.length&&keys.every(k=>own(o,k));
+const norm=s=>typeof s==='string'?s.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim():'';
+const str=s=>typeof s==='string'&&s.trim()===s&&s.length>0&&s.length<=200;
+const finite=Number.isFinite,cell=x=>x===null||finite(x),plan=x=>x===null||finite(x)&&x>=0;
+const wt=x=>x===null||finite(x)&&x>=0&&x<=1;
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const near=(a,b)=>finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+const identity=s=>exact(s,['name','code','brand'])&&[s.name,s.code,s.brand].every(str)&&!s.code.startsWith('#');
+const list=a=>Array.isArray(a)&&a.length>0&&a.length<=2000&&Array.from(a).every(identity)&&new Set(a.map(s=>s.code)).size===a.length&&new Set(a.map(s=>norm(s.name))).size===a.length;
+const sameShop=(a,b)=>a.code===b.code&&a.name===b.name&&a.brand===b.brand;
+const subset=(a,b)=>a.every(x=>b.some(y=>sameShop(x,y)));
+function scopeOK(s){
+ if(!exact(s,['period','actor','role','owner','ownerShops','shops'])||s.period!=='2026-12'||!str(s.actor)||!str(s.owner)||!['ТМ','РТТ','УТТ'].includes(s.role)||!list(s.ownerShops)||!list(s.shops)||!subset(s.shops,s.ownerShops))return false;
+ // TM full owner territory; local managers receive only their verified subset.
+ // No restriction on portfolio size here: this is not the bonus formula.
+ return s.role==='ТМ'?s.actor===s.owner&&s.shops.length===s.ownerShops.length:s.actor!==s.owner;
+}
+function rawOK(x){return x===null||exact(x,['value','lines'])&&finite(x.value)&&Number.isSafeInteger(x.lines)&&x.lines>0;}
+function bundleOK(b,scope){
+ if(!exact(b,['format','period','asOf','day','revisions','calendar','shops'])||b.format!=='management-source-audit-v1'||b.period!==scope.period||
+  !Number.isSafeInteger(b.day)||b.day<1||b.day>31||b.asOf!==String(b.day).padStart(2,'0')+'.12.2026'||
+  !exact(b.revisions,['main','mapping'])||!str(b.revisions.main)||!str(b.revisions.mapping)||
+  !exact(b.calendar,['goalsCumulative','conversionDaily'])||
+  ![b.calendar.goalsCumulative,b.calendar.conversionDaily].every(a=>Array.isArray(a)&&a.length===31&&Array.from(a).every(wt))||
+  !Array.isArray(b.shops)||b.shops.length!==scope.ownerShops.length)return false;
+ const seen=new Set();
+ for(const x of b.shops){
+  if(!exact(x,['shop','directions'])||!identity(x.shop)||seen.has(x.shop.code)||!subset([x.shop],scope.ownerShops)||!exact(x.directions,ids))return false;
+  seen.add(x.shop.code);
+  for(const id of ids){
+   const v=x.directions[id];
+   if(!exact(v,['planPrimary','planGoals','raw','pivot'])||!plan(v.planPrimary)||!plan(v.planGoals)||!Array.isArray(v.raw)||!Array.isArray(v.pivot)||
+    v.raw.length!==b.day||v.pivot.length!==b.day||!Array.from(v.raw).every(rawOK)||!Array.from(v.pivot).every(cell))return false;
+  }
+ }
+ return true;
+}
+function projection(first,second,before,after,finalScope){
+ if(![before,after,finalScope].every(scopeOK)||!eq(before,after)||!eq(before,finalScope)||
+  !bundleOK(first,before)||!bundleOK(second,after)||!eq(first,second))return null;
+ const shops=[];
+ for(const allowed of before.shops){
+  const x=first.shops.find(r=>sameShop(r.shop,allowed)),directions={};
+  for(const id of ids){
+   const v=x.directions[id],planState=v.planPrimary===null||v.planGoals===null?'unconfirmed':near(v.planPrimary,v.planGoals)?'matched':'conflict';
+   const monthly=planState==='matched'?v.planPrimary:null;
+   const days=v.raw.map((r,i)=>{
+    const p=v.pivot[i],observation=r===null?'unknown':'observed_raw';
+    const comparison=r===null?(p===null?'both_absent':'pivot_only'):(p===null?'raw_only':near(r.value,p)?'matched':'different');
+    return {day:i+1,value:r===null?null:r.value,observation,comparison};
+   });
+   const known=days.filter(r=>r.value!==null),sum=known.reduce((a,r)=>a+r.value,0);
+   if(!finite(sum))return null;
+   directions[id]={unit:id==='sim'?'count':'rub',monthly,planState,days,observedDays:known.length,
+    observedSubtotal:known.length?sum:null,fact:null,pct:null,forecast:null,complete:false};
+  }
+  shops.push({shop:{...allowed},directions});
+ }
+ // Equal paired reads are necessary, not sufficient for completeness.
+ // No source identifiers, revisions, actors, raw line details or pivot amounts.
+ return {format:'management-snapshot-audit-v1',period:first.period,asOf:first.asOf,day:first.day,role:before.role,
+  auditOnly:true,servingReady:false,productionReady:false,payrollConfirmed:false,sourceComplete:false,
+  calendar:{goalsCumulative:first.calendar.goalsCumulative.slice(),conversionDaily:first.calendar.conversionDaily.slice()},shops};
+}
+
+ return projection(first,second,before,after,last);
+}
+
+function q34ManagementUniqueSheet_(book,name){
+ const hits=book.getSheets().filter(sh=>norm_(sh.getName())===norm_(name));
+ return hits.length===1&&hits[0].getName()===name?hits[0]:null;
+}
+function q34ManagementRevision_(id){
+ const n=+DriveApp.getFileById(id).getLastUpdated();
+ return Number.isSafeInteger(n)&&n>0?String(n):null;
+}
+function q34ManagementContext_(ss,token){
+ if(!q34SessionMode_())return null;
+ const mainId=ss.getId(),main=q34ManagementRevision_(mainId),ctx={},user=sessionUser_(ss,token,ctx);
+ if(!main||!user||user.manager!==true||user.reset!==false||!['ТМ','РТТ','УТТ'].includes(user.roleTitle)||
+    !Array.isArray(ctx.access)||ctx.access.filter(u=>u.key===user.key).length!==1)return null;
+ const bookId=kpiSpreadsheetIdRaw_(ss);if(!bookId)return null;
+ const book=SpreadsheetApp.openById(bookId),mapping=q34ManagementRevision_(bookId);
+ if(!mapping||book.getId()!==bookId||!/^kpi осс декабрь (?:20)?26(?:\s*\([^)]*\))?$/i.test(book.getName().trim()))return null;
+ const cal=readScheduleRaw_(ss).cal;if(cal?.year!==2026||cal.month!==12)return null;
+ const sh=q34ManagementUniqueSheet_(book,'Сопоставления');if(!sh)return null;
+ const n=sh.getLastRow(),w=sh.getLastColumn();
+ if(!Number.isSafeInteger(n)||n<2||n>5000||!Number.isSafeInteger(w)||w<13||w>100)return null;
+ const grid=sh.getRange(1,1,n,w).getDisplayValues(),index=q34Territory_(grid,ctx.access);
+ if(index.valid!==true)return null;
+ const local=user.roleTitle!=='ТМ',own=local?q34PersonalScope_(user,ctx.access,index,grid,null):q34UserScope_(index,ctx.access,user,null);
+ if(!own)return null;
+ const owner=local?own.owner.key:own.owner;
+ // Legacy classifier is bound to RAW_.TM; not generic multi-owner reader.
+ const legacyOwners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===norm_(RAW_.TM)||u.key.split(' ')[0]===norm_(RAW_.TM)));
+ if(legacyOwners.length!==1||legacyOwners[0].key!==owner)return null;
+ const ids=rows=>rows.map(s=>({name:s.name,code:s.code,brand:s.brand})).sort((a,b)=>a.code.localeCompare(b.code));
+ const full=index.shops.filter(s=>s.owner===owner);
+ if(!full.length||full.some(s=>typeof s.code!=='string'||!s.code.trim())||own.shops.some(s=>typeof s.code!=='string'||!s.code.trim()))return null;
+ const scope={period:'2026-12',actor:user.key,role:user.roleTitle,owner,ownerShops:ids(full),shops:ids(own.shops)};
+ if(q34ManagementRevision_(mainId)!==main||q34ManagementRevision_(bookId)!==mapping||kpiSpreadsheetIdRaw_(ss)!==bookId||!q34SessionMode_())return null;
+ return {mainId,bookId,mappingSheetId:sh.getSheetId(),revisions:{main,mapping},scope};
+}
+function q34ManagementPacket_(ss,ctx){
+ if(!ctx||ss.getId()!==ctx.mainId||q34ManagementRevision_(ctx.mainId)!==ctx.revisions.main||
+    q34ManagementRevision_(ctx.bookId)!==ctx.revisions.mapping||kpiSpreadsheetIdRaw_(ss)!==ctx.bookId)return null;
+ const tz=ss.getSpreadsheetTimeZone();if(tz!=='Europe/Moscow')return null;
+ // Fixed legacy rectangles are not a completeness guarantee. Raw and SIM
+ // sheets scanned through last used row; bounds fail closed.
+ const defs=[['sales','Группа товаров',1,1,null,11,60001],['sim','Сим исключения',1,1,null,2,60000],
+ ['goals','Цели',2,3,61,19,10000],['plan','План',2,1,null,14,1000],
+ ['pivot','Детали продаж салоны',1,1,179,14,10000],['conversion','План по конверсии',1,16,32,2,10000]];
+ const packet={period:ctx.scope.period,revisions:{...ctx.revisions}},identities=[];
+ const blank=v=>v===''||v===null||v===undefined;
+ function serial(v){
+  if(!(v instanceof Date))return v;
+  const stamp=Utilities.formatDate(v,tz,"yyyy-MM-dd'T'HH:mm:ss.SSS");
+  const t=Date.parse(stamp+'Z');if(!Number.isFinite(t))throw Error('invalid date');
+  return (t-Date.UTC(1899,11,30))/86400000;
+ }
+ for(const [key,name,start,col,fixed,width,max] of defs){
+  const sh=q34ManagementUniqueSheet_(ss,name);if(!sh)return null;
+  const last=sh.getLastRow(),lastCol=sh.getLastColumn(),maxRows=sh.getMaxRows(),maxCols=sh.getMaxColumns(),sid=sh.getSheetId();
+  if(![last,lastCol,maxRows,maxCols,sid].every(Number.isSafeInteger)||last<start||last>max||maxCols<col+width-1||
+     (fixed!==null&&maxRows<start+fixed-1)||lastCol<col+width-1)return null;
+  const count=fixed===null?last-start+1:fixed,rows=[];
+  for(let offset=0;offset<count;offset+=2000){
+   const take=Math.min(2000,count-offset),part=sh.getRange(start+offset,col,take,width).getValues();
+   if(!Array.isArray(part)||part.length!==take||part.some(r=>!Array.isArray(r)||r.length!==width))return null;
+   for(const r of part)rows.push(r.map(serial));
+  }
+  if(fixed===null)while(rows.length>1&&rows[rows.length-1].every(blank))rows.pop();
+  packet[key]=rows;identities.push([name,sid,last,lastCol,maxRows,maxCols]);
+ }
+ if(new Set(identities.map(x=>x[1])).size!==defs.length||q34ManagementRevision_(ctx.mainId)!==ctx.revisions.main||
+    q34ManagementRevision_(ctx.bookId)!==ctx.revisions.mapping||kpiSpreadsheetIdRaw_(ss)!==ctx.bookId)return null;
+ return {packet,identities,tz};
+}
+function q34ManagementOrchestrate_(readContext,readPacket,buildPair,project){
+ try{
+  const a=readContext();if(!a)return {error:'scope_unavailable'};
+  const x=readPacket(a);if(!x)return {error:'source_unavailable'};
+  const b=readContext();if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'scope_changed'};
+  const y=readPacket(b);if(!y||JSON.stringify(x)!==JSON.stringify(y))return {error:'source_changed'};
+  const bundle=buildPair(x.packet,y.packet,a.scope);if(!bundle)return {error:'source_unavailable'};
+  const c=readContext();if(!c||JSON.stringify(a)!==JSON.stringify(c))return {error:'scope_changed'};
+  const out=project(bundle,bundle,a.scope,b.scope,c.scope);
+  return out||{error:'source_unavailable'};
+ }catch(e){return {error:'source_unavailable'};}
+}
+function q34ManagementAuditRead_(ss,token){
+ if(typeof token!=='string'||!token)return {error:'auth'};
+ return q34ManagementOrchestrate_(()=>q34ManagementContext_(ss,token),ctx=>q34ManagementPacket_(ss,ctx),q34ManagementBuildPair_,q34ManagementProject_);
+}
