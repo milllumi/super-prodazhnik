@@ -33,3 +33,18 @@ function runTests(project,staffContribution){
  return checks;
 }
 console.log('staff reconciliation assertions: '+runTests(reconcile,undefined));
+
+function edgeTests(reconcile){
+ const s={period:'2026-12',role:'ТМ',ownerTag:'owner',shops:[{code:'a',name:'A',brand:'x'},{code:'b',name:'B',brand:'x'}],canStaff:true};const p={period:s.period,day:10,asOf:'10.12.2026',sourceComplete:false,roster:[{name:'Test One',shop:'a'}],schedule:[{name:'Test One',shop:'b',hours:10,role:'СП',included:true}],receipts:[{name:'Test One',shop:'a',ownerTag:'owner',day:10,group:'нет',product:'Смартфон test',quantity:1,amount:123}],exclusions:[]};
+ let count=0;const eq=(a,b)=>{count++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error('edge '+count);};
+ let x=reconcile(p,s,{selection:null});eq(x.comparison.rows[0].metrics[0].states.find(v=>v.state==='unverified_primary_roster').observed,123);eq(x.comparison.rows[1].metrics[0].primaryWithinSelected,null);
+ const selected=reconcile(p,s,{selection:'a'});eq(selected.comparison.rows[0].metrics[0].states.find(v=>v.state==='outside_selection').observed,123);
+ const p2={...p,receipts:[...p.receipts,{...p.receipts[0],name:'Outside Person',shop:'b',amount:654321}]};eq(reconcile(p2,s,{selection:'a'}),selected);
+ eq(JSON.stringify(selected).includes('Outside Person'),false);eq(JSON.stringify(selected).includes('654321'),false);
+ eq(reconcile({...p,schedule:[...p.schedule,{...p.schedule[0],name:'test one'}]},s,{selection:null}).comparison.rows[0].metrics[0].states.find(v=>v.state==='ambiguous_schedule').count,1);
+ eq(reconcile({...p,receipts:Array(1)},s,{selection:null}),null);
+ eq(reconcile({...p,exclusions:[{product:'x',flag:2}]},s,{selection:null}),null);
+ eq(reconcile({...p,receipts:[{...p.receipts[0],group:'Услуги',product:'услуга ЦУП'}]},s,{selection:null}).comparison.rows[0].metrics[2].receiptLocal,null);
+ return count;
+}
+console.log('staff reconciliation edge assertions: '+edgeTests(reconcile));
