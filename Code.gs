@@ -137,6 +137,7 @@ function doPost(e) {
     else if (req.action === 'links_set') out = linksSet_(req);
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
+    else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
     else if (req.action === 'import_checks') out = importChecks_(req);
@@ -1434,6 +1435,74 @@ function q34GuestScope_(index,access,user,work,grant,now,section){
  const shops=scope.shops.filter(s=>grant.shopKeys.includes(s.key));
  if(shops.length!==grant.shopKeys.length)return null;
  return {owner:scope.owner,shops,until:grant.until,section};
+}
+// v56: separate, disabled-by-default read-only guest authorization. No report payloads.
+function q34GrantKey_(bookId,target){
+ return 'q34:grant:v1:'+encodeURIComponent(bookId)+':'+encodeURIComponent(target);
+}
+function q34GrantRead_(props,bookId,target){
+ const raw=props.getProperty(q34GrantKey_(bookId,target));
+ if(!raw)return null;
+ try{
+   const g=JSON.parse(raw);
+   if(!g||g.bookId!==bookId||g.target!==target||g.period!=='2026-12'||!Number.isSafeInteger(g.revision)||g.revision<1)return null;
+   return g;
+ }catch(e){return null;}
+}
+function q34FreshContext_(ss,token){
+ const ctx={},user=sessionUser_(ss,token,ctx);
+ if(!user)return {error:'auth'};
+ if(!Array.isArray(ctx.access)||ctx.access.filter(x=>x.key===user.key).length!==1)return {error:'forbidden'};
+ if(!(user.roleTitle==='СП'&&user.manager===false||user.roleTitle==='ТМ'&&user.manager===true))return {error:'forbidden'};
+ const id=kpiSpreadsheetIdRaw_(ss);if(!id)return {error:'source_unavailable'};
+ const book=SpreadsheetApp.openById(id);
+ if(!/^kpi осс декабрь (?:20)?26(?:\s*\([^)]*\))?$/i.test(book.getName().trim()))return {error:'source_unavailable'};
+ const cal=readScheduleRaw_(ss).cal;
+ if(cal?.year!==2026||cal.month!==12)return {error:'source_unavailable'};
+ const index=q34Territory_(rutFreshGrid_(book,'Сопоставления',true),ctx.access);
+ let work=null;
+ if(user.roleTitle==='СП'){
+   const sh=sheetByName_(book,'Рабочее время сотрудников');
+   if(!sh||sh.getLastRow()<2)return {error:'scope_unavailable'};
+   const h=sh.getRange(1,1,sh.getLastRow(),5).getValues();
+   work=pttHoursSummary_(h[0],h.slice(1),user.key);
+ }
+ const scope=q34UserScope_(index,ctx.access,user,work);
+ if(!scope||kpiSpreadsheetIdRaw_(ss)!==id)return {error:'scope_unavailable'};
+ return {user,access:ctx.access,index,work,scope,bookId:id,period:'2026-12'};
+}
+function q34Authorize_(context,props,section,now){
+ if(context?.error||!context?.user||!['dayres','dayplan'].includes(section)||!Number.isFinite(now))return null;
+ const {index,access,user,work,bookId}=context;
+ if(user.roleTitle==='ТМ'&&user.manager===true){
+   const scope=q34UserScope_(index,access,user,null);
+   return scope?{...scope,section,until:null,revision:null}:null;
+ }
+ if(user.roleTitle!=='СП'||user.manager!==false)return null;
+ const g=q34GrantRead_(props,bookId,user.key),scope=q34GuestScope_(index,access,user,work,g,now,section);
+ return scope?{...scope,revision:g.revision}:null;
+}
+function q34ScopeFingerprint_(ctx,scope){
+ return JSON.stringify([ctx.bookId,ctx.period,ctx.user.key,ctx.user.roleTitle,ctx.user.manager,ctx.work?.salonKey??null,scope.owner,scope.section,scope.until,scope.revision,scope.shops.map(s=>[s.key,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+}
+function q34ScopeRoute_(req){
+ try{
+   if(req?.action!=='q34_scope_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   if(!['dayres','dayplan'].includes(req.section))return {error:'forbidden'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   const a=q34Authorize_(first,props,req.section,Date.now());
+   if(!a)return {error:'forbidden'};
+   const second=q34FreshContext_(ss,req.token);
+   if(second.error)return {error:second.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const b=q34Authorize_(second,props,req.section,Date.now());
+   if(!b||q34ScopeFingerprint_(first,a)!==q34ScopeFingerprint_(second,b))return {error:'scope_changed'};
+   // Do not return actor names, other employees, grant history, source IDs or report data.
+   return {ok:true,section:b.section,period:second.period,until:b.until===null?null:new Date(b.until).toISOString(),salons:b.shops.map(s=>({name:s.name,code:s.code,brand:s.brand})),scopeOnly:true};
+ }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
   if (AUTH_LIVE_ && AUTH_SHOPS_) return AUTH_SHOPS_;
