@@ -153,7 +153,7 @@
    if(sig(e)!==sig(after.data))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
    return result;
   }
-  return Object.freeze({analytics:(p,x)=>load(p,'analytics',x),tasks:(p,x)=>load(p,'tasks',x),history:(p,x)=>load(p,'history',x),inbox:(p,x)=>load(p,'inbox',x),cancel:()=>{serial++;}});
+  return Object.freeze({analytics:(p,x)=>load(p,'analytics',x),tasks:(p,x)=>load(p,'tasks',x),reviewList:(p,x={})=>obj(x)&&!own(x,'ref')?load(p,'tasks',x):Promise.resolve(fail('invalid_request')),history:(p,x)=>load(p,'history',x),inbox:(p,x)=>load(p,'inbox',x),cancel:()=>{serial++;}});
  }
  return Object.freeze({analytics,tasks,history,inbox,create});
 });

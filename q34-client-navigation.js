@@ -12,7 +12,7 @@
  const items=[
  row('main','Результаты','Рабочие разделы',sellers,['q34_personal_get']),
  row('point','Мой салон','Рабочие разделы',sellers,['q34_point_get']),
- row('attach','Аттачмент','Рабочие разделы',all,['q34_receipt_analytics_get']),
+ row('attach','Аттачмент','Рабочие разделы',all,['q34_receipt_analytics_get','q34_receipt_tasks_get','q34_receipt_history_get']),
  row('vmr','ВМР','Рабочие разделы',all,['q34_vmr_get']),
  row('bonus','Мой бонус','Мои показатели',sellers,['q34_motivation_get']),
  row('rating','Рейтинг','Мои показатели',sellers,[],'seller_rating_pending'),
