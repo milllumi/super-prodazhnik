@@ -1806,7 +1806,7 @@ function spBonus_(input){
 // Q32/Q33: read-only SP observation. Inputs are supplied by the server, not a request.
 function spSource_(work,plan,eco,op,calendar,primary){
  const period='2026-12',result={work,salonKey:work?.salonKey,period,observed:{},issues:[]};
- if(!work||!calendar?.date||calendar.issues?.length||!Number.isInteger(calendar.day)||calendar.dim!==31||!/^\\d{2}\\.12\\.2026$/.test(calendar.date)||Number(calendar.date.slice(0,2))!==calendar.day||kpiReportDate_([[calendar.date]])!==calendar.date||kpiResultGeneralDate_(eco)!==calendar.date||kpiResultGeneralDate_(op)!==calendar.date){result.issues.push('Период и даты источников не подтверждены');return result;}
+ if(!work||!calendar?.date||calendar.issues?.length||!Number.isInteger(calendar.day)||calendar.dim!==31||!/^\d{2}\.12\.2026$/.test(calendar.date)||Number(calendar.date.slice(0,2))!==calendar.day||kpiReportDate_([[calendar.date]])!==calendar.date||kpiResultGeneralDate_(eco)!==calendar.date||kpiResultGeneralDate_(op)!==calendar.date){result.issues.push('Период и даты источников не подтверждены');return result;}
  const ps=kpiResultIdentity_(plan,'plan'),es=kpiResultIdentity_(eco,'eco'),os=kpiResultIdentity_(op,'op');
  const p=kpiResultRow_(plan,ps,work.salon),e=kpiResultRow_(eco,es,work.salon),o=kpiResultRow_(op,os,work.salon);
  if(!p||!e||!o||!e.code||e.code!==o.code||(p.code&&p.code!==e.code)){result.issues.push('Салон или код ТТ не подтверждены');return result;}
@@ -1839,7 +1839,7 @@ function spLive_(ss,sess,cal,access){
  try{
    const id=kpiSpreadsheetIdRaw_(ss);if(!id)return fail('Источник KPI не найден');
    const book=SpreadsheetApp.openById(id);
-   if(!/^kpi осс декабрь (?:20)?26(?:\\s*\\([^)]*\\))?$/i.test(book.getName().trim()))return fail('Месячная книга KPI не подтверждена');
+   if(!/^kpi осс декабрь (?:20)?26(?:\s*\([^)]*\))?$/i.test(book.getName().trim()))return fail('Месячная книга KPI не подтверждена');
    const time=sheetByName_(ss,'Рабочее время сотрудников');
    if(!time||time.getLastRow()<3)return fail('Источник часов не найден');
    const hours=time.getRange(2,1,time.getLastRow()-1,5).getValues();
