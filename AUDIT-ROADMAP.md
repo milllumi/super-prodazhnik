@@ -36,3 +36,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **v59h2a4d8e:** D8d 428 assertions; разработан строгий private source adapter и сравнение двух bundles, обновлённые заголовки подтверждены. D8f — полноценная свежая сверка; live route не подключён, публикации нет.
 
 **v59h2a4d8f:** D8e 471 assertions; полный свежий снимок, strict adapter null: 2 orphan rows/1 no-work missing participant. Добавлены null evidence и только offline shadow quarantine без loose-match. D8g — подтвердить новый CI и повторить живую сверку shadow; strict route неизменён, публикации нет.
+
+**v59h2a4d8g:** D8f 492 assertions; private shadow 611/611 DL comparisons, 98/98 ranked rows across 7 nominations on common 16. Strict blocked on identity; aggregate private gate implemented; new CI required. D8h — versioned isolated output/client contract, no deployment.

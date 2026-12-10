@@ -2355,6 +2355,36 @@ function q34SellerLegacySourcePair_(first,second){
  if(!a||!b||JSON.stringify(first)!==JSON.stringify(second)||JSON.stringify(a)!==JSON.stringify(b))return null;
  return a;
 }
+// d8g: private aggregate-only cross-check. Never authorize or serve a rating.
+// Both inputs must already be produced by trusted, independently checked readers.
+function q34SellerLegacyScopedAudit_(rank,evidence,roster){
+ if(!rank||rank.ok!==true||rank.format!=='q34-rating-v1'||rank.period!=='2026-12'||rank.sourceStatus!=='partial_observed'||rank.provisional!==true||rank.payrollConfirmed!==false||
+  !evidence||evidence.basis!=='legacy-full-dl-evidence-v1'||evidence.period!==rank.period||evidence.provisional!==true||evidence.payrollConfirmed!==false||
+  !Array.isArray(evidence.rows)||!Array.isArray(roster)||!Array.isArray(rank.rows)||!Array.isArray(rank.nominations)||rank.nominations.length!==7)return null;
+ const byName=new Map(),keys=new Set();
+ for(const r of evidence.rows){if(!r||typeof r.name!=='string'||!norm_(r.name)||keys.has(norm_(r.name)))return null;byName.set(r.name,r);keys.add(norm_(r.name));}
+ const peers=[],seen=new Set();
+ for(const u of roster){
+  if(!u||!['СП','ПТТ'].includes(u.role)||typeof u.name!=='string'||norm_(u.name)!==u.key||seen.has(u.key))return null;
+  const r=byName.get(u.name);if(!r||r.role!==u.role)return null;seen.add(u.key);
+  if(r.fact===null){if(r.factState!=='unobserved_no_work'||r.place!==null)return null;continue;}
+  peers.push(r);
+ }
+ if(!peers.length||peers.length!==rank.rows.length)return null;
+ const observed=peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
+ const legacy=q34SellerLegacyCompatibility_(observed,peers);if(!legacy)return null;
+ const expected=q34RatingNominations_(observed,true);
+ // Exact existing candidate nomination contract (including availability, ordering,
+ // and leader status). In particular, do not accept SIM unavailable as zero.
+ if(JSON.stringify(expected)!==JSON.stringify(rank.nominations))return null;
+ const all=expected[0].rows.map(r=>({place:r.place,name:r.name,turnover:r.score}));
+ if(JSON.stringify(all)!==JSON.stringify(rank.rows))return null;
+ const categories=legacy.nominations.map((n,i)=>{
+  const raw=expected[i].rows,by=new Map(raw.map(r=>[r.name,r])),legacyNames=new Set(n.rows.map(r=>r.name));
+  return {id:n.id,rawCount:raw.length,legacyCount:n.rows.length,placeChanges:n.rows.filter(r=>by.has(r.name)&&by.get(r.name).place!==r.place).length,scoreChanges:n.rows.filter(r=>by.has(r.name)&&by.get(r.name).score!==r.score).length,legacyOnly:n.rows.filter(r=>!by.has(r.name)).length,rawOnly:raw.filter(r=>!legacyNames.has(r.name)).length};
+ });
+ return {basis:'legacy-scoped-audit-v1',provisional:true,servingReady:false,payrollConfirmed:false,shadowOnly:evidence.shadowOnly===true,observedCount:peers.length,categories};
+}
 // Existing A:B SIM exclusions, first row is a header. Do not equate missing or
 // conflicting exclusions with an empty list; fail closed for the SIM nomination.
 function q34RatingExclusions_(grid){

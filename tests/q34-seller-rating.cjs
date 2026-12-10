@@ -320,6 +320,24 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
   const badShadow=clone(shadow);badShadow.sales[badShadow.sales.length-1][10]='12';eq(c.q34SellerLegacySourcePair_(badShadow,clone(badShadow)),null);
   const observedOnly=shadowOut.rows.filter(r=>r.fact!==null&&['СП','ПТТ'].includes(r.role));
   eq(c.q34SellerLegacyCompatibility_(observedOnly.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins})),observedOnly).nominations.length,7);
+  // d8g: cross-check only the verified seller scope; return aggregate diagnostics.
+  const scopedRoster=shadowOut.rows.filter(r=>['СП','ПТТ'].includes(r.role)).map(r=>({name:r.name,key:c.norm_(r.name),role:r.role}));
+  const observed=observedOnly.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
+  const nominations=c.q34RatingNominations_(observed,true);
+  const rawRank={ok:true,format:'q34-rating-v1',period:'2026-12',sourceStatus:'partial_observed',provisional:true,payrollConfirmed:false,nominations,rows:nominations[0].rows.map(r=>({place:r.place,name:r.name,turnover:r.score}))};
+  const audit=c.q34SellerLegacyScopedAudit_(rawRank,shadowOut,scopedRoster);
+  eq(!!audit,true);eq(audit.basis,'legacy-scoped-audit-v1');eq(audit.servingReady,false);eq(audit.shadowOnly,true);eq(audit.observedCount,1);eq(audit.categories.length,7);
+  eq(JSON.stringify(audit).includes('Демо'),false);eq(JSON.stringify(audit).includes('creditCount'),false);
+  eq(c.q34SellerLegacyScopedAudit_(rawRank,noWorkResult,scopedRoster).shadowOnly,false);
+  const invalidRank=clone(rawRank);invalidRank.nominations[6].sourceStatus='unavailable';eq(c.q34SellerLegacyScopedAudit_(invalidRank,shadowOut,scopedRoster),null);
+  const wrongScore=clone(rawRank);wrongScore.nominations[0].rows[0].score+=1;eq(c.q34SellerLegacyScopedAudit_(wrongScore,shadowOut,scopedRoster),null);
+  const wrongTotal=clone(rawRank);wrongTotal.rows[0].turnover+=1;eq(c.q34SellerLegacyScopedAudit_(wrongTotal,shadowOut,scopedRoster),null);
+  eq(c.q34SellerLegacyScopedAudit_(rawRank,shadowOut,[...scopedRoster,scopedRoster[0]]),null);
+  eq(c.q34SellerLegacyScopedAudit_(rawRank,shadowOut,scopedRoster.map(r=>({...r,role:'РТТ'}))),null);
+  eq(c.q34SellerLegacyScopedAudit_(rawRank,shadowOut,[]),null);
+  const missingEvidence=clone(shadowOut);missingEvidence.rows=missingEvidence.rows.filter(r=>r.name!==scopedRoster[0].name);eq(c.q34SellerLegacyScopedAudit_(rawRank,missingEvidence,scopedRoster),null);
+  const missingRank=clone(rawRank);missingRank.rows=[];eq(c.q34SellerLegacyScopedAudit_(missingRank,shadowOut,scopedRoster),null);
+
 
  }
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
