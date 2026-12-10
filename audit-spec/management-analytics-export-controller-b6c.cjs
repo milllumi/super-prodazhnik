@@ -39,7 +39,7 @@ function create(provider,engine,geometry,doc,deliver){
  function navigate(page){
   if(busy)return fail('busy');const z=check();if(z.state!=='ready')return z;
   if(!current.pages||!Number.isSafeInteger(page)||page<0||page>=current.pages.total)return fail('invalid_request');
-  current.page=page;return snapshot();
+  if(current.page!==page){epoch++;current.page=page;}return snapshot();
  }
  function exportAction(kind){
   if(busy)return fail('busy');const z=check();if(z.state!=='ready')return z;if(!kinds.includes(kind))return fail('invalid_request');if(!current.enabled[kind])return fail('forbidden');
@@ -53,7 +53,8 @@ function create(provider,engine,geometry,doc,deliver){
    if(kind==='text'?typeof value!=='string':value?.state!=='ready')return fail('unavailable');
    if(!guard())return fail('stale');
    // Host must enforce guard again immediately before side effect and async completion.
-   if(deliver(kind,value,guard,{section:selected.section,page:kind==='card'?selected.page:null,asOf:selected.asOf})!==true)return fail('unavailable');
+   const deliveryGuard=()=>{try{return guard()&&read(selected.section)?.fingerprint===selected.fingerprint&&guard();}catch(_){return false;}};
+   if(!deliveryGuard()||deliver(kind,value,deliveryGuard,{section:selected.section,page:kind==='card'?selected.page:null,asOf:selected.asOf})!==true)return fail('unavailable');
    return {state:'dispatched',format:kind};
   }catch(_){return fail('unavailable');}finally{busy=false;}
  }
