@@ -15,4 +15,19 @@ for(const [date,season] of [['30.06.2026',1.1],['01.07.2026',.9],['31.12.2025',.
  eq(ctx.rowBonus_({d:date,g:'Сим-карты',s:'Стандарт',n:'sim',k:0},f,T),150);
  eq(ctx.rowBonus_({d:date,g:'Телефоны и планшеты',s:'Стандарт',k:-1000},{...f,L:'смартфон'},T),-10*season);
 }
-assert.equal(ctx.bonusSeason_('01.13.2026'),null);assert.throws(()=>ctx.rowBonus_({d:'',g:'Аксессуары',s:'Стандарт',k:1000},f,T));console.log('PASS '+(n+2)+' bonus seasonal and rate assertions');
+assert.equal(ctx.bonusSeason_('01.13.2026'),null);assert.throws(()=>ctx.rowBonus_({d:'',g:'Аксессуары',s:'Стандарт',k:1000},f,T));const config=ctx.bonusSeasonConfig_('янв-июнь = 1,1\n \n июль - дек = 0,9');
+assert.equal(config.status,'source');n++;
+for(let month=1;month<=12;month++)eq(ctx.bonusSeason_('01.'+String(month).padStart(2,'0')+'.2026',config),month<=6?1.1:.9);
+const changed=ctx.bonusSeasonConfig_('ЯНВ — ИЮНЬ = 1,2\n ИЮЛЬ – ДЕК = 0,8');
+assert.equal(changed.status,'source');n++;
+for(let month=1;month<=12;month++){
+ const d='01.'+String(month).padStart(2,'0')+'.2026',season=month<=6?1.2:.8;
+ eq(ctx.bonusSeason_(d,changed),season);
+ eq(ctx.rowBonus_({d,g:'Аксессуары',s:'Стандарт',k:1000},f,{...T,season:changed}),100*season);
+ eq(ctx.rowBonus_({d,g:'Сим-карты',s:'Стандарт',n:'sim',k:0},f,{...T,season:changed}),150);
+}
+for(const [raw,status] of [['','missing'],[null,'missing'],['янв-июнь = 1,1','invalid'],['янв-июнь = 0 июль - дек = 0,9','invalid'],['янв-июнь = 1,1 июль - дек = -0,9','invalid'],['янв-июнь = 1,1 июль - дек = 0,9 extra','invalid']]){
+ const cfg=ctx.bonusSeasonConfig_(raw);assert.equal(cfg.status,status);n++;
+ eq(ctx.bonusSeason_('30.06.2026',cfg),1.1);eq(ctx.bonusSeason_('01.07.2026',cfg),.9);
+}
+console.log('PASS '+(n+2)+' bonus seasonal and rate assertions');
