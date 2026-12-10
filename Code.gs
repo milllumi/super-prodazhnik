@@ -1686,16 +1686,37 @@ function kpiPttHours_(headers,rows,key){
  if(emp===null)return null;
  return pttWorkedSalon_(rows.map(r=>[r[store],r[left+1+emp],r[fact]]),key);
 }
+// Only sales income enters the protection minimum and the PTT multiplier.
+function pttProtectedSales_(earned,headers,rows,key,salon,book){
+ const missing={base:null,topUpIfEligible:null,note:'Для защиты бонуса не подтверждены исходные данные'};
+ if(!Number.isFinite(earned)||!salon||headers.slice(0,5).map(kpiHeaderKey_).join('|')!=='магазин|сотрудник|факт|магазин ут|итого')return missing;
+ const own=rows.filter(r=>norm_(r[1])===key);
+ if(!own.length||own.some(r=>!norm_(r[0])||!Number.isFinite(r[2])||r[2]<0))return missing;
+ const hours=own.reduce((sum,r)=>sum+r[2],0);
+ if(own.some(r=>!Number.isFinite(r[4])||Math.abs(r[4]-hours)>1e-8))return missing;
+ const matches=book.salons.filter(s=>s.key===norm_(salon));
+ const grade=book.grade[key];
+ if(matches.length!==1||!grade)return missing;
+ const rate=matches[0].rates[grade],topUp=bonusProtection_(earned,hours,rate,true);
+ if(topUp===null)return missing;
+ // No verified resignation source yet. A positive top-up is conditional.
+ return {base:topUp===0?earned:null,topUpIfEligible:topUp,hours,rate,
+   note:topUp>0?'Возможная доплата по защите: '+topUp.toLocaleString('ru-RU')+' ₽. Требуется подтвердить право на защиту.':null};
+}
 function pttLive_(ss,sess,base,cal){
  if(sess.roleTitle!=='ПТТ')return null;
  const input={},notes=[];
+ let protectedBase=null;
  if(cal?.month!==12||cal?.year!==2026)return {version:'2026-12',complete:false,unavailable:'Для этого месяца правила мотивации ещё не подтверждены'};
  try{
   const time=sheetByName_(ss,'Рабочее время сотрудников'),eco=sheetByName_(ss,'Экономика'),op=sheetByName_(ss,'Оператор');
   if(!time||!eco||!op)throw Error('missing source');
   const read=(sh,headerRow)=>{const width=sh.getLastColumn();return {headers:sh.getRange(1,1,headerRow,width).getDisplayValues(),rows:sh.getLastRow()>headerRow?sh.getRange(headerRow+1,1,sh.getLastRow()-headerRow,width).getValues():[]};};
   const t=read(time,2),salon=kpiPttHours_(t.headers[1],t.rows,sess.key);
-  if(!salon)return {...pttMultiplier_(input,base),notes:['Не определён салон: проверьте заголовки и факт часов'],salon:null};
+  if(!salon)return {...pttMultiplier_(input,protectedBase),notes:['Не определён салон: проверьте заголовки и факт часов'],salon:null};
+  const protection=pttProtectedSales_(base,t.headers[1],t.rows,sess.key,salon,salaryBook_(ss));
+  protectedBase=protection.base;
+  if(protection.note)notes.push(protection.note);
   input.operator=/блн|билайн/i.test(salon)?'БЛН':/мтс/i.test(salon)?'МТС':/т2|теле2/i.test(salon)?'Т2':/мф|мегафон/i.test(salon)?'МФ':'';
   const dateOK=x=>/^\d{2}\.12\.2026$/.test(String(x));
   const e=read(eco,5),o=read(op,6),eh=e.headers,oh=o.headers;
@@ -1727,8 +1748,13 @@ function pttLive_(ss,sess,base,cal){
     const names=PTT_FOCUS_[input.operator]||[];names.forEach((name,i)=>{if(!input.focus?.[i])notes.push('Фокус '+name+': источник или условия не подтверждены');});
   }else notes.push('Оператор: дата или точное сопоставление салона не подтверждены');
   notes.push('Личный SIM: найден расчёт плана GI, но период и сверка плана ещё не подтверждены. Количество SIM в Показателях сотрудников не равно подтверждённым активациям без некорректных ПД и незавершённых MNP МТС.');
-  return {...pttMultiplier_(input,base),salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
- }catch(e){return {...pttMultiplier_(input,base),notes:['Не удалось подтвердить источники данных мультипликатора']};}
+  const result=pttMultiplier_(input,protectedBase);
+  if(protection.topUpIfEligible!==null){
+    protection.baseIfEligible=base+protection.topUpIfEligible;
+    protection.adjustedIfEligible=result.complete?protection.baseIfEligible*result.coefficient:null;
+  }
+  return {...result,protection,salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
+ }catch(e){return {...pttMultiplier_(input,protectedBase),notes:['Не удалось подтвердить источники данных мультипликатора']};}
 }
 
 function sellerData_(ss, sess, access) {
@@ -1772,7 +1798,7 @@ function sellerData_(ss, sess, access) {
     next3: next3_(sched, mySched, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     pointRes: salonResults_(ss, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     bonus: { total: total, shifts: shifts, avgDaily: shifts ? total / shifts : 0, days: worked, groups: inc.groups || null, groupsTotal: inc.gtotal === undefined ? null : inc.gtotal },
-    pttMultiplier: pttLive_(ss,sess,total,sched.cal),
+    pttMultiplier: pttLive_(ss,sess,worked.length&&income.month==='Декабрь 2026'?total:null,sched.cal),
     rating: rating, ratings: ratingsFor_(sellers, meKey, screenQty_(ss), avatarKeys),
   };
 }
