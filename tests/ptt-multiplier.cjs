@@ -1715,10 +1715,10 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  rows=base;mode='changed';eq(run(),false);mode='';id='other';eq(run(),false);id='id';
  vm.runInContext(src.slice(src.indexOf('function q34LegacyReportBlocked_('),src.indexOf('function doPost(')),v);
  let flag='0',propReads=0;v.PropertiesService={getScriptProperties:()=>({getProperty:k=>{eq(k,'Q34_GUEST_ENABLED');propReads++;return flag;}})};
- for(const action of ['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set']){
+ for(const action of ['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning']){
   flag='0';eq(v.q34LegacyReportBlocked_(action),false);flag='1';eq(v.q34LegacyReportBlocked_(action),true);
  }
- const before=propReads;for(const action of ['q34_daily_get','q34_scope_get','q34_grant_get','sp_dov_get','login','data'])eq(v.q34LegacyReportBlocked_(action),false);eq(propReads,before);
+ const before=propReads;for(const action of ['q34_daily_get','q34_scope_get','q34_grant_get','sp_dov_get','login','q34_data_get','q34_rating_get'])eq(v.q34LegacyReportBlocked_(action),false);eq(propReads,before);
  eq(src.includes("if (q34LegacyReportBlocked_(req.action)) out = {error:'territory_route_pending'};"),true);
 }
 // Q34 v58c: economic and operator KPI projections are TM-only, exact and minimal.
@@ -1819,5 +1819,53 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  const data=run({...req,target:foreign.key,shopKeys:['c'],owner:other.key});eq(data.ok,true);eq(data.rows.length,2);eq(data.rows[0].salesBonusEstimate,150);eq(data.payrollConfirmed,false);eq(auth,2);eq(hr,2);
  eq(run(req,'logout').error,'auth');eq(run(req,'changed').error,'scope_changed');eq(run(req,'transfer').error,'scope_changed');
  eq(src.includes("req.action === 'q34_team_get'"),true);
+}
+// Q34 v58e-b: minimal profile and local provisional turnover, no shared cache or legacy projections.
+{
+ const tm={key:'миллер иван',name:'Миллер Иван',roleTitle:'ТМ',manager:true},other={key:'петров петр',name:'Петров Петр',roleTitle:'ТМ',manager:true};
+ const person=(name,roleTitle='ПТТ')=>({key:name.toLowerCase(),name,roleTitle,manager:false});
+ const a=person('Сотрудник А'),b=person('Сотрудник Б','СП'),foreign=person('Чужой'),cross=person('Смешанный'),missing=person('Нет кода'),unknown=person('Нет продаж'),dup=person('Дубль');
+ const access=[tm,other,a,b,foreign,cross,missing,unknown,dup,dup];
+ const mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'],['001','A','A','Т2','Миллер'],['002','B','B','БЛН','Миллер'],['003','C','C','МТС','Петров'],['','D','D','Т2','Миллер']];
+ const index=c.q34Territory_(mapping,access),context={user:tm,access,index,bookId:'id',period:'2026-12'};
+ const hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['raw A',a.name,100,'A',150],['raw B',a.name,50,'B',150],['raw B',b.name,100,'B',100],['raw C',foreign.name,100,'C',100],['raw A',cross.name,100,'A',110],['raw C',cross.name,10,'C',110],['raw D',missing.name,100,'D',100],['raw A',unknown.name,100,'A',100],['raw A',dup.name,100,'A',100]];
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ v.RAW_={SHEET:'Группа товаров',TM:'Миллер'};v.dstr_=x=>typeof x==='string'?x.slice(0,10):'';
+ v.isPhoneRow_=r=>r.g==='Телефоны и планшеты';v.saleFlags_=r=>({tm:r.tm==='Миллер',serv:r.g==='Услуги'&&r.n!=='ЦУП'});
+ const h=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+ const row=(u,s='A',k=1000,d='09.12.2026',owner='Миллер',g='Аксессуары',n='Тест')=>[g,n,'',owner,s,u.name,'SECRET_CHECK',d,'Наличные',1,k];
+ const sales=[h,row(a),row(a,'B',200,'09.12.2026','Миллер','Телефоны и планшеты'),row(a,'A',300,'09.12.2026','Миллер','Услуги'),row(a,'A',400,'09.12.2026','Миллер','Страхование и защита'),row(a,'A',999999,'09.12.2026','Миллер','Сим-карты'),row(a,'A',999999,'09.12.2026','Миллер','Услуги','ЦУП'),row(b,'B',0),row(foreign,'C',999999,'09.12.2026','Петров'),row(cross,'A',999999),row(missing,'D',999999),row(dup,'A',999999),row(a,'C',999999,'09.11.2026','Петров')];
+ const profile=v.q34DataProject_(context);eq(profile.ok,true);eq(profile.format,'q34-data-v1');eq(profile.profile.name,tm.name);eq(profile.shops.map(x=>x.code).join(','),'001,002');eq(profile.incomplete,true);eq(profile.payrollConfirmed,false);
+ eq(v.q34DataProject_({...context,user:other}).shops[0].name,'C');
+ const spCtx={...context,user:b,work:{salon:'B',salonKey:'b',hours:100}};
+ eq(v.q34DataProject_(spCtx).shops.length,0);eq(v.q34DataProject_(spCtx).profile.name,b.name);
+ eq(v.q34DataProject_({...context,user:a}),null);eq(v.q34DataProject_({...context,access:[...access,tm]}),null);eq(v.q34DataProject_({...context,period:'2026-11'}),null);
+ for(const field of ['leaders','rating','tmData','summary','kpi','near','access','owner','token'])eq(profile[field],undefined);
+ const run=(g=sales,ctx=context,hh=hours,today='10.12.2026')=>v.q34RatingProject_(ctx,hh,g,today,'Europe/Moscow');
+ const out=run();eq(out.format,'q34-rating-v1');eq(out.rows.length,2);eq(out.rows[0].name,a.name);eq(out.rows[0].turnover,1900);eq(out.rows[0].place,1);eq(out.rows[1].turnover,0);eq(out.rows[1].place,2);eq(out.provisional,true);eq(out.payrollConfirmed,false);
+ for(const marker of ['999999','SECRET_CHECK',foreign.name,cross.name,missing.name,unknown.name,dup.name])eq(JSON.stringify(out).includes(marker),false);
+ eq(Object.keys(out.rows[0]).join(','),'place,name,turnover');
+ eq(run(sales,{...context,user:other}).sourceStatus,'unavailable');eq(run(sales,{...context,user:other}).rows.length,0);eq(run(sales,spCtx),null);eq(run(sales,{...context,access:[...access,tm]}),null);
+ for(const extra of [row(a,'C',100,'09.12.2026','Петров'),row(a,'A',100,'09.12.2026','Петров'),row(a,'A foreign'),row(a,'A',100,'11.12.2026'),row(a,'A',100,'bad'),row(a,'A','100'),row(a,'A',Infinity),row(a,'A',100,'09.12.2026','Миллер','Аксессуары','')]){
+  const x=run([...sales,extra]);eq(x.rows.length,1);eq(x.rows[0].name,b.name);eq(x.rows[0].turnover,0);
+ }
+ eq(run([h]).rows.length,0);eq(run([h]).sourceStatus,'unavailable');eq(run([['wrong']]),null);eq(run(sales,context,[['wrong']]),null);eq(run(sales,context,hours,'10.11.2026'),null);
+ const tied=run([...sales,row(b,'B',1900)]);eq(tied.rows[0].place,1);eq(tied.rows[1].place,1);
+ let flag='1',auth=0,hr=0,reads=0,mode='',user=tm;
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};
+ v.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});v.Utilities={formatDate:()=> '10.12.2026'};
+ v.q34FreshContext_=()=>{auth++;if(mode==='logout'&&auth>1)return {error:'auth'};if(mode==='disabled'&&auth>1)flag='0';return {...context,user,work:user===b?spCtx.work:null,bookId:mode==='changed'&&auth>1?'other':'id'};};
+ v.SpreadsheetApp={openById:()=>({})};
+ v.q34TeamHoursRead_=()=>{hr++;return mode==='transfer'&&hr>1?hours.filter(r=>r[1]!==a.name):hours;};
+ v.sheetByName_=()=>({getLastRow:()=>sales.length,getRange:()=>({getValues:()=>{reads++;return sales;}})});
+ const req={action:'q34_data_get',token:'t'},rr={...req,action:'q34_rating_get'};
+ const request=(r=req,m='')=>{mode=m;auth=hr=reads=0;return v.q34DataRoute_(r);};
+ flag='0';eq(request().error,'feature_disabled');eq(auth,0);flag='1';
+ eq(request({...req,token:''}).error,'auth');eq(request({...req,action:'raw'}).error,'auth');
+ eq(request({...req,owner:other.key,shopKeys:['c'],raw:true}).shops.map(x=>x.code).join(','),'001,002');eq(auth,2);eq(reads,0);
+ user=b;eq(request().shops.length,0);eq(request(rr).error,'forbidden');eq(reads,0);user=tm;
+ eq(request({...rr,target:foreign.key,shopKeys:['c'],raw:true}).rows[0].name,a.name);eq(hr,2);eq(auth,2);eq(reads,1);
+ eq(request(rr,'logout').error,'auth');eq(request(rr,'changed').error,'scope_changed');eq(request(rr,'transfer').error,'scope_changed');eq(request(rr,'disabled').error,'feature_disabled');flag='1';
+ eq(src.includes("req.action === 'q34_data_get' || req.action === 'q34_rating_get'"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
