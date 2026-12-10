@@ -33,6 +33,7 @@
   rut:entry('managerbonus',local,'rut','snapshot'),
   rutScenario:entry('managerbonus',local,'rut','scenario',['scenario']),
   tmRating:entry('tmrating',tm,'rating','rating',['nomination']),
+  sellerRating:entry('rating',seller,'rating','sellerRating',['nomination']),
   avatarSelf:entry('avatar',[...all,'НОВИЧОК'],'rating','self'),
   avatarRoster:entry('avatars',tm,'rating','roster'),
   avatarAdmin:entry('avatars',tm,'rating','admin',['key']),

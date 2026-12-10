@@ -60,3 +60,7 @@
 }
 @media(max-width:365px){.rail .nav{max-height:148px}}
 @media(max-height:350px) and (max-width:900px){.rail .nav{max-height:112px}}
+
+/* Compact seller ranking; the dock is independent of the selected report. */
+.seller-rating{gap:10px;min-width:0}.seller-rating-body{gap:8px}.rating-nomination{width:100%;text-align:left}.seller-rating .rating-list{display:grid;gap:4px;max-height:420px;overflow:auto;scrollbar-width:thin;padding:2px}.seller-rating .rating-row{display:grid;grid-template-columns:24px 32px minmax(0,1fr);gap:4px 6px;padding:8px 6px;min-width:0;border:1px solid transparent}.seller-rating .rating-row.first{border:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 24%,var(--card));font-weight:750}.seller-rating .avatar{width:32px;height:32px;font-size:12px;grid-row:span 2}.seller-rating .name{min-width:0;overflow-wrap:anywhere;font-size:13px}.seller-rating .rating-score{grid-column:3;font-size:12px;text-align:left}.seller-rating .rating-place{text-align:center;grid-row:span 2}.seller-rating .own-rating{outline:2px solid var(--blue);outline-offset:-2px}.rating-me{display:block;color:var(--blue);font-size:11px;font-weight:700}.seller-rating .rating-basis{font-size:13px}.seller-rating .rating-title{font-size:15px}.seller-rail #pinned-rating{padding:10px;gap:8px}.seller-rail #pinned-rating h2{font-size:18px}
+@media(min-width:901px){.seller-rail .nav{max-height:200px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px;align-content:start}.seller-rail #pinned-rating .rating-list{max-height:300px}}
