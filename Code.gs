@@ -2542,6 +2542,7 @@ function q34VmrManualProject_(ctx,grid,mapping,hours,today){
    const date=q34VmrDate_(r[5]);if(!date||!date.startsWith('2026-12-')||date>today)continue;
    let meta;try{meta=JSON.parse(String(r[7]??''));}catch(e){continue;}
    if(!meta||typeof meta!=='object'||Array.isArray(meta))continue;
+   if(meta.q34&&(meta.q34.code!==shop.code||meta.q34.owner!==shop.owner))continue;
    const fio=norm_(meta.fio),targetKey=String(meta.targetKey??'');
    const target=targetKey?unique(targetKey):fio?unique(fio):null;
    if((targetKey||fio)&&(!target||fio!==target.key||!hasShop(target,shop)))continue;
@@ -2623,6 +2624,7 @@ function q34VmrWritePlan_(grid,target,when,newId){
  if(!target||target.error)return fail('bad_target');
  if(!Array.isArray(grid)||!grid.every(Array.isArray)||grid[0]?.slice(0,11).map(kpiHeaderKey_).join('|')!==MANUAL_VMR_HEAD.map(kpiHeaderKey_).join('|'))return fail('schema_unavailable');
  const hash=q34VmrWriteHash_(target),body=grid.slice(1),ids=new Set(),matches=[];
+ const duplicates=[];
  for(let i=0;i<body.length;i++){
    const r=body[i],id=String(r[0]??'');
    if(id){if(ids.has(id))return fail('state_invalid');ids.add(id);}
@@ -2633,15 +2635,19 @@ function q34VmrWritePlan_(grid,target,when,newId){
    const receipts=m.q34?.receipts;
    if(m.q34&&(!Array.isArray(receipts)||!Number.isSafeInteger(m.q34.revision)||m.q34.revision<1||receipts.length!==m.q34.revision||receipts.length>40||new Set(receipts.map(x=>x.id)).size!==receipts.length||receipts.some((x,j)=>!x||!/^([a-f0-9]{32})$/.test(x.id)||!/^([a-f0-9]{64})$/.test(x.hash)||x.revision!==j+1)))return fail('state_invalid');
    const previous=Array.isArray(receipts)?receipts.find(x=>x.id===target.requestId):null;
-   if(previous)return tuple&&m.q34.code===target.shop.code&&m.q34.owner===target.shop.owner&&previous.hash===hash?{duplicate:true,revision:previous.revision}:fail('request_conflict');
+   if(previous){
+     if(!tuple||m.q34.code!==target.shop.code||m.q34.owner!==target.shop.owner||previous.hash!==hash)return fail('request_conflict');
+     duplicates.push(previous.revision);
+   }
    if(manualVmrRequestIds_(r[7]).includes(target.requestId))return fail('request_conflict');
    if(tuple)matches.push({row:i+2,r,m});
    // Legacy target without stored key cannot be silently overwritten or duplicated.
    else if(String(r[5])===target.date&&norm_(r[4])===target.shop.key&&norm_(m.fio)===norm_(target.recipient?.name))return fail('legacy_review_required');
  }
- if(matches.length>1)return fail('state_invalid');
+ if(matches.length>1||duplicates.length>1)return fail('state_invalid');
  const prev=matches[0],old=prev?.m.q34;
  if(prev&&(!old||old.code!==target.shop.code||old.owner!==target.shop.owner||String(prev.r[2])!==target.author.name||String(prev.r[3])!==target.author.role))return fail('legacy_review_required');
+ if(duplicates.length===1)return {duplicate:true,revision:duplicates[0]};
  if((old?.revision||0)!==target.revision)return fail('revision_conflict');
  if((old?.revision||0)>=40)return fail('history_full');
  const id=prev?String(prev.r[0]):newId;
