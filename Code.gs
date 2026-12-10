@@ -155,6 +155,7 @@ function doPost(e) {
     else if (req.action === 'tariffs_get') out = tariffsGet_(req);
     else if (req.action === 'bonus_audit_get') out = bonusAuditGet_(req);
     else if (req.action === 'rut_calculator_get' || req.action === 'rut_calculator_scenario') out = rutCalculatorRoute_(req);
+    else if (req.action === 'sp_dov_get' || req.action === 'sp_dov_save') out = spDovRoute_(req);
     else if (req.action === 'tariffs_set') out = tariffsSet_(req);
     else out = { error: 'bad_request' };
   } catch (err) { out = { error: 'server', message: String(err) }; }
@@ -1855,6 +1856,79 @@ function spLive_(ss,sess,cal,access){
    if(current.length!==1||current[0].roleTitle!=='СП'||current[0].manager)return null;
    return {...spBonus_(data),observed:data.observed,issues:data.issues,work,payrollConfirmed:false};
  }catch(e){return fail('Источники мотивации СП не подтверждены');}
+}
+// Q33: restricted DOV administration, disabled unless explicitly enabled on the new deployment.
+function spDovState_(raw,scope){
+ if(raw==null)return {revision:0,pct:null,history:[]};
+ let x;try{x=JSON.parse(raw);}catch(e){return null;}
+ if(!x||x.period!==scope.period||x.code!==scope.code||x.bookId!==scope.bookId||x.salonKey!==scope.salonKey||!Number.isSafeInteger(x.revision)||x.revision<1||!Array.isArray(x.history)||x.history.length!==x.revision||x.history.length>40)return null;
+ const validPct=p=>p===null||Number.isFinite(p)&&p>=0&&p<=100;
+ if(!validPct(x.pct))return null;
+ let prev=null;
+ for(let i=0;i<x.history.length;i++){
+   const h=x.history[i];
+   if(!h||h.revision!==i+1||h.before!==prev||!validPct(h.after)||typeof h.actor!=='string'||!h.actor||typeof h.at!=='string'||!Number.isFinite(Date.parse(h.at)))return null;
+   prev=h.after;
+ }
+ return prev===x.pct?x:null;
+}
+function spDovChange_(state,scope,pct,revision,actor,at){
+ if(!state||!Number.isSafeInteger(revision)||revision<0||revision!==state.revision)return {error:'revision_conflict'};
+ if(pct!==null&&(!Number.isFinite(pct)||pct<0||pct>100))return {error:'bad_value'};
+ if(typeof actor!=='string'||!actor||typeof at!=='string'||!Number.isFinite(Date.parse(at)))return {error:'bad_context'};
+ if(state.pct===pct)return {ok:true,unchanged:true,state};
+ if(state.history.length>=40)return {error:'history_limit'};
+ const next={...scope,pct,revision:state.revision+1,history:[...state.history,{revision:state.revision+1,before:state.pct,after:pct,actor,at}]};
+ if(JSON.stringify(next).length>7500)return {error:'history_limit'};
+ return {ok:true,state:next};
+}
+function spDovScope_(ss,code){
+ if(typeof code!=='string'||!code.trim()||code.length>80||code!==code.trim()||/^#|^(?:nan|null|undefined|[-–—])$/i.test(code))return null;
+ const id=kpiSpreadsheetIdRaw_(ss);if(!id)return null;
+ const book=SpreadsheetApp.openById(id);
+ if(!/^kpi осс декабрь (?:20)?26(?:\s*\([^)]*\))?$/i.test(book.getName().trim()))return null;
+ const cal=readScheduleRaw_(ss).cal;if(cal.year!==2026||cal.month!==12)return null;
+ const plan=rutFreshGrid_(ss,'План'),eco=rutFreshGrid_(book,'Экономические KPI'),op=rutFreshGrid_(book,'Операторские таргеты');
+ const es=kpiResultIdentity_(eco,'eco'),os=kpiResultIdentity_(op,'op'),ps=kpiResultIdentity_(plan,'plan');
+ if(!es||!os||!ps)return null;
+ const row=kpiRowUnique_(eco,es.start,es.code,code,v=>String(v??'').trim());
+ if(!row)return null;
+ const salon=String(row[es.salon]??'').trim(),p=kpiResultRow_(plan,ps,salon),e=kpiResultRow_(eco,es,salon),o=kpiResultRow_(op,os,salon);
+ if(!p||!e||!o||e.code!==code||o.code!==code||(p.code&&p.code!==code))return null;
+ const brand=(g,s,r,local)=>{const i=kpiUniqueColumn_(g[s.start-(local?1:2)],['Бренд']);return i===null?'':kpiBrand_(r[i]);};
+ const b=brand(plan,ps,p.row,true);
+ if(!b||b!==brand(eco,es,e.row,false)||b!==brand(op,os,o.row,false))return null;
+ return {period:'2026-12',bookId:id,code,salonKey:norm_(salon),salon};
+}
+function spDovRoute_(req){
+ try{
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('SP_DOV_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(!['sp_dov_get','sp_dov_save'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const ss=ss_(),ctx={},user=sessionUser_(ss,req.token,ctx);
+   const authorized=(u,c)=>!!u&&u.manager===true&&u.roleTitle==='ТМ'&&Array.isArray(c.access)&&c.access.filter(a=>a.key===u.key).length===1;
+   if(!user)return {error:'auth'};
+   if(!authorized(user,ctx))return {error:'forbidden'};
+   if(req.period!=='2026-12'||typeof req.code!=='string')return {error:'bad_request'};
+   if(req.action==='sp_dov_save'&&(!Object.prototype.hasOwnProperty.call(req,'pct')||req.pct!==null&&(!Number.isFinite(req.pct)||req.pct<0||req.pct>100)||!Number.isSafeInteger(req.revision)||req.revision<0))return {error:'bad_value'};
+   const scope=spDovScope_(ss,req.code);if(!scope)return {error:'scope_unavailable'};
+   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return {error:'busy'};
+   try{
+     const check={},current=sessionUser_(ss,req.token,check);
+     if(!current||current.key!==user.key||!authorized(current,check))return {error:'forbidden'};
+     if(props.getProperty('SP_DOV_ENABLED')!=='1')return {error:'feature_disabled'};
+     const again=spDovScope_(ss,req.code);
+     if(!again||JSON.stringify(again)!==JSON.stringify(scope))return {error:'scope_changed'};
+     const key='sp:dov:v1:'+encodeURIComponent(scope.bookId)+':'+scope.period+':'+encodeURIComponent(scope.code);
+     const state=spDovState_(props.getProperty(key),scope);if(!state)return {error:'state_invalid'};
+     const response=s=>({ok:true,period:scope.period,code:scope.code,salon:scope.salon,pct:s.pct,revision:s.revision,payrollConfirmed:false});
+     if(req.action==='sp_dov_get')return response(state);
+     const next=spDovChange_(state,scope,req.pct,req.revision,current.key,new Date().toISOString());
+     if(!next.ok)return next;
+     if(!next.unchanged)props.setProperty(key,JSON.stringify(next.state));
+     return response(next.state);
+   }finally{lock.releaseLock();}
+ }catch(e){return {error:'source_unavailable'};}
 }
 function sellerData_(ss, sess, access) {
   const allowed = {};
