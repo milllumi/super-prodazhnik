@@ -297,7 +297,7 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
   }
   const peers=out.rows.filter(r=>['СП','ПТТ'].includes(r.role));eq(c.q34SellerLegacyCompatibility_(peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins})),peers).nominations.length,7);
   // d8h: offline, strictly paired source contract; no shadow rows or live route.
-  const legacyUser=user(people[0][0],'СП'),legacyContext=context(legacyUser);
+  const legacyUser=user(people[0][0],'СП'),legacyPeer=user(people[1][0],'ПТТ'),legacyContext={...context(legacyUser),access:[tm,legacyUser,legacyPeer]},legacyOwnerScope={owner:tm.key,shops:[shop]};
   const legacyRoster=people.slice(0,2).map(([name,role])=>({name,key:c.norm_(name),role}));
   const legacyRaw=(bundle,rr=legacyRoster)=>{
    const evidence=c.q34SellerLegacySourcePair_(bundle,clone(bundle));
@@ -305,7 +305,7 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
    const nominations=c.q34RatingNominations_(observed,true);
    return {ok:true,format:'q34-rating-v1',period:bundle.period,asOf:bundle.asOf,sourceStatus:'partial_observed',provisional:true,payrollConfirmed:false,nominations,rows:nominations[0].rows.map(r=>({name:r.name,place:r.place,turnover:r.score}))};
   };
-  const legacyProject=(bundle=b,other=clone(bundle),raw=legacyRaw(bundle),ctx=legacyContext,rr=legacyRoster)=>c.q34SellerLegacyAuditProjection_(ctx,raw,rr,bundle,other);
+  const legacyProject=(bundle=b,other=clone(bundle),raw=legacyRaw(bundle),ctx=legacyContext,rr=legacyRoster,os=legacyOwnerScope)=>c.q34SellerLegacyAuditProjection_(ctx,raw,rr,bundle,other,os);
   const legacyOut=legacyProject(),legacyClient=require('../q34-client-rating.js');
   const validate=(v,role='СП',actor=n=>n===legacyUser.name)=>legacyClient.legacySellerAudit(clone(v),b.period,role,actor);
   eq(legacyOut.format,'q34-seller-rating-legacy-audit-v1');
@@ -335,6 +335,14 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
   eq(legacyProject(b,clone(b),legacyRaw(b),{...legacyContext,scope:{...legacyContext.scope,shops:[{...shop,name:'Чужой'}]}}),null);
   eq(legacyProject(b,clone(b),legacyRaw(b),{...legacyContext,user:tm}),null);
   eq(legacyProject(b,clone(b),legacyRaw(b),legacyContext,legacyRoster.slice(1)),null);
+  eq(legacyProject(b,clone(b),legacyRaw(b),{...legacyContext,access:[tm,legacyUser]}),null);
+  eq(legacyProject(b,clone(b),legacyRaw(b),legacyContext,legacyRoster,{...legacyOwnerScope,owner:'foreign'}),null);
+  eq(legacyProject(b,clone(b),legacyRaw(b),legacyContext,legacyRoster,{...legacyOwnerScope,shops:[shop,{...shop,name:'Вторая точка',code:'002'}]}),null);
+  const twoShop=mutate(a=>{a.scopeSalons.push('Вторая точка');a.plans.push(a.plans[1].map((v,i)=>i===4?'Вторая точка':v));const second=a.allocations[2].slice();second[2]='Вторая точка';a.allocations.push(second);});
+  const twoOwner={...legacyOwnerScope,shops:[shop,{...shop,name:'Вторая точка',key:'вторая точка',code:'002'}]};
+  const twoResult=legacyProject(twoShop,clone(twoShop),legacyRaw(twoShop),legacyContext,legacyRoster,twoOwner);
+  eq(twoResult?.format,'q34-seller-rating-legacy-audit-v1');
+  eq(legacyProject(twoShop),null);
   const shadowOnlyBundle=mutate(a=>a.unmatchedSalesPolicy='quarantine-no-legacy-match-v1');
   eq(legacyProject(shadowOnlyBundle),null);eq(legacyProject(b,shadowOnlyBundle),null);
   eq(c.q34SessionRouteAllowed_('q34_seller_rating_legacy_audit_get'),false);
@@ -342,6 +350,8 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
   // the planned weights remain, and the historical forecast/place are null.
   const noWork=mutate(a=>{a.sales=a.sales.filter((r,i)=>i===0||r[5]!==people[0][0]);a.shifts[1][2]='0';});
   const noWorkResult=c.q34SellerLegacySourcePair_(noWork,clone(noWork)),missing=noWorkResult.rows.find(r=>r.name===people[0][0]);
+  const noWorkAudit=legacyProject(noWork);
+  eq(noWorkAudit?.nominations[0].ownObserved,false);eq(noWorkAudit?.nominations[0].totalObserved,1);eq(validate(noWorkAudit).state,'partial');
   eq(missing.fact,null);eq(missing.factState,'unobserved_no_work');eq(missing.place,null);eq(missing.score,null);
   eq(Object.values(missing.forecast),[null,null,null,null,null]);eq(missing.plan.smart,100);
   eq(noWorkResult.rows.find(r=>r.name===people[1][0]).plan.smart,100);
