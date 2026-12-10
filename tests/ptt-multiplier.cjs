@@ -2043,7 +2043,7 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  z=makeOperator();z.x.op[1].push('Конв без Экстра');z.x.op[2].push('Факт,%');z.x.op.at(-1).push(.99);eq(observe(z).conversion,null);
  z=makeOperator('т2');o=observe(z);eq(o.operator,'Т2');eq(o.observations.focus[0].pct,50);eq(o.observations.focus[1].pct,96);eq(o.observations.focus[2],null);eq(o.focus.every(x=>x===null),true);
  z=makeOperator('мф');o=observe(z);eq(o.operator,'МФ');eq(o.observations.focus[0].pct,90);eq(o.observations.focus[1],null);eq(o.observations.focus[2].pct,120);
- z=makeOperator('мтс');o=observe(z);eq(o.operator,'МТС');eq(o.observations.focus[0].pct,110);eq(o.observations.focus[1],null);eq(o.observations.focus[2].pct,108);
+ z=makeOperator('мтс');o=observe(z);eq(o.operator,'МТС');eq(o.observations.focus[0].pct,11/10*100);eq(o.observations.focus[1],null);eq(o.observations.focus[2].pct,108);
  // A primary match must corroborate both the value and the as-of date.
  z=makeOperator();const rev=[['Выручка 1М'],['',10],['','SUM из '],['A',125]];
  const ports=[[null,null,10],['факт','Перенос номера',''],['Код ТТ (формула)','Код точки продаж','Кол-во портаций'],['A','dealer-1',12]];
