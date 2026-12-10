@@ -1202,4 +1202,47 @@ try{
  eq(ctx.bonusExtraRateAudit_({}).every(r=>r.actual===null&&r.matches===null),true);
  eq(JSON.stringify(rates),original);
 }
+// Q18/Q19/Q38: sales base and protection eligibility before PTT adjustments.
+{
+ vm.runInContext(src.slice(src.indexOf('function bonusProtection_('),src.indexOf('function dlBonusCompute_(')),c);
+ vm.runInContext(src.slice(src.indexOf('function pttProtectedSales_('),src.indexOf('function pttLive_(')),c);
+ const headers=['Магазин','Сотрудник','Факт','Магазин УТ','Итого'];
+ const book={salons:[{key:'a',rates:{A:155,B:140,C:125}}],grade:{p:'B'}};
+ const check=(earned,hours,other=0,source=book)=>c.pttProtectedSales_(earned,headers,[['A','p',hours,'A',hours+other],['B','p',other,'B',hours+other]],'p','A',source);
+ for(const hours of [1,100,179,180,181,220]){
+  const minimum=Math.min(hours,180)*140;
+  for(const delta of [-1,0,1]){
+   const result=check(minimum+delta,hours);
+   eq(result.topUpIfEligible,Math.max(0,-delta));
+   eq(result.base,delta<0?null:minimum+delta);
+  }
+ }
+ eq(check(20000,160,60).topUpIfEligible,5200);
+ eq(check(20000,160,60).base,null);
+ eq(check(26000,160,60).base,26000);
+ eq(check(null,180).base,null);
+ eq(check(20000,180,0,{...book,grade:{}}).topUpIfEligible,null);
+ eq(check(20000,180,0,{...book,salons:[...book.salons,...book.salons]}).base,null);
+ eq(check(20000,-1).base,null);
+ const bad=c.pttProtectedSales_(20000,headers,[['A','p',160,'A',220]],'p','A',book);
+ eq(bad.base,null);eq(bad.topUpIfEligible,null);
+ eq(c.pttMultiplier_(full(),check(26000,160,60).base).adjusted,26000*c.pttMultiplier_(full(),26000).coefficient);
+ eq(c.pttMultiplier_(full(),check(20000,160,60).base).adjusted,null);
+}
+// Exercise the live adapter with independent primary sheets replaced by fixtures.
+{
+ const ctx=vm.createContext({...c});
+ vm.runInContext(src.slice(src.indexOf('function pttLive_('),src.indexOf('function sellerData_(')),ctx);
+ const headers=['Магазин','Сотрудник','Факт','Магазин УТ','Итого'];
+ const grid=[[],headers,['A','p',220,'A',220]];
+ ctx.sheetByName_=(_ss,name)=>{const rows=name==='Рабочее время сотрудников'?grid:Array.from({length:6},()=>[]);
+   return {getLastColumn:()=>5,getLastRow:()=>rows.length,getRange:(row,col,n)=>({getDisplayValues:()=>rows.slice(row-1,row-1+n),getValues:()=>rows.slice(row-1,row-1+n)})};};
+ ctx.salaryBook_=()=>({salons:[{key:'a',rates:{B:140}}],grade:{p:'B'}});
+ ctx.kpiPttHours_=()=> 'A';ctx.kpiReportDate_=()=>null;ctx.kpiSalonRow_=()=>null;ctx.kpiHeaderGroups_=()=>[];
+ ctx.pttMultiplier_=(_input,base)=>({base,complete:true,coefficient:1.1,adjusted:base===null?null:base*1.1});
+ const live=(role,earned)=>ctx.pttLive_({}, {roleTitle:role,key:'p'},earned,{month:12,year:2026});
+ const q=live('ПТТ',20000);
+ eq(q.adjusted,null);eq(q.protection.baseIfEligible,25200);eq(Math.round(q.protection.adjustedIfEligible),27720);
+ eq(live('ПТТ',26000).base,26000);eq(live('СП',20000),null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
