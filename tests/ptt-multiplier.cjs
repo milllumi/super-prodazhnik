@@ -1911,4 +1911,56 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
 
  eq(src.includes("req.action === 'q34_data_get' || req.action === 'q34_rating_get'"),true);
 }
+// Q34 v58e-c1: personal scopes never include other employees or unworked shops.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ const person=(name,roleTitle,manager=false)=>({name,key:name.toLowerCase(),roleTitle,manager});
+ const tm=person('Миллер Иван','ТМ',true),other=person('Петров Петр','ТМ',true);
+ const a=person('Продавец А','ПТТ'),b=person('Продавец Б','СП'),cross=person('Продавец В','ПТТ'),missing=person('Продавец Г','СП');
+ const rut=person('Руководитель А','РТТ',true),ut=person('Руководитель Б','УТТ',true),newbie=person('Новичок А','НОВИЧОК');
+ const access=[tm,other,a,b,cross,missing,rut,ut,newbie];
+ const mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер','Руководитель'],['001','A','A','Т2','Миллер',rut.name],['002','B','B','БЛН','Миллер',rut.name],['003','C','C','МТС','Петров',ut.name],['','D','D','Т2','Миллер','']];
+ const index=v.q34Territory_(mapping,access);
+ const hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['raw A',a.name,100,'A',100],['raw B',b.name,80,'B',80],['raw A',cross.name,90,'A',100],['raw C',cross.name,10,'C',100],['raw D',missing.name,100,'D',100]];
+ const scope=(u=a,aa=access,hh=hours,mm=mapping,ii=v.q34Territory_(mm,aa))=>v.q34PersonalScope_(u,aa,ii,mm,hh);
+ const own=scope();eq(own.owner.key,tm.key);eq(own.shops.length,1);eq(own.shops[0].code,'001');eq(own.work.hours,100);
+ eq(scope(b).shops[0].code,'002');eq(scope(rut).shops.map(x=>x.code).join(','),'001,002');eq(scope(ut).shops[0].code,'003');
+ for(const u of [tm,other,cross,missing,newbie,{...a,manager:true},{...rut,roleTitle:'СП'}])eq(scope(u),null);
+ eq(scope(a,[...access,a]),null);eq(scope(a,access,[hours[0],['raw A',a.name,40,'A',80],['raw B',a.name,40,'B',80]]),null);
+ eq(scope(a,access,[hours[0],['raw A',a.name,40,'A',50]]),null);
+ eq(scope(a,access,[hours[0],['raw A',a.name,80,'A',100],['raw B',a.name,20,'B',100]]).shops.length,2);
+ const mm=mapping.map(r=>r.slice());mm[2][4]='Петров';eq(scope(rut,access,hours,mm),null);
+ const mc=mapping.map(r=>r.slice());mc[2][0]='';eq(scope(rut,access,hours,mc),null);
+ const ctx=(u=a)=>({user:u,access,scope:scope(u),bookId:'id',period:'2026-12',ownHours:u.manager?null:hours.slice(1).filter(r=>r[1]===u.name)});
+ const profile=v.q34PersonalProject_(ctx(),0);eq(profile.profile.name,a.name);eq(profile.salesBonusEstimate,0);eq(profile.sourceStatus,'provisional');eq(profile.work.mainSalon,'A');eq(profile.payrollConfirmed,false);eq(profile.incomplete,true);
+ eq(v.q34PersonalProject_(ctx(),null).salesBonusEstimate,null);eq(v.q34PersonalProject_(ctx(rut),123).salesBonusEstimate,null);
+ for(const field of ['owner','token','access','rows','leaders','ratings','salary','protection','bonus'])eq(profile[field],undefined);
+ eq(JSON.stringify(profile).includes(b.name),false);eq(JSON.stringify(profile).includes(tm.name),false);
+ v.RAW_={SHEET:'Группа товаров',TM:'Миллер'};v.dstr_=x=>typeof x==='string'?x.slice(0,10):'';
+ v.saleFlags_=()=>({});v.rowBonus_=r=>r.k*.1;
+ const h=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+ const row=(u,s='A',k=1000,d='09.12.2026',owner='Миллер')=>['Аксессуары','Тест','',owner,s,u.name,'SECRET_CHECK',d,'Наличные',1,k];
+ const sales=[h,row(a),row(b,'B',999999),row(cross,'C',999999,'09.12.2026','Петров')];
+ const rates={fil:{[a.key]:1,[b.key]:1},grade:{a:'Стандарт',b:'Стандарт'}};
+ const calc=(g=sales,rr=rates,ex={},cx=ctx())=>v.q34PersonalSales_(cx,g,'10.12.2026','Europe/Moscow',rr,ex);
+ eq(calc(),100);eq(calc([h,row(a,'A',0)]),0);eq(calc([h,row(b,'B')]),null);eq(calc(sales,null),null);eq(calc(sales,rates,null),null);
+ eq(calc(sales,rates,{},ctx(rut)),null);
+ for(const x of [row(a,'B'),row(a,'C',100,'09.12.2026','Петров'),row(a,'A',100,'09.12.2026','Петров'),row(a,'A',100,'11.12.2026'),row(a,'A',100,'bad'),row(a,'A','100')])eq(calc([...sales,x]),null);
+ eq(calc([...sales,row(a,'C',100,'09.11.2026','Петров')]),100);
+ let flag='1',mode='',auth=0,reads=0,exreads=0,user=a;
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};
+ v.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});v.Utilities={formatDate:()=> '10.12.2026'};
+ v.q34PersonalContext_=()=>{auth++;if(mode==='logout'&&auth>1)return {error:'auth'};if(mode==='disable'&&auth>1)flag='0';const result=ctx(user);if(mode==='change'&&auth>1)result.bookId='other';if(mode==='hours'&&auth>1)result.ownHours=[];return result;};
+ v.q34RatingExclusionsRead_=()=>{exreads++;return mode==='missing'?null:mode==='exChange'&&exreads>1?{x:1}:{};};
+ v.ratesBook_=()=>rates;
+ v.sheetByName_=()=>({getLastRow:()=>sales.length,getRange:()=>({getValues:()=>{reads++;return sales;}})});
+ const req={action:'q34_personal_get',token:'t'};
+ const call=(r=req,m='')=>{mode=m;auth=reads=exreads=0;return v.q34PersonalRoute_(r);};
+ flag='0';eq(call().error,'feature_disabled');eq(auth,0);flag='1';eq(call({...req,token:''}).error,'auth');
+ const result=call({...req,target:b.key,owner:other.key,shopKeys:['c'],raw:true,bonus:999999});eq(result.salesBonusEstimate,100);eq(result.shops[0].code,'001');eq(JSON.stringify(result).includes('999999'),false);eq(auth,2);eq(reads,1);
+ user=rut;eq(call().salesBonusEstimate,null);eq(reads,0);eq(exreads,0);user=a;
+ eq(call(req,'missing').salesBonusEstimate,null);eq(reads,0);
+ eq(call(req,'logout').error,'auth');eq(call(req,'change').error,'scope_changed');eq(call(req,'hours').error,'scope_changed');eq(call(req,'exChange').error,'scope_changed');eq(call(req,'disable').error,'feature_disabled');flag='1';
+ eq(src.includes("req.action === 'q34_personal_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
