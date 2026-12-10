@@ -7,7 +7,7 @@
 })(typeof globalThis==='object'?globalThis:this,function(){
  'use strict';
  const route=Object.freeze({
-  q34_data_get:'q34-data-v1',q34_rating_get:'q34-rating-v1',q34_personal_get:'q34-personal-v1',q34_motivation_get:'q34-motivation-v1',
+  q34_data_get:'q34-data-v1',q34_rating_get:'q34-rating-v1',q34_personal_get:'q34-personal-v1',q34_point_get:'q34-point-v1',q34_motivation_get:'q34-motivation-v1',
   q34_kpi_get:'q34-kpi-v1',q34_team_get:'q34-team-v1',q34_pulse_get:'q34-pulse-v1',
   q34_vmr_get:'q34-vmr-v1',q34_vmr_manual_get:'q34-vmr-manual-v1',q34_vmr_coach_get:'q34-vmr-coach-v1',q34_vmr_inbox_get:'q34-vmr-inbox-v1',q34_vmr_analytics_get:'q34-vmr-analytics-v1',
   q34_receipt_analytics_get:'q34-receipt-analytics-v1',q34_receipt_tasks_get:'q34-receipt-tasks-v1',q34_receipt_history_get:'q34-receipt-history-v1',q34_receipt_inbox_get:'q34-receipt-inbox-v1',
@@ -20,7 +20,7 @@
  const allowed=Object.freeze({
   rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
   q34_scope_get:['section'],q34_daily_get:['section'],
-  q34_data_get:[],q34_rating_get:[],q34_personal_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
+  q34_data_get:[],q34_rating_get:[],q34_personal_get:[],q34_point_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
   q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
   q34_receipt_analytics_get:['filter'],q34_receipt_tasks_get:['filter','page','ref','review'],q34_receipt_history_get:['filter','page','ref'],q34_receipt_inbox_get:['filter','page'],
   q34_avatar_self_get:[],q34_avatar_rating_get:['names'],q34_avatar_admin_get:['key'],q34_avatar_admin_list:[],

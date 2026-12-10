@@ -136,6 +136,33 @@
   if(!detail)return fail('invalid_response');
   return {state:'partial',data:{...p.data,motivation:{role,payrollConfirmed:false,...(role==='СП'?{additional:detail}:detail)}}};
  }
+
+ function point(raw,period,role,actor,expected){
+  if(!periodOK(period)||!seller(role)||typeof actor!=='function'||!expected||!expected.work||!Array.isArray(expected.shops))return fail('invalid_request');
+  if(!obj(raw)||own(raw,'error')||raw.ok!==true||raw.format!=='q34-point-v1'||raw.period!==period||!obj(raw.profile)||!str(raw.profile.name)||raw.profile.role!==role||raw.profile.manager!==false||raw.provisional!==true||raw.payrollConfirmed!==false)return fail('invalid_response');
+  if(!actor(raw.profile.name)||raw.profile.name!==expected.profile.name)return fail('scope_changed');
+  const list=shops([raw.shop]),main=expected.shops.find(x=>norm(x.name)===norm(expected.work.mainSalon));
+  if(!list)return fail('invalid_response');
+  if(!main||list[0].name!==main.name||list[0].code!==main.code||list[0].brand!==main.brand)return fail('scope_changed');
+  const date=raw.asOf,day=raw.day;
+  if(typeof date!=='string'||!/^\d{2}\.\d{2}\.\d{4}$/.test(date)||!Number.isInteger(day)||day<1||day>31)return fail('invalid_response');
+  const iso=date.split('.').reverse().join('-'),time=Date.parse(iso+'T00:00:00Z');
+  if(!num(time)||new Date(time).toISOString().slice(0,10)!==iso||iso.slice(0,7)!==period||+date.slice(0,2)!==day)return fail('invalid_response');
+  const ids=['phones','acc','serv','sim','ins'],directions=[];
+  if(!Array.isArray(raw.directions)||raw.directions.length!==ids.length)return fail('invalid_response');
+  for(const id of ids){
+   const hits=raw.directions.filter(x=>x?.id===id);if(hits.length!==1)return fail('invalid_response');
+   const r=hits[0],unit=id==='sim'?'count':'rub';
+   if(!obj(r)||r.unit!==unit||!(r.plan===null||num(r.plan)&&r.plan>0)||![r.fact,r.pct,r.observedSubtotal].every(cell)||!Array.isArray(r.actual)||r.actual.length!==day||!r.actual.every(cell)||!Number.isInteger(r.observedDays)||typeof r.complete!=='boolean')return fail('invalid_response');
+   const observedDays=r.actual.filter(x=>x!==null).length,sum=r.actual.reduce((s,x)=>s+(x??0),0),subtotal=observedDays&&num(sum)?sum:null,complete=observedDays===day&&subtotal!==null,fact=complete?subtotal:null,pct=fact!==null&&r.plan!==null&&num(fact/r.plan*100)?fact/r.plan*100:null;
+   if(r.observedDays!==observedDays||r.complete!==complete||r.observedSubtotal!==subtotal||r.fact!==fact||r.pct!==pct||r.plan===null&&observedDays!==0)return fail('invalid_response');
+   directions.push({id,unit,plan:r.plan,fact,pct,observedSubtotal:subtotal,observedDays,actual:r.actual.slice(),complete});
+  }
+  const sourceStatus=directions.every(x=>x.complete&&x.plan!==null)?'observed':'partial';
+  if(raw.sourceStatus!==sourceStatus)return fail('invalid_response');
+  return {state:'partial',data:{period,asOf:date,day,profile:{name:raw.profile.name,role,manager:false},shop:list[0],directions,sourceStatus,provisional:true,payrollConfirmed:false,productionReady:false}};
+ }
+
  const signature=x=>JSON.stringify([x.period,x.profile,x.work,x.shops.map(s=>[s.code,s.name,s.brand]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
  function create(session,clearView){
   if(typeof session?.status!=='function'||typeof session.capture!=='function'||typeof session.matchesActor!=='function'||typeof session.read!=='function'||typeof session.discardScope!=='function'||typeof clearView!=='function')throw new TypeError('Session and synchronous purge required');
@@ -164,6 +191,16 @@
    };
    const first=verify(await request('q34_personal_get'),personal);if(!first.data)return first;
    if(!detail)return live()?first:fail('stale');
+   if(detail==='point'){
+    const raw=await request('q34_point_get');if(!raw.data)return raw;
+    const projected=point(raw.data,period,role,session.matchesActor,first.data);
+    if(projected.state==='scope_changed')return fail(session.discardScope()?'scope_changed':'cleanup_failed');
+    if(!projected.data)return projected;
+    const after=verify(await request('q34_personal_get'),personal);if(!after.data)return after;
+    if(!live())return fail('stale');
+    if(signature(first.data)!==signature(after.data))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
+    return projected;
+   }
    const middle=verify(await request('q34_motivation_get'),motivation);if(!middle.data)return middle;
    const after=verify(await request('q34_personal_get'),personal);if(!after.data)return after;
    if(!live())return fail('stale');
@@ -171,7 +208,7 @@
    if(first.data.salesBonusEstimate!==middle.data.salesBonusEstimate||first.data.salesBonusEstimate!==after.data.salesBonusEstimate)return fail('conflict');
    return middle;
   }
-  return Object.freeze({personal:p=>load(p,false),motivation:p=>load(p,true),cancel:()=>{serial++;}});
+  return Object.freeze({personal:p=>load(p,false),motivation:p=>load(p,true),point:p=>load(p,'point'),cancel:()=>{serial++;}});
  }
- return Object.freeze({personal,motivation,create});
+ return Object.freeze({personal,motivation,point,create});
 });
