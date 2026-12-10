@@ -42,6 +42,65 @@
   if(rows[0].earned!==(x.dovPct===null?null:x.dovPct>=90?1000:0))return null;
   return {period:p.period,salon:x.salon,complete,earned:x.earned,confirmedSubtotal:subtotal,upper,budget:6000,rows,dovStatus:x.dovStatus,dovPct:x.dovPct,provisional:true};
  }
+ function pttDetails(m,p,rows){
+ const bad=()=>{throw Error('invalid PTT details');};
+ const labels={'Т2':['ШПД Т2','ЦС × Подп','MNP × ПА'],'МФ':['Абон','ФТП','MNP'],'БЛН':['Актив 1–15','Выручка 1М','MNP'],'МТС':['tNPS','ФТП 1 × ФТП 2','Абон × MNP']};
+ const names={sim:'Личный план SIM',conversion:'Конверсия SIM салона',phones:'Телефоны, руб.',accserv:'Аксессуары + услуги, руб.',insurance:'Доля страхования',focus:'Фокусные KPI оператора'};
+ const main=p.shops.find(x=>norm(x.name)===norm(p.work.mainSalon));
+ const operator=({'т2':'Т2','блн':'БЛН','мф':'МФ','мтс':'МТС'})[main?.brand]??null;
+ if(m.operator!==operator)bad();
+ const date=m.operatorAsOf;
+ if(date!==null){
+  if(typeof date!=='string'||!/^\d{2}\.\d{2}\.\d{4}$/.test(date))bad();
+  const iso=date.split('.').reverse().join('-'),time=Date.parse(iso+'T00:00:00Z');
+  if(!num(time)||new Date(time).toISOString().slice(0,10)!==iso||iso.slice(0,7)!==p.period)bad();
+ }
+ function metric(v,depth=0){
+  if(v===null)return null;
+  if(!obj(v)||![v.plan,v.fact,v.pct].every(nn)||!near(v.pct,v.plan===0?100:v.fact/v.plan*100))bad();
+  const out={plan:v.plan,fact:v.fact,pct:v.pct};
+  if(own(v,'parts')){
+   if(depth||!Array.isArray(v.parts)||v.parts.length!==2)bad();
+   const parts=v.parts.map(a=>metric(a,depth+1));
+   if(parts.some(a=>a===null)||v.plan!==100||!near(v.pct,parts[0].pct*parts[1].pct/100))bad();
+   out.parts=parts;
+  }
+  return out;
+ }
+ const obs=m.observations;
+ if(!obj(obs)||!Array.isArray(obs.focus)||obs.focus.length!==3)bad();
+ const observations={conversion:metric(obs.conversion),creditShare:metric(obs.creditShare),focus:obs.focus.map(x=>metric(x))};
+ for(const a of [observations.conversion,observations.creditShare])if(a&&(a.plan>100||a.fact>100||own(a,'parts')))bad();
+ if(date===null&&[observations.conversion,observations.creditShare,...observations.focus].some(x=>x!==null))bad();
+ const expected=operator?labels[operator]:[],raw=m.rows.find(r=>r.key==='focus').focus;
+ if(raw.length!==expected.length)bad();
+ const focus=raw.map((r,i)=>{
+  if(!obj(r)||r.label!==expected[i])bad();
+  const v=metric(r.metric);
+  // Only BЛН revenue and MNP currently have the primary-source cross-check.
+  if(v&&(operator!=='БЛН'||i===0||!observations.focus[i]||!near(v.plan,observations.focus[i].plan)||!near(v.fact,observations.focus[i].fact)))bad();
+  return {label:expected[i],metric:v,observed:observations.focus[i],sourceVerified:v!==null};
+ });
+ const byKey=new Map(rows.map(r=>[r.key,r]));
+ for(const r of rows)if(r.label!==names[r.key])bad();
+ const conv=byKey.get('conversion');
+ if(observations.conversion){if(!near(conv.plan,observations.conversion.plan)||!near(conv.fact,observations.conversion.fact)||!near(conv.pct,observations.conversion.pct))bad();}
+ else if([conv.plan,conv.fact,conv.pct].some(x=>x!==null))bad();
+ const opportunities=[];
+ for(const r of rows)if(r.key!=='focus'&&r.nextDelta>0&&r.gap!==null)opportunities.push({label:r.label,target:r.next,gap:r.key==='sim'?Math.ceil(r.gap):r.gap,unit:['phones','accserv'].includes(r.key)?'₽':r.key==='sim'?'шт.':'п.п.'});
+ for(const r of focus)if(r.metric&&r.metric.pct<100)opportunities.push({label:r.label,target:100,gap:100-r.metric.pct,unit:'п.п. выполнения'});
+ if(!Array.isArray(m.recommendations)||m.recommendations.length!==opportunities.length)bad();
+ const recommendations=[],seen=new Set();
+ for(const r of m.recommendations){
+  if(!obj(r)||seen.has(r.label)||r.gain!==null||!ncell(r.gainLow)||!ncell(r.gainHigh)||(r.gainLow===null)!==(r.gainHigh===null)||r.gainLow>r.gainHigh)bad();
+  const a=opportunities.find(x=>x.label===r.label);
+  if(!a||r.target!==a.target||!near(r.gap,a.gap)||r.unit!==a.unit)bad();
+  if((m.base===null||m.base<0)?r.gainLow!==null:r.gainLow===null)bad();
+  if(m.base!==null&&m.base>=0&&r.gainHigh>m.base*0.7+0.011)bad();
+  seen.add(r.label);recommendations.push({...a,gain:null,gainLow:r.gainLow,gainHigh:r.gainHigh,provisional:true});
+ }
+ return {operator,operatorAsOf:date,observations,focus,recommendations,detailsPending:false};
+}
  function ptt(x,p){
   const q=x.protection,m=x.multiplier,fields=['rate','hours','protectedHours','minimum','topUpIfEligible','baseIfEligible','base'];
   if(!obj(q)||!obj(m)||q.eligibilityConfirmed!==false||q.provisional!==true||![null,'A','B','C'].includes(q.grade)||fields.some(k=>!cell(q[k]))||['rate','hours','protectedHours','minimum','topUpIfEligible'].some(k=>!ncell(q[k])))return null;
@@ -65,7 +124,8 @@
     rows.push({key,label:r.label,min:r.min,max:r.max,...Object.fromEntries(vals.map(k=>[k,r[k]]))});
    }
   }
-  return {protection:{grade:q.grade,...Object.fromEntries(fields.map(k=>[k,q[k]])),eligibilityConfirmed:false,provisional:true},multiplier:{version:m.version,coefficient:null,low:m.low,high:m.high,complete:false,base:m.base,adjusted:null,conditionalAdjusted:null,rows,provisional:true,sourceStatus:m.sourceStatus,personalSimStatus:'unconfirmed',detailsPending:true}};
+  let details;try{details=pttDetails(m,p,rows);}catch(e){return null;}
+  return {protection:{grade:q.grade,...Object.fromEntries(fields.map(k=>[k,q[k]])),eligibilityConfirmed:false,provisional:true},multiplier:{version:m.version,coefficient:null,low:m.low,high:m.high,complete:false,base:m.base,adjusted:null,conditionalAdjusted:null,rows,provisional:true,sourceStatus:m.sourceStatus,personalSimStatus:'unconfirmed',...details}};
  }
  function personal(raw,period,role,actor){return profile(raw,period,role,actor,'q34-personal-v1');}
  function motivation(raw,period,role,actor){

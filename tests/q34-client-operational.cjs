@@ -23,10 +23,23 @@ function exercise(O,check){
  for(const patch of [{values:[false]},{values:[2]},{code:'999'},{brand:'wrong'},{values:[0,1]},{sourceStatus:'unconfirmed'}])check(O.pulse({...pulse,inventory:{...pulse.inventory,shops:[{...pulse.inventory.shops[0],...patch},pulse.inventory.shops[1]]}},e).data===null);
  for(const patch of [{start:'31.02.2026'},{end:'30.11.2026'},{label:'wrong'}])check(O.pulse({...pulse,inventory:{...pulse.inventory,periods:[{...pulse.inventory.periods[0],...patch}]}},e).data===null);
  check(O.pulse({...pulse,manualSections:[]},e).data===null);check(O.pulse({...pulse,payrollConfirmed:true},e).data===null);
- return {period,shop,other,e,t,off,man,pulse};
+ const stats=(count,average,passed,below)=>({count,average,passed,below}),zero=stats(0,null,0,0),a1=stats(1,80,1,0),a2=stats(1,107,1,0),both=stats(2,93.5,2,0);
+ const agg={ok:true,format:'q34-vmr-analytics-v1',period,filter:{},total:both,official:a1,manual:a2,shops:[{name:shop.name,code:shop.code,...both},{name:other.name,code:other.code,...zero}],days:[{date:'2026-12-01',...a1},{date:'2026-12-02',...a2}],criteria:Object.fromEntries(['1','2','3','5','5.1','6','6.2','6.3','7','11','12'].map(k=>[k,{count:0,passed:0,rate:null}])),officialStatus:'partial_observed',manualStatus:'partial_observed',incomplete:true,payrollConfirmed:false};
+ r=O.analytics(agg,e);check(r.state==='partial');check(r.data.total.average===93.5);check(r.data.manual.average===107);check(r.data.bonusEligible===false);check(r.data.shops[1].average===null);
+ for(const patch of [{payrollConfirmed:true},{total:{...both,average:90}},{official:{...a1,average:107}},{manual:{...a2,passed:0}},{shops:[agg.shops[0]]},{days:[agg.days[1],agg.days[0]]},{criteria:{...agg.criteria,'1':{count:3,passed:2,rate:66.666}}},{filter:{source:'manual'}},{manualStatus:'unavailable'}])check(O.analytics({...agg,...patch},e).data===null);
+ for(const f of [{codes:['999']},{codes:['001','001']},{quality:'bad'},{source:'bad'},{from:'2026-11-30'},{from:'2026-12-02',to:'2026-12-01'},{owner:'other'}])check(O.analytics(agg,e,f).state==='invalid_request');
+ check(O.analytics(agg,{...e,role:'СП',actor:'Демо СП'},{person:'Чужой'}).state==='invalid_request');
+ const metrics=Object.fromEntries(['phones','acc','serv','ins','credRev','creditApps','sellOut','combo','bp','packages','insuranceShare'].map(k=>[k,{plan:0,fact:0,unit:k==='insuranceShare'?'percent':['phones','acc','serv','ins','credRev'].includes(k)?'rub':'count',sourceStatus:'observed'}]));
+ const economics={ok:true,format:'q34-kpi-v1',period,kind:'eco',asOf:'03.12.2026',payrollConfirmed:false,shops:[shop,other].map(s=>({...s,metrics})),unavailable:[]};
+ const cmp={baseline:100,currentForecast:125,changePct:25,unit:'rub',forecast:true};
+ const detail={sourceStatus:'partial_observed',asOf:economics.asOf,shops:[shop,other].map(s=>({...s,traffic:{plan:0,fact:0,unit:'count'},conversion:{plan:null,fact:0,unit:'percent'},averagePhonePrice:0,credit:{plan:0,fact:0,completionPct:100},l4l:cmp,m2m:null})),comparisonTotals:{l4l:{...cmp,baseline:200,currentForecast:250},m2m:null}};
+ const filled={...pulse,economics,economicDetails:detail};
+ r=O.pulse(filled,e);check(r.state==='partial');check(r.data.economics.shops[0].metrics.phones.plan===0);check(r.data.economicDetails.comparisonTotals.l4l.changePct===25);
+ for(const patch of [{asOf:'04.12.2026'},{shops:[detail.shops[0]]},{comparisonTotals:{...detail.comparisonTotals,l4l:{...cmp,baseline:100,currentForecast:125}}},{shops:[{...detail.shops[0],credit:{plan:0,fact:0,completionPct:0}},detail.shops[1]]},{shops:[{...detail.shops[0],traffic:{plan:1.5,fact:0,unit:'count'}},detail.shops[1]]}])check(O.pulse({...filled,economicDetails:{...detail,...patch}},e).data===null);
+ return {period,shop,other,e,t,off,man,pulse,agg};
 }
 let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
-const {period,shop,other,e,t,off,man,pulse}=exercise(O,b=>{eq(b,true);});
+const {period,shop,other,e,t,off,man,pulse,agg}=exercise(O,b=>{eq(b,true);});
 (async()=>{
  const token='12345678-1234-1234-1234-123456789abc',login={ok:true,token,role:'manager',roleTitle:'ТМ',expires:'2026-12-10T18:00:00.000Z'};
  const tm=(shops=[shop,other])=>({ok:true,format:'q34-data-v1',period,profile:{name:e.actor,role:'ТМ',manager:true},shops,incomplete:true,payrollConfirmed:false});
@@ -38,6 +51,8 @@ const {period,shop,other,e,t,off,man,pulse}=exercise(O,b=>{eq(b,true);});
  for(const [kind,report,action] of [['team',t,'q34_team_get'],['pulse',pulse,'q34_pulse_get'],['official',off,'q34_vmr_get'],['manual',man,'q34_vmr_manual_get']]){
   calls.length=0;queue.push(tm(),report,tm([other,shop]));eq((await reader[kind](period)).state,'partial');eq(calls.map(x=>x.action),['q34_data_get',action,'q34_data_get']);
  }
+ calls.length=0;queue.push(tm(),agg,tm());eq((await reader.analytics(period)).state,'partial');eq(calls.map(x=>x.action),['q34_data_get','q34_vmr_analytics_get','q34_data_get']);eq(calls[1].filter,{});
+ calls.length=0;queue.push(tm());eq((await reader.analytics(period,{codes:['999']})).state,'invalid_request');eq(calls.length,1);
  queue.push(tm(),t,tm([shop]));eq((await reader.team(period)).state,'scope_changed');eq(s.status().state,'signed_out');eq(purges.at(-1),'scope_changed');
  queue.push({...login,role:'seller',roleTitle:'СП'});await s.login('Демо СП','1234');
  eq((await reader.team(period)).state,'forbidden');eq((await reader.pulse(period)).state,'forbidden');

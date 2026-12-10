@@ -124,13 +124,52 @@
    return partial({period:e.period,inventory:inv,economics:econ,economicDetails:d,manualSections:manualSections.slice(),incomplete:true,payrollConfirmed:false});
   }catch(err){return fail('invalid_response');}
  }
+ function cleanFilter(f,e){
+ const m=scopeIndex(e);if(!m||!obj(f)||Object.keys(f).some(k=>!['source','codes','from','to','person','quality'].includes(k)))return null;
+ const out={};
+ for(const k of ['source','quality'])if(own(f,k)){
+  if(!(k==='source'?['all','official','manual']:['all','pass','low']).includes(f[k]))return null;out[k]=f[k];
+ }
+ if(own(f,'codes')){if(!Array.isArray(f.codes)||new Set(f.codes).size!==f.codes.length||f.codes.some(c=>typeof c!=='string'||!m.has(c)))return null;out.codes=f.codes.slice();}
+ for(const k of ['from','to'])if(own(f,k)){if(!iso(f[k])||f[k].slice(0,7)!==e.period)return null;out[k]=f[k];}
+ if(out.from&&out.to&&out.from>out.to)return null;
+ if(own(f,'person')){if(!str(f.person)||f.person.length>160||['СП','ПТТ'].includes(e.role)&&f.person!=='all'&&norm(f.person)!==norm(e.actor))return null;out.person=f.person;}
+ return out;
+}
+ function analytics(raw,e,filter={}){
+ const m=scopeIndex(e),f=cleanFilter(filter,e);if(!m||!f)return fail('invalid_request');
+ if(!base(raw,e,'q34-vmr-analytics-v1')||raw.incomplete!==true||raw.payrollConfirmed!==false||!sourceStatus(raw.officialStatus)||!sourceStatus(raw.manualStatus))return fail('invalid_response');
+ const rf=cleanFilter(raw.filter,e);
+ if(!rf||JSON.stringify(rf)!==JSON.stringify(f))return fail('invalid_response');
+ const stats=(x,max)=>{
+  if(!obj(x)||!count(x.count)||!count(x.passed)||!count(x.below)||x.passed+x.below!==x.count||x.count>20000||(x.count===0?x.average!==null:!nn(x.average)||x.average>max))throw Error('stats');
+  if(f.quality==='pass'&&x.below||f.quality==='low'&&x.passed)throw Error('quality');
+  if(x.count&&(x.average+1e-8<80*x.passed/x.count||x.average-1e-8>(max*x.passed+80*x.below)/x.count))throw Error('average bounds');
+  return {count:x.count,average:x.average,passed:x.passed,below:x.below};
+ };
+ try{
+  const total=stats(raw.total,107),official=stats(raw.official,100),manual=stats(raw.manual,107);
+  const sumMatches=a=>['count','passed','below'].every(k=>a.reduce((s,x)=>s+x[k],0)===total[k])&&(!total.count||near(a.reduce((s,x)=>s+x.count*(x.average??0),0)/total.count,total.average));
+  if(!sumMatches([official,manual])||f.source==='official'&&manual.count||f.source==='manual'&&official.count||raw.officialStatus==='unavailable'&&official.count||raw.manualStatus==='unavailable'&&manual.count)return fail('invalid_response');
+  if(!Array.isArray(raw.shops)||!Array.isArray(raw.days)||raw.days.length>31||!obj(raw.criteria)||Object.keys(raw.criteria).length!==officialKeys.length)return fail('invalid_response');
+  const expected=f.codes?.length?f.codes:[...m.keys()],seen=new Set(),shops=[];
+  for(const s of raw.shops){if(!match(m,s)||!expected.includes(s.code)||seen.has(s.code))return fail('invalid_response');seen.add(s.code);shops.push({name:s.name,code:s.code,...stats(s,107)});}
+  if(seen.size!==expected.length||!sumMatches(shops))return fail('invalid_response');
+  const days=[];let last='';
+  for(const d of raw.days){if(!iso(d.date)||d.date.slice(0,7)!==e.period||d.date<=last||f.from&&d.date<f.from||f.to&&d.date>f.to)return fail('invalid_response');last=d.date;const s=stats(d,107);if(!s.count)return fail('invalid_response');days.push({date:d.date,...s});}
+  if(!sumMatches(days))return fail('invalid_response');
+  const criteria={};
+  for(const k of officialKeys){const c=raw.criteria[k];if(!obj(c)||!count(c.count)||!count(c.passed)||c.passed>c.count||c.count>total.count||(c.count? !near(c.rate,c.passed/c.count*100):c.rate!==null))return fail('invalid_response');criteria[k]={count:c.count,passed:c.passed,rate:c.rate};}
+  return partial({period:e.period,filter:f,total,official,manual,shops,days,criteria,officialStatus:raw.officialStatus,manualStatus:raw.manualStatus,incomplete:true,payrollConfirmed:false,bonusEligible:false});
+ }catch(err){return fail('invalid_response');}
+}
  const good=r=>r&&['ready','partial'].includes(r.state)&&r.data;
  const safe=r=>fail(['signed_out','scope_changed','forbidden','unavailable','conflict','invalid_request','invalid_response','stale','cleanup_failed','unknown_write'].includes(r?.state)?r.state:'invalid_response');
  const signature=e=>JSON.stringify([e.period,e.role,norm(e.actor),e.salons.map(x=>[x.code,x.name,x.brand]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
  function create(session,clearView){
   if(typeof session?.status!=='function'||typeof session.capture!=='function'||typeof session.matchesActor!=='function'||typeof session.read!=='function'||typeof session.discardScope!=='function'||typeof clearView!=='function')throw new TypeError('Session and synchronous view cleanup required');
   let serial=0;
-  async function load(period,kind){
+  async function load(period,kind,filter={}){
    const id=++serial;
    try{const c=clearView();if(c===false||c&&typeof c.then==='function')return fail('cleanup_failed');}catch(e){return fail('cleanup_failed');}
    const status=session.status(),role=status.roleTitle,tm=role==='ТМ';
@@ -138,10 +177,10 @@
    if(!roles.includes(role)||status.role!==(['СП','ПТТ'].includes(role)?'seller':'manager')||['team','pulse'].includes(kind)&&!tm)return fail('forbidden');
    if(!periodOK(period))return fail('invalid_request');
    const guard=session.capture(),live=()=>id===serial&&guard();
-   const action={team:'q34_team_get',pulse:'q34_pulse_get',official:'q34_vmr_get',manual:'q34_vmr_manual_get'}[kind],scopeAction=tm?'q34_data_get':'q34_personal_get';
-   async function read(a){
+   const action={team:'q34_team_get',pulse:'q34_pulse_get',official:'q34_vmr_get',manual:'q34_vmr_manual_get',analytics:'q34_vmr_analytics_get'}[kind],scopeAction=tm?'q34_data_get':'q34_personal_get';
+   async function read(a,params={}){
     if(!live())return fail('stale');
-    let r;try{r=await session.read(a,{},'q34-operational-reader');}catch(e){return fail(live()?'unavailable':'stale');}
+    let r;try{r=await session.read(a,params,'q34-operational-reader');}catch(e){return fail(live()?'unavailable':'stale');}
     if(id!==serial)return fail('stale');
     if(!good(r))return safe(r);
     return live()?r:fail('stale');
@@ -155,14 +194,15 @@
     return {state:'ready',data:{period,role,actor:tm?x.data.actor:x.data.profile.name,salons:tm?x.data.salons:x.data.shops}};
    }
    const before=scope(await read(scopeAction));if(!good(before))return before;
-   const raw=await read(action);if(!good(raw))return raw;
+   const validated=kind==='analytics'?cleanFilter(filter,before.data):{};if(!validated)return fail('invalid_request');
+   const raw=await read(action,kind==='analytics'?{filter:validated}:{});if(!good(raw))return raw;
    const after=scope(await read(scopeAction));if(!good(after))return after;
    if(!live())return fail('stale');
    if(signature(before.data)!==signature(after.data))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
-   const result=kind==='team'?team(raw.data,before.data):kind==='pulse'?pulse(raw.data,before.data):vmr(raw.data,before.data,kind);
+   const result=kind==='team'?team(raw.data,before.data):kind==='pulse'?pulse(raw.data,before.data):kind==='analytics'?analytics(raw.data,before.data,validated):vmr(raw.data,before.data,kind);
    return live()?result:fail('stale');
   }
-  return Object.freeze({team:p=>load(p,'team'),pulse:p=>load(p,'pulse'),official:p=>load(p,'official'),manual:p=>load(p,'manual'),cancel:()=>{serial++;}});
+  return Object.freeze({team:p=>load(p,'team'),pulse:p=>load(p,'pulse'),official:p=>load(p,'official'),manual:p=>load(p,'manual'),analytics:(p,f={})=>load(p,'analytics',f),cancel:()=>{serial++;}});
  }
- return Object.freeze({team,pulse,vmr,create});
+ return Object.freeze({team,pulse,vmr,analytics,create});
 });
