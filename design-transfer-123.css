@@ -1,0 +1,54 @@
+/* Chat 123 / DESIGN-2–4 visual integration. Real site selectors, no demo data or routing. */
+#wrap #app {--sp-ui-control:var(--ct-action-r,12px);--sp-ui-focus:var(--ct-focus,var(--accent,var(--blue)));--sp-ui-muted:color-mix(in srgb,var(--muted) 65%,var(--text))}
+#wrap #app #workMain,#wrap #app :is(.pane,[data-report-motion],.seller-workspace){min-inline-size:0;max-inline-size:100%}
+#wrap #app [data-report-motion] :is(.card,.stack,.an4-grid,.an4-aside,.rp-dir,.rp-emp,.rp-tb,.hero-row,.tma-tablewrap,.rc-table){min-inline-size:0;max-inline-size:100%}
+#wrap #app [data-report-motion] :is(.an4-cardhead,.rp-dh,.an4-filter,.dy-controls,.dm-toolbar){min-inline-size:0}
+#wrap #app [data-report-motion] :is(.an4-filter,.dy-controls,.dm-toolbar) select{max-inline-size:100%;min-inline-size:0;text-align:center}
+#wrap #app [data-report-motion] :is(.an4-muted,.note-s,.eyebrow){color:var(--sp-ui-muted)}
+#wrap #app [data-report-motion] :is(.num,[data-xl-number]){font-variant-numeric:tabular-nums;white-space:nowrap;word-break:normal;overflow-wrap:normal}
+#wrap #app [data-report-motion] :is(div.tbl,.tma-tablewrap,.rc-table){max-inline-size:100%;min-inline-size:0;overscroll-behavior-x:contain}
+#wrap #app [data-report-motion] :is(.tma-tablewrap,.rc-table,.rp-gridw){overflow-x:auto}
+#wrap #app [data-report-motion] :is(button,select,input):focus-visible,#wrap #app :is(#mnav button,#msheet button):focus-visible{outline:2px solid var(--sp-ui-focus);outline-offset:2px}
+#wrap #app [data-report-motion] .card.empty{border:1px dashed var(--line);border-radius:var(--sp-ui-control);padding:14px;background:var(--card);color:var(--sp-ui-muted);overflow-wrap:anywhere;line-height:1.45}
+#wrap #app [data-report-motion] .card.empty>button{min-block-size:44px;white-space:normal;margin-block-start:6px}
+#wrap #app [data-report-motion] .an4-cardhead>div{min-inline-size:0}
+#wrap #app [data-report-motion] :is(.an4-cardhead,.dm-toolbar,.dy-controls) :is(select,button){min-block-size:44px}
+#wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs){min-inline-size:0;max-inline-size:100%}
+#wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs) button{min-block-size:44px}
+#wrap #app #ratingCard :is(.rating-display,.rr-winner-copy){min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #ratingCard .rr-leaders li[data-rank="1"]{border-width:2px}
+#wrap #app #ratingCard .rr-select select{min-block-size:44px;max-inline-size:100%}
+@media(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine){
+ #wrap.role-seller #sellerRail #ratingCard .rr-board .rlist li{padding-block:5px}
+ #wrap.role-seller #sellerRail #ratingCard .rr-board .rlist{gap:4px}
+}
+@media(max-width:500px){
+ #wrap #app [data-report-motion] .an4-cardhead{gap:8px;flex-wrap:wrap}
+ #wrap #app [data-report-motion] :is(.an4-filter,.an4-weekfilter){min-inline-size:0;max-inline-size:100%}
+ #wrap #app [data-report-motion] :is(.an4-filter,.an4-weekfilter) select{min-block-size:44px;font-size:13px}
+ #wrap #app [data-report-motion] .card.empty{padding:10px}
+ #wrap #app [data-report-motion] .card.empty>button{max-inline-size:100%}
+}
+@media(max-height:350px) and (min-width:500px) and (max-width:900px){
+ #wrap #app .top-in{padding-block:6px;gap:6px;flex-wrap:nowrap}
+ #wrap #app .top-in .brand{min-inline-size:0}
+ #wrap #app .top-in .icon-btn{min-block-size:44px;min-inline-size:44px;flex-shrink:0}
+ #wrap #app #mnav:not([hidden]){height:auto;min-block-size:54px;padding:4px;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
+ #wrap #app #mnav .mn-i{flex:1 0 auto;min-inline-size:74px;min-block-size:44px;flex-direction:row;gap:5px;padding-inline:6px}
+ #wrap #app #mnav .mn-l{font-size:12px;white-space:nowrap}
+ #wrap #app #mnav .mn-ic svg{width:20px;height:20px}
+ #wrap #app #msheet .ms-p{max-height:calc(100dvh - 16px)}
+ #wrap #app #msheet .ms-g{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+ #wrap #app #msheet .ms-t{min-block-size:44px;flex-direction:row;align-items:center;padding:6px}
+ #wrap #app #msheet .ms-ic{width:32px;height:32px;flex:none}
+ #wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs){display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+ #wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs) button{flex:0 0 auto;white-space:nowrap}
+ html[data-entry] #login .login-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);width:min(100%,760px);max-width:760px;padding:12px;min-height:0;gap:12px;align-items:center}
+ html[data-entry] #login .entry-brand,html[data-entry] #login .entry-access{display:flex;flex-direction:column;justify-content:center;min-inline-size:0;padding:4px}
+ html[data-entry] #login .entry-brand .logo.entry-lockup,html[data-entry] #login .entry-brand .logo>svg{width:54px;height:54px}
+ html[data-entry] #login .entry-brand .wm-h .wm{font-size:clamp(18px,3vw,24px)}
+ html[data-entry] #login .entry-brand .lg-tag{font-size:12px;margin:6px 0}
+ html[data-entry] #login .login-card #loginLead[hidden]+#stepName{margin-top:0}
+ html[data-entry] #login .login-card .entry-input .field,html[data-entry] #login .login-card button{min-block-size:44px}
+}
+@media(prefers-reduced-motion:reduce){#wrap #app #mnav .mn-i{transition:none}}

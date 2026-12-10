@@ -102,14 +102,23 @@
   const inFlight=new WeakMap();
   function track(target,key,text){
     if(!target)return ()=>{};
-    inFlight.get(target)?.remove();
+    const previous=inFlight.get(target);
+    const busy=previous?previous.busy:target.getAttribute('aria-busy');
+    previous?.panel.remove();
     const parser=document.createElement('template');
     parser.innerHTML=notice(key,text);
     const panel=parser.content.firstElementChild;
     target.prepend(panel);
-    inFlight.set(target,panel);
-    // Requests can overlap: settling A may remove its own element, but never B.
-    return ()=>{panel.remove();if(inFlight.get(target)===panel)inFlight.delete(target);};
+    const entry={panel,busy};
+    target.setAttribute('aria-busy','true');
+    inFlight.set(target,entry);
+    // Requests can overlap: settling A must not clear B's indicator or busy state.
+    return ()=>{
+      panel.remove();
+      if(inFlight.get(target)!==entry)return;
+      inFlight.delete(target);
+      if(busy===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',busy);
+    };
   }
   const reportPreset=()=>({px:'pixel',bk:'style',cm:'comic'})[document.documentElement.dataset.ios]||'classic';
   function syncReports(){

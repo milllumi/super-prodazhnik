@@ -4623,18 +4623,18 @@ window.TMBonus={
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
 <script src="receipt-quality.js?v=journal-warm1"></script>
-<link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
-<link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
+<link rel="stylesheet" href="vmr-presentation.css?v=design123-1" media="not all" data-renewed-style>
+<link rel="stylesheet" href="tasks-presentation.css?v=design123-1" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
-<link rel="stylesheet" href="analytics-month-risk.css?v=1">
+<link rel="stylesheet" href="analytics-month-risk.css?v=design123-1">
 <script src="analytics-month-risk.js?v=1"></script>
-<link rel="stylesheet" href="theme-attach.css" media="not all" data-renewed-style>
+<link rel="stylesheet" href="theme-attach.css?v=design123-1" media="not all" data-renewed-style>
 <link rel="stylesheet" href="seller-salon.css" media="not all" data-renewed-style>
 <script src="seller-salon.js"></script>
 <link rel="stylesheet" href="seller-bonus.css" media="not all" data-renewed-style>
 <script src="seller-bonus.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
-<link rel="stylesheet" href="seller-rating.css?v=mobile-parity1">
+<link rel="stylesheet" href="seller-rating.css?v=design123-1">
 <script src="profile-avatars.js?v=avatar-welcome2"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
@@ -4656,31 +4656,32 @@ window.TMBonus={
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
 <script src="vmr-offline.js?v=role-targets1"></script>
 <link rel="stylesheet" href="button-theme.css?v=compact-actions1">
-<link rel="stylesheet" href="dropdown-theme.css?v=select-skin3">
-<link rel="stylesheet" href="seller-desktop.css?v=sidebar26">
-<link rel="stylesheet" href="report-density.css?v=reports-compact2">
-<link rel="stylesheet" href="tm-bonus-overview.css?v=tm-v3-1">
-<link rel="stylesheet" href="tm-analytics.css?v=analytics-kpi1">
+<link rel="stylesheet" href="dropdown-theme.css?v=design123-1">
+<link rel="stylesheet" href="seller-desktop.css?v=design123-1">
+<link rel="stylesheet" href="report-density.css?v=design123-1">
+<link rel="stylesheet" href="tm-bonus-overview.css?v=design123-1">
+<link rel="stylesheet" href="tm-analytics.css?v=design123-1">
 <script src="analytics-kpi-forecast.js?v=analytics-kpi1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
-<link rel="stylesheet" href="cards-charts.css?v=chart-pointer1">
+<link rel="stylesheet" href="cards-charts.css?v=design123-1">
 <link rel="stylesheet" href="sales-details.css?v=1">
 <script src="cards-charts.js?v=chart-pointer1"></script>
-<link rel="stylesheet" href="tm-period.css?v=chart-pointer1">
+<link rel="stylesheet" href="tm-period.css?v=design123-1">
 <script src="tm-period.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-access.css?v=access-controls1">
 <link rel="stylesheet" href="tm-control-auth.css?v=mobile-controls1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
-<link rel="stylesheet" href="site-loader.css?v=sl-standard1">
+<link rel="stylesheet" href="site-loader.css?v=design123-1">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=sl-standard1"></script>
-<link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
+<script src="site-loader.js?v=design123-1"></script>
+<link rel="stylesheet" href="cards-compact.css?v=design123-1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
-<link rel="stylesheet" href="report-buttons.css?v=action-rails1">
-<link rel="stylesheet" href="card-layout.css?v=compact-actions1">
+<link rel="stylesheet" href="report-buttons.css?v=design123-1">
+<link rel="stylesheet" href="card-layout.css?v=design123-1">
+<link rel="stylesheet" href="design-transfer-123.css?v=design123-1">
 <script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -11747,6 +11748,7 @@ function mnGo(id,fromSheet=false){ try{ if (navigator.vibrate) navigator.vibrate
 function mnavSync(t){
   const nav = $('#mnav'); if (!nav) return;
   nav.querySelectorAll('.mn-i').forEach(b=>{ const on = b.dataset.mt==='__more' ? (MN_PRIM.indexOf(t)<0 && MN_ALL.some(x=>x.id===t)) : b.dataset.mt===t; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  if(matchMedia('(max-height:350px) and (min-width:500px) and (max-width:900px)').matches){const active=nav.querySelector('[aria-current=page]');if(active&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-active.offsetWidth)/2;}
 }
 function msOpen(){
   const sh = $('#msheet'); if(!sh||!MN_ALL.length||shellModalState||$('#app').hidden)return;
