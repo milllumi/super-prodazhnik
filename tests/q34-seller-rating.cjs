@@ -87,6 +87,39 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  eq(legacyPeople.map(p=>p.metrics.find(m=>m.key==='acc').pct),[50,25]);
  eq(legacyContext.ratingsFor_(legacyPeople,sp.key,null).acc.map(r=>r.name),[c.short_(sp.name),c.short_(peer.name)]);
  eq(c.q34RatingNominations_([{name:sp.name,acc:100.1},{name:peer.name,acc:100.2}],false).find(x=>x.id==='acc').rows.map(r=>r.name),[peer.name,sp.name]);
+ const registry=Array.from({length:37},(_,i)=>['Демо SIM '+i,1]);
+ registry.push(['Демо SIM 0',1],['Демо SIM 1',1],['Демо SIM 1',1],['Демо SIM 1',1]);
+ eq(registry.length,41);
+ eq(Object.keys(c.q34RatingExclusions_([['Номенклатура','Исключение'],...registry])).length,37);
+ eq(c.q34RatingExclusions_([['Исключение',''],...registry]),null);
+ eq(c.q34RatingExclusions_([['Номенклатура','Исключение'],...registry,['Демо SIM 1',0]]),null);
+ eq(c.q34RatingExclusions_([['Номенклатура','Исключение'],...registry,['Демо SIM 1','1']])['демо sim 1'],1);
+ const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
+ const schedule=Array.from({length:5},()=>[]);
+ for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){
+  const row=Array(88).fill('');
+  row[4]=u.name;row[40]=100;row[44]=20;row[77]=20;
+  row[79]=u.roleTitle;row[80]=u.name;row[81]='Демо';row[82]=100;row[86]=1;row[87]=weight;schedule.push(row);
+ }
+ const scheduleContext=vm.createContext({});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),scheduleContext);
+ scheduleContext.cached_=(_key,_ttl,read)=>read();
+ scheduleContext.sheetByName_=(_ss,name)=>name==='График'?{getLastRow:()=>schedule.length,getLastColumn:()=>88,getRange:()=>({getDisplayValues:()=>schedule.map(r=>r.map(String))})}:null;
+ scheduleContext.creditRows_=()=>({rows:[]});
+ scheduleContext.empFacts_=()=>({});
+ scheduleContext.dlMonthPlanFor_=()=>({sim:230,phones:230,acc:230,serv:230,ins:230});
+ const allocation=scheduleContext.dlModel_({}).rows;
+ eq(allocation.find(r=>r.name===sp.name).plan.acc,100);
+ eq(allocation.find(r=>r.name===novice.name).plan.acc,100);
+ eq(allocation.find(r=>r.name===manager.name).plan.acc,30);
+ eq(allocation.reduce((sum,r)=>sum+r.plan.acc,0),230);
+ eq(allocation.find(r=>r.name===novice.name).rated,true);
+ eq(allocation.find(r=>r.name===manager.name).rated,false);
+ const cc={...owner,access:[tm,sp,novice,manager]};
+ const actualHours=[hh[0],[shop.name,sp.name,10,shop.name,10],[shop.name,novice.name,10,shop.name,10],[shop.name,manager.name,5,shop.name,5]];
+ eq(c.q34TeamRoster_(cc,actualHours).map(r=>r.key),[sp.key]);
+ eq(c.q34TeamRoster_(cc,[hh[0],['Чужая точка',sp.name,10,'Чужая точка',10]]),[]);
+ eq(c.q34TeamRoster_(cc,[hh[0],[shop.name,sp.name,10,shop.name,12],['Чужая точка',sp.name,2,'Чужая точка',12]]),[]);
 }
 let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp;
 c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
