@@ -1426,7 +1426,7 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  ctx.kpiSpreadsheetIdRaw_=()=>++idReads>1&&mode==='changed'?'other':'id';
  ctx.SpreadsheetApp={openById:()=>{opens++;return book}};
  const hours=[h,['Raw A','p',120,'A',180],['Raw B','p',60,'B',180]];
- ctx.sheetByName_=()=>({getLastRow:()=>4,getRange:()=>({getValues:()=>hours})});
+ ctx.sheetByName_=(source,name)=>{eq(source,book);eq(name,'Рабочее время сотрудников');return {getLastRow:()=>hours.length,getRange:(row,col,n,width)=>{eq(row,1);eq(col,1);eq(n,hours.length);eq(width,5);return {getValues:()=>hours}}};};
  ctx.rutFreshGrid_=(_book,name)=>name==='План'?plan:name==='Экономические KPI'?f.eco:f.op;
  ctx.Utilities={formatDate:()=>f.calendar.date};ctx.kpiResultCalendar_=()=>f.calendar;
  ctx.rutReadPrimary_=()=>f.primary.t2Mnp;ctx.readOperatorDateHeaders_=()=>f.primary.headers;
