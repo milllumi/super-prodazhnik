@@ -1715,7 +1715,7 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  rows=base;mode='changed';eq(run(),false);mode='';id='other';eq(run(),false);id='id';
  vm.runInContext(src.slice(src.indexOf('function q34LegacyReportBlocked_('),src.indexOf('function doPost(')),v);
  let flag='0',propReads=0;v.PropertiesService={getScriptProperties:()=>({getProperty:k=>{eq(k,'Q34_GUEST_ENABLED');propReads++;return flag;}})};
- for(const action of ['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning']){
+ for(const action of ['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign']){
   flag='0';eq(v.q34LegacyReportBlocked_(action),false);flag='1';eq(v.q34LegacyReportBlocked_(action),true);
  }
  const before=propReads;for(const action of ['q34_daily_get','q34_scope_get','q34_grant_get','sp_dov_get','login','q34_data_get','q34_rating_get'])eq(v.q34LegacyReportBlocked_(action),false);eq(propReads,before);
@@ -2223,5 +2223,38 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(get(grid,{...kpi,asOf:'09.12.2026'}).sourceStatus,'unavailable');eq(get(grid,kpi,ctx,'09.12.2026').sourceStatus,'unavailable');
  eq(get([],kpi).sourceStatus,'unavailable');eq(get(grid,null).sourceStatus,'unavailable');
  eq(get(grid,{...kpi,shops:[shop('A','001','т2',null,0)]}).shops[0].credit.completionPct,null);
+}
+// Q34 v58g1: strict official review scope and minimal projection.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ v.VMR_COACH_OFFICIAL_KEYS_=['1','2','3','5','5.1','6','6.2','6.3','7','11','12'];
+ v.vmrCoachCheckDate_=value=>{const s=String(value),m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);if(!m)return '';const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s?s:'';};
+ const person=(name,roleTitle='ТМ',manager=true)=>({name,key:name.toLowerCase(),roleTitle,manager});
+ const tm=person('Миллер Иван'),other=person('Петров Петр'),a=person('Продавец А','СП',false),b=person('Продавец Б','ПТТ',false),r=person('Руководитель А','РТТ');
+ const access=[tm,other,a,b,r],shops=[{key:'a',name:'A',code:'001',brand:'т2'},{key:'b',name:'B',code:'002',brand:'блн'}];
+ const ctx={user:tm,owner:tm,access,shops,bookId:'id',period:'2026-12'},today='2026-12-10';
+ const h=['ТТ','Фио сотрудника','Дата проверки','Оценка','ТМ','Сценарий','1. Приветствие','5.1 Вопрос','12. Критерий','Видео','Комментарий'];
+ const row=(shop,fio,date,score,owner='Миллер',scene='Продажа')=>[shop,fio,date,score,owner,scene,'1','0','bad','https://secret.invalid','SECRET_COMMENT'];
+ const grid=[h,row('A',a.name,today,'90,5%'),row('B',b.name,'2026-12-09',0),row('C',a.name,today,100,'Петров'),row('A',b.name,today,100,'Петров'),row('A',a.name,'2026-12-11',100),row('A',a.name,'2026-11-30',100),row('A',a.name,today,'#REF!')];
+ const get=(g=grid,cx=ctx,t=today)=>v.q34VmrOfficial_(cx,g,t);
+ const out=get();eq(out.rows.length,2);eq(out.rows[0].score,90.5);eq(out.rows[1].score,0);eq(out.rows[0].code,'001');eq(out.rows[0].answers['1'],1);eq(out.rows[0].answers['5.1'],0);eq(out.rows[0].answers['12'],undefined);
+ for(const secret of ['SECRET_COMMENT','secret.invalid','Петров'])eq(JSON.stringify(out).includes(secret),false);
+ eq(get(grid,{...ctx,user:a,shops:[shops[0]]}).rows.length,1);eq(get(grid,{...ctx,user:r,shops:[shops[0]]}).rows.length,1);
+ eq(get(grid,{...ctx,user:b,shops:[shops[0]]}).rows.length,0);eq(get(grid,{...ctx,access:[...access,a]}).rows.length,1);
+ eq(get(grid,{...ctx,access:[...access,person('Миллер Петр')]}).rows.length,0);
+ eq(get([['ТТ','Оценка']]).sourceStatus,'unavailable');eq(get([h,h,...grid.slice(1)]).sourceStatus,'unavailable');
+ eq(get([[...h,'ТТ'],...grid.slice(1)]).sourceStatus,'unavailable');
+ eq(get([[...h,'1. Повтор'],...grid.slice(1)]).rows[0].answers['1'],undefined);
+ for(const score of ['','-1','101','Infinity','90abc'])eq(get([h,row('A',a.name,today,score)]).rows.length,0);
+ eq(get([h,row('A чужой',a.name,today,90)]).rows.length,0);eq(get([h,row('A',a.name,'2026-12-00',90)]).rows.length,0);
+ eq(get([h,row('A',a.name,today,90,'Миллер','https://secret.invalid')]).rows[0].scenario,null);
+ let flag='1',auth=0,reads=0,mode='';
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};v.ss_=()=>({});
+ v.q34VmrScope_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';return {...ctx,bookId:mode==='change'&&auth===2?'other':'id'};};
+ v.q34VmrRead_=()=>{reads++;return {id:mode==='source'&&reads>1?'other':'source',source:'external',out};};
+ const req={action:'q34_vmr_get',token:'t'},run=(m='',r=req)=>{mode=m;auth=reads=0;return v.q34VmrRoute_(r);};
+ let result=run('',{...req,target:b.key,raw:true,shopKeys:['c']});eq(result.format,'q34-vmr-v1');eq(result.rows.length,2);eq(result.manualAvailable,false);eq(result.coachingAvailable,false);eq(result.id,undefined);eq(auth,3);eq(reads,2);
+ eq(run('change').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';
+ eq(run('',{...req,token:''}).error,'auth');eq(src.includes("req.action === 'q34_vmr_get'"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
