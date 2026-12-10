@@ -71,6 +71,38 @@
   return {state:'partial',data:{period,asOf:raw.asOf,profile:{name:raw.profile.name,role,manager:false},scope:'own_verified_territory',sourceStatus:'partial_observed',payrollConfirmed:false,leaderAwardsConfirmed:false,productionReady:false,nominations}};
  }
 
+ // Offline only: historical displayed scores may tie while ordinal places differ.
+ // Never feed this projection to sellerRanking, sellerPhotos, or create().
+ function legacySellerAudit(raw,period,role,actor){
+  if(!periodOK(period)||!['СП','ПТТ'].includes(role)||typeof actor!=='function')return fail('invalid_request');
+  const keys=(o,expected)=>obj(o)&&Object.keys(o).sort().join('|')===expected.split(' ').sort().join('|');
+  if(!keys(raw,'ok format period asOf profile scope kind provisional payrollConfirmed sourceStatus nominations basis auditOnly servingReady productionReady')||
+   raw.ok!==true||raw.format!=='q34-seller-rating-legacy-audit-v1'||raw.basis!=='legacy-common-observed-v1'||raw.auditOnly!==true||raw.servingReady!==false||raw.productionReady!==false||
+   raw.period!==period||raw.scope!=='own_verified_territory'||raw.kind!=='turnover'||raw.provisional!==true||raw.payrollConfirmed!==false||raw.sourceStatus!=='partial_observed'||!dateOK(raw.asOf,period)||
+   !keys(raw.profile,'name role manager')||!str(raw.profile.name)||raw.profile.role!==role||raw.profile.manager!==false||!Array.isArray(raw.nominations)||raw.nominations.length!==7)return fail('invalid_response');
+  if(!actor(raw.profile.name))return fail('scope_changed');
+  const short=raw.profile.name.split(/\s+/).slice(0,2).join(' '),nominations=[];
+  for(let i=0;i<specs.length;i++){
+   const [id,tab,icon,title,unit]=specs[i],n=raw.nominations[i];
+   if(!keys(n,'id tab icon title unit sourceStatus leaderConfirmed totalObserved shown ownObserved rows equalDisplayedLeaders')||
+    n.id!==id||n.tab!==tab||n.icon!==icon||n.title!==title||n.unit!==unit||n.sourceStatus!=='partial_observed'||n.leaderConfirmed!==false||
+    typeof n.equalDisplayedLeaders!=='boolean'||typeof n.ownObserved!=='boolean'||!Number.isSafeInteger(n.totalObserved)||n.totalObserved<0||n.totalObserved>60000||
+    !Array.isArray(n.rows)||n.shown!==n.rows.length||n.shown<Math.min(n.totalObserved,24)||n.shown>Math.min(n.totalObserved,25))return fail('invalid_response');
+   const seen=new Set(),rows=[];let me=0;
+   for(let j=0;j<n.rows.length;j++){
+    const r=n.rows[j],tail=j===24,prev=rows[j-1];
+    if(!keys(r,'name me score place')||!str(r.name)||r.name.split(/\s+/).length>2||seen.has(norm(r.name))||typeof r.me!=='boolean'||r.me!==(r.name===short)||
+     !Number.isSafeInteger(r.score)||id!=='all'&&(id==='screen'?r.score<0:r.score<=0)||!Number.isSafeInteger(r.place)||r.place>n.totalObserved||
+     (!tail?r.place!==j+1:r.place<25||!r.me)||prev&&r.score>prev.score)return fail('invalid_response');
+    seen.add(norm(r.name));if(r.me)me++;rows.push({name:r.name,me:r.me,score:r.score,place:r.place});
+   }
+   if(me>1||n.ownObserved!==(me===1)||n.equalDisplayedLeaders!==(rows.length>1&&rows[0].score===rows[1].score))return fail('invalid_response');
+   nominations.push({id,tab,icon,title,unit,leaderConfirmed:false,equalDisplayedLeaders:n.equalDisplayedLeaders,totalObserved:n.totalObserved,shown:n.shown,ownObserved:n.ownObserved,rows});
+  }
+  if(!nominations[0].totalObserved)return fail('invalid_response');
+  return {state:'partial',data:{period,asOf:raw.asOf,profile:{name:raw.profile.name,role,manager:false},basis:raw.basis,auditOnly:true,servingReady:false,productionReady:false,payrollConfirmed:false,leaderAwardsConfirmed:false,nominations}};
+ }
+
  // Strict structural JPEG validation. Reject metadata, remote URLs, SVG, oversized data,
  // and trailing bytes. UI must still use fixed image/jpeg data source, never HTML.
  function jpeg(value){
@@ -220,5 +252,5 @@
   }
   return Object.freeze({rating:(p,id='all')=>load(p,'rating',id),sellerRating:(p,id='all')=>load(p,'sellerRating',id),self:p=>load(p,'self'),roster:p=>load(p,'roster'),admin:(p,key)=>load(p,'admin',key),cancel:()=>{serial++;}});
  }
- return Object.freeze({ranking,sellerRanking,sellerPhotos,self,roster,admin,batch,jpeg,create});
+ return Object.freeze({ranking,sellerRanking,legacySellerAudit,sellerPhotos,self,roster,admin,batch,jpeg,create});
 });
