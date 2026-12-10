@@ -1,12 +1,12 @@
 # v59h1 — матрица соответствия функциональности
 
-Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93562f63dd2eff5879985c866fafa9b21ed2990/index.html), [audit @ 73cab19](https://github.com/milllumi/super-prodazhnik/blob/73cab1955307b761ff78077a611130c5ddd0e11e/q34-client-coordinator.js). Сравнение исходников, не эксплуатационная приёмка. Main и audit index имеют разные blob SHA; эталон исторических функций — main. 30 разделов из текущей кандидатной навигации; 29 координаторных read-кандидатов. Это не число всех исторических функций и не процент готовности. Статусы partial (17), missing (10), server_candidate (3); нет production-ready. Доступ меню не равен доступу отчёта. Не расширять права ради parity.
+Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93562f63dd2eff5879985c866fafa9b21ed2990/index.html), [audit @ 73cab19](https://github.com/milllumi/super-prodazhnik/blob/73cab1955307b761ff78077a611130c5ddd0e11e/q34-client-coordinator.js). Сравнение исходников, не эксплуатационная приёмка. Main и audit index имеют разные blob SHA; эталон исторических функций — main. 30 разделов из текущей кандидатной навигации; 30 координаторных read-кандидатов. Это не число всех исторических функций и не процент готовности. Статусы partial (18), missing (9), server_candidate (3); нет production-ready. Доступ меню не равен доступу отчёта. Не расширять права ради parity.
 
 | Раздел | Меню для | Read-кандидаты | Статус | Незакрытый объём |
 |---|---|---|---|---|
 | main | СП ПТТ НОВИЧОК | personal | partial | Личные результаты: исторические поля, период/темп, новичок без подтверждённого источника. |
 | point | СП ПТТ НОВИЧОК | point | partial | Защищённый кандидат СП/ПТТ: пять направлений, факт по дням, график/экспорт. Исторический состав, нулевой план и newcomer scope открыты. |
-| attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | — | missing | Полный attachment; недельный/месячный срез, фильтры, смартфоны отдельно от кнопочных. |
+| attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | attachment | partial | Защищённое чтение собственных/разрешённых чеков, месяц/неделя, точка/РТТ/УТТ, смартфоны/акции, экспорт; промо, запись и newcomer scope открыты. |
 | vmr | СП ПТТ НОВИЧОК РТТ УТТ ТМ | vmrOfficial, vmrManual, vmrAnalytics, vmrCoach, vmrInbox | partial | Фильтры и отработки, история и запись; ручные замеры исключены из бонуса. |
 | bonus | СП ПТТ НОВИЧОК | motivation | partial | Полный расчёт/защита/мультипликатор и рекомендации; подтверждение источников. |
 | rating | СП ПТТ НОВИЧОК | — | missing | Защищённые 7 номинаций, Top-5, первое место, аватары, расшифровка; pinned desktop. |

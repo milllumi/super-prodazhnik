@@ -1,7 +1,7 @@
 /* Explicit projected report fields only; no raw identifiers, tokens or avatar bytes. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Q34PreviewReportExport=factory();})(typeof globalThis==='object'?globalThis:this,function factory(){
  'use strict';
- const titles={point:'Мой салон',personal:'Личные показатели',managerPersonal:'Личные показатели руководителя',team:'Команда',motivation:'Мотивация',rut:'Мотивация РТТ/УТТ — снимок',rutScenario:'Мотивация РТТ/УТТ — сценарий',tmRating:'Рейтинг',vmrOfficial:'Официальный ВМР',vmrManual:'Ручной ВМР',vmrAnalytics:'Аналитика ВМР',vmrCoach:'Отработки ВМР',dov:'ДОВ',dovHistory:'История ДОВ',pulse:'Weekly Pulse',receiptAnalytics:'Аналитика чеков',receiptTasks:'Задания по чекам',receiptHistory:'История чека'};
+ const titles={attachment:'Аттачмент',point:'Мой салон',personal:'Личные показатели',managerPersonal:'Личные показатели руководителя',team:'Команда',motivation:'Мотивация',rut:'Мотивация РТТ/УТТ — снимок',rutScenario:'Мотивация РТТ/УТТ — сценарий',tmRating:'Рейтинг',vmrOfficial:'Официальный ВМР',vmrManual:'Ручной ВМР',vmrAnalytics:'Аналитика ВМР',vmrCoach:'Отработки ВМР',dov:'ДОВ',dovHistory:'История ДОВ',pulse:'Weekly Pulse',receiptAnalytics:'Аналитика чеков',receiptTasks:'Задания по чекам',receiptHistory:'История чека'};
  const labels={sim:'SIM',phones:'Телефоны',acc:'Аксессуары',serv:'Услуги',ins:'Страховки',credRev:'Кредитная выручка',creditApps:'Кредитные заявки',sellOut:'Sell-out',combo:'Комбо',bp:'Кнопочные телефоны',packages:'Пакеты',insuranceShare:'Доля страхования',sim1:'SIM 1',sim2:'SIM 2',simT:'SIM всего',mnp:'MNP',shpd:'ШПД'};
  const units={rub:'₽',count:'шт.',percent:'%'},status={passed:'Выполнено',failed:'Не выполнено',unknown:'Не подтверждено',review:'На разбор',closed:'Закрыто',violation:'Нарушение подтверждено',stale:'Устарело',no_current_comment:'Без комментария',criterion_passed:'Критерий выполнен',criterion_failed:'Критерий не выполнен',pending:'Ожидание'};
  const device={smart:'Смартфоны',key:'Кнопочные телефоны',mixed:'Смешанные',unknown:'Неизвестный тип'};
@@ -66,6 +66,14 @@
     cmp('Территория','L4L',x.comparisonTotals.l4l);cmp('Территория','M2M',x.comparisonTotals.m2m);
     const manual={sim_stock:'Остатки SIM',cleaning:'Уборка',unregistered:'Незарегистрированные',topups:'Пополнения',applications:'Заявки',credit_contracts:'Кредитные договоры',combo:'Комбо',sold_unregistered:'Проданные незарегистрированные'};
     for(const k of d.manualSections)add('Ручные разделы','',manual[k]??k,null);break;}
+   case 'attachment':{
+    context.push('Наблюдаемые данные, полнота источника не подтверждена. Применение акций неизвестно. Автоматические нарушения отключены.');
+    if(d.filter.week)context.push('Неделя с '+d.filter.week);
+    if(d.filter.codes)context.push('Точки: '+d.shops.map(s=>s.name).join(', '));
+    if(d.filter.manager)context.push('РТТ/УТТ: '+(d.managers.find(m=>m.key===d.filter.manager)?.name??'Не подтверждено'));
+    if(d.sourceIssues)context.push('Часть неоднозначных чеков исключена.');
+    const put=(sub,o)=>{const a=o.smart.attachment,p=o.key.promotion;fields('Смартфоны',sub,a,[['smartphones','Смартфоны','шт.'],['addOns','Дополнительные товары','шт.'],['eligibleChecks','Чеки для оценки','шт.'],['withoutQualifiedAddOns','Без квалифицированных дополнений','шт.'],['itemsPerSmartphone','Аттачмент']]);add('Смартфоны',sub,'Проникновение',a.penetration===null?null:a.penetration*100,'%');fields('Кнопочные телефоны · акции',sub,p,[['applied','Применено акций','шт.'],['missed','Пропущено акций','шт.'],['unknown','Неизвестный статус акции','шт.']]);add('Классификация',sub,'Смешанные чеки',o.mixed.checks,'шт.');add('Классификация',sub,'Не классифицированы',o.unknown.checks,'шт.');};
+    put('Итого',d.total);for(const s of d.shops)put(s.name,s.devices);for(const w of d.weeks)put(w.week,w.devices);break;}
    case 'receiptAnalytics':{
     context.push('Применение акций не подтверждено. Автоматические нарушения отключены.');
     const stats=(sub,o)=>{for(const [k,r] of Object.entries(o)){const name=sub+' · '+(device[k]??k);fields('Чеки',name,r,[['checks','Чеки','шт.'],['phoneOnly','Без доп. товаров','шт.']]);if(r.attachment){fields('Смартфоны',name,r.attachment,[['smartphones','Смартфоны','шт.'],['addOns','Доп. товары','шт.'],['eligibleChecks','Чеки для оценки','шт.'],['withoutQualifiedAddOns','Без квалифиц. дополнений','шт.'],['itemsPerSmartphone','Аттачмент']]);add('Смартфоны',name,'Проникновение',r.attachment.penetration===null?null:r.attachment.penetration*100,'%');}if(r.promotion)fields('Кнопочные телефоны',name,r.promotion,[['applied','Применено акций','шт.'],['missed','Пропущено акций','шт.'],['unknown','Неизвестно','шт.']]);}};

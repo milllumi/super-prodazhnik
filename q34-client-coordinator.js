@@ -36,6 +36,7 @@
   avatarSelf:entry('avatar',[...all,'НОВИЧОК'],'rating','self'),
   avatarRoster:entry('avatars',tm,'rating','roster'),
   avatarAdmin:entry('avatars',tm,'rating','admin',['key']),
+  attachment:entry('attach',all,'receipts','analytics',['receiptOptions']),
   receiptAnalytics:entry('receiptanalytics',[...tm,...local],'receipts','analytics',['receiptOptions']),
   receiptTasks:entry('tasks',[...tm,...local],'receipts','tasks',['receiptOptions']),
   receiptHistory:entry('tasks',[...tm,...local],'receipts','history',['receiptOptions']),
