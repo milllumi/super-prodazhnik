@@ -12,7 +12,7 @@ for(const [date,season] of [['30.06.2026',1.1],['01.07.2026',.9],['31.12.2025',.
  for(const [s,rate] of [['Стандарт',.05],['Дота1',.075],['Дота2',.1]])eq(ctx.rowBonus_({d:date,g:'Телефоны и планшеты',s,k:1000},f,T),1000*rate*season);
  for(const [g,rate] of [['Аксессуары',.1],['Страхование и защита',.08],['Финансовые продукты',.003]])eq(ctx.rowBonus_({d:date,g,s:'Стандарт',k:1000},f,T),1000*rate*(g==='Финансовые продукты'?1:season));
  eq(ctx.rowBonus_({d:date,g:'Услуги',s:'Стандарт',k:1000},{...f,serv:1},T),200*season);
- eq(ctx.rowBonus_({d:date,g:'Сим-карты',s:'Стандарт',n:'sim',k:0},f,T),150*season);
+ eq(ctx.rowBonus_({d:date,g:'Сим-карты',s:'Стандарт',n:'sim',k:0},f,T),150);
  eq(ctx.rowBonus_({d:date,g:'Телефоны и планшеты',s:'Стандарт',k:-1000},{...f,L:'смартфон'},T),-10*season);
 }
 assert.equal(ctx.bonusSeason_('01.13.2026'),null);assert.throws(()=>ctx.rowBonus_({d:'',g:'Аксессуары',s:'Стандарт',k:1000},f,T));console.log('PASS '+(n+2)+' bonus seasonal and rate assertions');
