@@ -1721,4 +1721,56 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  const before=propReads;for(const action of ['q34_daily_get','q34_scope_get','q34_grant_get','sp_dov_get','login','data'])eq(v.q34LegacyReportBlocked_(action),false);eq(propReads,before);
  eq(src.includes("if (q34LegacyReportBlocked_(req.action)) out = {error:'territory_route_pending'};"),true);
 }
+// Q34 v58c: economic and operator KPI projections are TM-only, exact and minimal.
+{
+ const tm={key:'иванов иван',roleTitle:'ТМ',manager:true},other={key:'петров петр',roleTitle:'ТМ',manager:true},sp={key:'сп сотрудник',roleTitle:'СП',manager:false};
+ const access=[tm,other,sp],h=['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'];
+ const mapping=[h,['001','A','A','БЛН','Иванов'],['002','B','B','БЛН','Петров'],['','C','C','БЛН','Иванов']];
+ const index=c.q34Territory_(mapping,access),context={user:tm,access,index,bookId:'id',period:'2026-12'};
+ const make=(kind)=>{
+   const p=copyMoney(kind==='eco'?moneyPlan:simPlan),g=[['09.12.2026'],...copyMoney(kind==='eco'?moneyEco:simOp)];
+   p.at(-1)[0]='Иванов';g.at(-1)[0]='Иванов';
+   p.push(p.at(-1).map((v,i)=>i===0?'Петров':i===2?'B':typeof v==='number'?999999:v));
+   g.push(g.at(-1).map((v,i)=>i===0?'Петров':i===2?'B':i===3?'002':typeof v==='number'?999999:v));
+   g.push(['Итого','','Всего','',999999,999999]);
+   return {p,g};
+ };
+ for(const kind of ['eco','op']){
+   const {p,g}=make(kind),run=(ctx=context,pp=p,gg=g,today='10.12.2026')=>c.q34KpiProject_(ctx,kind,pp,gg,today);
+   const out=run();eq(out.ok,true);eq(out.format,'q34-kpi-v1');eq(out.shops.length,1);eq(out.shops[0].name,'A');eq(out.shops[0].code,'001');eq(out.asOf,'09.12.2026');eq(out.payrollConfirmed,false);eq(out.unavailable.length,1);eq(out.unavailable[0].name,'C');
+   eq(JSON.stringify(out).includes('999999'),false);eq(out.grid,undefined);eq(out.owner,undefined);eq(out.shops[0].row,undefined);
+   const m=out.shops[0].metrics,id=kind==='eco'?'phones':'sim1';
+   eq(m[id].plan,kind==='eco'?100:30);eq(m[id].fact,kind==='eco'?80:20);eq(m[id].unit,kind==='eco'?'rub':'count');eq(m[id].sourceStatus,'observed');
+   eq(Object.keys(m).length,kind==='eco'?11:5);
+   for(const v of Object.values(m)){eq(Object.keys(v).join(','),'plan,fact,unit,sourceStatus');}
+   const foreign=run({...context,user:other});eq(foreign.shops.length,1);eq(foreign.shops[0].name,'B');eq(foreign.unavailable.length,0);
+   eq(run({...context,user:sp}),null);eq(run({...context,period:'2026-11'}),null);eq(run({...context,access:[...access,tm]}),null);
+   eq(run(context,p,g,'08.12.2026'),null);eq(run(context,p,g,'bad'),null);
+   for(const [col,value] of [[0,'Петров'],[1,'МТС'],[2,'A чужой'],[3,'1'],[3,'002']]){
+     const bad=copyMoney(g);bad[4][col]=value;eq(run(context,p,bad).shops.length,0);
+   }
+   for(const [col,value] of [[0,'Петров'],[1,'МТС'],[2,'A чужой']]){
+     const bad=copyMoney(p);bad[bad.length-2][col]=value;eq(run(context,bad,g).shops.length,0);
+   }
+   const dup=copyMoney(g);dup.push(dup[4].slice());eq(run(context,p,dup).shops.length,0);
+   const z=copyMoney(g);z[4][5]=0;eq(run(context,p,z).shops[0].metrics[id].fact,0);
+   z[4][5]='';eq(run(context,p,z).shops[0].metrics[id].fact,null);
+ }
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ let flag='1',mode='',calls=0,reads=0,user=tm;
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};
+ v.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});
+ v.q34FreshContext_=()=>{calls++;return mode==='logout'&&calls>1?{error:'auth'}:{...context,user,bookId:mode==='changed'&&calls>1?'other':'id'};};
+ v.SpreadsheetApp={openById:()=>({})};v.Utilities={formatDate:()=> '10.12.2026'};
+ v.rutFreshGrid_=(_book,name)=>{reads++;const kind=name==='Операторские таргеты'?'op':mode==='op'?'op':'eco';const {p,g}=make(kind);return name==='План'?p:g;};
+ const req={action:'q34_kpi_get',token:'t',kind:'eco'};
+ const run=(r=req,m='')=>{calls=reads=0;mode=m;return v.q34KpiRoute_(r);};
+ flag='0';eq(run().error,'feature_disabled');eq(reads,0);flag='1';
+ eq(run({...req,kind:'raw'}).error,'bad_request');eq(reads,0);
+ user=sp;eq(run().error,'forbidden');eq(reads,0);user=tm;
+ const out=run({...req,shopKeys:['b'],owner:other.key,raw:true});eq(out.shops[0].name,'A');eq(calls,2);eq(reads,2);
+ eq(run(req,'logout').error,'auth');eq(run(req,'changed').error,'scope_changed');
+ eq(run({...req,kind:'op'},'op').shops[0].metrics.sim1.fact,20);
+ eq(src.includes("req.action === 'q34_kpi_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
