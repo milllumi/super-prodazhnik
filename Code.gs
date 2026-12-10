@@ -111,7 +111,7 @@ function cached_(key, ttl, fn) {
 
 // v58b: legacy report quarantine when the new guest policy is enabled.
 function q34LegacyReportBlocked_(action){
- if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set'].includes(action))return false;
+ if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning'].includes(action))return false;
  return PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')==='1';
 }
 function doPost(e) {
@@ -147,6 +147,7 @@ function doPost(e) {
     else if (req.action === 'q34_daily_get') out = q34DailyRoute_(req);
     else if (req.action === 'q34_kpi_get') out = q34KpiRoute_(req);
     else if (req.action === 'q34_team_get') out = q34TeamRoute_(req);
+    else if (req.action === 'q34_data_get' || req.action === 'q34_rating_get') out = q34DataRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
@@ -1745,6 +1746,86 @@ function q34TeamRoute_(req){
    const again=q34TeamRoster_(second,q34TeamHoursRead_(SpreadsheetApp.openById(second.bookId)));
    if(!again||JSON.stringify(again)!==JSON.stringify(roster))return {error:'scope_changed'};
    return {ok:true,format:'q34-team-v1',period:first.period,rows,payrollConfirmed:false};
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v58e-b: minimal identity/territory and provisional local turnover, not a legacy data DTO.
+function q34DataProject_(ctx){
+ if(ctx?.period!=='2026-12'||!ctx.user||!Array.isArray(ctx.access))return null;
+ const u=ctx.user,a=q34UserScope_(ctx.index,ctx.access,u,ctx.work);
+ if(!a||typeof u.name!=='string'||norm_(u.name)!==u.key)return null;
+ const tm=u.roleTitle==='ТМ'&&u.manager===true;
+ if(!tm&&!(u.roleTitle==='СП'&&u.manager===false))return null;
+ return {ok:true,format:'q34-data-v1',period:ctx.period,profile:{name:u.name,role:u.roleTitle,manager:u.manager},
+   shops:tm?a.shops.filter(x=>x.code!==null&&typeof x.code==='string'&&x.code.trim()).map(x=>({name:x.name,code:x.code,brand:x.brand})):[],
+   incomplete:true,payrollConfirmed:false};
+}
+function q34RatingProject_(ctx,hours,grid,today,tz){
+ const scope=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
+ if(!scope||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12')return null;
+ const base={ok:true,format:'q34-rating-v1',period:ctx.period,kind:'turnover',provisional:true,payrollConfirmed:false};
+ // Only the local legacy turnover rule is verified; do not extend it to another TM.
+ const local=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&u.key.split(' ')[0]===norm_(RAW_.TM));
+ if(local.length!==1||local[0].key!==ctx.user.key)return {...base,sourceStatus:'unavailable',rows:[]};
+ const roster=q34TeamRoster_(ctx,hours);
+ if(!roster||!Array.isArray(grid)||!Array.isArray(grid[0])||grid[0].slice(0,11).map(kpiHeaderKey_).join('|')!==['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'].map(kpiHeaderKey_).join('|')||kpiReportDate_([[today]])!==today||!today.endsWith('.12.2026'))return null;
+ const allowed=new Set(scope.shops.filter(s=>typeof s.code==='string'&&s.code.trim()).map(s=>s.key));
+ const eligible=new Map(roster.filter(u=>hours.slice(1).every(r=>norm_(r[1])!==u.key||r[2]===0||allowed.has(norm_(r[3])))).map(u=>[u.key,u]));
+ const bad=new Set(),sums=new Map();
+ const stamp=d=>{const [a,b,c]=d.split('.').map(Number);return c*10000+b*100+a;};
+ for(const r of grid.slice(1)){
+   if(!Array.isArray(r))continue;
+   const key=norm_(r[5]);if(!eligible.has(key))continue;
+   const d=dstr_(r[7],tz);
+   if(!d||kpiReportDate_([[d]])!==d){bad.add(key);continue;}
+   if(!d.endsWith('.12.2026'))continue;
+   if(stamp(d)>stamp(today)||!allowed.has(norm_(r[4]))||String(r[3]??'').trim()!==RAW_.TM||!String(r[1]??'').trim()||!Number.isFinite(r[9])||!Number.isFinite(r[10])){bad.add(key);continue;}
+   const sale={g:String(r[0]??'').trim(),n:String(r[1]).trim(),tm:RAW_.TM};
+   const f=saleFlags_(sale,{});
+   let value=sums.get(key)||0;
+   // Same four money directions as the legacy employee turnover, without SIM.
+   if(isPhoneRow_(sale)&&f.tm)value+=r[10];
+   if(sale.g==='Аксессуары'&&f.tm)value+=r[10];
+   if(sale.g==='Услуги'&&f.serv)value+=r[10];
+   if(sale.g==='Страхование и защита')value+=r[10];
+   if(!Number.isFinite(value)){bad.add(key);continue;}
+   sums.set(key,value);
+ }
+ const rows=[...eligible.values()].filter(u=>sums.has(u.key)&&!bad.has(u.key)).map(u=>({name:u.name,turnover:sums.get(u.key)})).sort((a,b)=>b.turnover-a.turnover||a.name.localeCompare(b.name));
+ // Equal amounts share a place; this is a provisional scoped comparison, not the existing network ranking.
+ let place=0;
+ return {...base,sourceStatus:rows.length?'partial_observed':'unavailable',asOf:today,rows:rows.map((r,i)=>{if(!i||r.turnover!==rows[i-1].turnover)place=i+1;return {place,name:r.name,turnover:r.turnover};})};
+}
+function q34DataRoute_(req){
+ try{
+   if(!['q34_data_get','q34_rating_get'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   const profile=q34DataProject_(first);if(!profile)return {error:'forbidden'};
+   const rating=req.action==='q34_rating_get';
+   if(rating&&first.user.roleTitle!=='ТМ')return {error:'forbidden'};
+   const a=q34UserScope_(first.index,first.access,first.user,first.work);
+   let out=profile,hours=null,roster=null;
+   if(rating){
+     hours=q34TeamHoursRead_(SpreadsheetApp.openById(first.bookId));roster=q34TeamRoster_(first,hours);
+     const sh=sheetByName_(ss,RAW_.SHEET),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
+     if(!roster||!sh||sh.getLastRow()<1)return {error:'source_unavailable'};
+     const today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy');
+     out=q34RatingProject_(first,hours,sh.getRange(1,1,sh.getLastRow(),11).getValues(),today,tz);
+     if(!out)return {error:'source_unavailable'};
+   }
+   const second=q34FreshContext_(ss,req.token);
+   if(second.error)return {error:second.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const b=q34UserScope_(second.index,second.access,second.user,second.work);
+   if(!a||!b||q34ScopeFingerprint_(first,{...a,section:req.action,until:null,revision:null})!==q34ScopeFingerprint_(second,{...b,section:req.action,until:null,revision:null})||JSON.stringify(q34DataProject_(second))!==JSON.stringify(profile))return {error:'scope_changed'};
+   if(rating){
+     const again=q34TeamHoursRead_(SpreadsheetApp.openById(second.bookId));
+     // Compare full hour inputs, not merely the primary salon or total.
+     if(JSON.stringify(again)!==JSON.stringify(hours)||JSON.stringify(q34TeamRoster_(second,again))!==JSON.stringify(roster))return {error:'scope_changed'};
+   }
+   return out;
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
