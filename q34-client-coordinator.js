@@ -1,9 +1,9 @@
 /* v59d4: single report coordinator; no DOM, endpoint, storage or raw API. */
 (function(root,factory){
  'use strict';
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-session.js'),require('./q34-client-navigation.js'),require('./q34-client-report-reader.js'),require('./q34-client-personal.js'),require('./q34-client-operational.js'),require('./q34-client-rut.js'));
- else root.Q34ClientCoordinator=factory(root.Q34ClientSession,root.Q34ClientNavigation,root.Q34ClientReportReader,root.Q34ClientPersonal,root.Q34ClientOperational,root.Q34ClientRut);
-})(typeof globalThis==='object'?globalThis:this,function factory(Session,Navigation,Reports,Personal,Operational,Rut){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-session.js'),require('./q34-client-navigation.js'),require('./q34-client-report-reader.js'),require('./q34-client-personal.js'),require('./q34-client-operational.js'),require('./q34-client-rut.js'),require('./q34-client-rating.js'));
+ else root.Q34ClientCoordinator=factory(root.Q34ClientSession,root.Q34ClientNavigation,root.Q34ClientReportReader,root.Q34ClientPersonal,root.Q34ClientOperational,root.Q34ClientRut,root.Q34ClientRating);
+})(typeof globalThis==='object'?globalThis:this,function factory(Session,Navigation,Reports,Personal,Operational,Rut,Rating){
  'use strict';
  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
  const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
@@ -30,7 +30,11 @@
   dov:entry('reports',tm,'operational','dov',['code']),
   dovHistory:entry('reports',tm,'operational','dovHistory',['code']),
   rut:entry('managerbonus',local,'rut','snapshot'),
-  rutScenario:entry('managerbonus',local,'rut','scenario',['scenario'])
+  rutScenario:entry('managerbonus',local,'rut','scenario',['scenario']),
+  tmRating:entry('tmrating',tm,'rating','rating',['nomination']),
+  avatarSelf:entry('avatar',[...all,'НОВИЧОК'],'rating','self'),
+  avatarRoster:entry('avatars',tm,'rating','roster'),
+  avatarAdmin:entry('avatars',tm,'rating','admin',['key'])
  });
  const fail=(state,report=null)=>({state,report,data:null,productionReady:false});
  const validRole=s=>s?.state==='active'&&((s.role==='seller'&&[...seller,'НОВИЧОК'].includes(s.roleTitle))||(s.role==='manager'&&[...tm,...local].includes(s.roleTitle)));
@@ -50,7 +54,7 @@
   const session=Session.create(transport,{now:options.now,purge:reason=>{cancelReaders();return options.purge(reason);}});
   // One coordinator owns view clearing; readers remain isolated and never render directly.
   const noop=()=>true;
-  readers={reports:Reports.create(session,noop),personal:Personal.create(session,noop),operational:Operational.create(session,noop),rut:Rut.create(session,noop)};
+  readers={reports:Reports.create(session,noop),personal:Personal.create(session,noop),operational:Operational.create(session,noop),rut:Rut.create(session,noop),rating:Rating.create(session,noop)};
   function clear(){cancelReaders();try{const r=options.clearView();return !(r===false||r&&typeof r.then==='function');}catch(e){return false;}}
   async function load(id,period,params={}){
    if(!clear())return fail('cleanup_failed');
@@ -59,12 +63,12 @@
    if(!validRole(s))return fail(s.state==='cleanup_failed'?'cleanup_failed':'signed_out');
    if(!own(registry,id)||!obj(params)||!periodOK(period))return fail('invalid_request');
    if(!permitted(s,id))return fail('forbidden');
-   const spec=registry[id],keys=spec.args.filter(x=>['filter','code','scenario'].includes(x));
+   const spec=registry[id],keys=spec.args.filter(x=>['filter','code','scenario','nomination','key'].includes(x));
    if(Object.keys(params).some(k=>!keys.includes(k)))return fail('invalid_request');
-   if(keys.includes('filter')&&own(params,'filter')&&!obj(params.filter)||keys.includes('code')&&(typeof params.code!=='string'||!params.code.trim())||keys.includes('scenario')&&!obj(params.scenario))return fail('invalid_request');
+   if(keys.includes('filter')&&own(params,'filter')&&!obj(params.filter)||keys.includes('code')&&(typeof params.code!=='string'||!params.code.trim())||keys.includes('scenario')&&!obj(params.scenario)||keys.includes('nomination')&&own(params,'nomination')&&typeof params.nomination!=='string'||keys.includes('key')&&typeof params.key!=='string')return fail('invalid_request');
    let copied;
    try{copied=structuredClone(params);}catch(e){return fail('invalid_request');}
-   const args=spec.args.map(x=>keys.includes(x)?(x==='filter'?copied.filter??{}:copied[x]):x),guard=session.capture();
+   const args=spec.args.map(x=>keys.includes(x)?(x==='filter'?copied.filter??{}:x==='nomination'?copied.nomination??'all':copied[x]):x),guard=session.capture();
    let r;try{r=await readers[spec.reader][spec.method](period,...args);}catch(e){return fail(seq===serial&&guard()?'unavailable':'stale');}
    // Server revocation or forbidden may synchronously purge and advance serial.
    if(seq!==serial||!guard())return fail('stale');

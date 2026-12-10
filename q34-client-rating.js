@@ -1,0 +1,158 @@
+/* v59e1: scoped rating and private avatar read projections. */
+(function(root,factory){
+ 'use strict';
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-reports.js'),require('./q34-client-operational.js'));
+ else root.Q34ClientRating=factory(root.Q34ClientReports,root.Q34ClientOperational);
+})(typeof globalThis==='object'?globalThis:this,function factory(reports,operational){
+ 'use strict';
+ const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k),obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+ const str=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=160;
+ const norm=x=>typeof x==='string'?x.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim():'';
+ const num=Number.isFinite,keyOK=k=>typeof k==='string'&&/^[a-f0-9]{32}$/.test(k);
+ const roles=['СП','ПТТ','НОВИЧОК','ТМ','РТТ','УТТ'];
+ const periodOK=p=>typeof p==='string'&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(p);
+ const fail=state=>({state,data:null}),good=r=>r&&['ready','partial'].includes(r.state)&&r.data;
+ const safe=r=>fail(['signed_out','scope_changed','forbidden','unavailable','conflict','invalid_request','invalid_response','stale','cleanup_failed','unknown_write'].includes(r?.state)?r.state:'invalid_response');
+ const specs=[
+ ['all','Общий','👑','Звезда команды','rub','По общему обороту в рублях: телефоны, аксессуары, услуги и страховки.'],
+ ['smart','Телефоны','📱','Король смартфонов','rub','По обороту телефонов в рублях.'],
+ ['acc','Аксессуары','🎧','Волшебник комплекта','rub','По обороту аксессуаров в рублях.'],
+ ['screen','Защита экрана','🖥️','Повелитель экранов','count','По количеству проданных плёнок и стёкол.'],
+ ['serv','Услуги','🛠️','Золотые руки','rub','По обороту услуг в рублях.'],
+ ['ins','Страховки','🛡️','Рыцарь защиты','rub','По обороту страховок в рублях.'],
+ ['sim','Сим','📡','Человек-антенна','count','По количеству подключений SIM-карт.']];
+ function dateOK(s,p){if(typeof s!=='string'||!/^\d{2}\.\d{2}\.\d{4}$/.test(s))return false;const d=s.split('.').reverse().join('-'),t=Date.parse(d+'T00:00:00Z');return num(t)&&new Date(t).toISOString().slice(0,10)===d&&d.slice(0,7)===p;}
+ function ranking(raw,period,names){
+  if(!periodOK(period)||!Array.isArray(names)||names.some(n=>!str(n))||new Set(names.map(norm)).size!==names.length)return fail('invalid_request');
+  const allowed=new Set(names);
+  if(!obj(raw)||own(raw,'error')||raw.ok!==true||raw.format!=='q34-rating-v1'||raw.period!==period||raw.kind!=='turnover'||raw.provisional!==true||raw.payrollConfirmed!==false||raw.sourceStatus!=='partial_observed'||!dateOK(raw.asOf,period)||!Array.isArray(raw.rows)||!Array.isArray(raw.nominations)||raw.nominations.length!==7)return fail('invalid_response');
+  const nominations=[];
+  for(let i=0;i<specs.length;i++){
+   const [id,tab,icon,title,unit,basis]=specs[i],n=raw.nominations[i];
+   if(!obj(n)||n.id!==id||n.tab!==tab||n.icon!==icon||n.title!==title||n.unit!==unit||!['partial_observed','unavailable'].includes(n.sourceStatus)||n.leaderConfirmed!==false||!Array.isArray(n.rows)||n.rows.length>allowed.size||n.sourceStatus==='unavailable'&&n.rows.length||id!=='sim'&&n.sourceStatus!=='partial_observed')return fail('invalid_response');
+   let prev=null,place=0;const seen=new Set(),rows=[];
+   for(let j=0;j<n.rows.length;j++){
+    const r=n.rows[j];if(!obj(r)||!allowed.has(r.name)||seen.has(r.name)||!num(r.score)||id!=='all'&&r.score<=0||prev&&r.score>prev.score)return fail('invalid_response');
+    if(!prev||r.score!==prev.score)place=j+1;
+    if(r.place!==place)return fail('invalid_response');
+    seen.add(r.name);rows.push({name:r.name,place,score:r.score,emphasis:place===1?'first':place<=5?'top5':'normal',avatarPosition:'left'});prev=r;
+   }
+   const tied=rows.length>1&&rows[0].score===rows[1].score,leader=rows.length&&rows[0].score>0&&!tied?rows[0].name:null;
+   if(n.tieUnresolved!==tied||n.leaderCandidate!==leader)return fail('invalid_response');
+   nominations.push({id,tab,icon,title,unit,basis,sourceStatus:n.sourceStatus,rows,leaderCandidate:leader,leaderConfirmed:false,tieUnresolved:tied});
+  }
+  const all=nominations[0].rows;
+  if(!all.length||raw.rows.length!==all.length||raw.rows.some((r,i)=>!obj(r)||r.name!==all[i].name||r.place!==all[i].place||r.turnover!==all[i].score))return fail('invalid_response');
+  const overall=new Set(all.map(r=>r.name));if(nominations.some(n=>n.rows.some(r=>!overall.has(r.name))))return fail('invalid_response');
+  return {state:'partial',data:{period,asOf:raw.asOf,nominations,sourceStatus:'partial_observed',payrollConfirmed:false,leaderAwardsConfirmed:false,productionReady:false}};
+ }
+ // Strict structural JPEG validation. Reject metadata, remote URLs, SVG, oversized data,
+ // and trailing bytes. UI must still use fixed image/jpeg data source, never HTML.
+ function jpeg(value){
+  if(typeof value!=='string'||!value||value.length>32768||value.length%4||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))return false;
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',bytes=[];
+  for(let i=0;i<value.length;i+=4){const a=alphabet.indexOf(value[i]),b=alphabet.indexOf(value[i+1]),c=value[i+2]==='='?0:alphabet.indexOf(value[i+2]),d=value[i+3]==='='?0:alphabet.indexOf(value[i+3]);bytes.push(a*4+(b>>4));if(value[i+2]!=='=')bytes.push((b&15)*16+(c>>2));else if(b&15)return false;if(value[i+3]!=='=')bytes.push((c&3)*64+d);else if(c&3)return false;}
+  const n=bytes.length,u=p=>bytes[p];if(n<24||n>24576||u(0)!==255||u(1)!==216)return false;
+  let p=2,frame=false,scan=false,qt=false,ht=false,comps=0;
+  while(p<n){
+   if(u(p++)!==255)return false;while(p<n&&u(p)===255)p++;if(p>=n)return false;
+   const mark=u(p++);if(mark===217)return frame&&scan&&qt&&ht&&p===n;
+   if(p+1>=n)return false;const len=u(p)*256+u(p+1),end=p+len;if(len<2||end>n)return false;
+   if(mark===192||mark===194){comps=u(p+7);const h=u(p+3)*256+u(p+4),w=u(p+5)*256+u(p+6);if(frame||len<11||u(p+2)!==8||![1,3].includes(comps)||len!==8+3*comps||!w||!h||w>160||h>160)return false;frame=true;}
+   else if(mark===219){if(len<67)return false;qt=true;}
+   else if(mark===196){if(len<19)return false;ht=true;}
+   else if(mark===221){if(len!==4)return false;}
+   else if(mark===218){const k=u(p+2);if(!frame||!qt||!ht||!k||k>comps||len!==6+2*k)return false;scan=true;}
+   else return false;
+   p=end;if(mark!==218)continue;
+   const start=p;
+   while(p<n){if(u(p)!==255){p++;continue;}let next=p+1;while(next<n&&u(next)===255)next++;if(next>=n)return false;const m=u(next);if(m===0||m>=208&&m<=215){p=next+1;continue;}break;}
+   if(p===start)return false;
+  }
+  return false;
+ }
+ function avatar(raw){
+  if(!obj(raw)||!keyOK(raw.key)||typeof raw.hasAvatar!=='boolean'||typeof raw.missing!=='boolean'||typeof raw.unavailable!=='boolean'||raw.missing===raw.hasAvatar||typeof raw.avatar!=='string'||raw.unavailable!== (raw.hasAvatar&&!raw.avatar)||(!raw.hasAvatar&&raw.avatar)||raw.avatar&&!jpeg(raw.avatar))return null;
+  return {key:raw.key,avatar:raw.avatar||null,hasAvatar:raw.hasAvatar,missing:raw.missing,unavailable:raw.unavailable};
+ }
+ function self(raw,period){
+  if(!periodOK(period)||!obj(raw)||raw.ok!==true||own(raw,'error')||raw.format!=='q34-avatar-self-v1')return fail('invalid_response');
+  const a=avatar(raw);if(!a)return fail('invalid_response');
+  return {state:a.unavailable?'partial':'ready',data:{period,...a,canEdit:false,promptAfterNews:a.missing,newsGate:'pending',productionReady:false}};
+ }
+ function roster(raw,period){
+  if(!periodOK(period)||!obj(raw)||raw.ok!==true||own(raw,'error')||raw.format!=='q34-avatar-admin-list-v1'||!Array.isArray(raw.users)||raw.users.length>2000)return fail('invalid_response');
+  const keys=new Set(),names=new Set(),users=[];
+  for(const u of raw.users){if(!obj(u)||!keyOK(u.key)||!str(u.name)||!roles.includes(u.role)||keys.has(u.key)||names.has(norm(u.name)))return fail('invalid_response');keys.add(u.key);names.add(norm(u.name));users.push({key:u.key,name:u.name,role:u.role});}
+  return {state:'ready',data:{period,users,scope:'global_active_roster',canEdit:false,productionReady:false}};
+ }
+ function admin(raw,period,expected){
+  if(!keyOK(expected)||!obj(raw)||raw.ok!==true||own(raw,'error')||raw.format!=='q34-avatar-admin-get-v1'||raw.key!==expected)return fail('invalid_response');
+  const a=avatar(raw);return a?{state:a.unavailable?'partial':'ready',data:{period,...a,canEdit:false,productionReady:false}}:fail('invalid_response');
+ }
+ function batch(raw,period,names){
+  if(!Array.isArray(names)||names.length<1||names.length>24||new Set(names).size!==names.length||names.some(n=>!str(n)))return fail('invalid_request');
+  if(!obj(raw)||raw.ok!==true||own(raw,'error')||raw.format!=='q34-avatar-rating-v1'||raw.period!==period||raw.provisional!==true||!Array.isArray(raw.avatars)||raw.avatars.length!==names.length)return fail('invalid_response');
+  const seen=new Set(),keys=new Set(),avatars=[];
+  for(const r of raw.avatars){const a=avatar(r);if(!a||!names.includes(r.name)||seen.has(r.name)||keys.has(a.key))return fail('invalid_response');seen.add(r.name);keys.add(a.key);avatars.push({name:r.name,...a});}
+  return {state:'partial',data:{period,avatars,productionReady:false}};
+ }
+ function create(session,clearView){
+  if(typeof session?.status!=='function'||typeof session.capture!=='function'||typeof session.matchesActor!=='function'||typeof session.discardScope!=='function'||typeof session.read!=='function'||typeof clearView!=='function')throw new TypeError('Session and synchronous cleanup required');
+  let serial=0;
+  async function load(period,kind,selector){
+   const id=++serial;try{const c=clearView();if(c===false||c&&typeof c.then==='function')return fail('cleanup_failed');}catch(e){return fail('cleanup_failed');}
+   const status=session.status(),role=status.roleTitle,tm=role==='ТМ'&&status.role==='manager';
+   if(status.state!=='active')return fail('signed_out');if(!periodOK(period))return fail('invalid_request');if(!roles.includes(role)||status.role!==(['ТМ','РТТ','УТТ'].includes(role)?'manager':'seller')||kind!=='self'&&!tm)return fail('forbidden');
+   const guard=session.capture(),live=()=>id===serial&&guard();
+   async function read(a,params={}){if(!live())return fail('stale');let r;try{r=await session.read(a,params,'q34-rating-reader');}catch(e){return fail(live()?'unavailable':'stale');}if(id!==serial)return fail('stale');return !good(r)?safe(r):live()?r:fail('stale');}
+   if(kind==='self'){const r=await read('q34_avatar_self_get');return good(r)&&live()?self(r.data,period):safe(r);}
+   if(kind==='roster'){const r=await read('q34_avatar_admin_list');return good(r)&&live()?roster(r.data,period):safe(r);}
+   if(kind==='admin'){
+    if(!keyOK(selector))return fail('invalid_request');
+    const before=await read('q34_avatar_admin_list');if(!good(before))return before;const a=roster(before.data,period);if(!good(a))return a;
+    const target=a.data.users.find(u=>u.key===selector);if(!target)return fail('invalid_request');
+    const r=await read('q34_avatar_admin_get',{key:selector});if(!good(r))return r;
+    const after=await read('q34_avatar_admin_list');if(!good(after))return after;const b=roster(after.data,period);if(!good(b))return b;
+    if(!live())return fail('stale');if(JSON.stringify(target)!==JSON.stringify(b.data.users.find(u=>u.key===selector)))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
+    const out=admin(r.data,period,selector);return good(out)?{...out,data:{...out.data,target}}:out;
+   }
+   if(kind!=='rating'||!specs.some(x=>x[0]===selector))return fail('invalid_request');
+   async function scope(){
+    const r=await read('q34_data_get');if(!good(r))return r;const s=reports.tmScope(r.data,period);if(!good(s))return safe(s);
+    if(!session.matchesActor(s.data.actor))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
+    return {state:'ready',data:{...s.data,role:'ТМ'}};
+   }
+   const before=await scope();if(!good(before))return before;
+   const rosterRaw=await read('q34_team_get');if(!good(rosterRaw))return rosterRaw;
+   const team=operational.team(rosterRaw.data,before.data);if(!good(team))return safe(team);
+   const names=team.data.rows.map(x=>x.name);
+   const raw=await read('q34_rating_get');if(!good(raw))return raw;
+   const rank=ranking(raw.data,period,names);if(!good(rank))return rank;
+   // Load only visible leading rows, never all access records. Limit exact server batch to 24.
+   const selected=rank.data.nominations.find(x=>x.id===selector),visible=selected.rows.slice(0,24).map(x=>x.name);
+   let avatars=[],avatarStatus='not_requested';
+   if(visible.length){
+    const ar=await read('q34_avatar_rating_get',{names:visible});
+    if(ar.state==='unavailable'){avatarStatus='unavailable';}
+    else if(!good(ar))return ar;
+    else{const a=batch(ar.data,period,visible);if(!good(a))return a;avatars=a.data.avatars;avatarStatus='partial_observed';}
+   }
+   const finalRaw=await read('q34_rating_get');if(!good(finalRaw))return finalRaw;
+   const finalRank=ranking(finalRaw.data,period,names);if(!good(finalRank))return finalRank;
+   const afterTeam=await read('q34_team_get');if(!good(afterTeam))return afterTeam;
+   const after=await scope();if(!good(after))return after;
+   if(!live())return fail('stale');
+   const sig=x=>JSON.stringify([x.actor,x.salons.map(s=>[s.code,s.name,s.brand]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
+   if(sig(before.data)!==sig(after.data))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
+   const t=operational.team(afterTeam.data,after.data);if(!good(t))return safe(t);
+   const people=x=>JSON.stringify(x.rows.map(r=>[r.name,r.code,r.role,r.hours,r.mainHours,r.salonCount]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
+   if(people(team.data)!==people(t.data))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
+   if(JSON.stringify(rank.data)!==JSON.stringify(finalRank.data))return fail('conflict');
+   const byName=new Map(avatars.map(x=>[x.name,x]));
+   return {state:'partial',data:{...rank.data,selected:selector,avatarStatus,nominations:rank.data.nominations.map(n=>({...n,rows:n.rows.map(r=>({...r,avatar:n.id===selector?byName.get(r.name)?.avatar??null:null,avatarState:n.id!==selector?'not_requested':byName.has(r.name)?byName.get(r.name).unavailable?'unavailable':byName.get(r.name).missing?'missing':'ready':avatarStatus==='unavailable'&&visible.includes(r.name)?'unavailable':'not_requested'}))}))}};
+  }
+  return Object.freeze({rating:(p,id='all')=>load(p,'rating',id),self:p=>load(p,'self'),roster:p=>load(p,'roster'),admin:(p,key)=>load(p,'admin',key),cancel:()=>{serial++;}});
+ }
+ return Object.freeze({ranking,self,roster,admin,batch,jpeg,create});
+});
