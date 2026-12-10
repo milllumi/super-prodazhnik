@@ -41,7 +41,7 @@ function adminFields(schema,manual,grade){
 function formHTML(r,m,schema){
  return '<section class="card"><h2>Ввод данных</h2><p class="note-s">Дата фиксируется сервером. Поля не сохраняются в браузере.</p><div class="rut-fields">'+
  field('Грейд','grade',m.grade,'select',[['','Не выбран'],['3','Грейд 3'],['2','Грейд 2'],['1','Грейд 1'],['Ф','Флагман'],['Ф+','Флагман +']])+
- field('Категория','category',m.category,'select',[['','Не выбрана'],['Стандарт','Стандарт'],['Дота 1','Дота 1'],['Дота 2','Дота 2']])+
+ row('Лимит личных продаж',money(r.base?.cap),r.workedCategory?r.workedCategory.salon+' · '+r.workedCategory.category+' · '+r.workedCategory.hours+' ч по месячной выгрузке':'Категория по часам не определена')+
  field('Отработано часов','hours',m.hours)+field('Норма часов','normHours',m.normHours)+field('Личные продажи, ₽ (общая сумма)','salesGross',m.salesGross)+
  field('Интенсив применяется','intensiveApplicable',m.intensiveApplicable,'select',[['','Не подтверждено'],['true','Да'],['false','Нет']])+field('Результат интенсива, %','intensivePct',m.intensivePct)+
  '</div></section><section class="card"><h2>Административный блок</h2><p class="note-s">Укажите результат по каждому салону. Пустое поле оставляет итог неподтверждённым.</p><div class="rut-admin">'+adminFields(schema,m.admin,m.grade)+'</div></section>';
