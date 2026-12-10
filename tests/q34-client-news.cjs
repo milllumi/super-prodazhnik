@@ -4,7 +4,8 @@ let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
 const src=fs.readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8'),now=Date.parse('2026-12-10T12:00:00Z'),period='2026-12';
 const NEWS_HEAD=['ID','Дата','Автор','Роль','Заголовок','Текст','Статус','Модератор','Вложения'],READ_HEAD=['ID новости','Ключ','ФИО','Роль','Прочитано'];
 const norm=s=>String(s??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
-const ctx=vm.createContext({NEWS_HEAD,norm_:norm,short_:s=>s,Date});
+const crypto=require('node:crypto'),Utilities={DigestAlgorithm:{SHA_256:'sha256'},computeDigest:(alg,s)=>Array.from(crypto.createHash(alg).update(s).digest())};
+const ctx=vm.createContext({NEWS_HEAD,norm_:norm,short_:s=>s,Date,Utilities});
 vm.runInContext(src.slice(src.indexOf('function q34NewsDate_('),src.indexOf('function newsList_(')),ctx);
 const actor={name:'Демо СП',key:'демо сп',roleTitle:'СП',manager:false},tm={name:'Демо ТМ',key:'демо тм',roleTitle:'ТМ',manager:true};
 const news=[NEWS_HEAD,['old','01.11.2026 10:00','SUPER PROдажник','Обновление','Старая новость','Демо','опубликовано','',''],['private','01.12.2026 10:00','Другой','СП','Предложение','Секрет','на модерации','',''],['recent','09.12.2026 10:00','SUPER PROдажник','Обновление','Новая новость','Демо','опубликовано','','[{"id":"private-file"}]']];
@@ -20,7 +21,7 @@ const response=(rows=news,r=reads,u=actor)=>({ok:true,...plain(ctx.q34NewsProjec
  eq(g.data.unread,1);eq(g.data.mandatory,[]);eq(N.stage(g,{state:'ready',data:{missing:true,unavailable:false}},'СП').phase,'avatar_required');
  eq(N.stage(g,{state:'ready',data:{missing:false,unavailable:false}},'СП').phase,'workspace_candidate');eq(N.stage(g,null,'СП').phase,'avatar_unavailable');eq(N.stage(g,null,'ТМ').canEnter,true);
  eq(N.stage({state:'unavailable'},null,'СП').canEnter,false);
- for(const patch of [{unread:0},{mandatory:[]},{asOf:'bad'},{canMarkRead:true},{deliveryConfirmed:true},{moderationPending:0},{items:[...raw.items,raw.items[0]]}])eq(N.project({...raw,...patch},'СП',()=>true,now).data,null);
+ for(const patch of [{unread:0},{mandatory:[]},{asOf:'bad'},{canMarkRead:'true'},{deliveryConfirmed:true},{moderationPending:0},{items:[...raw.items,raw.items[0]]}])eq(N.project({...raw,...patch},'СП',()=>true,now).data,null);
  eq(N.project(raw,'СП',()=>false,now).state,'scope_changed');
  eq(ctx.q34NewsDate_('31.02.2026 12:00'),null);eq(ctx.q34NewsDate_('10.12.2026 25:00'),null);
  eq(ctx.q34NewsProject_([...news,news[3]],reads,actor,now),null);

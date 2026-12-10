@@ -1,9 +1,9 @@
 /* v59d4: single report coordinator; no DOM, endpoint, storage or raw API. */
 (function(root,factory){
  'use strict';
- if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-session.js'),require('./q34-client-navigation.js'),require('./q34-client-report-reader.js'),require('./q34-client-personal.js'),require('./q34-client-operational.js'),require('./q34-client-rut.js'),require('./q34-client-rating.js'),require('./q34-client-receipts.js'));
- else root.Q34ClientCoordinator=factory(root.Q34ClientSession,root.Q34ClientNavigation,root.Q34ClientReportReader,root.Q34ClientPersonal,root.Q34ClientOperational,root.Q34ClientRut,root.Q34ClientRating,root.Q34ClientReceipts);
-})(typeof globalThis==='object'?globalThis:this,function factory(Session,Navigation,Reports,Personal,Operational,Rut,Rating,Receipts){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./q34-client-session.js'),require('./q34-client-navigation.js'),require('./q34-client-report-reader.js'),require('./q34-client-personal.js'),require('./q34-client-operational.js'),require('./q34-client-rut.js'),require('./q34-client-rating.js'),require('./q34-client-receipts.js'),require('./q34-client-news.js'),require('./q34-client-notification.js'));
+ else root.Q34ClientCoordinator=factory(root.Q34ClientSession,root.Q34ClientNavigation,root.Q34ClientReportReader,root.Q34ClientPersonal,root.Q34ClientOperational,root.Q34ClientRut,root.Q34ClientRating,root.Q34ClientReceipts,root.Q34ClientNews,root.Q34ClientNotification);
+})(typeof globalThis==='object'?globalThis:this,function factory(Session,Navigation,Reports,Personal,Operational,Rut,Rating,Receipts,News,Notification){
  'use strict';
  const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
  const own=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
@@ -38,7 +38,9 @@
   receiptAnalytics:entry('receiptanalytics',[...tm,...local],'receipts','analytics',['receiptOptions']),
   receiptTasks:entry('tasks',[...tm,...local],'receipts','tasks',['receiptOptions']),
   receiptHistory:entry('tasks',[...tm,...local],'receipts','history',['receiptOptions']),
-  receiptInbox:entry('tasks',tm,'receipts','inbox',['receiptOptions'])
+  receiptInbox:entry('tasks',tm,'receipts','inbox',['receiptOptions']),
+  news:entry('news',[...all,'НОВИЧОК'],'news','load'),
+  notifications:entry('notifications',[...all,'НОВИЧОК'],'notification','load')
  });
  const fail=(state,report=null)=>({state,report,data:null,productionReady:false});
  const validRole=s=>s?.state==='active'&&((s.role==='seller'&&[...seller,'НОВИЧОК'].includes(s.roleTitle))||(s.role==='manager'&&[...tm,...local].includes(s.roleTitle)));
@@ -58,7 +60,7 @@
   const session=Session.create(transport,{now:options.now,purge:reason=>{cancelReaders();return options.purge(reason);}});
   // One coordinator owns view clearing; readers remain isolated and never render directly.
   const noop=()=>true;
-  readers={reports:Reports.create(session,noop),personal:Personal.create(session,noop),operational:Operational.create(session,noop),rut:Rut.create(session,noop),rating:Rating.create(session,noop),receipts:Receipts.create(session,noop)};
+  readers={reports:Reports.create(session,noop),personal:Personal.create(session,noop),operational:Operational.create(session,noop),rut:Rut.create(session,noop),rating:Rating.create(session,noop),receipts:Receipts.create(session,noop),news:News.create(session,noop,options.now??Date.now),notification:Notification.create(session,noop,options.now??Date.now)};
   function clear(){cancelReaders();try{const r=options.clearView();return !(r===false||r&&typeof r.then==='function');}catch(e){return false;}}
   async function load(id,period,params={}){
    if(!clear())return fail('cleanup_failed');

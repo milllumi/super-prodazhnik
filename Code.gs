@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -135,6 +135,8 @@ function doPost(e) {
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
     else if (req.action === 'q34_news_get') out = q34NewsRoute_(req);
+    else if (req.action === 'q34_news_mark_read') out = q34NewsMarkRoute_(req);
+    else if (req.action === 'q34_notification_get') out = q34NotificationRoute_(req);
     else if (req.action === 'q34_avatar_self_get') out = q34AvatarSelfRoute_(req);
     else if (req.action === 'q34_avatar_rating_get') out = q34RatingAvatarRoute_(req);
     else if (req.action === 'q34_avatar_admin_get' || req.action === 'q34_avatar_admin_list') out = q34AvatarAdminRoute_(req);
@@ -536,7 +538,7 @@ function q34NewsProject_(news,reads,u,now){
    if(!Array.isArray(files)||files.length>3)return null;
    attachmentCount=files.length;
   }
-  items.push({id:r[0],date:r[1],author:short_(r[2]),role:r[3],title:r[4],text:r[5],read:own.has(r[0]),must:t>=now-14*86400000,attachmentCount});
+  items.push({id:r[0],revision:q34NewsRevision_(r),date:r[1],author:short_(r[2]),role:r[3],title:r[4],text:r[5],read:own.has(r[0]),must:t>=now-14*86400000,attachmentCount});
  }
  return {format:'q34-news-v1',profile:{name:u.name,role:u.roleTitle,manager:u.manager},asOf:new Date(now).toISOString(),items,mandatory:items.filter(x=>x.must&&!x.read).map(x=>x.id),unread:items.filter(x=>!x.read).length,moderationPending:u.roleTitle==='ТМ'?pending:null,readTrackingAvailable:true,canMarkRead:false,attachmentsAvailable:false,canModerate:false,canPublish:false,deliveryConfirmed:false};
 }
@@ -560,7 +562,97 @@ function q34NewsRoute_(req){
   const b=q34NewsRead_(ss,second.user,now);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
   const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
   if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
-  return {ok:true,...b.out};
+  return {ok:true,...b.out,canMarkRead:props.getProperty('Q34_NEWS_WRITE_ENABLED')==='1'};
+ }catch(e){return {error:'source_unavailable'};}
+}
+function q34NewsRevision_(row){
+ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(row)).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');
+}
+function q34NewsMarkPlan_(snapshot,entries,u,when){
+ if(!snapshot?.out||!Array.isArray(entries)||!entries.length||entries.length>50||new Set(entries.map(x=>x?.id)).size!==entries.length)return {error:'bad_request'};
+ const rows=[];
+ for(const x of entries){
+  if(!x||Object.keys(x).length!==2||typeof x.id!=='string'||!/^[a-zA-Z0-9_-]{1,120}$/.test(x.id)||typeof x.revision!=='string'||!/^[a-f0-9]{64}$/.test(x.revision))return {error:'bad_request'};
+  const n=snapshot.out.items.find(r=>r.id===x.id);
+  if(!n||n.revision!==x.revision)return {error:'revision_changed'};
+  if(!n.read)rows.push([x.id,u.key,u.name,u.roleTitle,when]);
+ }
+ return {rows};
+}
+function q34NewsMarkRoute_(req){
+ let lock=null,held=false,attempted=false;
+ try{
+  if(req?.action!=='q34_news_mark_read'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token','entries'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_NEWS_ENABLED','Q34_NEWS_WRITE_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};
+  const fp=q34SystemActorFingerprint_(first);
+  lock=LockService.getScriptLock();if(!lock.tryLock(10000))return {error:'busy'};held=true;
+  const now=Date.now(),when=Utilities.formatDate(new Date(now),'Europe/Moscow','dd.MM.yyyy HH:mm');
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const a=q34NewsRead_(ss,second.user,now);if(!a)return {error:'source_unavailable'};
+  const plan=q34NewsMarkPlan_(a,req.entries,second.user,when);if(plan.error)return plan;
+  const b=q34NewsRead_(ss,second.user,now);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  if(plan.rows.length){
+   const sh=ss.getSheetByName(CONFIG.SHEET_NEWS_READ);
+   if(!sh||sh.getLastRow()+plan.rows.length>60001)return {error:'source_unavailable'};
+   attempted=true;
+   sh.getRange(sh.getLastRow()+1,1,plan.rows.length,5).setNumberFormat('@').setValues(plan.rows.map(r=>r.map(safeCell_)));
+   SpreadsheetApp.flush();cacheDrop_('news:reads');
+  }
+  const check=q34NewsRead_(ss,last.user,Date.now()),end=q34SystemActor_(ss,req.token);
+  if(!check||end.error||q34SystemActorFingerprint_(end)!==fp||!enabled()||req.entries.some(x=>!check.out.items.some(n=>n.id===x.id&&n.revision===x.revision&&n.read)))return {error:attempted?'write_status_unknown':'source_changed'};
+  return {ok:true,entries:req.entries.map(x=>({id:x.id,revision:x.revision})),saved:plan.rows.length,readbackConfirmed:true,deliveryConfirmed:false};
+ }catch(e){return {error:attempted?'write_status_unknown':'source_unavailable'};}
+ finally{if(held)try{lock.releaseLock();}catch(e){}}
+}
+function q34NotificationProject_(grid,u,now,releaseId){
+ const head=['ID','Время','Кому','Тип','Заголовок','Текст','Вкладка'];
+ if(!Array.isArray(grid)||grid.length>10001||JSON.stringify(grid[0])!==JSON.stringify(head)||!u||norm_(u.name)!==u.key||!Number.isFinite(now))return null;
+ const validId=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(x);
+ const text=(x,max)=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x);
+ const seen=new Map(),items=[],limit=now-30*86400000;
+ // Scan bounded existing rows to keep the already stored active release visible.
+ for(let i=grid.length-1;i>=1;i--){
+  const r=grid[i];if(!Array.isArray(r)||r.length!==7)return null;
+  if(r[2]!=='*'&&r[2]!==u.key||!['news','release'].includes(r[3]))continue;
+  if(r[6]!=='news'||!validId(r[0])||r[3]==='release'&&(r[2]!=='*'||!r[0].startsWith('rel-'))||!text(r[4],200)||!text(r[5],1500))return null;
+  const t=Date.parse(r[1]);if(!Number.isFinite(t)||new Date(t).toISOString()!==r[1]||t>now)return null;
+  if(t<limit)continue;
+  const sig=JSON.stringify(r);
+  if(seen.has(r[0])){if(seen.get(r[0])!==sig)return null;continue;}
+  seen.set(r[0],sig);
+  items.push({id:r[0],at:r[1],kind:r[3],title:r[4],text:r[5],tab:'news',delivery:'in_app_only'});
+ }
+ items.sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id));
+ const out=items.slice(0,40),release=items.find(r=>r.id===releaseId&&r.kind==='release');
+ if(release&&!out.some(r=>r.id===release.id)){out.pop();out.push(release);out.sort((a,b)=>b.at.localeCompare(a.at)||a.id.localeCompare(b.id));}
+ return {format:'q34-notification-v1',profile:{name:u.name,role:u.roleTitle,manager:u.manager},asOf:new Date(now).toISOString(),items:out,truncated:items.length>40,sourceStatus:'partial_observed',readTrackingAvailable:false,unread:null,deliveryConfirmed:false};
+}
+function q34NotificationRead_(ss,u,now){
+ const sh=ss.getSheetByName(NOTIF_SHEET);
+ if(!sh||sh.getLastRow()<1||sh.getLastRow()>10001||sh.getLastColumn()<7)return null;
+ const grid=sh.getRange(1,1,sh.getLastRow(),7).getValues().map(r=>r.map(x=>x instanceof Date?x.toISOString():String(x??'')));
+ return q34NotificationProject_(grid,u,now,'rel-'+ACTIVE_RELEASE_NOTICE_.id);
+}
+function q34NotificationRoute_(req){
+ try{
+  if(req?.action!=='q34_notification_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_NOTIFICATION_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),now=Date.now(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};
+  const fp=q34SystemActorFingerprint_(first),a=q34NotificationRead_(ss,first.user,now);if(!a)return {error:'source_unavailable'};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34NotificationRead_(ss,second.user,now);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  return {ok:true,...b};
  }catch(e){return {error:'source_unavailable'};}
 }
 function newsList_(req) {
