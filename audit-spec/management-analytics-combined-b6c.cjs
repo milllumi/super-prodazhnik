@@ -21,7 +21,7 @@ function compose(d,s,q){
  return {format:'management-analytics-presentation-audit-v1',period:s.period,role:s.role,selection:q.selection,filters:p.filters,metric:q.metric,auditOnly:true,sourceComplete:false,servingReady:false,productionReady:false,payrollConfirmed:false,sections:{pace:{state:'observed',asOf:s.cutoffs.pace,data:pace},risk:{state:s.canRisk?'unconfirmed':'denied',asOf:s.canRisk?s.cutoffs.pace:null,data:risk},staff,sim}};
  }catch(_){return null;}
 }
-function model(d,s,q,section,kind,rights){
+function model(d,s,q,section,kind,rights,interaction=null){
  try{
  const kinds=['chart','card','text','xlsx'],keys=['daily','weekly','risk','staff','staffSalons','tariffs','tariffSalons','simKpi','barakat'];
  if(!rights||Object.getPrototypeOf(rights)!==Object.prototype||Object.keys(rights).length!==4||!kinds.every(k=>Object.prototype.hasOwnProperty.call(rights,k)&&typeof rights[k]==='boolean')||!kinds.includes(kind)||!rights[kind]||!keys.includes(section))return null;
@@ -63,12 +63,13 @@ function model(d,s,q,section,kind,rights){
   table=t('Баракат по салонам',['Салон','Наблюдения (шт.)',...dates],x.barakat.rows.map(r=>[r.shop.name,r.observed,...r.daily]));
   m={labels:dates,series:[{id:'estimate',label:'Баракат · все исключения',style:'dashed',values:x.barakat.daily.slice()}],unit:'шт.',defaultIndex:dates.length-1,asOf:b.asOf,kind:'audit',subject:'Баракат'};selected=m.defaultIndex;chart=t('Баракат по дням',['Дата','Наблюдения (шт.)'],dates.map((d,i)=>[d,x.barakat.daily[i]]));
  }
+ if(interaction!==null){if(!m||!interaction||Object.getPrototypeOf(interaction)!==Object.prototype||Object.keys(interaction).length!==2||!Number.isSafeInteger(interaction.index)||interaction.index<0||interaction.index>=m.labels.length||typeof interaction.locked!=='boolean')return null;selected=interaction.index;context.push('Выбранная дата: '+m.labels[selected]+' · '+(interaction.locked?'зафиксирована':'не зафиксирована')+' · наблюдения: '+(m.series[0].values[selected]??'—'));}
  if(kind==='chart'&&!chart)return null;
  return {title:'SUPER PROдажник · '+table.title+' · аудит',context,chart,table,selected,m};
  }catch(_){return null;}
 }
-function exportText(d,s,q,section,rights){
- const m=model(d,s,q,section,'text',rights);if(!m)return null;
+function exportText(d,s,q,section,rights,interaction=null){
+ const m=model(d,s,q,section,'text',rights,interaction);if(!m)return null;
  const safe=x=>x===null?'—':typeof x==='number'?String(x):(/^[=+\-@\t\r\n]/.test(String(x).trimStart())?"'":"")+String(x).replace(/[\t\r\n]/g,' ');
  return [m.title,...m.context,...[m.chart,m.table].filter(Boolean).flatMap(t=>[t.title,t.headers.map(safe).join('\t'),...t.rows.map(r=>r.map(safe).join('\t'))])].map(x=>x.replace(/[\r\n]/g,' ')).join('\n');
 }
