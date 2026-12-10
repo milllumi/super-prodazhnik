@@ -2079,7 +2079,7 @@ function q34PersonalMotivationRead_(ss,ctx,estimate){
  }else if(a.user.roleTitle==='ПТТ'){
    inputs.rates=rutFreshGrid_(ss,RAW_.RATES,true);
    inputs.grades=rutFreshGrid_(book,'Показатели сотрудников',true);
-   inputs.primary={t2Mnp:rutReadPrimary_(book,'Т2','t2Mnp'),blnMnp:spReadBlnMnp_(book),blnRevenue:rutReadPrimary_(book,'БЛН','blnRevenue'),headers:readOperatorDateHeaders_(book)};
+   inputs.primary={t2Mnp:rutReadPrimary_(book,'Т2','t2Mnp'),blnMnp:spReadBlnMnp_(book),blnRevenue:rutReadPrimary_(book,'Билайн','blnRevenue'),headers:readOperatorDateHeaders_(book)};
  }
  return q34PersonalMotivation_(ctx,estimate,inputs);
 }
