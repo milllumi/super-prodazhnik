@@ -8,7 +8,14 @@ const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),plain=o=>o!==null&&ty
 const exact=(o,k)=>plain(o)&&Object.keys(o).length===k.length&&k.every(x=>own(o,x));
 const rightsOK=r=>exact(r,kinds)&&kinds.every(k=>typeof r[k]==='boolean');
 const queryOK=q=>exact(q,['selection','metric','mode'])&&(q.selection===null||typeof q.selection==='string')&&ids.includes(q.metric)&&['daily','cumulative'].includes(q.mode);
-const contextOK=c=>exact(c,['scope','asOf'])&&typeof c.asOf==='string'&&/^(0[1-9]|[12][0-9]|3[01])\.12\.2026$/.test(c.asOf)&&exact(c.scope,['period','role','shops','canResults','canPlan'])&&typeof c.scope.canPlan==='boolean'&&typeof c.scope.canResults==='boolean'&&Array.isArray(c.scope.shops);
+const str=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=200;
+const norm=x=>x.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+const contextOK=c=>{
+ if(!exact(c,['scope','asOf'])||typeof c.asOf!=='string'||!/^(0[1-9]|[12][0-9]|3[01])\.12\.2026$/.test(c.asOf))return false;
+ const s=c.scope;return exact(s,['period','role','shops','canResults','canPlan'])&&s.period==='2026-12'&&['ТМ','РТТ','УТТ'].includes(s.role)&&
+ typeof s.canPlan==='boolean'&&typeof s.canResults==='boolean'&&Array.isArray(s.shops)&&s.shops.length>0&&s.shops.length<=2000&&
+ s.shops.every(x=>exact(x,['name','code','brand'])&&Object.values(x).every(str)&&!x.code.startsWith('#'))&&new Set(s.shops.map(x=>x.code)).size===s.shops.length&&new Set(s.shops.map(x=>norm(x.name))).size===s.shops.length;
+};
 function copy(x){
  if(x===null||typeof x==='string'||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x))return x;
  if(Array.isArray(x))return Array.from(x,copy);
