@@ -1200,6 +1200,37 @@ function rutAssignedSalons_(user,grid){
  return {valid:true,salons:out,issues:[]};
 }
 // Internal server adapter only; no route or live payroll change.
+// Q16: monthly scenario based on actual hours, not the weighted KPI hours.
+function rutWorkedCategory_(hours,assignments,salons,key,bookName,date){
+ const months='январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'.split(' ');
+ const period=String(bookName||'').trim().toLowerCase().match(/^kpi осс (\S+) (\d{2}|\d{4})(?:\s*\([^)]*\))?$/i);
+ const parts=String(date||'').split('.');
+ if(!period||months.indexOf(period[1])+1!==Number(parts[1])||(period[2].length===2?'20':'')+period[2]!==parts[2])return null;
+ const headers=(hours?.[0]||[]).map(kpiHeaderKey_);
+ if(headers.slice(0,5).join('|')!=='магазин|сотрудник|факт|магазин ут|итого')return null;
+ const totals=new Map(),scope=new Map(salons.map(s=>[norm_(s.name),s]));
+ let reported=null,sum=0;
+ for(const row of hours.slice(1)){
+   if(norm_(row[1])!==key)continue;
+   const name=norm_(row[3]),hoursWorked=row[2],employeeTotal=row[4];
+   if(!Number.isFinite(hoursWorked)||hoursWorked<0||!Number.isFinite(employeeTotal)||employeeTotal<0)return null;
+   if(reported!==null&&reported!==employeeTotal)return null;
+   reported=employeeTotal;
+   if(hoursWorked===0)continue;
+   if(!scope.has(name))return null;
+   totals.set(name,(totals.get(name)||0)+hoursWorked);
+   sum+=hoursWorked;
+ }
+ if(!sum||Math.abs(sum-reported)>1e-8)return null;
+ const ranked=[...totals].sort((a,b)=>b[1]-a[1]);
+ if(ranked.length>1&&Math.abs(ranked[0][1]-ranked[1][1])<1e-8)return null;
+ const salon=scope.get(ranked[0][0]),h=assignments[0]||[];
+ const label=kpiUniqueColumn_(h,['Категория']),owner=kpiUniqueColumn_(h,['Руководитель']),name=h.findIndex(v=>kpiHeaderKey_(v)==='салон');
+ if(label===null||owner===null||name<0)return null;
+ const rows=assignments.slice(1).filter(r=>norm_(r[owner])===key&&norm_(r[name])===ranked[0][0]);
+ if(rows.length!==1||!rutSalesCategory_(rows[0][label]))return null;
+ return {salon:salon.name,category:rows[0][label],hours:ranked[0][1]};
+}
 function rutAssignedPortfolio_(user,assignments,input){
  const a=rutAssignedSalons_(user,assignments);
  const fail=issues=>({valid:false,date:null,snapshotOnly:true,economic:null,operator:null,blacklist:null,salons:[],issues});
@@ -1207,6 +1238,7 @@ function rutAssignedPortfolio_(user,assignments,input){
  const result=rutPortfolioSource_({...input,salons:a.salons.map(s=>s.name)});
  if(!result.valid)return result;
  if(result.salons.some(s=>{const assigned=a.salons.find(r=>norm_(r.name)===norm_(s.name));return !assigned||assigned.brand!==s.brand||(assigned.code!==null&&assigned.code!==s.code);}))return fail(['РТТ/УТТ: код или бренд закрепления не совпадает с отчётами']);
+ result.workedCategory=rutWorkedCategory_(input.hoursGrid,assignments,result.salons,user.key,input.bookName,result.date);
  return result;
 }
 // RUT-6e: extract only the exact primary summary block, never customer rows.
@@ -1260,13 +1292,15 @@ function rutSnapshotRequest_(req){
    if(brands.has('т2'))primary.t2Mnp=rutReadPrimary_(book,'Т2','t2Mnp');
    if(brands.has('блн'))primary.blnRevenue=rutReadPrimary_(book,'Билайн','blnRevenue');
    const attachment=rutFreshGrid_(book,'Аттачмент');
+   const time=book.getSheetByName('Рабочее время сотрудников');
+   const hoursGrid=time&&time.getLastRow()?time.getRange(1,1,time.getLastRow(),5).getValues():[];
    // Re-check current access and assignments before returning results.
    const check={},current=sessionUser_(ss,req.token,check);
    if(!current||current.key!==user.key||current.roleTitle!==user.roleTitle||!Array.isArray(check.access)||check.access.filter(a=>a.key===user.key).length!==1)return fail('auth');
    if(kpiSpreadsheetIdRaw_(ss)!==id)return fail('source_changed');
    const fresh=rutFreshGrid_(book,'Сопоставления',true),next=rutAssignedSalons_(current,fresh);
    if(!next.valid||JSON.stringify(next.salons)!==JSON.stringify(scope.salons))return fail('scope_changed');
-   return rutAssignedPortfolio_(current,fresh,{plan,eco,op,calendar,primary,attachment});
+   return rutAssignedPortfolio_(current,fresh,{plan,eco,op,calendar,primary,attachment,hoursGrid,bookName:book.getName()});
  }catch(e){return fail('source_unavailable');}
 }
 // RUT-7a: build a read-only calculator scenario from an authorized server snapshot.
@@ -1282,7 +1316,7 @@ function rutCalculatorScenario_(snapshot,manual){
    if(typeof salon?.code!=='string'||!salon.code.trim()||seen.has(salon.code)||typeof salon.name!=='string'||!salon.name.trim()||!kpiBrand_(salon.brand)||salon.date!==snapshot.date)return fail('РТТ/УТТ: состав портфеля не подтверждён');
    seen.add(salon.code);
  }
- const base=rutBasePay_({grade:x.grade,category:x.category,hours:x.hours,normHours:x.normHours,salesGross:x.salesGross});
+ const base=rutBasePay_({grade:x.grade,category:snapshot.workedCategory?.category,hours:x.hours,normHours:x.normHours,salesGross:x.salesGross});
  const economic=rutEconomy_({...snapshot.economic,grade:x.grade});
  const administrative=rutAdmin_({grade:x.grade,salons:snapshot.salons,manual:x.admin});
  const operator=snapshot.operator,blacklist=snapshot.blacklist;
@@ -1296,7 +1330,7 @@ function rutCalculatorScenario_(snapshot,manual){
  ];
  const issues=[...new Set([...(Array.isArray(snapshot.issues)?snapshot.issues:[]),...base.issues,...economic.issues,...administrative.issues,...(Array.isArray(operator.issues)?operator.issues:[]),...(Array.isArray(blacklist.issues)?blacklist.issues:[]),...totals.issues])];
  return {valid:true,date:snapshot.date,snapshotOnly:true,provisional:true,payrollConfirmed:false,scenarioComplete:totals.scenarioTotal!==null,
-   salons:snapshot.salons,blocks,base:{grade:base.grade,category:base.category,fixed:base.fixed,cap:base.cap,hours:base.hours,normHours:base.normHours,salary:base.salary,sales:base.sales},
+   salons:snapshot.salons,workedCategory:snapshot.workedCategory||null,blocks,base:{grade:base.grade,category:base.category,fixed:base.fixed,cap:base.cap,hours:base.hours,normHours:base.normHours,salary:base.salary,sales:base.sales},
    economic,administrative,operator,blacklist,totals,scenarioTotal:totals.scenarioTotal,issues};
 }
 // No public route yet. Rebuild the snapshot on the server for every scenario.
