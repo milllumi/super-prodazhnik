@@ -1575,4 +1575,38 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
    }
  }
 }
+// Q34: no cross-territory access, no implicit inheritance of the TM dashboard.
+{
+ const h=['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'];
+ const tm={key:'иванов иван',roleTitle:'ТМ',manager:true},tm2={key:'петров петр',roleTitle:'ТМ',manager:true},sp={key:'сп сотрудник',roleTitle:'СП',manager:false};
+ const access=[tm,tm2,sp],g=[h,['001','A','A','Т2','Иванов'],['002','B','B','МТС','Иванов Иван'],['003','C','C','БЛН','Петров'],['','D','D','МФ','Иванов'],['005','E','E','Т2','Другой']];
+ const index=c.q34Territory_(g,access);
+ eq(index.valid,true);eq(index.shops.length,4);eq(index.issues.length,1);eq(index.shops.find(x=>x.key==='d').code,null);
+ const work={salon:'A',salonKey:'a',hours:100};
+ const scope=(u=sp,w=work,i=index,a=access)=>c.q34UserScope_(i,a,u,w);
+ eq(scope().owner,tm.key);eq(scope().shops.map(x=>x.key).join(','),'a,b,d');
+ eq(scope(tm,null).shops.length,3);eq(scope(tm2,null).shops.map(x=>x.key).join(','),'c');
+ eq(scope(sp,{salon:'C',salonKey:'c',hours:100}).owner,tm2.key);
+ for(const w of [null,{...work,hours:0},{...work,salon:'B'},{...work,salonKey:'c'},{salon:'E',salonKey:'e',hours:1}])eq(scope(sp,w),null);
+ for(const roleTitle of ['ПТТ','РТТ','УТТ',''])eq(scope({...sp,roleTitle}),null);
+ eq(scope(sp,work,index,[...access,sp]),null);
+ eq(scope(sp,work,index,access.filter(x=>x!==sp)),null);
+ const amb=c.q34Territory_(g,[...access,{...tm,key:'иванов сергей'}]);
+ eq(amb.shops.some(s=>s.key==='a'),false);eq(amb.shops.some(s=>s.key==='b'),true);
+ const dup=c.q34Territory_([...g,['099','A','A','Т2','Петров']],access);
+ eq(dup.shops.some(s=>s.key==='a'),false);
+ const codeDup=c.q34Territory_([...g,['001','Z','Z','Т2','Петров']],access);
+ eq(codeDup.shops.find(s=>s.key==='a').code,null);
+ eq(c.q34Territory_([h.slice(0,4)],access).valid,false);
+ eq(c.q34Territory_([['Код ТТ','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер']],access).valid,false);
+ const now=1000,grant={target:sp.key,owner:tm.key,revoked:false,until:2000,sections:['dayres','dayplan'],shopKeys:['a','b']};
+ const guest=(x=grant,section='dayres',w=work,u=sp,a=access,i=index,t=now)=>c.q34GuestScope_(i,a,u,w,x,t,section);
+ for(const section of ['dayres','dayplan']){const v=guest(grant,section);eq(v.owner,tm.key);eq(v.shops.map(s=>s.key).join(','),'a,b');eq(v.section,section);eq(v.until,2000);}
+ for(const section of ['dl','bonus','teambonus','analytics','reports','vmr','cards','links','access','auth_log',''])eq(guest(grant,section),null);
+ for(const change of [{target:'other'},{owner:tm2.key},{revoked:true},{revoked:undefined},{until:1000},{until:999},{until:NaN},{until:'2000'},{sections:[]},{sections:['dayres','dl']},{sections:['dayplan']},{shopKeys:[]},{shopKeys:['a','a']},{shopKeys:['a','c']},{shopKeys:['unknown']},{shopKeys:null}])eq(guest({...grant,...change}),null);
+ eq(guest(grant,'dayres',{salon:'C',salonKey:'c',hours:100}),null);
+ eq(guest(grant,'dayres',work,{...sp,roleTitle:'ПТТ'}),null);
+ eq(guest(grant,'dayres',work,sp,access.filter(u=>u!==sp)),null);
+ eq(guest(grant,'dayres',work,sp,access,index,2000),null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
