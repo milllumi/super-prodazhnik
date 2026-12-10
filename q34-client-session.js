@@ -20,6 +20,8 @@
   if(typeof transport!=='function'||typeof options?.purge!=='function'||!contract?.create)throw new TypeError('Transport and synchronous purge required');
   const now=typeof options.now==='function'?options.now:Date.now,client=contract.create(transport);
   let current=null,phase='signed_out',generation=0,cleanupOK=true;
+  const norm=s=>typeof s==='string'?s.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim():'';
+  function matchesActor(name){expire();return !!current&&phase==='active'&&!!norm(name)&&norm(name)===current.actorKey;}
   function invalidate(reason,next='signed_out'){
    current=null;generation++;client.clear();phase=next;
    try{const result=options.purge(reason);cleanupOK=!(result===false||result&&typeof result.then==='function');}
@@ -56,7 +58,7 @@
    }
    const next=loginResponse(response,now());
    if(!next||!client.start(next.token)){phase='signed_out';return fail('invalid_response','Не удалось подтвердить вход');}
-   current=next;phase='active';
+   current={...next,actorKey:norm(login)};phase='active';
    return {state:'active',message:null,data:status()};
   }
   async function read(action,params={},channel=action){
@@ -97,7 +99,7 @@
    if(!confirmedServer)return {state:'unknown_write',message:'Локальный доступ закрыт. Серверное завершение не подтверждено',data:null,serverConfirmed:false};
    return {state:'signed_out',message:null,data:null,serverConfirmed:true,allSessions:all};
   }
-  return Object.freeze({status,capture,discardScope,login,read,logout:()=>end(false,true),revokeAll:confirmed=>end(true,confirmed)});
+  return Object.freeze({status,capture,matchesActor,discardScope,login,read,logout:()=>end(false,true),revokeAll:confirmed=>end(true,confirmed)});
  }
  return Object.freeze({create,loginResponse});
 });
