@@ -21,6 +21,8 @@ try{for(const width of [320,390,900,1440])for(const theme of ['classic','pixel',
  for(const id of ['all','smart','acc','screen','serv','ins','sim']){await nomination.selectOption(id);assert.ok((await sellerPanel.locator('.rating-basis').textContent()).length>12);}
  assert.match(await sellerPanel.locator('.rating-score').first().textContent(),/70 шт\./);
  if(width>=901)assert.equal(await p.getByRole('heading',{name:'Результаты',exact:true}).count(),1);
+ if(width>=901){const geometry=await sellerPanel.locator('.rating-list').evaluate(list=>{const box=list.getBoundingClientRect(),rail=list.closest('.rail').getBoundingClientRect(),last=list.querySelectorAll('.rating-row')[4].getBoundingClientRect();return {firstFiveFit:last.bottom<=box.bottom+1&&last.bottom<=rail.bottom+1};});assert.ok(geometry.firstFiveFit,JSON.stringify(geometry));}
+ if(width===900){assert.ok(await p.locator('.seller-rating-card').evaluate(e=>e.getBoundingClientRect().width<=641));}
  await p.screenshot({path:path.join(shot,'seller-rating.png'),animations:'disabled'});
  await p.locator('[data-section=point]').click();await p.locator('#content .table-export [data-export=xlsx]').waitFor();if(width>=901)assert.equal(await p.locator('#pinned-rating select').inputValue(),'sim');else{await p.locator('[data-section=rating]').click();await p.getByLabel('Номинация рейтинга продавцов').waitFor();assert.equal(await p.getByLabel('Номинация рейтинга продавцов').inputValue(),'sim');}
 
