@@ -1684,7 +1684,7 @@ function q34TeamRoster_(ctx,hours){
  }
  return out.sort((a,b)=>a.key.localeCompare(b.key));
 }
-function q34TeamSales_(ctx,roster,grid,today,tz,rates,excl){
+function q34TeamSales_(ctx,roster,grid,today,tz,rates,excl,scorer){
  if(!Array.isArray(grid)||!Array.isArray(grid[0])||grid[0].slice(0,11).map(kpiHeaderKey_).join('|')!==['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'].map(kpiHeaderKey_).join('|')||kpiReportDate_([[today]])!==today||!Array.isArray(roster))return null;
  const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);if(!scope)return null;
  const allowed=new Set(scope.shops.map(s=>s.key)),eligible=new Set(roster.map(r=>r.key)),items=new Map(),bad=new Set();
@@ -1707,7 +1707,7 @@ function q34TeamSales_(ctx,roster,grid,today,tz,rates,excl){
    if(!bad.has(u.key)&&list.length&&rates?.fil?.[u.key]===1&&list.every(r=>r.tm===RAW_.TM&&['Стандарт','Дота1','Дота2'].includes(rates.grade?.[norm_(r.s)]))){
      let sum=0,ok=true;
      for(const r of list){
-       try{const flags=saleFlags_(r,excl||{}),v=rowBonus_(r,flags,rates);if(!Number.isFinite(v)){ok=false;break;}sum+=v;if(!Number.isFinite(sum)){ok=false;break;}}catch(e){ok=false;break;}
+       try{const flags=saleFlags_(r,excl||{}),v=(scorer||rowBonus_)(r,flags,rates);if(!Number.isFinite(v)){ok=false;break;}sum+=v;if(!Number.isFinite(sum)){ok=false;break;}}catch(e){ok=false;break;}
      }
      if(ok)estimate=sum;
    }
@@ -1943,14 +1943,93 @@ function q34PersonalProject_(ctx,estimate){
   salesBonusEstimate:u.manager?null:(Number.isFinite(estimate)?estimate:null),
   sourceStatus:u.manager||!Number.isFinite(estimate)?'unconfirmed':'provisional',incomplete:true,payrollConfirmed:false};
 }
-function q34PersonalSales_(ctx,grid,today,tz,rates,excl){
+// v58e-c5: strict read-only personal sales inputs; no shared rate cache or guessed zero.
+function q34SalesRateValue_(v){
+ const t=String(v??'').trim().replace(/\s/g,'').replace(',','.');
+ if(!/^[+-]?\d+(?:\.\d+)?%?$/.test(t))return null;
+ const n=Number(t.replace('%',''))/(t.endsWith('%')?100:1);
+ return Number.isFinite(n)?n:null;
+}
+function q34SalesRates_(grid,tariffs,schedule,products,key){
+ if(!Array.isArray(grid)||!Array.isArray(grid[0])||!Array.isArray(tariffs)||!Array.isArray(tariffs[0])||!Array.isArray(schedule)||!products?.phones||!products?.accessories)return null;
+ const cats=grid[0].slice(1,4).map(v=>String(v??'').trim());
+ if(cats.length!==3||new Set(cats).size!==3||!['Стандарт','Дота1','Дота2'].every(c=>cats.includes(c)))return null;
+ const out={rates:Object.create(null),grade:Object.create(null),tariffs:Object.create(null),fil:Object.create(null),products,season:{status:'missing'}};
+ if(lcase_(String(grid[0][4]??'').trim())==='коэфф сезонности'&&lcase_(String(grid[1]?.[0]??'').trim())==='экономический блок')out.season=bonusSeasonConfig_(grid[1][4]);
+ for(const r of grid.slice(2,40)){
+   if(!Array.isArray(r))return null;
+   const label=lcase_(String(r[0]??'').trim());if(!label)continue;
+   const values=Object.fromEntries(cats.map((c,i)=>[c,q34SalesRateValue_(r[i+1])]));
+   if(Object.prototype.hasOwnProperty.call(out.rates,label)&&JSON.stringify(out.rates[label])!==JSON.stringify(values))out.rates[label]=null;
+   else out.rates[label]=values;
+ }
+ for(const r of grid.slice(1)){
+   const k=norm_(r[6]),cat=String(r[8]??'').trim();if(!k)continue;
+   if(Object.prototype.hasOwnProperty.call(out.grade,k)&&out.grade[k]!==cat)out.grade[k]=null;
+   else out.grade[k]=['Стандарт','Дота1','Дота2'].includes(cat)?cat:null;
+ }
+ for(const r of tariffs.slice(1)){
+   const k=lcase_(String(r[0]??'').trim());if(!k)continue;
+   const v={grp:String(r[1]??'').trim(),abon:String(r[2]??'').trim()};
+   if(Object.prototype.hasOwnProperty.call(out.tariffs,k)&&JSON.stringify(out.tariffs[k])!==JSON.stringify(v))out.tariffs[k]=null;
+   else out.tariffs[k]=v;
+ }
+ const own=schedule.filter(r=>norm_(r.name)===key);
+ if(own.length&&own.every(r=>r.use===1))out.fil[key]=1;
+ return out;
+}
+function q34StrictSaleBonus_(r,f,T){
+ if(!r||!f||!T||!Number.isFinite(r.k)||!Number.isFinite(r.q)||!bonusDecember_(r.d))return null;
+ const cat=T.grade?.[norm_(r.s)];
+ if(!['Стандарт','Дота1','Дота2'].includes(cat))return null;
+ const rate=label=>Number.isFinite(T.rates?.[lcase_(label)]?.[cat]);
+ const g=r.g,name=String(r.n??'').trim(),n=lcase_(name);
+ if(!name||name.startsWith('#'))return null;
+ // Preserve existing explicit exclusions; do not treat an unclassified line as zero.
+ if(g==='Услуги'&&f.M==='цуп')return 0;
+ if(g==='Сим-карты'){
+   if(f.excl===1)return 0;
+   if(f.excl!==0||r.q!==1||r.k<0)return null;
+   const tariff=T.tariffs?.[n];
+   if(!tariff?.grp||!rate(tariff.grp)||/экстра/i.test(tariff.grp+' '+name))return null;
+   if(tariff.grp===GOLD_&&tariff.abon&&tariff.abon!==tariff.grp&&!rate(tariff.abon))return null;
+ }else{
+   if(g==='Финансовые продукты')return null; // Q26/Q28 and financial classification still open.
+   if(!['Услуги','Аксессуары','Страхование и защита','Телефоны и планшеты','нет'].includes(g))return null;
+   if(T.season?.status!=='source'||!Number.isFinite(T.season.months?.[11])||T.season.months[11]<=0)return null;
+   if(g==='Услуги'&&(f.serv!==1||!rate('Услуги | Настройки')))return null;
+   if(g==='Аксессуары'&&(!T.products?.accessories||!rate(T.products.accessories[bonusProductKey_(name,false)]?'Носимая электроника Premium 4%':'Аксессуары и носимая электроника 10%')))return null;
+   if(g==='Страхование и защита'&&(/ренессанс|комбо/i.test(name)||!rate('Страхование остальное / КСЖ /')))return null;
+   if(g==='Телефоны и планшеты'||g==='нет'){
+     if(!isPhoneRow_(r)||/trade[ -]?in|трейд|выкуп/i.test(name)||bonusPayment_(r.p)===null||!T.products?.phones)return null;
+     const key=bonusProductKey_(name,true);
+     if(T.products.phones[key]===null||!rate(bonusProductRate_(r,f,T)))return null;
+   }
+ }
+ const value=rowBonus_(r,f,T);
+ return Number.isFinite(value)?value:null;
+}
+function q34PersonalSalesRead_(ss,ctx){
+ try{
+   const sh=sheetByName_(ss,RAW_.SHEET),excl=q34RatingExclusionsRead_(ss);
+   if(!sh||sh.getLastRow()<1||excl===null||Object.prototype.hasOwnProperty.call(excl,'hasOwnProperty'))return {estimate:null,signature:null};
+   const grid=sh.getRange(1,1,sh.getLastRow(),11).getValues(),key=ctx.user.key;
+   // Compare own source rows, not other employees' records or a total alone.
+   const own=[grid[0],...grid.slice(1).filter(r=>Array.isArray(r)&&norm_(r[5])===key)];
+   const rates=q34SalesRates_(rutFreshGrid_(ss,RAW_.RATES,true),rutFreshGrid_(ss,RAW_.TARIFFS,true),scheduleBlock_(ss,true),bonusCatalogRead_(),key);
+   const tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow',today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy');
+   const estimate=rates?q34PersonalSales_(ctx,own,today,tz,rates,{...excl},q34StrictSaleBonus_):null;
+   return {estimate,signature:JSON.stringify([today,own,rates,excl])};
+ }catch(e){return {estimate:null,signature:null};}
+}
+function q34PersonalSales_(ctx,grid,today,tz,rates,excl,scorer){
  const a=ctx?.scope;if(!a||a.user.manager||!a.work||ctx.period!=='2026-12'||!excl||!today.endsWith('.12.2026'))return null;
  // Reuse the audited team calculation, but constrain BOTH its territory and roster
  // to the authenticated seller's actual worked shops; never aggregate another person.
  const team={user:a.owner,access:ctx.access,index:{valid:true,shops:a.shops},period:ctx.period};
  const w=a.work,main=a.shops.find(s=>s.key===w.salonKey);
  if(!main)return null;
- const result=q34TeamSales_(team,[{key:a.user.key,name:a.user.name,role:a.user.roleTitle,salon:main.name,code:main.code,hours:w.hours,mainHours:w.salonHours,salonCount:w.salonCount}],grid,today,tz,rates,excl);
+ const result=q34TeamSales_(team,[{key:a.user.key,name:a.user.name,role:a.user.roleTitle,salon:main.name,code:main.code,hours:w.hours,mainHours:w.salonHours,salonCount:w.salonCount}],grid,today,tz,rates,excl,scorer);
  return result?.length===1&&Number.isFinite(result[0].salesBonusEstimate)?result[0].salesBonusEstimate:null;
 }
 // v58e-c2: read-only motivation projection. A provisional estimate is not payroll.
@@ -2092,26 +2171,23 @@ function q34PersonalRoute_(req){
    if(first.error)return {error:first.error};
    const motivation=req.action==='q34_motivation_get';
    if(motivation&&first.user.manager)return {error:'forbidden'};
-   let estimate=null,excl=null,readSales=false;
-   if(!first.user.manager){
-     const sh=sheetByName_(ss,RAW_.SHEET),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
-     excl=q34RatingExclusionsRead_(ss);
-     if(sh&&sh.getLastRow()>=1&&excl!==null){
-       readSales=true;
-       let rates=null;try{rates=ratesBook_(ss);}catch(e){}
-       const today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy');
-       // saleFlags_ expects a normal object with hasOwnProperty.
-       const safeExcl={...excl};
-       if(!Object.prototype.hasOwnProperty.call(safeExcl,'hasOwnProperty'))estimate=q34PersonalSales_(first,sh.getRange(1,1,sh.getLastRow(),11).getValues(),today,tz,rates,safeExcl);
-     }
-   }
+   const sales=first.user.manager?null:q34PersonalSalesRead_(ss,first);
+   const estimate=sales?.estimate??null;
    const second=q34PersonalContext_(ss,req.token);
    if(second.error)return {error:second.error};
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
-   if(q34PersonalFingerprint_(first)!==q34PersonalFingerprint_(second)||readSales&&JSON.stringify(q34RatingExclusionsRead_(ss))!==JSON.stringify(excl))return {error:'scope_changed'};
+   if(q34PersonalFingerprint_(first)!==q34PersonalFingerprint_(second))return {error:'scope_changed'};
    const profile=q34PersonalProject_(second,estimate);
-   if(!motivation)return profile;
+   if(!motivation){
+     if(sales&&JSON.stringify(q34PersonalSalesRead_(ss,second))!==JSON.stringify(sales))return {error:'source_changed'};
+     const final=q34PersonalContext_(ss,req.token);
+     if(final.error)return {error:final.error};
+     if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+     if(q34PersonalFingerprint_(second)!==q34PersonalFingerprint_(final))return {error:'scope_changed'};
+     return profile;
+   }
    const detail=q34PersonalMotivationRead_(ss,second,estimate);
+   if(sales&&JSON.stringify(q34PersonalSalesRead_(ss,second))!==JSON.stringify(sales))return {error:'source_changed'};
    const third=q34PersonalContext_(ss,req.token);
    if(third.error)return {error:third.error};
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
@@ -4852,8 +4928,8 @@ function cardsModel_(ss) {
 }
 
 /* ---------- «Свод графика»: часы сотрудника по салонам — из График!CB:CJ ---------- */
-function scheduleBlock_(ss) {                          // строки блока «Сотрудник · Салон · … · Учитывается · Итог план по часам»
-  return cached_('sched:block', TTL_, function () {
+function scheduleBlock_(ss,fresh=false) {                          // строки блока «Сотрудник · Салон · … · Учитывается · Итог план по часам»
+  const read=function () {
     const sh = sheetByName_(ss, RAW_.GRAFIK), out = [];
     if (!sh) return out;
     const lr = sh.getLastRow(), lc = Math.min(sh.getLastColumn(), 110);
@@ -4871,7 +4947,8 @@ function scheduleBlock_(ss) {                          // строки блок�
       out.push({ role: String(g[r][c0 - 1] || '').trim(), name: name, salon: salon, use: num_(g[r][ci]), hours: num_(g[r][hi]) });
     }
     return out;
-  });
+  };
+  return fresh?read():cached_('sched:block',TTL_,read);
 }
 function scheduleHours_(ss) {                          // { norm(ФИО): { салон: часы } }
   const out = {};
