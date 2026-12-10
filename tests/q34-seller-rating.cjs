@@ -147,6 +147,34 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  const legacyForeign=parityContext.salesAgg_(parityContext.salesRows_(adapter([...common,foreignInsurance])));
  eq(legacyForeign.emp[sp.name].ins,oldFact.ins+15);
  eq(calculate([...common,foreignInsurance],checkedEx).rows.some(r=>r.name===sp.name),false);
+
+ // d8b: independent regression for observed rank-policy divergence. Synthetic
+ // values only; no real person, plan, score or rank is copied into fixtures.
+ const tieNames=['Демо Альфа Тест','Демо Бета Тест','Демо Гамма Тест','Демо Дельта Тест'];
+ const tieFacts=[12,8,8,4],tiePlans=[24,32,16,8],tieScreen=[6,3,3,1];
+ parityContext.dlModel_=()=>({rows:tieNames.map((name,i)=>({name,plan:{ins:tiePlans[i],sim:tiePlans[i]},fact:{ins:tieFacts[i],sim:tieFacts[i]},fc:{},day:{},rem:{},tt:'Демо',planH:100,factH:50}))});
+ const legacyTiePeople=parityContext.readPlanRaw_({});
+ const legacyTie=parityContext.ratingsFor_(legacyTiePeople,'',name=>tieScreen[tieNames.indexOf(name)]);
+ const candidateTie=c.q34RatingNominations_(tieNames.map((name,i)=>({name,ins:tieFacts[i],sim:tieFacts[i],screen:tieScreen[i]})),true);
+ for(const id of ['screen','ins','sim']){
+  const rows=candidateTie.find(x=>x.id===id);
+  eq(legacyTie[id].map(r=>r.place),[1,2,3,4]);
+  eq(rows.rows.map(r=>r.place),[1,2,2,4]);
+  eq(rows.rows.map(r=>r.score),legacyTie[id].map(r=>r.score));
+  eq(rows.leaderConfirmed,false);
+  eq(rows.tieUnresolved,false); // tie below first place is not a first-place tie
+  eq(rows.rows[0].name,tieNames[0]);
+ }
+ for(const id of ['ins','sim']){
+  eq(legacyTie[id][1].name,c.short_(tieNames[2])); // higher raw pct wins a legacy tie
+  eq(legacyTiePeople[2].metrics.find(m=>m.key===id).pct,50);
+  eq(legacyTiePeople[1].metrics.find(m=>m.key===id).pct,25);
+ }
+ eq(legacyTie.screen[1].name,c.short_(tieNames[1])); // stable input order, no plan pct
+ const almost=[{name:tieNames[0],ins:0.49},{name:tieNames[1],ins:0.5}];
+ parityContext.dlModel_=()=>({rows:almost.map(x=>({name:x.name,plan:{ins:100},fact:{ins:x.ins},fc:{},day:{},rem:{},tt:'Демо'}))});
+ eq(parityContext.ratingsFor_(parityContext.readPlanRaw_({}),'',null).ins.length,1);
+ eq(c.q34RatingNominations_(almost,true).find(x=>x.id==='ins').rows.length,2);
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);
  for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){
