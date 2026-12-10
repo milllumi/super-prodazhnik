@@ -51,7 +51,7 @@
  function view(status,desktop=false){
   const r=role(status);
   if(!r)return {state:'signed_out',defaultId:null,menu:[],pinned:[],newsGate:'pending',productionReady:false};
-  const rows=items.filter(i=>i.roles.includes(r)).map(i=>({id:i.id,label:i.label,group:i.group,state:i.actions.length?'read_candidate':'unavailable',reason:i.actions.length?'integration_pending':i.reason}));
+  const rows=items.filter(i=>i.roles.includes(r)).map(i=>{const pending=r==='НОВИЧОК'&&['main','bonus','vmr'].includes(i.id);return {id:i.id,label:i.label,group:i.group,state:i.actions.length&&!pending?'read_candidate':'unavailable',reason:pending?'newcomer_scope_pending':i.actions.length?'integration_pending':i.reason};});
   const docked=desktop===true&&sellers.includes(r);
   return {state:'active',defaultId:sellers.includes(r)?'main':'results',menu:rows.filter(i=>!docked||i.id!=='rating'),pinned:docked?rows.filter(i=>i.id==='rating'):[],newsGate:'pending',productionReady:false};
  }
@@ -61,7 +61,7 @@
   const item=[...v.menu,...v.pinned].find(i=>i.id===id);
   if(!item)return {state:'forbidden',id:null,actions:[]};
   const entry=items.find(i=>i.id===id);
-  return {state:item.state,id:item.id,placement:v.pinned.some(i=>i.id===id)?'pinned':'menu',actions:[...entry.actions],reason:item.reason};
+  return {state:item.state,id:item.id,placement:v.pinned.some(i=>i.id===id)?'pinned':'menu',actions:item.state==='read_candidate'?[...entry.actions]:[],reason:item.reason};
  }
  // No route inference from URLs, role flags, guest claims, or previous menu state.
  function fromHash(status,hash,desktop=false){

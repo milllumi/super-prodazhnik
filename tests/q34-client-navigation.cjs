@@ -15,7 +15,10 @@ function exercise(nav,check){
   check(nav.canRead(s,'tmrating','q34_rating_get',desktop)===isTm);
   check(nav.canRead(s,'tasks','q34_receipt_tasks_get',desktop)===!base);
   check(nav.canRead(s,'avatar','q34_avatar_self_get',desktop));
-  check(nav.canRead(s,'bonus','q34_motivation_get',desktop)===base);
+  check(nav.canRead(s,'bonus','q34_motivation_get',desktop)===(base&&title!=='НОВИЧОК'));
+  check(nav.canRead(s,'main','q34_personal_get',desktop)===(base&&title!=='НОВИЧОК'));
+  check(nav.canRead(s,'vmr','q34_vmr_get',desktop)===(title!=='НОВИЧОК'));
+  if(title==='НОВИЧОК')for(const id of ['main','bonus','vmr']){check(ids.includes(id));check(nav.resolve(s,id,desktop).reason==='newcomer_scope_pending');check(nav.resolve(s,id,desktop).actions.length===0);}
   for(const id of ['__proto__','constructor','g_dayres','g_vmr','unknown','data','undefined',null,{},'rating?role=ТМ'])check(nav.resolve(s,id,desktop).state==='forbidden');
   for(const hash of ['#section=constructor','#section=g_vmr','#section=main&role=ТМ','#section=%6dain','#section=__proto__','#section=','https://example.com/#section=main',null])check(nav.fromHash(s,hash,desktop).state==='forbidden');
   for(const id of [...ids,...p]){
