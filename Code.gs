@@ -146,6 +146,7 @@ function doPost(e) {
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
     else if (req.action === 'q34_daily_get') out = q34DailyRoute_(req);
     else if (req.action === 'q34_kpi_get') out = q34KpiRoute_(req);
+    else if (req.action === 'q34_team_get') out = q34TeamRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
@@ -1661,6 +1662,89 @@ function q34KpiRoute_(req){
    const b=q34UserScope_(second.index,second.access,second.user,null);
    if(!b||q34ScopeFingerprint_(first,{...a,section:req.kind,until:null,revision:null})!==q34ScopeFingerprint_(second,{...b,section:req.kind,until:null,revision:null}))return {error:'scope_changed'};
    return out;
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v58d: team data uses current-month hours and a strict whole-person territory check.
+function q34TeamRoster_(ctx,hours){
+ if(ctx?.user?.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12'||!Array.isArray(hours)||!Array.isArray(hours[0]))return null;
+ const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);
+ if(!scope||hours[0].slice(0,5).map(kpiHeaderKey_).join('|')!=='магазин|сотрудник|факт|магазин ут|итого')return null;
+ const byKey=new Map(scope.shops.map(s=>[s.key,s])),rows=hours.slice(1),out=[];
+ for(const u of ctx.access){
+   if(u.manager!==false||!['СП','ПТТ'].includes(u.roleTitle)||!u.key||norm_(u.name)!==u.key||ctx.access.filter(x=>x.key===u.key).length!==1)continue;
+   const own=rows.filter(r=>Array.isArray(r)&&norm_(r[1])===u.key),work=pttHoursSummary_(hours[0],own,u.key);
+   if(!work||!byKey.has(work.salonKey))continue;
+   if(own.some(r=>r[2]>0&&!byKey.has(norm_(r[3]))))continue;
+   const salon=byKey.get(work.salonKey);
+   out.push({key:u.key,name:u.name,role:u.roleTitle,salon:salon.name,code:salon.code,hours:work.hours,mainHours:work.salonHours,salonCount:work.salonCount});
+ }
+ return out.sort((a,b)=>a.key.localeCompare(b.key));
+}
+function q34TeamSales_(ctx,roster,grid,today,tz,rates,excl){
+ if(!Array.isArray(grid)||!Array.isArray(grid[0])||grid[0].slice(0,11).map(kpiHeaderKey_).join('|')!==['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'].map(kpiHeaderKey_).join('|')||kpiReportDate_([[today]])!==today||!Array.isArray(roster))return null;
+ const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);if(!scope)return null;
+ const allowed=new Set(scope.shops.map(s=>s.key)),eligible=new Set(roster.map(r=>r.key)),items=new Map(),bad=new Set();
+ const dateKey=d=>{const [a,b,c]=d.split('.').map(Number);return c*10000+b*100+a;};
+ for(const r of grid.slice(1)){
+   const key=norm_(r[5]);if(!eligible.has(key))continue;
+   const d=dstr_(r[7],tz);
+   if(!d||kpiReportDate_([[d]])!==d){bad.add(key);continue;}
+   if(!d.endsWith('.12.2026'))continue;
+   const sal=norm_(r[4]),owner=norm_(r[3]),owners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===owner||(!owner.includes(' ')&&u.key.split(' ')[0]===owner)));
+   if(dateKey(d)>dateKey(today)||!allowed.has(sal)||owners.length!==1||owners[0].key!==ctx.user.key||!String(r[1]??'').trim()||!Number.isFinite(r[9])||!Number.isFinite(r[10])){bad.add(key);continue;}
+   const list=items.get(key)||[];
+   list.push({g:String(r[0]??'').trim(),n:String(r[1]).trim(),tm:String(r[3]).trim(),s:String(r[4]).trim(),e:String(r[5]).trim(),d,q:r[9],k:r[10],p:String(r[8]??'').trim(),c:String(r[6]??'').trim()});items.set(key,list);
+ }
+ return roster.map(u=>{
+   const list=items.get(u.key)||[];
+   let estimate=null;
+   // rowBonus_ currently includes legacy TM-specific flags. Do not extrapolate those
+   // rates to other territories; estimates are never an official payroll amount.
+   if(!bad.has(u.key)&&list.length&&rates?.fil?.[u.key]===1&&list.every(r=>r.tm===RAW_.TM&&['Стандарт','Дота1','Дота2'].includes(rates.grade?.[norm_(r.s)]))){
+     let sum=0,ok=true;
+     for(const r of list){
+       try{const flags=saleFlags_(r,excl||{}),v=rowBonus_(r,flags,rates);if(!Number.isFinite(v)){ok=false;break;}sum+=v;if(!Number.isFinite(sum)){ok=false;break;}}catch(e){ok=false;break;}
+     }
+     if(ok)estimate=sum;
+   }
+   return {name:u.name,role:u.role,salon:u.salon,code:u.code,hours:u.hours,mainHours:u.mainHours,salonCount:u.salonCount,salesBonusEstimate:estimate,sourceStatus:estimate===null?'unconfirmed':'provisional',payrollConfirmed:false};
+ });
+}
+function q34TeamHoursRead_(book){
+ const sh=sheetByName_(book,'Рабочее время сотрудников');
+ return sh&&sh.getLastRow()>=2?sh.getRange(1,1,sh.getLastRow(),5).getValues():[];
+}
+function q34TeamRoute_(req){
+ try{
+   if(req?.action!=='q34_team_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   if(first.user.roleTitle!=='ТМ'||first.user.manager!==true)return {error:'forbidden'};
+   const a=q34UserScope_(first.index,first.access,first.user,null);
+   const book=SpreadsheetApp.openById(first.bookId),roster=q34TeamRoster_(first,q34TeamHoursRead_(book));
+   if(!a||!roster)return {error:'source_unavailable'};
+   const sh=sheetByName_(ss,RAW_.SHEET),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
+   const today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy');
+   let rates=null,excl={};
+   try{
+     rates=ratesBook_(ss);
+     const es=sheetByName_(ss,RAW_.EXCL);
+     if(!es)rates=null;
+     else es.getRange(1,1,es.getLastRow(),2).getValues().slice(1).forEach(r=>{const k=lcase_(String(r[0]??'').trim());if(k&&!Object.prototype.hasOwnProperty.call(excl,k))excl[k]=r[1]===''||r[1]===null?'':Number(r[1]);});
+   }catch(e){rates=null;}
+   const rows=sh&&sh.getLastRow()>=1?q34TeamSales_(first,roster,sh.getRange(1,1,sh.getLastRow(),11).getValues(),today,tz,rates,excl):null;
+   if(!rows)return {error:'source_unavailable'};
+   const second=q34FreshContext_(ss,req.token);
+   if(second.error)return {error:second.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(second.user.roleTitle!=='ТМ'||second.user.manager!==true)return {error:'scope_changed'};
+   const b=q34UserScope_(second.index,second.access,second.user,null);
+   if(!b||q34ScopeFingerprint_(first,{...a,section:'team',until:null,revision:null})!==q34ScopeFingerprint_(second,{...b,section:'team',until:null,revision:null}))return {error:'scope_changed'};
+   const again=q34TeamRoster_(second,q34TeamHoursRead_(SpreadsheetApp.openById(second.bookId)));
+   if(!again||JSON.stringify(again)!==JSON.stringify(roster))return {error:'scope_changed'};
+   return {ok:true,format:'q34-team-v1',period:first.period,rows,payrollConfirmed:false};
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
