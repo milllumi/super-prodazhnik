@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           failed=0
-          for suite in bonus-season bonus-product-catalog bonus-audit bonus-audit-ui ptt-multiplier bonus-payment-protection analytics-kpi-forecast day-sheet-completeness pivot-missing-values day-matrix vmr-pivot-filters day-presentation day-sheet-client daily-sheet-plan analytics-kpi-backend report-card-contract report-button-policy sw-sealed-assets phone-only-receipts receipt-role-scope receipt-dashboard receipt-quality q34-receipt-analytics q34-system-auth q34-client-contract q34-client-session; do
+          for suite in bonus-season bonus-product-catalog bonus-audit bonus-audit-ui ptt-multiplier bonus-payment-protection analytics-kpi-forecast day-sheet-completeness pivot-missing-values day-matrix vmr-pivot-filters day-presentation day-sheet-client daily-sheet-plan analytics-kpi-backend report-card-contract report-button-policy sw-sealed-assets phone-only-receipts receipt-role-scope receipt-dashboard receipt-quality q34-receipt-analytics q34-system-auth q34-client-contract q34-client-session q34-client-navigation; do
             echo "::group::$suite"
             node "tests/$suite.cjs" || failed=1
             echo "::endgroup::"
