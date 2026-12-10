@@ -109,13 +109,19 @@ function cached_(key, ttl, fn) {
   return val;
 }
 
+// v58b: legacy report quarantine when the new guest policy is enabled.
+function q34LegacyReportBlocked_(action){
+ if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set'].includes(action))return false;
+ return PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')==='1';
+}
 function doPost(e) {
   let out;
   try {
     const req = JSON.parse((e.parameter && e.parameter.payload) || e.postData.contents);   // payload — отправка формой (автовыгрузка из DataLens)
     FRESH_ = !!req.fresh && !/^avatar_/.test(req.action); MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
     if (FRESH_ && !freshAllowed_(req.action)) { FRESH_ = false; softDrop_(req); }   // не чаще раза в 3 минуты на всех: одновременные полные пересчёты упираются в лимит 6 минут
-    if (req.action === 'start') out = start_(req);
+    if (q34LegacyReportBlocked_(req.action)) out = {error:'territory_route_pending'};
+    else if (req.action === 'start') out = start_(req);
     else if (req.action === 'setpin') out = setpin_(req);
     else if (req.action === 'login') out = login_(req);
     else if (req.action === 'data') out = data_(req);
@@ -315,7 +321,7 @@ function data_(req) {
     if(req.deferWarnings===true)out.warningDeferred=true;
     else try{const warning=dataWarning_(ss);if(warning)out.dataWarn=warning;}catch(e){}
   }          // сторож: чеки без группы          // звания — всегда свежие, вне кэша личных данных
-  const g = user.manager && user.roleTitle !== 'ТМ' ? grantActive_(ss, user) : null;     // временный доступ к отчётам — вне кэша данных
+  const g = user.manager && user.roleTitle !== 'ТМ' && PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')!=='1' ? grantActive_(ss, user) : null;     // временный доступ к отчётам — вне кэша данных
   if (!g) return out;
   const res = Object.assign({}, out, { guest: { until: new Date(g.until).toISOString(), sections: g.secs } });
   if (['dayres', 'dayplan', 'analytics'].some(function (k) { return g.secs.indexOf(k) >= 0; })) {      // «вид ТМ»: данные по всей сети ТМ
@@ -2143,7 +2149,15 @@ function spDovScope_(ss,code){
  const brand=(g,s,r,local)=>{const i=kpiUniqueColumn_(g[s.start-(local?1:2)],['Бренд']);return i===null?'':kpiBrand_(r[i]);};
  const b=brand(plan,ps,p.row,true);
  if(!b||b!==brand(eco,es,e.row,false)||b!==brand(op,os,o.row,false))return null;
- return {period:'2026-12',bookId:id,code,salonKey:norm_(salon),salon};
+ return {period:'2026-12',bookId:id,code,salonKey:norm_(salon),salon,brand:b};
+}
+// v58b: DOV administration is always territory-scoped, regardless of the guest flag.
+function spDovTerritory_(ss,user,access,scope){
+ if(user?.roleTitle!=='ТМ'||user.manager!==true||!scope?.bookId||!scope.code||!scope.salonKey||!scope.brand||scope.period!=='2026-12'||kpiSpreadsheetIdRaw_(ss)!==scope.bookId)return false;
+ const book=SpreadsheetApp.openById(scope.bookId);
+ const index=q34Territory_(rutFreshGrid_(book,'Сопоставления',true),access),allowed=q34UserScope_(index,access,user,null);
+ const hits=allowed?.shops.filter(s=>s.key===scope.salonKey&&s.code===scope.code&&s.brand===scope.brand)||[];
+ return hits.length===1&&kpiSpreadsheetIdRaw_(ss)===scope.bookId;
 }
 function spDovRoute_(req){
  try{
@@ -2157,18 +2171,19 @@ function spDovRoute_(req){
    if(req.period!=='2026-12'||typeof req.code!=='string')return {error:'bad_request'};
    if(req.action==='sp_dov_save'&&(!Object.prototype.hasOwnProperty.call(req,'pct')||req.pct!==null&&(!Number.isFinite(req.pct)||req.pct<0||req.pct>100)||!Number.isSafeInteger(req.revision)||req.revision<0))return {error:'bad_value'};
    const scope=spDovScope_(ss,req.code);if(!scope)return {error:'scope_unavailable'};
+   if(!spDovTerritory_(ss,user,ctx.access,scope))return {error:'forbidden'};
    const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return {error:'busy'};
    try{
      const check={},current=sessionUser_(ss,req.token,check);
      if(!current||current.key!==user.key||!authorized(current,check))return {error:'forbidden'};
      if(props.getProperty('SP_DOV_ENABLED')!=='1')return {error:'feature_disabled'};
      const again=spDovScope_(ss,req.code);
-     if(!again||JSON.stringify(again)!==JSON.stringify(scope))return {error:'scope_changed'};
+     if(!again||JSON.stringify(again)!==JSON.stringify(scope)||!spDovTerritory_(ss,current,check.access,again))return {error:'scope_changed'};
      const key=spDovKey_(scope);
      const state=spDovState_(props.getProperty(key),scope);if(!state)return {error:'state_invalid'};
      const response=s=>({ok:true,period:scope.period,code:scope.code,salon:scope.salon,pct:s.pct,revision:s.revision,payrollConfirmed:false});
      if(req.action==='sp_dov_get')return response(state);
-     if(req.action==='sp_dov_history')return {...response(state),history:state.history.map(h=>({revision:h.revision,before:h.before,after:h.after,actor:h.actor,at:h.at})),historyLimit:40};
+     if(req.action==='sp_dov_history')return {...response(state),history:state.history.filter(h=>h.actor===current.key).map(h=>({revision:h.revision,before:h.before,after:h.after,actor:h.actor,at:h.at})),historyLimit:40};
      const next=spDovChange_(state,scope,req.pct,req.revision,current.key,new Date().toISOString());
      if(!next.ok)return next;
      if(!next.unchanged)props.setProperty(key,JSON.stringify(next.state));
