@@ -2184,4 +2184,43 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';eq(run('',{...req,token:''}).error,'auth');
  eq(src.includes("req.action === 'q34_pulse_get'"),true);
 }
+// Q34 v58f2: semantic Weekly Pulse economy, forecast comparisons and no partial totals.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ const person=(name)=>({name,key:name.toLowerCase(),roleTitle:'ТМ',manager:true});
+ const tm=person('Миллер Иван'),other=person('Петров Петр'),access=[tm,other];
+ const mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'],['001','A','A','Т2','Миллер'],['002','B','B','БЛН','Миллер'],['003','C','C','МТС','Петров']];
+ const index=v.q34Territory_(mapping,access),ctx={user:tm,access,index,bookId:'id',period:'2026-12'},today='10.12.2026';
+ const group=['','','','','Трафик','','Конв','','Ср. цена','L4L','','M2M','','Секрет'];
+ const head=['ТМ','Бренд','Наименование ТТ','Код ТТ','План, чел','Факт, чел','План, %','Факт, %','Телефона, руб','Продажи прошлого года, ₽','Прогноз месяца, ₽','Прогноз прошлого месяца, ₽','Прогноз месяца, ₽','Секрет'];
+ const row=(n,code,brand,owner,traffic,conversion,price,base,forecast,prior,cur)=>[owner,brand,n,code,100,traffic,.2,conversion,price,base,forecast,prior,cur,'DO_NOT_EXPORT'];
+ const grid=[[today],group,head,[],row('A','001','Т2','Миллер',80,.18,22000,100,120,200,180),row('B','002','БЛН','Миллер',0,0,0,300,330,100,120),row('C','003','МТС','Петров',999999,.99,999999,999999,999999,999999,999999)];
+ const shop=(name,code,brand,plan,fact)=>({name,code,brand,metrics:{credRev:{plan,fact}}});
+ const kpi={asOf:today,shops:[shop('A','001','т2',100,80),shop('B','002','блн',0,0),shop('C','003','мтс',999999,999999)]};
+ const get=(g=grid,k=kpi,cx=ctx,t=today)=>v.q34PulseEconomics_(cx,g,k,t);
+ let q=get();eq(q.sourceStatus,'partial_observed');eq(q.asOf,today);eq(q.shops.map(s=>s.code).join(','),'001,002');
+ const x=q.shops[0],y=q.shops[1];eq(x.traffic.plan,100);eq(x.traffic.fact,80);eq(x.traffic.unit,'count');eq(x.conversion.plan,20);eq(x.conversion.fact,18);eq(x.averagePhonePrice,22000);
+ eq(y.traffic.fact,0);eq(y.conversion.fact,0);eq(y.averagePhonePrice,0);eq(y.credit.completionPct,100);eq(x.credit.completionPct,80);
+ eq(x.l4l.baseline,100);eq(x.l4l.currentForecast,120);eq(x.l4l.changePct,(120/100-1)*100);eq(x.l4l.forecast,true);eq(x.m2m.changePct,(180/200-1)*100);
+ eq(q.comparisonTotals.l4l.baseline,400);eq(q.comparisonTotals.l4l.currentForecast,450);eq(q.comparisonTotals.l4l.changePct,12.5);eq(q.comparisonTotals.m2m.changePct,0);
+ for(const secret of ['DO_NOT_EXPORT','999999','Петров'])eq(JSON.stringify(q).includes(secret),false);
+ const clone=()=>grid.map(r=>r.slice());
+ let g=clone();g[4][5]='80';g[4][7]=1.01;g[4][8]=-1;eq(get(g).shops[0].traffic.fact,null);eq(get(g).shops[0].conversion.fact,null);eq(get(g).shops[0].averagePhonePrice,null);
+ g=clone();g[4][5]=1.5;eq(get(g).shops[0].traffic.fact,null);
+ g=clone();g[4][9]=0;eq(get(g).shops[0].l4l.changePct,null);eq(get(g).comparisonTotals.l4l,null);
+ g=clone();g[4][10]='';eq(get(g).shops[0].l4l,null);eq(get(g).comparisonTotals.l4l,null);
+ g=clone();g[2][9]='Неизвестный столбец';eq(get(g).shops[0].l4l,null);
+ g=clone();g[1].push('Трафик');g[2].push('Факт, чел');g[4].push(99);eq(get(g).shops[0].traffic.fact,null);
+ g=clone();g[1][10]='M2M';eq(get(g).shops[0].l4l,null);
+ g=clone();g[4][0]='Петров';eq(get(g).shops.map(s=>s.code).join(','),'002');eq(get(g).comparisonTotals.l4l,null);
+ g=clone();g[4][3]='1';eq(get(g).shops.map(s=>s.code).join(','),'002');
+ g=clone();g.push(g[4].slice());eq(get(g).shops.map(s=>s.code).join(','),'002');
+ const perm=[0,1,2,3,11,12,9,10,8,6,7,4,5,13],moved=grid.map((r,i)=>i===0?r:perm.map(j=>r[j]??''));
+ eq(JSON.stringify(get(moved)),JSON.stringify(q));
+ eq(get(grid,{...kpi,shops:kpi.shops.slice(0,1)}).comparisonTotals.l4l,null);
+ eq(get(grid,{...kpi,shops:[...kpi.shops,kpi.shops[0]]}).shops.map(s=>s.code).join(','),'002');
+ eq(get(grid,{...kpi,asOf:'09.12.2026'}).sourceStatus,'unavailable');eq(get(grid,kpi,ctx,'09.12.2026').sourceStatus,'unavailable');
+ eq(get([],kpi).sourceStatus,'unavailable');eq(get(grid,null).sourceStatus,'unavailable');
+ eq(get(grid,{...kpi,shops:[shop('A','001','т2',null,0)]}).shops[0].credit.completionPct,null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
