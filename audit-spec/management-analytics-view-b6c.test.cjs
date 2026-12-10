@@ -1,0 +1,33 @@
+'use strict';
+const view=require('./management-analytics-view-b6c.cjs'),adapter=require('./management-analytics-export-b6c.cjs'),combined=require('./management-analytics-combined-b6c.cjs'),{analytics}=require('./management-analytics-b6a.cjs'),{staffContribution:staff}=require('./management-staff-contribution-b6b.cjs'),{tariffKpi:sim}=require('./management-sim-kpi-b6b.cjs'),{fixture}=require('./management-trend-b4a.test.cjs'),charts=require('../q34-preview-charts.js');
+function dom(){
+ const doc={createElement:t=>node(t),createElementNS:(_ns,t)=>node(t)};
+ function node(tag){return {tag,ownerDocument:doc,children:[],attrs:{},events:{},dataset:{},textContent:'',className:'',value:'',disabled:false,append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;},setAttribute(k,v){this.attrs[k]=String(v);},getAttribute(k){return this.attrs[k]??null;},addEventListener(k,f){this.events[k]=f;}};}
+ function descend(x){return x.children.flatMap(z=>[z,...descend(z)]);}return {root:node('main'),all:(x,f)=>descend(x).filter(f),find:(x,f)=>descend(x).find(f)};
+}
+function run(view,adapter,combined,analytics,staff,sim,fixture,charts){
+ let checks=0,cases=0,visible=0,rows=0;const ck=(ok,msg)=>{checks++;if(!ok)throw Error(checks+' '+msg);},all={chart:true,card:true,text:true,xlsx:true},none={chart:false,card:false,text:false,xlsx:false};
+ const defs=[['daily','pace'],['weekly','pace'],['risk','risk'],['staff','staff'],['staffSalons','staff'],['tariffs','sim'],['tariffSalons','sim'],['simKpi','sim'],['barakat','sim']];
+ for(const [role,n] of [['ТМ',11],['РТТ',1],['УТТ',2]]){const f=fixture(role,n),shops=f.scope.shops,base={period:f.scope.period,role,shops};
+ for(const selection of [null,...shops.map(sh=>sh.code)])for(const canPlan of [true,false])for(const mode of ['both','denied','unavailable']){
+ const canStaff=mode!=='denied',canSim=mode!=='denied',canRisk=mode!=='denied',source={...base,canPace:true,canPlan,canRisk,canStaff,canSim},q={selection,metric:'phones',week:null,riskState:'all'},qq={selection},cutoffs={pace:f.snapshot.asOf,staff:mode==='both'?'08.12.2026':null,sim:mode==='both'?'09.12.2026':null},roster=shops.flatMap(sh=>Array.from({length:6},(_,i)=>({name:i===0?'=Демо <script>':'Демо '+i,shop:sh.code}))),scope={...source,cutoffs,staff:cutoffs.staff?roster.filter(r=>selection===null||r.shop===selection):[]};
+ const packet=(day,asOf)=>({period:base.period,day,asOf,sourceComplete:false}),d={pace:analytics(f.snapshot,source,q),staff:cutoffs.staff?staff({...packet(8,cutoffs.staff),roster,rows:roster.map((r,i)=>({...r,ownerTag:'owner',day:8,metric:'phones',value:i-1}))},{...base,ownerTag:'owner',canStaff:true},qq):null,sim:cutoffs.sim?sim({...packet(9,cutoffs.sim),rows:shops.flatMap((sh,i)=>[{shop:sh.code,ownerTag:'owner',day:9,product:'T',quantity:i-1},{shop:sh.code,ownerTag:'owner',day:1,product:'X 1 2 3 4 5 6 7 "БАРАКАТ"',quantity:2}]),tariffs:[{product:'T',group:'Premium'}],exclusions:[]},{...base,ownerTag:'owner',canSim:true},qq):null};
+ const v=combined.compose(d,scope,q);ck(!!v,'producer');
+ for(const [section,group] of defs)for(const rights of [all,none]){cases++;const o=dom(),calls=[],by=(a,val)=>o.find(o.root,x=>x.getAttribute(a)===val),cb={load:x=>calls.push(['load',x]),section:x=>calls.push(['section',x]),page:x=>calls.push(['page',x]),exportAction:x=>calls.push(['export',x])},h=view.mount(o.root,d,scope,q,section,rights,charts,cb),state=v.sections[group];
+ ck(!!h===(state.state!=='denied'),'role view');if(!h){ck(o.root.children.length===0,'denied clear');continue;}visible++;
+ const tabs=o.all(o.root,x=>x.getAttribute('data-analytics-section')!==null);ck(tabs.length===defs.filter(([,g])=>v.sections[g].state!=='denied').length,'allowed tabs');ck(tabs.filter(x=>x.getAttribute('aria-pressed')==='true').length===1,'active tab');
+ const card=by('data-analytics-card',section);ck(card.children[0].className.includes('analytics-audit-body')&&card.children[1].className.includes('analytics-audit-actions'),'separate body/actions');
+ const filter=by('data-analytics-salon','');ck(filter.children.length===n+1,'salons');filter.value='S0';filter.events.change();ck(calls.at(-1)[1].selection==='S0','filter event');
+ if(state.data){const m=combined.model(d,scope,q,section,'text',all),tb=o.find(card,x=>x.tag==='tbody');ck(!!tb,'table');ck(o.find(card,x=>x.tag==='thead').children[0].children.every((x,i)=>x.textContent===m.table.headers[i]),'exact headers');ck(o.all(card,x=>x.textContent==='Дата источника раздела: '+state.asOf).length===1,'date');
+ for(let start=0;start<Math.max(1,m.table.rows.length);start+=50){const expected=m.table.rows.slice(start,start+50);ck(tb.children.length===expected.length,'page row count');for(let i=0;i<expected.length;i++){ck(tb.children[i].children.length===expected[i].length,'cell count');for(let j=0;j<expected[i].length;j++)ck(tb.children[i].children[j].textContent===(expected[i][j]===null?'—':String(expected[i][j])),'exact cell');rows++;}if(start+50<m.table.rows.length)by('data-analytics-table-page','next').events.click();}
+ const actions=o.all(card,x=>x.getAttribute('data-analytics-export')!==null);ck(actions.length===(rights===none?0:m.chart?4:3),'export rights');
+ if(m.m){const g=charts.geometry(m.m);ck(o.all(card,x=>x.tag==='circle').length===g.series[0].points.filter(Boolean).length,'chart points');ck(o.all(card,x=>x.tag==='circle').every(x=>m.m.series[0].values[+x.getAttribute('data-index')]!==null),'no fake missing point');}else ck(!o.find(card,x=>x.tag==='svg'),'no fake chart');
+ if(rights.card){const info=adapter.pageInfo(d,scope,q,section,rights);ck(h.setPage(info.total-1),'last export page');ck(!h.setPage(info.total),'bad page');ck(by('data-analytics-export-page','next').disabled,'next disabled');if(info.total>1){by('data-analytics-export-page','prev').events.click();ck(calls.at(-1)[0]==='page'&&calls.at(-1)[1]===info.total-2,'page event');}by('data-analytics-export','text').events.click();ck(calls.at(-1)[0]==='export','export event');}
+ else ck(!h.setPage(0),'no card right');
+ }else{ck(!o.find(card,x=>x.tag==='table')&&!o.find(card,x=>x.getAttribute('data-analytics-export')!==null),'unavailable no data');}
+ const before=calls.length;h.setBusy(true);filter.events.change();ck(calls.length===before&&filter.disabled,'busy guard');ck(o.all(o.root,x=>x.tag==='button'||x.tag==='select').every(x=>x.disabled),'busy disabled');h.setBusy(false);ck(!filter.disabled,'restore filter');h.destroy();filter.events.change();ck(calls.length===before&&o.root.children.length===0,'destroy guard');
+ }
+ }}
+ return {checks,cases,visible,rows};
+}
+console.log(run(view,adapter,combined,analytics,staff,sim,fixture,charts));
