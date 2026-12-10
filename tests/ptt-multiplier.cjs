@@ -1856,6 +1856,39 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(run([...sales,row(a,'A',100,'09.12.2026','Миллер','нет','Чехол тест')]).rows[0].turnover,1900);
  eq(run([...sales,row(a,'A',-100)]).rows[0].turnover,1800);
  const tied=run([...sales,row(b,'B',1900)]);eq(tied.rows[0].place,1);eq(tied.rows[1].place,1);
+ // v58e-b2: seven nominations, verified against the unchanged UI contract.
+ const ui=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const specs=vm.runInNewContext(ui.slice(ui.indexOf('const LEAD_T = {'),ui.indexOf('const RATING_BASIS = {'))+';({LEAD_T,RT_TABS})');
+ const ids=specs.RT_TABS.map(x=>x[0]);
+ eq(ids.join(','),'all,smart,acc,screen,serv,ins,sim');
+ const g=[h,row(a,'A',1200,'09.12.2026','Миллер','Телефоны и планшеты'),row(a,'A',400,'09.12.2026','Миллер','Аксессуары','Защитная пленка'),row(a,'A',200,'09.12.2026','Миллер','Услуги'),row(a,'A',300,'09.12.2026','Миллер','Страхование и защита'),row(a,'A',999999,'09.12.2026','Миллер','Сим-карты','SIM обычная'),row(a,'A',999999,'09.12.2026','Миллер','Сим-карты','SIM исключенная'),row(a,'A',100,'09.12.2026','Миллер','Услуги','Услуга ЦУП'),row(b,'B',500,'09.12.2026','Миллер','Аксессуары','Защитное стекло'),row(foreign,'C',999999,'09.12.2026','Петров','Телефоны и планшеты'),row(cross,'A',999999)];
+ g[2][9]=3;g[5][9]=4;g[6][9]=10;g[8][9]=2;
+ const ex=v.q34RatingExclusions_([['Номенклатура','Исключение'],['SIM исключенная',1],['SIM обычная','0']]);
+ const read7=(gg=g,ee=ex,ctx=context)=>v.q34RatingProject_(ctx,hours,gg,'10.12.2026','Europe/Moscow',ee);
+ const seven=read7().nominations,find=(k,o=seven)=>o.find(n=>n.id===k);
+ eq(seven.length,7);eq(seven.map(n=>n.id).join(','),ids.join(','));
+ for(const item of seven){
+   eq(item.tab,specs.RT_TABS.find(x=>x[0]===item.id)[1]);eq(item.icon,specs.LEAD_T[item.id][0]);eq(item.title,specs.LEAD_T[item.id][1]);
+   eq(item.unit,['screen','sim'].includes(item.id)?'count':'rub');eq(item.leaderConfirmed,false);eq(item.sourceStatus,'partial_observed');
+   for(const rr of item.rows){eq(Object.keys(rr).join(','),'place,name,score');eq([a.name,b.name].includes(rr.name),true);}
+ }
+ for(const [k,amount] of [['all',2100],['smart',1200],['acc',500],['screen',3],['serv',200],['ins',300],['sim',4]])eq(find(k).rows[0].score,amount);
+ eq(find('acc').leaderCandidate,b.name);eq(find('screen').leaderCandidate,a.name);
+ eq(find('all').rows[0].name,a.name);eq(find('sim').rows.length,1);
+ for(const marker of ['999999','SECRET_CHECK',foreign.name,cross.name])eq(JSON.stringify(seven).includes(marker),false);
+ const noex=read7(g,null).nominations;eq(find('sim',noex).sourceStatus,'unavailable');eq(find('sim',noex).rows.length,0);eq(find('sim',noex).leaderCandidate,null);eq(find('all',noex).rows[0].score,2100);
+ for(const e of [null,[],[['a','a']], [['a','b'],['X',2]], [['a','b'],['X',0],['x',1]], [['a','b'],['#REF!',0]],[['a','b'],['',1]]])eq(v.q34RatingExclusions_(e),null);
+ eq(v.q34RatingExclusions_([['a','b'],['x',0],['X','0']]).x,0);
+ eq(v.q34RatingExclusions_([['a','b'],['__proto__',1]])['__proto__'],1);
+ eq(v.q34RatingExclusions_([['a','b'],['x','']]).x,'');
+ const equal=read7([...g,row(b,'B',700,'09.12.2026','Миллер','Телефоны и планшеты'),row(b,'B',500,'09.12.2026','Миллер','Телефоны и планшеты')]).nominations;
+ eq(find('smart',equal).tieUnresolved,true);eq(find('smart',equal).leaderCandidate,null);eq(find('smart',equal).rows[1].place,1);
+ const bad7=read7([...g,row(a,'C',100,'09.12.2026','Петров')]).nominations;
+ for(const n of bad7)eq(n.rows.some(r=>r.name===a.name),false);
+ const unavailable=read7(g,ex,{...context,user:other}).nominations;eq(unavailable.length,7);
+ for(const n of unavailable){eq(n.sourceStatus,'unavailable');eq(n.rows.length,0);eq(n.leaderCandidate,null);}
+ eq(read7([h]).nominations.every(n=>n.sourceStatus==='unavailable'),true);
+
  let flag='1',auth=0,hr=0,reads=0,mode='',user=tm;
  v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};
  v.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});v.Utilities={formatDate:()=> '10.12.2026'};
@@ -1871,6 +1904,11 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  user=b;eq(request().shops.length,0);eq(request(rr).error,'forbidden');eq(reads,0);user=tm;
  eq(request({...rr,target:foreign.key,shopKeys:['c'],raw:true}).rows[0].name,a.name);eq(hr,2);eq(auth,2);eq(reads,1);
  eq(request(rr,'logout').error,'auth');eq(request(rr,'changed').error,'scope_changed');eq(request(rr,'transfer').error,'scope_changed');eq(request(rr,'disabled').error,'feature_disabled');flag='1';
+ let exReads=0;
+ v.q34RatingExclusionsRead_=()=>{exReads++;return mode==='exChanged'&&exReads>1?{'sim обычная':1}:ex;};
+ exReads=0;const api7=request(rr);eq(api7.nominations.length,7);eq(exReads,2);eq(api7.nominations.find(x=>x.id==='sim').sourceStatus,'partial_observed');
+ exReads=0;eq(request(rr,'exChanged').error,'scope_changed');eq(exReads,2);
+
  eq(src.includes("req.action === 'q34_data_get' || req.action === 'q34_rating_get'"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
