@@ -35,13 +35,24 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+      - name: Run isolated cards calculation and lifecycle regressions
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for suite in management-cards-b5a management-cards-client-b5c management-cards-view-b5c management-cards-host-b5c; do
+            echo "::group::$suite"
+            node "audit-spec/$suite.test.cjs" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
   browsers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.suite == 'management-cards-preview' && 45 || 20 }}
     strategy:
       fail-fast: false
       matrix:
-        suite: [card-layout, report-action-geometry, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, rut-calculator, sp-motivation, q34-preview, q34-design-lab, management-month-preview, management-daily-preview, management-trend-preview]
+        suite: [card-layout, report-action-geometry, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, rut-calculator, sp-motivation, q34-preview, q34-design-lab, management-month-preview, management-daily-preview, management-trend-preview, management-cards-preview]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -94,6 +105,15 @@ jobs:
         with:
           name: management-trend-preview-screenshots
           path: audit-trend-preview-screenshots/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Retain cards preview evidence
+        if: ${{ always() && matrix.suite == 'management-cards-preview' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: management-cards-preview-screenshots
+          path: audit-cards-preview-screenshots/
           if-no-files-found: warn
           retention-days: 7
 
