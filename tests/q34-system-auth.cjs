@@ -75,4 +75,29 @@ let av=rr();eq(av.ok,true);eq(av.avatars.length,2);eq(av.avatars[0].avatar,'fixt
 eq(rr('',{...rq,names:[tm.name]}).error,'forbidden');eq(rr('',{...rq,names:[sp.name,sp.name]}).error,'bad_request');eq(rr('',{...rq,names:[]}).error,'bad_request');eq(rr('',{...rq,names:Array.from({length:25},(_,i)=>'Тест '+i)}).error,'bad_request');eq(rr('',{...rq,owner:tm.key}).error,'bad_request');
 eq(rr('rating').error,'source_changed');eq(rr('error').error,'scope_unavailable');eq(rr('disable').error,'feature_disabled');ratingFlag='1';current=sp;eq(rr().error,'forbidden');eq(ratingCalls,0);current=tm;ratingFlag='0';eq(rr().error,'feature_disabled');eq(auth,0);ratingFlag='1';
 
+
+const sourceIds={DATA:'fixture_data_source_id_123456789',SYSTEM:'fixture_system_source_id_123456789',BONUS:'fixture_bonus_source_id_123456789',KPI:'fixture_kpi_source_id_123456789'},prevId='fixture_previous_source_id_123456789';
+const sourceCfg={version:1,environment:'audit',period:'2026-12',sources:sourceIds},rawCfg=JSON.stringify(sourceCfg);
+const url=id=>'https://docs.google.com/spreadsheets/d/'+id+'/edit?gid=0#gid=0';
+eq(c.q34SourceId_(sourceIds.KPI),sourceIds.KPI);eq(c.q34SourceId_(url(sourceIds.KPI)),sourceIds.KPI);eq(c.q34SourceId_('https://docs.google.com/spreadsheets/d/'+sourceIds.KPI+'/edit?usp=drivesdk'),sourceIds.KPI);
+for(const value of ['https://evil.example/d/'+sourceIds.KPI,'https://docs.google.com.evil.example/spreadsheets/d/'+sourceIds.KPI,'http://docs.google.com/spreadsheets/d/'+sourceIds.KPI,'https://docs.google.com/spreadsheets/d/'+sourceIds.KPI+'/edit?redirect=x','https://docs.google.com/spreadsheets/d/'+sourceIds.KPI+'/export',' '+sourceIds.KPI,'=HYPERLINK("'+url(sourceIds.KPI)+'")','short',null])eq(c.q34SourceId_(value),null);
+const linkGrid=[['Kpi ОСС текущий месяц',url(sourceIds.KPI)],['Kpi ОСС прошлый месяц',url(prevId)]];
+eq(c.q34KpiLinkStrict_(linkGrid,'kpi осс текущий месяц'),sourceIds.KPI);eq(c.q34KpiLinkStrict_([...linkGrid,[' KPI ОСС текущий месяц ',url(sourceIds.KPI)]],'kpi осс текущий месяц'),null);eq(c.q34KpiLinkStrict_([linkGrid[1]],'kpi осс текущий месяц'),null);
+eq(c.q34SourceRegistryParse_(rawCfg).sources.SYSTEM,sourceIds.SYSTEM);
+for(const bad of [{...sourceCfg,environment:'production'},{...sourceCfg,period:'2026-13'},{...sourceCfg,version:2},{...sourceCfg,write:true},{...sourceCfg,sources:{...sourceIds,DATA:sourceIds.SYSTEM}},{...sourceCfg,sources:{...sourceIds,KPI:url(sourceIds.KPI)}},{...sourceCfg,sources:{...sourceIds,SYSTEM:'1F9giGlGwB2laFTTx4t9rwk1ZJc_Tmkv4IstY715HpSY'}},{...sourceCfg,sources:{...sourceIds,OTHER:prevId}}])eq(c.q34SourceRegistryParse_(JSON.stringify(bad)),null);
+eq(c.q34SourceRegistryParse_('bad JSON'),null);
+let registryFlag='1',registryRaw=rawCfg,registryLinks=linkGrid,registryReads=0,registryMode='',registrySheetCount=1;
+const linkSheet={getName:()=> 'Ссылки',getLastRow:()=>registryLinks.length,getLastColumn:()=>2,getSheetId:()=>11,getRange:()=>({getDisplayValues:()=>{registryReads++;return registryMode==='change'&&registryReads===2?[...registryLinks,['Other','changed']]:registryLinks;}})};
+const registryBook={getSheets:()=>Array.from({length:registrySheetCount},()=>linkSheet)};
+c.ss_=()=>registryBook;
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SOURCE_REGISTRY_ENABLED'?registryFlag:k==='Q34_SOURCE_REGISTRY_JSON'?registryRaw:props2.getProperty(k)})};
+current=tm;roster=[tm,sp,nov];mode='';
+const srq={action:'q34_source_registry_get',token},sr=(m='',r=srq)=>{registryMode=m;registryReads=auth=0;mode='';return c.q34SourceRegistryRoute_(r);};
+let reg=sr();eq(reg.ok,true);eq(reg.state,'configured_candidate');eq(reg.slots.length,4);eq(reg.slots.every(x=>x.configured&&!x.connectionVerified&&!x.writeAllowed),true);eq(reg.slots.find(x=>x.name==='SYSTEM').period,null);eq(reg.legacyKpi.current,'valid_unique_link');eq(reg.legacyKpi.matchesCandidate,true);eq(reg.legacyKpi.distinct,true);eq(reg.activeSourceChanged,false);eq(JSON.stringify(reg).includes(sourceIds.KPI),false);eq(auth,3);eq(registryReads,2);
+registryRaw=null;eq(sr().state,'unconfigured');registryRaw='bad';eq(sr().state,'invalid');registryRaw=rawCfg;
+registryLinks=[...linkGrid,linkGrid[0]];eq(sr().legacyKpi.current,'invalid_or_missing');registryLinks=linkGrid;
+eq(sr('change').error,'source_changed');registrySheetCount=2;eq(sr().error,'source_unavailable');registrySheetCount=1;
+current=sp;eq(sr().error,'forbidden');eq(registryReads,0);current=tm;registryFlag='0';eq(sr().error,'feature_disabled');eq(auth,0);registryFlag='1';
+eq(sr('',{...srq,spreadsheetId:sourceIds.DATA}).error,'bad_request');eq(sr('',{...srq,period:'2027-01'}).error,'bad_request');
+
 console.log('PASS '+n+' Q34 system authorization assertions');

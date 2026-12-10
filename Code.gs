@@ -131,6 +131,7 @@ function doPost(e) {
     else if (req.action === 'q34_avatar_admin_get' || req.action === 'q34_avatar_admin_list') out = q34AvatarAdminRoute_(req);
     else if (req.action === 'q34_avatar_set' || req.action === 'q34_avatar_delete') out = q34AvatarWriteRoute_(req);
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
+    else if (req.action === 'q34_source_registry_get') out = q34SourceRegistryRoute_(req);
     else if (req.action === 'links_get') out = linksGet_(req);
     else if (req.action === 'tm_sheets') out = tmSheets_(req);
     else if (req.action === 'daily_sheet_plan') out = dailySheetRequest_(req);
@@ -713,6 +714,63 @@ function sessionUser_(ss, token, context) {
   }
   return user;
 }
+
+// v58h2d: strict read-only source registry candidate. Never resolves a client
+// supplied URL or changes the legacy production source.
+function q34SourceId_(value){
+ if(typeof value!=='string'||value!==value.trim()||value.length>500)return null;
+ if(/^[A-Za-z0-9_-]{25,180}$/.test(value))return value;
+ const m=/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]{25,180})(?:\/edit)?\/?(?:\?(?:gid=\d+|usp=(?:sharing|drivesdk))(?:&(?:gid=\d+|usp=(?:sharing|drivesdk)))?)?(?:#gid=\d+)?$/.exec(value);
+ return m?m[1]:null;
+}
+function q34KpiLinkStrict_(grid,label){
+ if(!Array.isArray(grid)||grid.length>500||typeof label!=='string'||!label.trim())return null;
+ const matches=grid.filter(r=>Array.isArray(r)&&norm_(r[0])===norm_(label));
+ if(matches.length!==1)return null;
+ return q34SourceId_(matches[0][1]);
+}
+function q34SourceRegistryParse_(raw){
+ if(typeof raw!=='string'||!raw||raw.length>4000)return null;
+ let v;try{v=JSON.parse(raw);}catch(e){return null;}
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join('|')!=='environment|period|sources|version'||v.version!==1||v.environment!=='audit'||typeof v.period!=='string'||!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(v.period)||!v.sources||typeof v.sources!=='object'||Array.isArray(v.sources)||Object.keys(v.sources).sort().join('|')!=='BONUS|DATA|KPI|SYSTEM')return null;
+ const slots=['DATA','SYSTEM','BONUS','KPI'],ids=slots.map(k=>v.sources[k]);
+ if(ids.some(id=>typeof id!=='string'||!/^[A-Za-z0-9_-]{25,180}$/.test(id)||id===CONFIG.SPREADSHEET_ID)||new Set(ids).size!==ids.length)return null;
+ return {version:1,environment:'audit',period:v.period,sources:Object.fromEntries(slots.map((k,i)=>[k,ids[i]]))};
+}
+function q34SourceLinksRead_(ss){
+ const tabs=ss.getSheets().filter(sh=>norm_(sh.getName())===norm_(CONFIG.SHEET_LINKS));
+ if(tabs.length!==1)return null;
+ const sh=tabs[0],n=sh.getLastRow();if(n<1||n>500||sh.getLastColumn()<2)return null;
+ const r=sh.getRange(1,1,n,2),grid=r.getDisplayValues();
+ const current=q34KpiLinkStrict_(grid,CONFIG.LINK_KPI_KEY),previous=q34KpiLinkStrict_(grid,'kpi осс прошлый месяц');
+ return {sheetId:sh.getSheetId(),grid,current,previous};
+}
+function q34SourceRegistryRead_(ss,props){
+ const links=q34SourceLinksRead_(ss);if(!links)return null;
+ const raw=props.getProperty('Q34_SOURCE_REGISTRY_JSON'),config=q34SourceRegistryParse_(raw);
+ const state=raw===null||raw===''?'unconfigured':config?'configured_candidate':'invalid';
+ // Configuration presence is not live connectivity, schema or data freshness.
+ const slots=['DATA','SYSTEM','BONUS','KPI'].map(name=>({name,configured:!!config,connectionVerified:false,writeAllowed:false,period:name==='SYSTEM'?null:config?.period??null}));
+ return {links,raw,out:{format:'q34-source-registry-v1',state,environment:config?'audit':null,period:config?.period??null,slots,legacyKpi:{current:links.current?'valid_unique_link':'invalid_or_missing',previous:links.previous?'valid_unique_link':'invalid_or_missing',distinct:links.current&&links.previous?links.current!==links.previous:null,matchesCandidate:config&&links.current?config.sources.KPI===links.current:null},activeSourceChanged:false,globalWriteAllowed:false}};
+}
+function q34SourceRegistryRoute_(req){
+ try{
+  if(req?.action!=='q34_source_registry_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_SOURCE_REGISTRY_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};if(first.user.roleTitle!=='ТМ'||first.user.manager!==true)return {error:'forbidden'};
+  const fp=q34SystemActorFingerprint_(first),a=q34SourceRegistryRead_(ss,props);if(!a)return {error:'source_unavailable'};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34SourceRegistryRead_(ss,props);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  if(props.getProperty('Q34_SOURCE_REGISTRY_JSON')!==b.raw)return {error:'source_changed'};
+  return {ok:true,...b.out};
+ }catch(e){return {error:'source_unavailable'};}
+}
+
 function linksGet_(req) {
   const ss = ss_();
   const u = sessionUser_(ss, req.token);
