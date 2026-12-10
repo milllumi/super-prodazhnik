@@ -111,7 +111,7 @@ function cached_(key, ttl, fn) {
 
 // v58b: legacy report quarantine when the new guest policy is enabled.
 function q34LegacyReportBlocked_(action){
- if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning'].includes(action))return false;
+ if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign'].includes(action))return false;
  return PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')==='1';
 }
 function doPost(e) {
@@ -154,6 +154,7 @@ function doPost(e) {
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
     else if (req.action === 'import_checks') out = importChecks_(req);
+    else if (req.action === 'q34_vmr_get') out = q34VmrRoute_(req);
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
@@ -2393,6 +2394,102 @@ function q34PulseRoute_(req){
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
    if(f!==fingerprint(final))return {error:'scope_changed'};
    return read.out;
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v58g1: strict read-only official VMR contract; manual and coaching follow separately.
+function q34VmrHeader_(grid){
+ if(!Array.isArray(grid)||!grid.every(Array.isArray))return null;
+ const fields={tt:['тт','торговая точка','салон','название тт'],fio:['фио сотрудника','фио','сотрудник'],date:['дата проверки','дата'],score:['оценка','итоговая оценка','общая оценка','результат проверки'],tm:['тм','территориальный менеджер'],scene:['сценарий']};
+ const clean=v=>String(v??'').replace(/\uFEFF/g,'').toLowerCase().replace(/ё/g,'е').replace(/[()%:,;]/g,' ').replace(/\s+/g,' ').trim();
+ const hits=[];
+ for(let i=0;i<Math.min(grid.length,30);i++){
+   const h=grid[i].map(clean),columns={};
+   for(const [key,labels] of Object.entries(fields)){
+     const found=h.map((x,j)=>labels.includes(x)?j:-1).filter(j=>j>=0);
+     columns[key]=found.length===1?found[0]:-1;
+   }
+   if(['tt','fio','date','score','tm'].every(k=>columns[k]>=0)){
+     const criteria={};
+     for(const key of VMR_COACH_OFFICIAL_KEYS_){
+       const found=grid[i].map((v,j)=>new RegExp('^'+key.replace('.','\\.')+'\\.?\\s').test(String(v??'').trim())?j:-1).filter(j=>j>=0);
+       if(found.length===1)criteria[key]=found[0];
+     }
+     hits.push({row:i,columns,criteria});
+   }
+ }
+ return hits.length===1?hits[0]:null;
+}
+function q34VmrScope_(ss,token){
+ const state={},user=sessionUser_(ss,token,state);
+ if(!user)return {error:'auth'};
+ if(!Array.isArray(state.access)||state.access.filter(u=>u.key===user.key).length!==1)return {error:'forbidden'};
+ if(user.manager===true&&user.roleTitle==='ТМ'){
+   const c=q34FreshContext_(ss,token);if(c.error)return c;
+   if(c.user.key!==user.key||c.user.manager!==true||c.user.roleTitle!=='ТМ')return {error:'scope_changed'};
+   return {user:c.user,access:c.access,owner:c.user,shops:c.scope.shops,bookId:c.bookId,period:c.period};
+ }
+ const c=q34PersonalContext_(ss,token);if(c.error)return c;
+ if(c.user.key!==user.key||c.user.manager!==user.manager||c.user.roleTitle!==user.roleTitle)return {error:'scope_changed'};
+ return {user:c.user,access:c.access,owner:c.scope.owner,shops:c.scope.shops,bookId:c.bookId,period:c.period};
+}
+function q34VmrFingerprint_(c){
+ return JSON.stringify([c.bookId,c.period,c.user.key,c.user.name,c.user.roleTitle,c.user.manager,c.owner.key,c.shops.map(s=>[s.key,s.name,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+}
+function q34VmrOfficial_(ctx,grid,today){
+ if(!ctx?.user||!ctx.owner||!Array.isArray(ctx.shops)||!Array.isArray(ctx.access)||ctx.period!=='2026-12'||!/^2026-12-\d{2}$/.test(today)||vmrCoachCheckDate_(today)!==today)return null;
+ const h=q34VmrHeader_(grid);
+ if(!h)return {sourceStatus:'unavailable',rows:[],incomplete:true};
+ const rows=[],c=h.columns,allowed=new Map(ctx.shops.filter(s=>s.code).map(s=>[s.key,s]));
+ for(const r of grid.slice(h.row+1)){
+   const shop=allowed.get(norm_(r[c.tt])),key=norm_(r[c.fio]),owner=norm_(r[c.tm]);
+   if(!shop||!key||!owner||(!ctx.user.manager&&key!==ctx.user.key))continue;
+   const owners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===owner||(!owner.includes(' ')&&u.key.split(' ')[0]===owner)));
+   const persons=ctx.access.filter(u=>u.key===key&&norm_(u.name)===key);
+   if(owners.length!==1||owners[0].key!==ctx.owner.key||persons.length!==1)continue;
+   const date=vmrCoachCheckDate_(r[c.date]);
+   if(!date||!date.startsWith('2026-12-')||date>today)continue;
+   const raw=String(r[c.score]??'').trim().replace(/\s*%$/,'').replace(',','.');
+   const score=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
+   if(!Number.isFinite(score)||score<0||score>100)continue;
+   const answers={};
+   for(const [key,i] of Object.entries(h.criteria)){
+     const v=r[i];if(v===0||v==='0')answers[key]=0;else if(v===1||v==='1')answers[key]=1;
+   }
+   // Only the existing categorical scenario label, never links or free text.
+   const scene=String(r[c.scene]??'').trim();
+   const scenario=/^[\p{L}\p{N} ()+.,–—-]{1,80}$/u.test(scene)?scene:null;
+   rows.push({source:'official',date,name:persons[0].name,shop:shop.name,code:shop.code,score,scenario,answers});
+ }
+ return {sourceStatus:'partial_observed',rows,incomplete:true};
+}
+function q34VmrRead_(ss,ctx){
+ const props=PropertiesService.getScriptProperties(),id=props.getProperty('VMR_SPREADSHEET_ID')||VMR_SPREADSHEET_ID;
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
+ let sh=null,source='external';
+ try{sh=SpreadsheetApp.openById(id).getSheetByName('Лист1');}catch(e){}
+ if(!sh){sh=ss.getSheetByName('отчет по вмр ММБ');source='main';}
+ if(!sh)return {id,source,out:{sourceStatus:'unavailable',rows:[],incomplete:true}};
+ const n=sh.getLastRow(),w=sh.getLastColumn();
+ if(n<1||w<1||n>6000||w>130)return {id,source,out:{sourceStatus:'unavailable',rows:[],incomplete:true}};
+ const out=q34VmrOfficial_(ctx,sh.getRange(1,1,n,w).getDisplayValues(),today);
+ return {id,source,out};
+}
+function q34VmrRoute_(req){
+ try{
+   if(req?.action!=='q34_vmr_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34VmrScope_(ss,req.token);if(first.error)return {error:first.error};
+   const f=q34VmrFingerprint_(first),read=q34VmrRead_(ss,first);
+   if(!read.out)return {error:'source_unavailable'};
+   const second=q34VmrScope_(ss,req.token);if(second.error)return {error:second.error};
+   if(f!==q34VmrFingerprint_(second))return {error:'scope_changed'};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(JSON.stringify(read)!==JSON.stringify(q34VmrRead_(ss,second)))return {error:'source_changed'};
+   const last=q34VmrScope_(ss,req.token);if(last.error)return {error:last.error};
+   if(f!==q34VmrFingerprint_(last))return {error:'scope_changed'};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   return {ok:true,format:'q34-vmr-v1',period:first.period,...read.out,manualAvailable:false,coachingAvailable:false};
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
