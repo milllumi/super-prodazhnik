@@ -21,12 +21,12 @@ function filteredRows(rows){const q=search.trim().toLocaleLowerCase('ru');return
 function systemTable(headers,rows){const c=card('Реестр · демонстрационный'),l=el('label','stack','Поиск по примеру'),s=el('input','design-search');s.type='search';s.setAttribute('aria-label','Поиск по примеру');s.value=search;const host=el('div','design-registry');function update(){const r=filteredRows(rows);host.replaceChildren(r.length?table(headers,r):el('p','design-empty','Нет совпадений в примере.'))}s.addEventListener('input',()=>{search=s.value;update()});l.append(s);c.append(l,host);update();return c}
 function render(){
  const title=sections.find(x=>x[0]===active)[1],head=el('section','design-intro');
- head.append(el('h1','',title),el('p','design-note','Визуальный прототип · синтетические данные · не рабочий отчёт. Выгрузка и любые записи отключены.'));
+ head.append(el('h1','',title),el('p','design-note','Макет · синтетические данные. Выгрузка и запись отключены.'));
  root.replaceChildren(head);
  for(const b of nav.querySelectorAll('button[data-page]')){if(b.dataset.page===active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  if(['results','days','cards','analytics','recon','receiptquality','tmbonus','pivot'].includes(active)){
-  const f=el('section','card design-filter');f.append(select('Салон',[['all','Все демо-салоны'],...samples.map((v,i)=>[String(i),v])],scope,v=>{scope=v;render()}));
-  if(['results','days','cards','analytics','pivot'].includes(active))f.append(select('Направление',directions.map(x=>[x,x]),metric,v=>{metric=v;render()}));
+  const f=el('section','card design-filter');f.append(select('Салон',[['all','Все салоны'],...samples.map((v,i)=>[String(i),v])],scope,v=>{scope=v;render()}));
+  if(['results','days','cards','analytics','pivot'].includes(active)){f.classList.add('filter-dual');f.append(select('Направление',directions.map(x=>[x,x]),metric,v=>{metric=v;render()}));}
   f.append(btn('Сбросить фильтры',()=>{scope='all';metric='Телефоны';render()}));root.append(f)
  }
  const rows=listRows(),grid=el('div','design-grid'),val=i=>[86,72,95][i],shift=directions.indexOf(metric)*3;
@@ -57,6 +57,6 @@ function render(){
   const c=systemTable(['Группа','Бренд','Версия','Статус'],[['Демо группа 1','Т2','12.2026','Пример'],['Демо группа 2','МТС','12.2026','Пример'],['Демо группа 3','МФ','12.2026','Пример'],['Демо группа 4','БЛН','12.2026','Пример']]);c.append(actions(['Добавить','Изменить']));root.append(c)
  }
 }
-let group='';for(const [id,title,g] of sections){if(g!==group){nav.append(el('p','group design-nav-group',g));group=g}const b=btn(title,()=>{active=id;scope='all';search='';metric='Телефоны';render()});b.dataset.page=id;nav.append(b)}
+let group='';for(const [id,title,g] of sections){if(g!==group){nav.append(el('p','group design-nav-group',g));group=g}const b=btn(title,()=>{active=id;scope='all';search='';metric='Телефоны';render();window.scrollTo(0,0)});b.dataset.page=id;nav.append(b)}
 themes.addEventListener('change',()=>{document.documentElement.dataset.pre=themes.value});scheme.addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';scheme.textContent=dark?'Светлая':'Тёмная'});render();
 })();
