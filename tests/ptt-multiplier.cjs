@@ -1352,4 +1352,37 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  eq(c.pttProtectedSales_(100,h,rows(100,50),'p','a',{...rates,salons:[rates.salons[1]]}).topUpIfEligible,null);
  eq(c.pttProtectedSales_(100,h,rows(100,50),'p','a',{...rates,salons:[...rates.salons,rates.salons[0]]}).topUpIfEligible,null);
 }
+// Q32/Q33: independent SP bonus, no PTT multiplier, no partner KPI.
+{
+ const h=['Магазин','Сотрудник','Факт','Магазин УТ','Итого'];
+ const work=c.pttHoursSummary_(h,[['Raw A','p',120,'A',180],['Raw B','p',60,'B',180]],'p');
+ const metric=(passed,plan=100)=>({plan,fact:passed?plan:plan-1,verified:true,closed:true});
+ const base={work,salonKey:'a',period:'2026-12',dov:{salonKey:'a',period:'2026-12',pct:90},sim1:metric(true),sim2:metric(true),services:metric(true),mnp:metric(true)};
+ for(const dov of [true,false,null])for(const d1 of [true,false,null])for(const d2 of [true,false,null])for(const serv of [true,false,null])for(const mnp of [true,false,null]){
+   const m=v=>v===null?null:metric(v);
+   const out=c.spBonus_({...base,dov:dov===null?null:{...base.dov,pct:dov?90:89.9999},sim1:m(d1),sim2:m(d2),services:m(serv),mnp:m(mnp),partner:999999,multiplier:1.4,season:1.1,category:'Дота2'});
+   const sim=d1===false||d2===false?0:d1===true&&d2===true?1000:null;
+   const expected=[dov===null?null:dov?1000:0,sim,serv===null?null:serv?2000:0,mnp===null?null:mnp?2000:0];
+   const complete=expected.every(x=>x!==null),subtotal=expected.reduce((a,b)=>a+(b??0),0),upper=subtotal+expected.reduce((s,v,i)=>s+(v===null?[1000,1000,2000,2000][i]:0),0);
+   eq(out.budget,6000);eq(out.rows.length,4);eq(out.complete,complete);eq(out.confirmedSubtotal,subtotal);eq(out.upper,upper);eq(out.earned,complete?subtotal:null);
+   for(let i=0;i<4;i++)eq(out.rows[i].earned,expected[i]);
+ }
+ for(const v of [0,89.9999,90,90.0001,100,-1,101,null,'90',NaN,Infinity]){
+   const r=c.spBonus_({...base,dov:{...base.dov,pct:v}}).rows[0];
+   eq(r.earned,Number.isFinite(v)&&v>=0&&v<=100?(v>=90?1000:0):null);
+ }
+ for(const invalid of [{salonKey:'b'},{period:'2026-11'},{work:null},{work:{...work,hours:0}},{work:{...work,salon:'B'}}]){
+   const out=c.spBonus_({...base,...invalid});eq(out.complete,false);eq(out.earned,null);eq(out.confirmedSubtotal,0);eq(out.upper,6000);
+ }
+ for(const invalid of [{salonKey:'b'},{period:'2026-11'}])eq(c.spBonus_({...base,dov:{...base.dov,...invalid}}).rows[0].earned,null);
+ for(const key of ['sim1','sim2','services','mnp']){
+   for(const invalid of [{verified:false},{closed:false},{fact:null},{plan:null},{fact:-1},{plan:-1},{fact:'100'},{fact:NaN},{fact:Infinity}]){
+     const out=c.spBonus_({...base,[key]:{...base[key],...invalid}});eq(out.earned,null);eq(out.complete,false);
+   }
+   const out=c.spBonus_({...base,[key]:metric(true,0)});eq(out.earned,6000);
+ }
+ for(const key of ['sim1','sim2','mnp'])eq(c.spBonus_({...base,[key]:{...base[key],fact:100.5}}).earned,null);
+ eq(c.spBonus_({...base,services:{...base.services,fact:99.9999}}).earned,4000);
+ eq(c.spBonus_({...base,services:{...base.services,fact:100.0001}}).earned,6000);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
