@@ -5,7 +5,13 @@ function mount(root,providers,engine,charts){
  const exact=(o,ks)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===ks.length&&ks.every(k=>Object.prototype.hasOwnProperty.call(o,k));
  const sections=['daily','weekly','risk','staff','staffSalons','tariffs','tariffSalons','simKpi','barakat'],kinds=['chart','card','text','xlsx'];
  const rightsOK=r=>exact(r,kinds)&&kinds.every(k=>typeof r[k]==='boolean'),queryOK=q=>exact(q,['selection','metric','week','riskState'])&&(q.selection===null||typeof q.selection==='string')&&['turn','phones','acc','serv','sim','ins'].includes(q.metric)&&(q.week===null||Number.isSafeInteger(q.week)&&q.week>=0&&q.week<5)&&['all','none','below','ok'].includes(q.riskState);
- const copy=x=>JSON.parse(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),fail=state=>({state});
+ function copy(x){
+ if(x===null||typeof x==='string'||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x))return x;
+ if(Array.isArray(x)){if(Object.keys(x).length!==x.length||Array.from({length:x.length},(_,i)=>Object.prototype.hasOwnProperty.call(x,i)).some(v=>!v))throw Error('sparse or extra array');return x.map(copy);}
+ if(!x||Object.getPrototypeOf(x)!==Object.prototype||Reflect.ownKeys(x).length!==Object.keys(x).length)throw Error('non-json');
+ return Object.fromEntries(Object.keys(x).map(k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!Object.prototype.hasOwnProperty.call(d,'value'))throw Error('accessor');return [k,copy(d.value)];}));
+ }
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),fail=state=>({state});
  if(!root?.ownerDocument||!providers||!['capture','readContext','readReport','readRights','current'].every(k=>typeof providers[k]==='function')||typeof charts?.geometry!=='function')throw Error('host');
  const doc=root.ownerDocument,win=doc.defaultView;if(!win)throw Error('window');
  const content=doc.createElement('div'),status=doc.createElement('p'),retryButton=doc.createElement('button');status.className='muted export-status';status.setAttribute('role','status');retryButton.type='button';retryButton.textContent='Повторить';retryButton.hidden=true;root.replaceChildren(content,status,retryButton);
@@ -14,7 +20,7 @@ function mount(root,providers,engine,charts){
  const say=(text,op=operation)=>{if(!dead&&op===operation)status.textContent=text;};
  function lock(b){busy=b;view?.setBusy(b);content.setAttribute('aria-busy',String(b));retryButton.disabled=b;}
  function clear(){epoch++;operation++;controller.cancel();active=null;session=null;pending=null;view?.destroy();view=null;content.replaceChildren();lock(false);say('');retryButton.hidden=true;}
- function authoritative(){if(!active||!live(session))return null;const p=providers.current(copy(active.query),active.section);return same(p,active.packet)?copy(p):null;}
+ function authoritative(){if(!active||!live(session))return null;const p=copy(providers.current(copy(active.query),active.section));return same(p,active.packet)?p:null;}
  function isCurrent(){try{return authoritative()!==null;}catch(_){return false;}}
  function stop(state,op,gen){if(dead||gen!==epoch||op!==operation)return fail('stale');const spec=retrySpec;clear();retrySpec=state==='signed_out'||state==='stale'?null:spec;say(({signed_out:'Войдите в систему',stale:'Сеанс изменился',scope_changed:'Доступ или данные изменились',forbidden:'Доступ запрещён',invalid_response:'Данные не прошли проверку',invalid_request:'Недопустимый выбор',unavailable:'Отчёт недоступен. Повторите загрузку.'})[state]||'Отчёт недоступен');retryButton.hidden=!retrySpec;return fail(state);}
  function deliver(kind,value,guard,meta){
@@ -54,17 +60,18 @@ function mount(root,providers,engine,charts){
    if(!exact(report,['revision','data'])||typeof report.revision!=='string'||!report.revision||report.revision.length>200||!combined.compose(report.data,scope,q))return stop('invalid_response',op,gen);
    const rights=copy(await providers.readRights(copy(q),section));if(!valid())return stop('stale',op,gen);if(!rightsOK(rights))return stop('forbidden',op,gen);
    const checked=copy(await providers.readContext(copy(q)));if(!valid())return stop('stale',op,gen);if(!same(scope,checked))return stop('scope_changed',op,gen);
-   const packet={revision:report.revision,data:report.data,scope,query:q,rights};active={packet,query:q,section};
+   const packet={revision:report.revision,data:report.data,scope,query:q,rights};active={packet,query:q,section,available:false};
    if(!valid()||!isCurrent())return stop('scope_changed',op,gen);
    const projected=combined.compose(packet.data,scope,q),group=['daily','weekly'].includes(section)?'pace':section==='risk'?'risk':section.startsWith('staff')?'staff':'sim',available=!!projected.sections[group].data;
+   active.available=available;
    const state=controller.refresh(section);if(available&&state.state!=='ready')return stop('invalid_response',op,gen);
    view=analyticsView.mount(content,packet.data,scope,q,section,rights,charts,{load:x=>void load(x,section),section:x=>void load(q,x),page:navigate,select,exportAction});
    if(!view||!valid()||!isCurrent())return stop('scope_changed',op,gen);
-   lock(false);say('',op);retryButton.hidden=true;return fail(available?'ready':'source_unavailable');
+   lock(false);say(available?'':'Источник раздела недоступен. Повторите загрузку.',op);retryButton.hidden=available;return fail(available?'ready':'source_unavailable');
   }catch(_){return stop('unavailable',op,gen);}
  }
  function checkSession(){if(dead)return false;if(session&&!live(session)||active&&!isCurrent()){clear();retrySpec=null;say('Доступ или данные изменились');return false;}return true;}
- function action(fn){if(dead)return fail('stale');if(busy)return fail('busy');if(!active||!checkSession())return fail('stale');const r=fn();if(['source_changed','stale'].includes(r.state)){clear();retrySpec=null;say('Доступ или данные изменились');}return r;}
+ function action(fn){if(dead)return fail('stale');if(busy)return fail('busy');if(!active||!checkSession())return fail('stale');if(!active.available)return fail('unavailable');const r=fn();if(['source_changed','stale'].includes(r.state)){clear();retrySpec=null;say('Доступ или данные изменились');}return r;}
  function navigate(i){return action(()=>{const r=controller.navigate(i);if(r.state==='ready'&&!view?.setPage(r.page))return fail('unavailable');return r;});}
  function select(i,l){return action(()=>{const r=controller.select(i,l);if(r.state==='ready'&&!view?.select(r.interaction.index,r.interaction.locked))return fail('unavailable');return r;});}
  function exportAction(k){return action(()=>{const op=++operation;lock(true);say('Подготовка…',op);const r=controller.exportAction(k);if(op===operation){if(pending!==op)lock(false);if(r.state!=='dispatched')say(r.suggestion||({forbidden:'Доступ запрещён',unavailable:'Экспорт недоступен',invalid_request:'Недопустимый выбор'})[r.state]||'Доступ или данные изменились',op);}return r;});}
