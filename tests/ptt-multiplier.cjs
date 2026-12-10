@@ -2148,4 +2148,40 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(pay(sale('Телефоны и планшеты','Смартфон тест'),conflicting),null);
  eq(read([['','Стандарт','Стандарт','Дота2'],...grid.slice(1)]),null);
 }
+// Q34 v58f1: Weekly Pulse must not disclose raw tables or foreign inventory.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ const person=(name,roleTitle='ТМ',manager=true)=>({name,key:name.toLowerCase(),roleTitle,manager});
+ const tm=person('Миллер Иван'),other=person('Петров Петр'),sp=person('Продавец А','СП',false);
+ const access=[tm,other,sp];
+ const mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'],['001','A','A','Т2','Миллер'],['002','B','B','БЛН','Миллер'],['003','C','C','МТС','Петров'],['','D','D','Т2','Миллер']];
+ const index=v.q34Territory_(mapping,access),ctx={user:tm,access,index,bookId:'id',period:'2026-12'};
+ const today='10.12.2026',head=['Секрет','Салоны/Неделя','Регион','ТМ','01.09.26 - 15.09.26','16.09.26 - 30.09.26','01.10.26 - 15.10.26','16.10.26 - 31.10.26','01.11.26 - 15.11.26','01.12.26 - 15.12.26','16.12.26 - 31.12.26'];
+ const grid=[head,['secretA','A','регион','Миллер',1,1,'0','1','',1,1],['secretB','B','регион','Миллер Иван',1,1,1,0,'#REF!',0,1],['secretC','C','чужой регион','Петров',1,1,1,1,1,1,1],['secretD','D','регион','Миллер',1,1,1,1,1,1,1]];
+ const get=(g=grid,cx=ctx,t=today)=>v.q34PulseInventory_(cx,g,t);
+ const out=get();eq(out.sourceStatus,'partial_observed');eq(out.shops.map(x=>x.code).join(','),'001,002');eq(out.periods.length,4);eq(out.periods[0].start,'01.10.2026');eq(out.periods[3].end,'15.12.2026');eq(out.shops[0].values.join(','),'0,1,,1');eq(out.shops[1].values.join(','),'1,0,,0');
+ for(const secret of ['secretA','secretB','secretC','secretD','чужой регион','Петров'])eq(JSON.stringify(out).includes(secret),false);
+ eq(get(grid,{...ctx,user:other}).shops[0].code,'003');eq(get(grid,{...ctx,user:sp}),null);eq(get(grid,{...ctx,access:[...access,tm]}),null);
+ eq(get(grid,ctx,'09.11.2026'),null);
+ eq(get([]).sourceStatus,'unavailable');eq(get([['A','B']]).sourceStatus,'unavailable');eq(get([head,head,...grid.slice(1)]).sourceStatus,'unavailable');
+ eq(get([[...head,'01.10.26 - 15.10.26'],...grid.slice(1)]).sourceStatus,'unavailable');
+ eq(get([[...head,'10.10.26 - 20.10.26'],...grid.slice(1)]).sourceStatus,'unavailable');
+ for(const p of ['31.02.26 - 05.03.26','15.12.26 - 01.12.26','1.12.26 - 15.12.26','01.13.26 - 15.13.26','not a period'])eq(v.q34PulsePeriod_(p),null);
+ eq(v.q34PulsePeriod_('01.12.2026 – 15.12.2026').end,'15.12.2026');
+ let g=grid.map(r=>r.slice());g[1][3]='Петров';eq(get(g).shops[0].sourceStatus,'unconfirmed');eq(get(g).shops[0].values.every(x=>x===null),true);
+ g=grid.map(r=>r.slice());g.push(grid[1].slice());eq(get(g).shops[0].values.every(x=>x===null),true);
+ g=grid.map(r=>r.slice());g[1][1]='A чужой';eq(get(g).shops[0].values.every(x=>x===null),true);
+ g=grid.map(r=>r.slice());g[1][6]='да';g[1][7]=false;g[1][8]=2;g[1][9]=' ';eq(get(g).shops[0].values.every(x=>x===null),true);
+ v.q34KpiProject_=(cx,kind,plan,eco,t)=>{eq(cx.user.key,tm.key);eq(kind,'eco');eq(t,today);return {shops:[{code:'001',metrics:{phones:{plan:100,fact:0}}}]};};
+ const project=v.q34PulseProject_(ctx,[],[],grid,today);eq(project.format,'q34-pulse-v1');eq(project.incomplete,true);eq(project.payrollConfirmed,false);eq(project.economics.shops[0].metrics.phones.fact,0);eq(project.manualSections.includes('sim_stock'),true);eq(project.inv,undefined);eq(project.eco,undefined);
+ let flag='1',auth=0,reads=0,mode='';
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};v.ss_=()=>({});
+ v.q34FreshContext_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';return {...ctx,user:mode==='seller'?sp:mode==='transfer'&&auth===2?other:tm,bookId:mode==='book'&&auth===2?'changed':'id'};};
+ v.q34PulseRead_=()=>{reads++;return {id:mode==='sourceId'&&reads>1?'other':'inventory',out:mode==='data'&&reads>1?{...project,incomplete:false}:project};};
+ const req={action:'q34_pulse_get',token:'t'},run=(m='',r=req)=>{mode=m;auth=reads=0;return v.q34PulseRoute_(r);};
+ let result=run('',{...req,target:other.key,shopKeys:['c'],raw:true,spreadsheetId:'foreign'});eq(result.format,'q34-pulse-v1');eq(auth,3);eq(reads,2);eq(result.id,undefined);
+ eq(run('seller').error,'forbidden');eq(reads,0);eq(run('book').error,'scope_changed');eq(run('transfer').error,'scope_changed');eq(run('data').error,'source_changed');eq(run('sourceId').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';
+ flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';eq(run('',{...req,token:''}).error,'auth');
+ eq(src.includes("req.action === 'q34_pulse_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
