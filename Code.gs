@@ -2293,12 +2293,74 @@ function q34PulseInventory_(ctx,grid,today){
  });
  return {sourceStatus:shops.some(s=>s.values.some(v=>v!==null))?'partial_observed':'unavailable',periods:chosen.map(c=>c.p),shops};
 }
+// v58f2: explicit semantic fields for Weekly Pulse; never infer a column by offset.
+function q34PulseEconomics_(ctx,grid,kpi,today){
+ const unavailable={sourceStatus:'unavailable',asOf:null,shops:[],comparisonTotals:{l4l:null,m2m:null}};
+ const a=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
+ if(!a||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12'||!Array.isArray(kpi?.shops)||!Array.isArray(grid)||!grid.every(Array.isArray))return unavailable;
+ const date=kpiResultGeneralDate_(grid);
+ if(!date||!date.endsWith('.12.2026')||date!==kpi.asOf||kpiReportDate_([[today]])!==today||date.split('.').reverse().join('')>today.split('.').reverse().join(''))return unavailable;
+ const spec=kpiResultIdentity_(grid,'eco');if(!spec)return unavailable;
+ const h=spec.start-2,header=grid[h],tm=kpiUniqueColumn_(header,['ТМ']),brand=kpiUniqueColumn_(header,['Бренд']);
+ if(tm===null||brand===null||!Array.isArray(grid[h-1]))return unavailable;
+ const cols=kpiHeaderGroups_(grid[h-1],header);
+ // These labels are candidate contracts from the existing presentation, not a claim
+ // that the live sheet contains them. Ambiguous or absent labels yield null.
+ const cell=(row,group,labels)=>{
+   const c=kpiResolveColumn_(cols,group,labels);
+   if(!c||!Number.isFinite(row[c.i]))return null;
+   return {value:row[c.i],block:c.block,i:c.i};
+ };
+ const nonnegative=x=>Number.isFinite(x)&&x>=0?x:null;
+ const count=x=>Number.isSafeInteger(x)&&x>=0?x:null;
+ const share=x=>Number.isFinite(x)&&x>=0&&x<=1?x*100:null;
+ const pair=(row,group,p,f,parse,unit)=>{
+   const p0=cell(row,group,p),f0=cell(row,group,f);
+   if(p0&&f0&&(p0.block!==f0.block||p0.i===f0.i))return {plan:null,fact:null,unit};
+   return {plan:parse(p0?.value),fact:parse(f0?.value),unit};
+ };
+ const comparison=(row,group,baseLabels,currentLabels)=>{
+   const b=cell(row,group,baseLabels),c=cell(row,group,currentLabels);
+   if(!b||!c||b.block!==c.block||b.i===c.i)return null;
+   const baseline=nonnegative(b.value),currentForecast=nonnegative(c.value);
+   if(baseline===null||currentForecast===null)return null;
+   const pct=baseline>0?(currentForecast/baseline-1)*100:null;
+   return {baseline,currentForecast,changePct:Number.isFinite(pct)?pct:null,unit:'rub',forecast:true};
+ };
+ const shops=[],allowed=new Map(a.shops.filter(s=>s.code).map(s=>[s.code,s]));
+ for(const p of kpi.shops){
+   const shop=allowed.get(p?.code);
+   if(!shop||p.name!==shop.name||p.brand!==shop.brand||kpi.shops.filter(q=>q.code===p.code).length!==1)continue;
+   const hit=kpiResultRow_(grid,spec,shop.name);
+   if(!hit||hit.code!==shop.code||kpiBrand_(hit.row[brand])!==shop.brand)continue;
+   const owner=norm_(hit.row[tm]),owners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===owner||(!owner.includes(' ')&&u.key.split(' ')[0]===owner)));
+   if(!owner||owners.length!==1||owners[0].key!==ctx.user.key)continue;
+   const row=hit.row,credit=p.metrics?.credRev;
+   const traffic=pair(row,'Трафик',['План, чел'],['Факт, чел'],count,'count');
+   const conversion=pair(row,'Конв',['План, %'],['Факт, %'],share,'percent');
+   const averagePhonePrice=nonnegative(cell(row,'Ср. цена',['Телефона, руб'])?.value);
+   const creditPlan=nonnegative(credit?.plan),creditFact=nonnegative(credit?.fact);
+   const creditPct=creditPlan!==null&&creditFact!==null?(creditPlan===0?100:creditFact/creditPlan*100):null;
+   const l4l=comparison(row,'L4L',['Продажи прошлого года, ₽','Продажи прошлого года, руб'],['Прогноз месяца, ₽','Прогноз месяца, руб']);
+   const m2m=comparison(row,'M2M',['Прогноз прошлого месяца, ₽','Прогноз прошлого месяца, руб'],['Прогноз месяца, ₽','Прогноз месяца, руб']);
+   shops.push({name:shop.name,code:shop.code,brand:shop.brand,traffic,conversion,averagePhonePrice,credit:{plan:creditPlan,fact:creditFact,completionPct:Number.isFinite(creditPct)?creditPct:null},l4l,m2m});
+ }
+ const total=id=>{
+   // No partial portfolio total disguised as the entire territory.
+   if(!a.shops.length||shops.length!==a.shops.length||shops.some(s=>!s[id]||s[id].baseline<=0))return null;
+   const baseline=shops.reduce((v,s)=>v+s[id].baseline,0),currentForecast=shops.reduce((v,s)=>v+s[id].currentForecast,0);
+   const changePct=(currentForecast/baseline-1)*100;
+   return [baseline,currentForecast,changePct].every(Number.isFinite)?{baseline,currentForecast,changePct,unit:'rub',forecast:true}:null;
+ };
+ const observed=shops.some(s=>[s.traffic.plan,s.traffic.fact,s.conversion.plan,s.conversion.fact,s.averagePhonePrice,s.credit.plan,s.credit.fact,s.l4l,s.m2m].some(v=>v!==null));
+ return {sourceStatus:observed?'partial_observed':'unavailable',asOf:date,shops,comparisonTotals:{l4l:total('l4l'),m2m:total('m2m')}};
+}
 function q34PulseProject_(ctx,plan,eco,inventory,today){
  const a=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
  if(!a||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12')return null;
  const inv=q34PulseInventory_(ctx,inventory,today),kpi=q34KpiProject_(ctx,'eco',plan,eco,today);
  if(!inv)return null;
- return {ok:true,format:'q34-pulse-v1',period:ctx.period,inventory:inv,economics:kpi||{sourceStatus:'unavailable',shops:[]},manualSections:['sim_stock','cleaning','unregistered','topups','applications','combo'],incomplete:true,payrollConfirmed:false};
+ return {ok:true,format:'q34-pulse-v1',period:ctx.period,inventory:inv,economics:kpi||{sourceStatus:'unavailable',shops:[]},economicDetails:q34PulseEconomics_(ctx,eco,kpi,today),manualSections:['sim_stock','cleaning','unregistered','topups','applications','credit_contracts','combo','sold_unregistered'],incomplete:true,payrollConfirmed:false};
 }
 function q34PulseRead_(ss,ctx){
  const book=SpreadsheetApp.openById(ctx.bookId),props=PropertiesService.getScriptProperties();
