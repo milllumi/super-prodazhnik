@@ -2357,4 +2357,55 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(run('flush').error,'write_status_unknown');eq(writes,1);eq(run().duplicate,true);eq(writes,0);
  eq(src.includes("req.action === 'q34_vmr_manual_save'"),true);
 }
+// Q34 v58g4: coaching assignments, exact review identity, follow-up ambiguity and guarded writes.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ v.MANUAL_VMR_SCORED=['1','2','3','5','5.1','6','6.2','7','11'];
+ v.VMR_COACH_OFFICIAL_KEYS_=['1','2','3','5','5.1','6','6.2','6.3','7','11','12'];
+ const crypto=require('node:crypto');
+ v.Utilities={DigestAlgorithm:{SHA_256:'sha256'},computeDigest:(_a,p)=>Array.from(crypto.createHash('sha256').update(p).digest()),getUuid:()=> 'new-id'};
+ const tm={key:'tm',name:'TM',roleTitle:'ТМ',manager:true},seller={key:'a',name:'A',roleTitle:'СП',manager:false};
+ const shop={key:'salon',name:'Salon',code:'001',owner:'tm',brand:'т2'};
+ const ctx={user:tm,owner:tm,shops:[shop],period:'2026-12',bookId:'id'},today='2026-12-10';
+ const row={reviewRef:'a'.repeat(64),targetKey:'a',source:'official',date:'2026-12-08',code:'001',shop:'Salon',name:'A',score:75,answers:{'1':0,'2':1,'6.3':0,'12':0}};
+ const other={...row,reviewRef:'b'.repeat(64),targetKey:'b',name:'B',code:'002',shop:'Other'};
+ const project=(rows=[row,other],entries=[],cx=ctx,t=today)=>v.q34VmrCoachProject_(cx,rows,entries,t);
+ eq(project().candidates.length,1);eq(project().candidates[0].criteria.join(','),'1');eq(project().candidates[0].targetKey,undefined);eq(project().bonusEligible,false);
+ eq(project([{...row,score:80}]).candidates.length,0);eq(project([{...row,score:0}]).candidates.length,1);eq(project([{...row,score:null}]).candidates.length,0);
+ eq(project([row,row]).candidates.length,0);
+ eq(project([{...row,source:'manual',score:70,answers:{'1':0,'4':0,'12':0}}]).candidates[0].criteria.join(','),'1');
+ const request={action:'q34_vmr_coach_assign',token:'t',reviewRef:row.reviewRef,criterion:'1',text:'Отработать приветствие'};
+ const plan=(r=request,rows=[row,other],entries=[],cx=ctx)=>v.q34VmrCoachPlan_(cx,rows,entries,r,today,'new-id');
+ const p=plan();eq(p.duplicate,false);eq(p.entry.target,'a');eq(p.entry.by,'tm');eq(p.entry.code,'001');eq(p.entry.notificationStatus,'pending_review');
+ eq(plan({...request,target:'b',score:1,code:'002'}).entry.target,'a');
+ eq(plan({...request,reviewRef:other.reviewRef}).error,'bad_review');eq(plan({...request,criterion:'2'}).error,'bad_criterion');eq(plan({...request,criterion:'6.3'}).error,'bad_criterion');
+ eq(plan({...request,text:'bad'}).error,'bad_text');eq(plan(request,[row,row]).error,'bad_review');eq(plan(request,[row],[],{...ctx,user:seller}).error,'forbidden');
+ eq(plan(request,[row],[p.entry]).duplicate,true);eq(plan({...request,text:'Другой текст'},[row],[p.entry]).error,'already_assigned');eq(plan(request,[row],[p.entry,p.entry]).error,'state_invalid');
+ const later=(over={})=>({...row,reviewRef:'c'.repeat(64),date:'2026-12-11',score:85,answers:{'1':1},...over});
+ const compare=(rows)=>v.q34VmrCoachCompare_(p.entry,rows);
+ eq(compare([row,later({date:today})]).status,'awaiting_review');eq(compare([later({code:'002'})]).status,'awaiting_review');eq(compare([later({targetKey:'b'})]).status,'awaiting_review');
+ eq(compare([later()]).status,'criterion_passed');eq(compare([later({answers:{'1':0}})]).status,'criterion_failed');eq(compare([later({answers:{}})]).status,'criterion_unknown');
+ eq(compare([later(),later({reviewRef:'d'.repeat(64)})]).status,'ambiguous');eq(compare([later(),later({source:'manual',reviewRef:'d'.repeat(64)})]).status,'criterion_passed');
+ let q=project([row,later()],[p.entry],ctx,'2026-12-12');eq(q.items.length,1);eq(q.items[0].status,'criterion_passed');eq(q.items[0].target,undefined);
+ eq(project([row],[p.entry],{...ctx,user:seller}).candidates.length,0);eq(project([row],[p.entry],{...ctx,user:seller}).items.length,1);
+ eq(project([row],[p.entry],{...ctx,user:{...seller,key:'b'}}).items.length,0);eq(project([row],[{...p.entry,owner:'foreign'}]).items.length,0);
+ eq(project([row],[{...p.entry,q34Version:undefined}]).items.length,0);eq(project([row],[p.entry,p.entry]).items.length,0);
+ let flag='1',writeFlag='1',auth=0,reads=0,writes=0,flush=0,releases=0,mode='',storage=[['Действие · JSON']];
+ v.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_GUEST_ENABLED'?flag:k==='Q34_VMR_COACH_WRITE_ENABLED'?writeFlag:null})};
+ v.VMR_COACH_SHEET_='coach';v.q34VmrScope_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disabled'&&auth===3)writeFlag='0';return {...ctx,bookId:mode==='scope'&&auth===2?'changed':'id',user:mode==='seller'?seller:tm};};
+ v.q34VmrCoachRead_=()=>{reads++;return {rows:mode==='source'&&reads===2?[]:[row],entries:storage.slice(1).map(r=>JSON.parse(r[0])),grid:storage,today,officialId:'source',officialSource:'external'};};
+ v.LockService={getScriptLock:()=>({tryLock:()=>mode!=='busy',releaseLock:()=>releases++})};
+ const sh={getLastRow:()=>storage.length,getRange:()=>({getDisplayValues:()=>mode==='sheet'?[...storage,['changed']]:storage,setNumberFormat:()=>({setValues:rows=>{writes++;storage=[...storage,...rows];}})})};
+ v.ss_=()=>({getSheetByName:()=>sh});v.SpreadsheetApp={flush:()=>{flush++;if(mode==='flush')throw Error('uncertain');}};
+ const run=(m='',r=request)=>{mode=m;auth=reads=writes=flush=releases=0;return v.q34VmrCoachRoute_(r);};
+ let result=run();eq(result.ok,true);eq(result.duplicate,false);eq(writes,1);eq(flush,1);eq(auth,3);eq(reads,2);eq(releases,1);
+ result=run();eq(result.duplicate,true);eq(writes,0);eq(releases,1);
+ eq(run('',{...request,action:'q34_vmr_coach_get'}).items.length,1);eq(writes,0);eq(releases,0);
+ storage=[['Действие · JSON']];
+ for(const [m,e] of [['busy','busy'],['scope','scope_changed'],['source','source_changed'],['logout','auth'],['sheet','source_changed'],['seller','forbidden']]){eq(run(m).error,e);eq(writes,0);}
+ eq(run('disabled').error,'feature_disabled');eq(writes,0);writeFlag='1';
+ writeFlag='0';eq(run().error,'feature_disabled');eq(auth,0);writeFlag='1';
+ eq(run('flush').error,'write_status_unknown');eq(writes,1);eq(run().duplicate,true);eq(writes,0);
+ eq(src.includes("req.action === 'q34_vmr_coach_get' || req.action === 'q34_vmr_coach_assign'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
