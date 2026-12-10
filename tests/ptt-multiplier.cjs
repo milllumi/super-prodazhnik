@@ -10,7 +10,7 @@ eq(c.pttMultiplier_(full(120),10000).coefficient,1.4);eq(c.pttMultiplier_(full(0
 eq(c.pttMultiplier_({...full(),phones:m(69),creditClosed:true},10000).rows[2].delta,-2.5);eq(c.pttMultiplier_({...full(),phones:m(69),creditClosed:null},10000).coefficient,null);
 for(const [failed,d] of [[0,0],[1,-2.5],[2,-5],[3,-10]])eq(c.pttMultiplier_({...full(),focus:[0,1,2].map(i=>m(i<failed?99:100))},10000).rows.at(-1).delta,d);
 eq(c.pttMultiplier_({},10000).coefficient,null);eq(c.pttMultiplier_({},10000).low,.7);eq(c.pttMultiplier_({},10000).high,1.4);eq(c.pttMultiplier_({},10000).adjusted,null);
-eq(c.pttMetric_(0,0),null);eq(c.pttMetric_(100,0).pct,0);eq(c.pttMetric_(100,null),null);eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',20]],'test'),'B');eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',10]],'test'),null);
+eq(c.pttMetric_(0,0).pct,100);eq(c.pttMetric_(100,0).pct,0);eq(c.pttMetric_(100,null),null);eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',20]],'test'),'B');eq(c.pttWorkedSalon_([['A','Test',10],['B','Test',10]],'test'),null);
 eq(c.pttProductMetric_(m(120),m(80)).pct,96);eq(c.pttProductMetric_(m(120),null),null);eq(c.pttProductMetric_(m(0),m(200)).pct,0);
 const missing=c.pttMultiplier_({...full(),sim:null},10000);eq(missing.coefficient,null);eq(missing.recommendations.find(r=>r.label==='Телефоны, руб.').gainHigh,500);
 const focusRec=c.pttMultiplier_({...full(),focus:[m(50),m(100),m(100)]},10000).recommendations.find(r=>r.label==='Актив 1–15');eq(focusRec.gain,250);eq(focusRec.gap,50);
@@ -1282,5 +1282,45 @@ try{
  bookName='KPI ОСС Декабрь 25';eq(ctx.decemberSellerGrades_({})['иванов'],undefined);
  bookName='KPI ОСС Декабрь 2026';missing=true;eq(ctx.decemberSellerGrades_({})['иванов'],undefined);
  id=null;eq(ctx.decemberSellerGrades_({})['иванов'],undefined);
+}
+// Q29/Q30: independent boundary table; no rounding of fact or percentage.
+const q47Scales={sim:[[75,-10,-20],[90,-5,-10],[100,0,-5],[110,5,0],[120,10,5]],conversion:[[85,-5,-10],[100,0,-5],[110,5,0]],phones:[[70,-2.5,-5],[85,0,-2.5],[100,5,0],[120,10,5]],accserv:[[70,-5,-10],[85,0,-5],[100,5,0],[120,10,5]],insurance:[[70,-5,-10],[85,0,-5],[100,5,0]]};
+for(const [key,thresholds] of Object.entries(q47Scales)){
+ for(const [threshold,at,below] of thresholds){
+  for(const off of [-1,0,1]){
+   for(const creditClosed of [true,false,null]){
+    let expected=off<0?below:at;
+    if(key==='phones'&&threshold===70&&off<0)expected=creditClosed===true?-2.5:creditClosed===false?-5:null;
+    const metric=c.pttMetric_(1000000,threshold*10000+off);
+    const row=input=>c.pttMultiplier_(input,10000).rows.find(r=>r.key===key);
+    eq(row({...full(),[key]:metric,creditClosed}).delta,expected);
+    eq(row({...full(),[key]:m(threshold+off/10000),creditClosed}).delta,expected);
+   }
+  }
+ }
+}
+for(const pct of [0,1,69.9999]){
+ for(const creditClosed of [true,false,null,undefined,'true',1]){
+  const expected=creditClosed===true?-2.5:creditClosed===false?-5:null;
+  const out=c.pttMultiplier_({...full(),phones:m(pct),creditClosed},10000),row=out.rows[2];
+  eq(row.delta,expected);eq(out.complete,expected!==null);
+  if(expected===null){eq(row.min,-5);eq(row.max,-2.5);eq(out.adjusted,null);}
+ }
+}
+for(const fact of [0,1,1000000]){
+ const metric=c.pttMetric_(0,fact);eq(metric.pct,100);eq(metric.fact,fact);eq(metric.plan,0);
+ for(const [key,expected] of [['sim',0],['conversion',0],['phones',5],['accserv',5],['insurance',5]]){
+  const out=c.pttMultiplier_({...full(),[key]:metric,creditClosed:null},10000),row=out.rows.find(r=>r.key===key);
+  eq(row.delta,expected);eq(row.next,null);eq(row.gap,null);eq(out.complete,true);
+ }
+ eq(c.pttProductMetric_(metric,m(80)).pct,80);
+}
+for(const [plan,fact] of [[0,null],[0,undefined],[0,-1],[0,NaN],[0,Infinity],[-1,0],[null,0],[NaN,1],[Infinity,1],[Number.MIN_VALUE,Number.MAX_VALUE]])eq(c.pttMetric_(plan,fact),null);
+eq(c.pttProductMetric_(m(Number.MAX_VALUE),m(200)),null);
+const q47ZeroPair=pair(groups(['Тел, руб',''],['План, руб','Факт, руб']),[0,0]);
+eq(q47ZeroPair.pct,100);
+eq(pair(groups(['Тел, руб',''],['План, руб','Факт, руб']),[0,'']),null);
+for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
+ for(const operator of ['Т2','МФ','БЛН','МТС'])eq(c.pttMultiplier_({...full(),operator,focus:[m(p),m(100),m(100)]},10000).rows.at(-1).delta,expected);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
