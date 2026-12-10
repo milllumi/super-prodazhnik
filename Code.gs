@@ -1803,6 +1803,59 @@ function spBonus_(input){
  const complete=scoped&&rows.every(r=>r.earned!==null),subtotal=rows.reduce((sum,r)=>sum+(r.earned??0),0),upper=subtotal+rows.reduce((sum,r)=>sum+(r.earned===null?r.budget:0),0);
  return {period:x.period||null,salon,complete,earned:complete?subtotal:null,confirmedSubtotal:subtotal,upper,budget:6000,rows,provisional:!complete};
 }
+// Q32/Q33: read-only SP observation. Inputs are supplied by the server, not a request.
+function spSource_(work,plan,eco,op,calendar,primary){
+ const period='2026-12',result={work,salonKey:work?.salonKey,period,observed:{},issues:[]};
+ if(!work||!calendar?.date||calendar.issues?.length||!Number.isInteger(calendar.day)||calendar.dim!==31||!/^\\d{2}\\.12\\.2026$/.test(calendar.date)||Number(calendar.date.slice(0,2))!==calendar.day||kpiReportDate_([[calendar.date]])!==calendar.date||kpiResultGeneralDate_(eco)!==calendar.date||kpiResultGeneralDate_(op)!==calendar.date){result.issues.push('Период и даты источников не подтверждены');return result;}
+ const ps=kpiResultIdentity_(plan,'plan'),es=kpiResultIdentity_(eco,'eco'),os=kpiResultIdentity_(op,'op');
+ const p=kpiResultRow_(plan,ps,work.salon),e=kpiResultRow_(eco,es,work.salon),o=kpiResultRow_(op,os,work.salon);
+ if(!p||!e||!o||!e.code||e.code!==o.code||(p.code&&p.code!==e.code)){result.issues.push('Салон или код ТТ не подтверждены');return result;}
+ const brandOf=(spec,grid,row,local)=>{const i=kpiUniqueColumn_(grid[spec.start-(local?1:2)],['Бренд']);return i===null?'':kpiBrand_(row[i]);};
+ const brand=brandOf(ps,plan,p.row,true);
+ if(!brand||brand!==brandOf(es,eco,e.row,false)||brand!==brandOf(os,op,o.row,false)){result.issues.push('Бренд салона не подтверждён');return result;}
+ const sims=kpiResultSim_(plan,op,p.row,o.row).values,services=kpiResultMoney_(plan,eco,p.row,e.row).values.serv,mnp=kpiResultMnp_(plan,op,p.row,o.row);
+ const mnpPrimary=brand==='т2'?rutOperatorPrimary_(primary?.t2Mnp,'t2Mnp',o.code,calendar):null;
+ const mnpDate=mnpPrimary?kpiResultOperatorCalendar_('mnp',brand,op,o.row,primary?.headers,calendar,mnp.fact):null;
+ const put=(key,pair,units,closed,verified,date)=>{
+   const valid=Number.isFinite(pair?.plan)&&pair.plan>=0&&Number.isFinite(pair?.fact)&&pair.fact>=0&&(!units||(Number.isSafeInteger(pair.plan)&&Number.isSafeInteger(pair.fact)));
+   result[key]={plan:pair?.plan??null,fact:pair?.fact??null,verified:valid&&verified===true,closed:closed===true};
+   result.observed[key]={...result[key],date:date||null};
+ };
+ // The summary may contain lookup-generated zeros. Keep SIM/services as observations until
+ // primary completeness for the period is established; date alone is not confirmation.
+ put('sim1',sims.sim1,true,calendar.day>=10,false,calendar.date);
+ put('sim2',sims.sim2,true,calendar.day>=20,false,calendar.date);
+ put('services',services,false,calendar.day===31,false,calendar.date);
+ const mnpOK=!!mnpPrimary&&!!mnpDate&&mnpPrimary.fact===mnp.fact&&mnpPrimary.date===mnpDate.date;
+ put('mnp',mnp,true,calendar.day===31&&mnpDate?.day===31,mnpOK,mnpDate?.date);
+ result.issues.push('ДОВ: ручное значение не подключено','SIM и услуги: полнота первичных фактов не подтверждена');
+ if(!mnpOK)result.issues.push('MNP: первичный факт портаций не подтверждён');
+ return result;
+}
+function spLive_(ss,sess,cal,access){
+ if(sess?.roleTitle!=='СП'||sess.manager||!Array.isArray(access)||access.filter(a=>a.key===sess.key).length!==1)return null;
+ const period='2026-12',fail=message=>({...spBonus_({period}),observed:{},issues:[message],payrollConfirmed:false});
+ if(cal?.year!==2026||cal?.month!==12)return fail('Мотивация для этого месяца не подтверждена');
+ try{
+   const id=kpiSpreadsheetIdRaw_(ss);if(!id)return fail('Источник KPI не найден');
+   const book=SpreadsheetApp.openById(id);
+   if(!/^kpi осс декабрь (?:20)?26(?:\\s*\\([^)]*\\))?$/i.test(book.getName().trim()))return fail('Месячная книга KPI не подтверждена');
+   const time=sheetByName_(ss,'Рабочее время сотрудников');
+   if(!time||time.getLastRow()<3)return fail('Источник часов не найден');
+   const hours=time.getRange(2,1,time.getLastRow()-1,5).getValues();
+   const work=pttHoursSummary_(hours[0],hours.slice(1),sess.key);
+   if(!work)return fail('Основной салон не определён');
+   const plan=rutFreshGrid_(ss,'План'),eco=rutFreshGrid_(book,'Экономические KPI'),op=rutFreshGrid_(book,'Операторские таргеты');
+   const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||Session.getScriptTimeZone(),'dd.MM.yyyy');
+   const calendar=kpiResultCalendar_(eco,op,true,true,cal,today);
+   const primary={t2Mnp:rutReadPrimary_(book,'Т2','t2Mnp'),headers:readOperatorDateHeaders_(book)};
+   const data=spSource_(work,plan,eco,op,calendar,primary);
+   if(kpiSpreadsheetIdRaw_(ss)!==id)return fail('Источник KPI изменился');
+   const current=readAccessRaw_(ss).filter(a=>a.key===sess.key);
+   if(current.length!==1||current[0].roleTitle!=='СП'||current[0].manager)return null;
+   return {...spBonus_(data),observed:data.observed,issues:data.issues,work,payrollConfirmed:false};
+ }catch(e){return fail('Источники мотивации СП не подтверждены');}
+}
 function sellerData_(ss, sess, access) {
   const allowed = {};
   access.forEach(function (a) { if (!a.manager) allowed[a.key] = true; });
@@ -1845,6 +1898,7 @@ function sellerData_(ss, sess, access) {
     pointRes: salonResults_(ss, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     bonus: { total: total, shifts: shifts, avgDaily: shifts ? total / shifts : 0, days: worked, groups: inc.groups || null, groupsTotal: inc.gtotal === undefined ? null : inc.gtotal },
     pttMultiplier: pttLive_(ss,sess,worked.length&&income.month==='Декабрь 2026'?total:null,sched.cal),
+    spBonus: spLive_(ss,sess,sched.cal,access),
     rating: rating, ratings: ratingsFor_(sellers, meKey, screenQty_(ss), avatarKeys),
   };
 }
