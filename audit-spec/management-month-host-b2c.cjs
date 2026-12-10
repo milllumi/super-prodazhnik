@@ -8,12 +8,12 @@ function mount(root,providers,engine){
  const doc=root.ownerDocument,win=doc.defaultView;if(!win)throw Error('window');
  const content=doc.createElement('div'),status=doc.createElement('p');status.setAttribute('role','status');status.className='dy-note export-status';
  root.replaceChildren(content,status);
- let dead=false,epoch=0,operation=0,currentGuard=null,busy=false;
- const live=guard=>!dead&&typeof guard==='function'&&guard()===true;
+ let dead=false,epoch=0,operation=0,currentGuard=null,busy=false,pending=null;
+ const live=guard=>{try{return !dead&&typeof guard==='function'&&guard()===true;}catch(_){return false;}};
  const say=(s,op)=>{if(!dead&&op===operation)status.textContent=s;};
  function capture(){const local=epoch,g=providers.capture();return ()=>!dead&&local===epoch&&typeof g==='function'&&g()===true;}
  function lock(value){busy=value;for(const b of content.querySelectorAll('button,select'))b.disabled=value;content.setAttribute('aria-busy',String(value));}
- function clear(){currentGuard=null;content.replaceChildren();status.textContent='';lock(false);return true;}
+ function clear(){pending=null;currentGuard=null;content.replaceChildren();status.textContent='';lock(false);return true;}
  function paint(v){if(dead)return false;content.innerHTML=v.content;lock(busy);return true;}
  function deliver(kind,value,guard){
   if(!live(guard))return false;
@@ -33,12 +33,12 @@ function mount(root,providers,engine){
     promise=win.navigator.clipboard.writeText(value);
    }else if(kind==='png'){
     if(!value||typeof value.toBlob!=='function'||!win.ClipboardItem||!win.navigator?.clipboard?.write)return false;
-    const blob=new Promise((resolve,reject)=>value.toBlob(b=>{if(b&&live(guard))resolve(b);else reject(Error('PNG unavailable or stale'));},'image/png'));
+    const blob=new Promise((resolve,reject)=>value.toBlob(b=>{if(b&&op===operation&&live(guard))resolve(b);else reject(Error('PNG unavailable or stale'));},'image/png'));
     // Initiate clipboard write synchronously at the checked dispatch boundary.
     // Browser user activation can expire during authorization awaits; failure is explicit.
-    try{promise=win.navigator.clipboard.write([new win.ClipboardItem({'image/png':blob})]);}catch(e){blob.catch(()=>{});throw e;}
+    blob.catch(()=>{});promise=win.navigator.clipboard.write([new win.ClipboardItem({'image/png':blob})]);
    }else return false;
-   Promise.resolve(promise).then(()=>{if(live(guard))say(kind==='text'?'Текст скопирован':'Изображение скопировано',op);},()=>{if(live(guard))say('Экспорт не выполнен. Проверьте разрешения браузера.',op);});
+   pending=op;Promise.resolve(promise).then(()=>{if(live(guard))say(kind==='text'?'Текст скопирован':'Изображение скопировано',op);},()=>{if(live(guard))say('Экспорт не выполнен. Проверьте разрешения браузера.',op);}).finally(()=>{if(pending===op&&op===operation){pending=null;lock(false);}});
    return true;
   }catch(_){return false;}
  }
@@ -56,7 +56,7 @@ function mount(root,providers,engine){
   if(dead||busy)return {state:dead?'stale':'busy'};
   const op=++operation;lock(true);say('Подготовка…',op);
   const out=await c.exportAction(kind);
-  if(!dead&&op===operation){lock(false);if(out.state!=='dispatched')say(messages[out.state]||messages.unavailable,op);}
+  if(!dead&&op===operation){if(pending!==op)lock(false);if(out.state!=='dispatched')say(messages[out.state]||messages.unavailable,op);}
   return out;
  }
  function onChange(e){const t=e.target;if(!t||!content.contains(t)||busy)return;
