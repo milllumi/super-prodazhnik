@@ -22,3 +22,20 @@
 .export-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.export-controls button{min-width:0;width:100%;padding:6px;white-space:nowrap}.export-controls[aria-busy=true]{cursor:progress}.export-status{min-height:2.9em;margin:0;overflow-wrap:anywhere}@media(max-width:500px){.export-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .export-controls.table-export{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:365px){.export-controls.table-export{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Shared full-screen entry/report loader. Only the message and theme animation vary. */
+.loading{padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;align-content:center;justify-items:center;min-width:0;gap:14px;isolation:isolate}
+.loading .loader-title{max-width:min(100%,36rem);font-size:clamp(20px,4vw,30px);line-height:1.2;overflow-wrap:anywhere}
+.loading .loader-detail{color:var(--muted);max-width:min(100%,36rem);overflow-wrap:anywhere}
+.loader-logo{display:grid;place-items:center;width:108px;height:108px;max-width:100%}
+.loader-track{height:5px;width:min(144px,70%);border-radius:8px;overflow:hidden;background:var(--track)}
+.loader-track>span{display:block;width:40%;height:100%;background:var(--blue);border-radius:inherit;animation:q34-loader-progress 1.15s ease-in-out infinite alternate}
+@keyframes q34-loader-progress{from{transform:translateX(0)}to{transform:translateX(150%)}}
+:root[data-pre=pixel] .loader-logo .logo{animation:q34-pixel .9s steps(3,end) infinite alternate}
+@keyframes q34-pixel{to{transform:translateY(-9px)}}
+:root[data-pre=style] .loader-logo .logo{animation:q34-style 1.3s ease-in-out infinite alternate}
+@keyframes q34-style{to{transform:scale(.94);opacity:.85}}
+:root[data-pre=comic] .loader-logo .logo{animation:q34-comic .8s ease-in-out infinite alternate}
+@keyframes q34-comic{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.loader-track>span{animation:none!important;transform:none;width:100%}.loader-logo .logo{animation:none!important;transform:none}}
+@media(max-height:350px){.loading{gap:6px;align-content:start}.loader-logo{width:72px;height:72px}.loader-logo .logo{width:60px;height:60px}}

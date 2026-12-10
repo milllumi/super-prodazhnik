@@ -40,3 +40,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run isolated demo browser suite
         run: node tests/${{ matrix.suite }}-browser.cjs
+
+      - name: Retain preview visual evidence
+        if: ${{ always() && matrix.suite == 'q34-preview' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: q34-preview-screenshots
+          path: audit-preview-screenshots/
+          if-no-files-found: warn
+          retention-days: 7
