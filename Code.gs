@@ -2388,14 +2388,23 @@ function q34SellerLegacyScopedAudit_(rank,evidence,roster){
 // d8h: offline versioned compatibility candidate. Trusted private callers must
 // establish full source provenance and authorized roster before calling.
 // No route, serving flag, photo request or shadow-data projection is permitted.
-function q34SellerLegacyAuditProjection_(ctx,rank,roster,first,second){
- const u=ctx?.scope?.user;
- if(!u||u.manager!==false||u.reset===true||!['СП','ПТТ'].includes(u.roleTitle)||
+function q34SellerLegacyAuditProjection_(ctx,rank,roster,first,second,ownerScope){
+ const u=ctx?.scope?.user,o=ctx?.scope?.owner;
+ if(!u||!o||u.manager!==false||u.reset===true||!['СП','ПТТ'].includes(u.roleTitle)||
   ctx.user?.key!==u.key||ctx.user?.name!==u.name||ctx.user?.roleTitle!==u.roleTitle||ctx.user?.manager!==false||
+  !Array.isArray(ctx.access)||ctx.access.filter(x=>x.key===o.key&&x.name===o.name&&x.manager===true&&x.roleTitle==='ТМ').length!==1||
   !Array.isArray(roster)||roster.filter(r=>r?.key===u.key&&r.name===u.name&&r.role===u.roleTitle).length!==1||
-  !Array.isArray(ctx.scope.shops)||!Array.isArray(first?.scopeSalons)||rank?.asOf!==first.asOf||
+  roster.some(r=>!r||ctx.access.filter(x=>x.key===r.key&&x.name===r.name&&x.roleTitle===r.role&&x.manager===false).length!==1)||
+  !Array.isArray(ctx.scope.shops)||!ctx.scope.shops.length||ownerScope?.owner!==o.key||!Array.isArray(ownerScope.shops)||
+  !Array.isArray(first?.scopeSalons)||rank?.asOf!==first.asOf||
   ctx.period!==first.period||first.unmatchedSalesPolicy!==undefined||second?.unmatchedSalesPolicy!==undefined)return null;
- const salons=ctx.scope.shops.map(s=>norm_(s?.name)),source=first.scopeSalons.map(norm_);
+ // ownerScope is the separately verified q34SellerRatingOwner_().scope,
+ // not the seller's smaller personal work-shop scope.
+ const shops=ownerScope.shops;
+ if(shops.some(s=>!s||s.owner!==o.key||typeof s.code!=='string'||!s.code.trim())||
+  new Set(shops.map(s=>s.code)).size!==shops.length||
+  ctx.scope.shops.some(s=>!s||!shops.some(t=>t.code===s.code&&t.name===s.name&&t.owner===s.owner)))return null;
+ const salons=shops.map(s=>norm_(s.name)),source=first.scopeSalons.map(norm_);
  if(!salons.length||salons.some(s=>!s)||new Set(salons).size!==salons.length||
   JSON.stringify(salons.slice().sort())!==JSON.stringify(source.slice().sort()))return null;
  const evidence=q34SellerLegacySourcePair_(first,second);
@@ -2403,7 +2412,7 @@ function q34SellerLegacyAuditProjection_(ctx,rank,roster,first,second){
  const byName=new Map(evidence.rows.map(r=>[r.name,r]));
  const peers=roster.map(r=>byName.get(r.name)).filter(r=>r.fact!==null);
  const observed=peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
- const compatible=q34SellerLegacyCompatibility_(observed,peers);if(!compatible)return null;
+ const compatible=q34SellerLegacyCompatibility_(observed,peers);if(!compatible||compatible.nominations.some(n=>n.rows.some(r=>!Number.isSafeInteger(r.score))))return null;
  // Reuse existing short-name collision and visible top-24 + own projection.
  // The ordinal legacy positions are NOT v1 competition positions.
  const privateRank={...rank,nominations:compatible.nominations.map((n,i)=>({...rank.nominations[i],rows:n.rows,tieUnresolved:n.rows.length>1&&n.rows[0].score===n.rows[1].score}))};
