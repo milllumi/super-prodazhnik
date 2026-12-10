@@ -1610,4 +1610,45 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(guest(grant,'dayres',work,sp,access.filter(u=>u!==sp)),null);
  eq(guest(grant,'dayres',work,sp,access,index,2000),null);
 }
+// Q34 v56: fresh server identity and grant scope only, never legacy TM data.
+{
+ const h=['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'];
+ const tm={key:'иванов иван',roleTitle:'ТМ',manager:true},tm2={key:'петров петр',roleTitle:'ТМ',manager:true},sp={key:'сп сотрудник',roleTitle:'СП',manager:false};
+ const access=[tm,tm2,sp],g=[h,['001','A','A','Т2','Иванов'],['002','B','B','МТС','Иванов'],['003','C','C','БЛН','Петров']];
+ const hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['Raw A',sp.key,120,'A',180],['Raw B',sp.key,60,'B',180]];
+ const ctx=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),ctx);
+ const now=Date.now(),grant={bookId:'id',period:'2026-12',target:sp.key,owner:tm.key,revoked:false,until:now+600000,sections:['dayres','dayplan'],shopKeys:['a','b'],revision:1};
+ let user=sp,rows=g,people=access,mode='',reads=0,opens=0,auths=0,writes=0,enabled=true,raw=JSON.stringify(grant);
+ const props={getProperty:k=>k==='Q34_GUEST_ENABLED'?(enabled?'1':'0'):k===ctx.q34GrantKey_('id',sp.key)?raw:null,setProperty:()=>{writes++;}};
+ ctx.PropertiesService={getScriptProperties:()=>props};
+ ctx.ss_=()=>({});
+ ctx.sessionUser_=(_ss,_token,info)=>{auths++;info.access=people;return mode==='logout'&&auths>1?null:user;};
+ ctx.kpiSpreadsheetIdRaw_=()=>++reads>1&&mode==='bookchange'?'other':'id';
+ ctx.SpreadsheetApp={openById:()=>{opens++;return {getName:()=>mode==='wrongbook'?'KPI ОСС Ноябрь 26':'KPI ОСС Декабрь 26 (рабочая)'};}};
+ ctx.readScheduleRaw_=()=>({cal:{year:2026,month:mode==='wrongmonth'?11:12}});
+ ctx.rutFreshGrid_=(_book,name,display)=>{eq(name,'Сопоставления');eq(display,true);return mode==='transfer'&&auths>1?[h,['001','A','A','Т2','Петров'],...g.slice(2)]:rows;};
+ ctx.sheetByName_=(_book,name)=>{eq(name,'Рабочее время сотрудников');return {getLastRow:()=>hours.length,getRange:(r,col,n,w)=>{eq(r,1);eq(col,1);eq(n,hours.length);eq(w,5);return {getValues:()=>hours};}};};
+ const request={action:'q34_scope_get',token:'t',section:'dayres'};
+ const run=(r=request,m='')=>{mode=m;reads=auths=0;return ctx.q34ScopeRoute_(r);};
+ enabled=false;eq(run().error,'feature_disabled');eq(opens,0);enabled=true;
+ eq(run({...request,section:'bonus'}).error,'forbidden');eq(opens,0);
+ eq(run({...request,token:''}).error,'auth');eq(opens,0);
+ for(const section of ['dayres','dayplan']){
+   const x=run({...request,section,owner:tm2.key,shopKeys:['c'],role:'ТМ',bookId:'other'});
+   eq(x.ok,true);eq(x.scopeOnly,true);eq(x.section,section);eq(x.salons.map(s=>s.name).join(','),'A,B');
+   eq(x.owner,undefined);eq(x.history,undefined);eq(x.bookId,undefined);eq(x.tmData,undefined);
+ }
+ eq(run(request,'logout').error,'auth');
+ eq(run(request,'transfer').error,'scope_changed');
+ eq(run(request,'bookchange').error,'scope_unavailable');
+ eq(run(request,'wrongbook').error,'source_unavailable');
+ eq(run(request,'wrongmonth').error,'source_unavailable');
+ for(const change of [{target:'other'},{bookId:'other'},{period:'2026-11'},{revision:0},{owner:tm2.key},{revoked:true},{until:now-1},{shopKeys:['c']},{sections:['dayres','bonus']}]){raw=JSON.stringify({...grant,...change});eq(run().error,'forbidden');}
+ for(const invalid of [null,'bad','{}']){raw=invalid;eq(run().error,'forbidden');}raw=JSON.stringify(grant);
+ people=[...access,sp];eq(run().error,'forbidden');people=access;
+ user={...sp,roleTitle:'ПТТ'};eq(run().error,'forbidden');
+ user=tm;const x=run();eq(x.ok,true);eq(x.until,null);eq(x.salons.map(s=>s.name).join(','),'A,B');
+ user=tm2;eq(run().salons.map(s=>s.name).join(','),'C');
+ eq(writes,0);eq(src.includes("req.action === 'q34_scope_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
