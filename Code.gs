@@ -155,7 +155,7 @@ function doPost(e) {
     else if (req.action === 'tariffs_get') out = tariffsGet_(req);
     else if (req.action === 'bonus_audit_get') out = bonusAuditGet_(req);
     else if (req.action === 'rut_calculator_get' || req.action === 'rut_calculator_scenario') out = rutCalculatorRoute_(req);
-    else if (req.action === 'sp_dov_get' || req.action === 'sp_dov_save') out = spDovRoute_(req);
+    else if (req.action === 'sp_dov_get' || req.action === 'sp_dov_save' || req.action === 'sp_dov_history') out = spDovRoute_(req);
     else if (req.action === 'tariffs_set') out = tariffsSet_(req);
     else out = { error: 'bad_request' };
   } catch (err) { out = { error: 'server', message: String(err) }; }
@@ -305,6 +305,9 @@ function data_(req) {
     d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d;
   });
   const lead = leadersLive_(ss, access), out = Object.assign({}, out0, { leaders: lead, accessRevision: accessRevision, calcRevision: PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '' });
+  // Never reuse a cached SP bonus or history after DOV edits, role changes or source changes.
+  delete out.spBonus;
+  if(user.roleTitle==='СП'&&!user.manager)out.spBonus=spLive_(ss,user,readScheduleRaw_(ss).cal,access);
   if(user.roleTitle==='ТМ'){
     if(req.deferWarnings===true)out.warningDeferred=true;
     else try{const warning=dataWarning_(ss);if(warning)out.dataWarn=warning;}catch(e){}
@@ -1814,6 +1817,7 @@ function spSource_(work,plan,eco,op,calendar,primary){
  const brandOf=(spec,grid,row,local)=>{const i=kpiUniqueColumn_(grid[spec.start-(local?1:2)],['Бренд']);return i===null?'':kpiBrand_(row[i]);};
  const brand=brandOf(ps,plan,p.row,true);
  if(!brand||brand!==brandOf(es,eco,e.row,false)||brand!==brandOf(os,op,o.row,false)){result.issues.push('Бренд салона не подтверждён');return result;}
+ result.code=e.code;
  const sims=kpiResultSim_(plan,op,p.row,o.row).values,services=kpiResultMoney_(plan,eco,p.row,e.row).values.serv,mnp=kpiResultMnp_(plan,op,p.row,o.row);
  const mnpPrimary=brand==='т2'?rutOperatorPrimary_(primary?.t2Mnp,'t2Mnp',o.code,calendar):null;
  const mnpDate=mnpPrimary?kpiResultOperatorCalendar_('mnp',brand,op,o.row,primary?.headers,calendar,mnp.fact):null;
@@ -1854,10 +1858,28 @@ function spLive_(ss,sess,cal,access){
    if(kpiSpreadsheetIdRaw_(ss)!==id)return fail('Источник KPI изменился');
    const current=readAccessRaw_(ss).filter(a=>a.key===sess.key);
    if(current.length!==1||current[0].roleTitle!=='СП'||current[0].manager)return null;
-   return {...spBonus_(data),observed:data.observed,issues:data.issues,work,payrollConfirmed:false};
+   const manual=spDovForBonus_(data,id);
+   if(manual.value){data.dov=manual.value;data.issues=data.issues.filter(x=>x!=='ДОВ: ручное значение не подключено');}
+   return {...spBonus_(data),observed:data.observed,issues:data.issues,work,dovStatus:manual.status,dovPct:manual.value?.pct??null,payrollConfirmed:false};
  }catch(e){return fail('Источники мотивации СП не подтверждены');}
 }
 // Q33: restricted DOV administration, disabled unless explicitly enabled on the new deployment.
+function spDovKey_(scope){
+ return 'sp:dov:v1:'+encodeURIComponent(scope.bookId)+':'+scope.period+':'+encodeURIComponent(scope.code);
+}
+function spDovForBonus_(data,bookId){
+ const fail=status=>({status,value:null});
+ try{
+   if(!data?.code||!data.work||data.work.salonKey!==data.salonKey||data.period!=='2026-12'||!bookId)return fail('scope_unavailable');
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('SP_DOV_ENABLED')!=='1')return fail('disabled');
+   const scope={bookId,period:data.period,code:data.code,salonKey:data.salonKey};
+   const state=spDovState_(props.getProperty(spDovKey_(scope)),scope);
+   if(!state)return fail('state_invalid');
+   if(state.pct===null)return fail('missing');
+   return {status:'recorded',value:{period:scope.period,salonKey:scope.salonKey,pct:state.pct}};
+ }catch(e){return fail('source_unavailable');}
+}
 function spDovState_(raw,scope){
  if(raw==null)return {revision:0,pct:null,history:[]};
  let x;try{x=JSON.parse(raw);}catch(e){return null;}
@@ -1904,7 +1926,7 @@ function spDovRoute_(req){
  try{
    const props=PropertiesService.getScriptProperties();
    if(props.getProperty('SP_DOV_ENABLED')!=='1')return {error:'feature_disabled'};
-   if(!['sp_dov_get','sp_dov_save'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   if(!['sp_dov_get','sp_dov_save','sp_dov_history'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
    const ss=ss_(),ctx={},user=sessionUser_(ss,req.token,ctx);
    const authorized=(u,c)=>!!u&&u.manager===true&&u.roleTitle==='ТМ'&&Array.isArray(c.access)&&c.access.filter(a=>a.key===u.key).length===1;
    if(!user)return {error:'auth'};
@@ -1919,10 +1941,11 @@ function spDovRoute_(req){
      if(props.getProperty('SP_DOV_ENABLED')!=='1')return {error:'feature_disabled'};
      const again=spDovScope_(ss,req.code);
      if(!again||JSON.stringify(again)!==JSON.stringify(scope))return {error:'scope_changed'};
-     const key='sp:dov:v1:'+encodeURIComponent(scope.bookId)+':'+scope.period+':'+encodeURIComponent(scope.code);
+     const key=spDovKey_(scope);
      const state=spDovState_(props.getProperty(key),scope);if(!state)return {error:'state_invalid'};
      const response=s=>({ok:true,period:scope.period,code:scope.code,salon:scope.salon,pct:s.pct,revision:s.revision,payrollConfirmed:false});
      if(req.action==='sp_dov_get')return response(state);
+     if(req.action==='sp_dov_history')return {...response(state),history:state.history.map(h=>({revision:h.revision,before:h.before,after:h.after,actor:h.actor,at:h.at})),historyLimit:40};
      const next=spDovChange_(state,scope,req.pct,req.revision,current.key,new Date().toISOString());
      if(!next.ok)return next;
      if(!next.unchanged)props.setProperty(key,JSON.stringify(next.state));
@@ -1972,7 +1995,7 @@ function sellerData_(ss, sess, access) {
     pointRes: salonResults_(ss, primarySalon_(ss, meKey, me.tt || (kpiShops_(ss, access)[meKey] || [])[0] || '')),
     bonus: { total: total, shifts: shifts, avgDaily: shifts ? total / shifts : 0, days: worked, groups: inc.groups || null, groupsTotal: inc.gtotal === undefined ? null : inc.gtotal },
     pttMultiplier: pttLive_(ss,sess,worked.length&&income.month==='Декабрь 2026'?total:null,sched.cal),
-    spBonus: spLive_(ss,sess,sched.cal,access),
+    // SP bonus is attached outside the shared personal cache in data_.
     rating: rating, ratings: ratingsFor_(sellers, meKey, screenQty_(ss), avatarKeys),
   };
 }
