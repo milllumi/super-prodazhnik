@@ -296,6 +296,31 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
    const invalid=mutate(f);eq(c.q34SellerLegacySourcePair_(invalid,clone(invalid)),null);
   }
   const peers=out.rows.filter(r=>['СП','ПТТ'].includes(r.role));eq(c.q34SellerLegacyCompatibility_(peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins})),peers).nominations.length,7);
+  // d8f: missing observations with zero worked shifts are not fabricated zeros;
+  // the planned weights remain, and the historical forecast/place are null.
+  const noWork=mutate(a=>{a.sales=a.sales.filter((r,i)=>i===0||r[5]!==people[0][0]);a.shifts[1][2]='0';});
+  const noWorkResult=c.q34SellerLegacySourcePair_(noWork,clone(noWork)),missing=noWorkResult.rows.find(r=>r.name===people[0][0]);
+  eq(missing.fact,null);eq(missing.factState,'unobserved_no_work');eq(missing.place,null);eq(missing.score,null);
+  eq(Object.values(missing.forecast),[null,null,null,null,null]);eq(missing.plan.smart,100);
+  eq(noWorkResult.rows.find(r=>r.name===people[1][0]).plan.smart,100);
+  eq(noWorkResult.rows.reduce((s,r)=>s+r.plan.smart,0),330);
+  const workedMissing=clone(noWork);workedMissing.shifts[1][2]='1';eq(c.q34SellerLegacySourcePair_(workedMissing,clone(workedMissing)),null);
+  const orphan=clone(noWork);orphan.sales.push(row({name:'Демо Посторонний Тест'},'Аксессуары',12));
+  eq(c.q34SellerLegacySourcePair_(orphan,clone(orphan)),null);
+  const shadow=clone(orphan);shadow.unmatchedSalesPolicy='quarantine-no-legacy-match-v1';
+  const shadowOut=c.q34SellerLegacySourcePair_(shadow,clone(shadow));
+  eq(shadowOut.shadowOnly,true);eq(shadowOut.provisional,true);eq(shadowOut.identityCoverage,{quarantinedRows:1,quarantinedNames:1,unobservedNoWork:1});
+  eq(shadowOut.rows,noWorkResult.rows);eq(JSON.stringify(shadowOut).includes('Демо Посторонний'),false);
+  eq(c.q34SellerLegacySourcePair_(orphan,shadow),null);
+  const alias=clone(shadow);alias.sales[alias.sales.length-1][5]='Демо А ДругоеОтчество';
+  eq(c.q34SellerLegacySourcePair_(alias,clone(alias)),null);
+  const invalidShadow=clone(shadow);invalidShadow.sales[invalidShadow.sales.length-1][4]='Чужой';
+  eq(c.q34SellerLegacySourcePair_(invalidShadow,clone(invalidShadow)),null);
+  const unknownPolicy=clone(shadow);unknownPolicy.unmatchedSalesPolicy='ignore-all';eq(c.q34SellerLegacySourcePair_(unknownPolicy,clone(unknownPolicy)),null);
+  const badShadow=clone(shadow);badShadow.sales[badShadow.sales.length-1][10]='12';eq(c.q34SellerLegacySourcePair_(badShadow,clone(badShadow)),null);
+  const observedOnly=shadowOut.rows.filter(r=>r.fact!==null&&['СП','ПТТ'].includes(r.role));
+  eq(c.q34SellerLegacyCompatibility_(observedOnly.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins})),observedOnly).nominations.length,7);
+
  }
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);

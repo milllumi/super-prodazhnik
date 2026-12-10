@@ -34,3 +34,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **v59h2a4d8d:** D8b CI success, D8c 298 assertions; подтверждены источники DL и fallback кредитов, чистая полнопопуляционная evidence модель добавлена. Новый CI и строгий source adapter нужны, route не подключён, публикации нет.
 
 **v59h2a4d8e:** D8d 428 assertions; разработан строгий private source adapter и сравнение двух bundles, обновлённые заголовки подтверждены. D8f — полноценная свежая сверка; live route не подключён, публикации нет.
+
+**v59h2a4d8f:** D8e 471 assertions; полный свежий снимок, strict adapter null: 2 orphan rows/1 no-work missing participant. Добавлены null evidence и только offline shadow quarantine без loose-match. D8g — подтвердить новый CI и повторить живую сверку shadow; strict route неизменён, публикации нет.

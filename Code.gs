@@ -2202,7 +2202,7 @@ function q34SellerLegacyEvidence_(snapshot){
  if([...people.values()].some(p=>!p.weights.size)||den.size!==salons.size)return null;
  for(const m of snapshot.metrics){
   if(!m||!identity(m.name)||!people.has(norm_(m.name))||people.get(norm_(m.name)).name!==m.name||facts.has(norm_(m.name))||
-   !m.fact||![...dirs,'screen'].every(k=>owns(m.fact,k)&&Number.isFinite(m.fact[k]))||
+   !(m.fact===null?m.factState==='unobserved_no_work'&&m.shiftWorked===0:m.fact&&m.factState===undefined&&[...dirs,'screen'].every(k=>owns(m.fact,k)&&Number.isFinite(m.fact[k])))||
    !nonneg(m.shiftPlan)||!nonneg(m.shiftWorked)||!Number.isFinite(m.attachment)||!Number.isSafeInteger(m.creditCount)||m.creditCount<0)return null;
   facts.set(norm_(m.name),m);
  }
@@ -2220,7 +2220,7 @@ function q34SellerLegacyEvidence_(snapshot){
    forecast[d]=plan[d]>0&&m.shiftWorked>0&&m.shiftPlan>0?m.fact[d]/m.shiftWorked*m.shiftPlan/plan[d]:null;
    if(forecast[d]!==null&&!Number.isFinite(forecast[d]))return null;
   }
-  rows.push({name:p.name,role:p.role,rated:['СП','ПТТ','НОВИЧОК'].includes(p.role),fact:Object.fromEntries([...dirs,'screen'].map(d=>[d,m.fact[d]])),plan,forecast,attachment:m.attachment,creditCount:m.creditCount,score:null,place:null});
+  rows.push({name:p.name,role:p.role,rated:['СП','ПТТ','НОВИЧОК'].includes(p.role),fact:m.fact===null?null:Object.fromEntries([...dirs,'screen'].map(d=>[d,m.fact[d]])),...(m.fact===null?{factState:'unobserved_no_work'}:{}),plan,forecast,attachment:m.attachment,creditCount:m.creditCount,score:null,place:null});
  }
  for(const d of dirs){
   const a=rows.map(r=>r.rated?r.forecast[d]:null);
@@ -2262,7 +2262,7 @@ function q34SellerLegacySourceModel_(b){
  };
  const stamp=d=>{const [a,m,y]=d.split('.').map(Number);return y*10000+m*100+a;};
  if(!b||b.schema!=='legacy-dl-source-v1'||b.period!=='2026-12'||b.tz!=='Europe/Moscow'||kpiReportDate_([[b.asOf]])!==b.asOf||!b.asOf.endsWith('.12.2026')||
-  !['sheet-serial-v1','legacy-display-date-v1'].includes(b.salesDateEncoding)||!Array.isArray(b.scopeSalons)||!b.scopeSalons.length||
+  !['sheet-serial-v1','legacy-display-date-v1'].includes(b.salesDateEncoding)||!(b.unmatchedSalesPolicy===undefined||b.unmatchedSalesPolicy==='quarantine-no-legacy-match-v1')||!Array.isArray(b.scopeSalons)||!b.scopeSalons.length||
   !shape(b.access,2)||!shape(b.allocations,9)||!shape(b.shifts,3)||!shape(b.plans,14)||!shape(b.attachment,2)||!shape(b.sales,11)||!shape(b.sim,2)||!shape(b.localCredits,4)||!shape(b.credits,4))return null;
  const planHead=['Регион','ТМ','Бренд','Зона','Салон','SIM-карты итого за вычетом некорр ПД','SIM-карты 1 декада','SIM-карты 2 декада','Телефоны','Аксесс','Защита экрана шт','Носим электроника руб','Услуги','Страховки'];
  const salesHead=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
@@ -2319,12 +2319,18 @@ function q34SellerLegacySourceModel_(b){
   if(!k||!d||!d.endsWith('.12.2026')||stamp(d)>stamp(b.asOf)||!Number.isFinite(r[3]))return null;
   if(people.has(k)){if(!scope.has(norm_(r[0])))return null;creditCounts.set(k,(creditCounts.get(k)||0)+1);}
  }
+ const quarantined=new Set();let quarantineRows=0;
+ const looseKeys=new Set([...people.keys()].map(looseName_));
  for(const r of b.sales.slice(1)){
   if(empty(r))continue;
   const d=date(r[7],b.salesDateEncoding);if(!d||stamp(d)>stamp(b.asOf))return null;
   if(!d.endsWith('.12.2026'))continue;
   const k=id(r[5]),s=id(r[4]),n=id(r[1]);
-  if(!k||!people.has(k)||!s||!scope.has(s)||!n||String(r[3]??'').trim()!==RAW_.TM||!Number.isFinite(r[9])||!Number.isFinite(r[10]))return null;
+  if(!k||!s||!scope.has(s)||!n||String(r[3]??'').trim()!==RAW_.TM||!Number.isFinite(r[9])||!Number.isFinite(r[10]))return null;
+  if(!people.has(k)){
+   if(b.unmatchedSalesPolicy!=='quarantine-no-legacy-match-v1'||looseKeys.has(looseName_(k)))return null;
+   quarantined.add(k);quarantineRows++;continue;
+  }
   const sale={g:String(r[0]??'').trim(),n:r[1].trim(),tm:RAW_.TM},f=saleFlags_(sale,{}),v=sales.get(k)||{smart:0,acc:0,serv:0,ins:0,sim:0,screen:0};
   if(isPhoneRow_(sale)&&f.tm)v.smart+=r[10];
   if(sale.g==='Аксессуары'&&f.tm)v.acc+=r[10];
@@ -2335,10 +2341,13 @@ function q34SellerLegacySourceModel_(b){
   if(sale.g==='Сим-карты'&&(flag===0||flag===''))v.sim+=r[9];
   if(!Object.values(v).every(Number.isFinite))return null;sales.set(k,v);
  }
- // No rows for a person is not an observed zero, even in a full grid.
- if(sales.size!==people.size)return null;
- const metrics=[...people].map(([k,p])=>({name:p.name,fact:sales.get(k),...shifts.get(k),attachment:att.get(k),creditCount:creditCounts.get(k)||0}));
- return q34SellerLegacyEvidence_({period:b.period,roster:[...people.values()],allocations,salons:[...plans.values()],metrics});
+ // No rows is not observed zero. A verified zero-work row has null forecast/place,
+ // but remains in the full plan denominator. Other missing observations block.
+ if([...people.keys()].some(k=>!sales.has(k)&&shifts.get(k).shiftWorked!==0))return null;
+ const metrics=[...people].map(([k,p])=>({name:p.name,fact:sales.has(k)?sales.get(k):null,...(!sales.has(k)?{factState:'unobserved_no_work'}:{}),...shifts.get(k),attachment:att.get(k),creditCount:creditCounts.get(k)||0}));
+ const evidence=q34SellerLegacyEvidence_({period:b.period,roster:[...people.values()],allocations,salons:[...plans.values()],metrics});
+ if(!evidence)return null;
+ return b.unmatchedSalesPolicy==='quarantine-no-legacy-match-v1'?{...evidence,shadowOnly:true,identityCoverage:{quarantinedRows:quarantineRows,quarantinedNames:quarantined.size,unobservedNoWork:metrics.filter(m=>m.fact===null).length}}:evidence;
 }
 function q34SellerLegacySourcePair_(first,second){
  // Validate both before comparing, avoiding JSON's NaN/null or undefined/omitted coercions.
