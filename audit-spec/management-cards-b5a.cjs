@@ -74,7 +74,8 @@ function project(packet,scope,request){
    // Historical employee ranking used unrounded sales per shift, not displayed rounding.
    // Preserve the server's secondary order (count, days, name) before stable ratio sort.
    employees.sort((a,b)=>b.legacyCount-a.legacyCount||b.days-a.days||(a.employee.name<b.employee.name?-1:a.employee.name>b.employee.name?1:0));
-   cards.push({...base,rows:rank(employees,'perShift',null),selectedSubtotal,attributedSubtotal:sum(employees.map(e=>e.observedSubtotal).filter(finite)),unattributedSubtotal:unattributed.get(id)??null,confirmedPerShift:null});
+   const attributedSubtotal=sum(employees.map(e=>e.observedSubtotal).filter(finite));if(attributedSubtotal!==null&&!finite(attributedSubtotal)||employees.some(e=>e.perShift!==null&&!finite(e.perShift)))return null;
+   cards.push({...base,rows:rank(employees,'perShift',null),selectedSubtotal,attributedSubtotal,unattributedSubtotal:unattributed.get(id)??null,confirmedPerShift:null});
   }
  }
  return {format:'management-cards-audit-v1',period:scope.period,asOf:packet.asOf,role:scope.role,by:request.by,selection:request.selection,auditOnly:true,sourceComplete:false,servingReady:false,productionReady:false,payrollConfirmed:false,
