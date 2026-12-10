@@ -1,8 +1,8 @@
 /* Explicit projected report fields only; no raw identifiers, tokens or avatar bytes. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Q34PreviewReportExport=factory();})(typeof globalThis==='object'?globalThis:this,function factory(){
  'use strict';
- const titles={personal:'Личные показатели',managerPersonal:'Личные показатели руководителя',team:'Команда',motivation:'Мотивация',rut:'Мотивация РТТ/УТТ — снимок',rutScenario:'Мотивация РТТ/УТТ — сценарий',tmRating:'Рейтинг',vmrOfficial:'Официальный ВМР',vmrManual:'Ручной ВМР',vmrAnalytics:'Аналитика ВМР',vmrCoach:'Отработки ВМР',dov:'ДОВ',dovHistory:'История ДОВ',pulse:'Weekly Pulse',receiptAnalytics:'Аналитика чеков',receiptTasks:'Задания по чекам',receiptHistory:'История чека'};
- const labels={phones:'Телефоны',acc:'Аксессуары',serv:'Услуги',ins:'Страховки',credRev:'Кредитная выручка',creditApps:'Кредитные заявки',sellOut:'Sell-out',combo:'Комбо',bp:'Кнопочные телефоны',packages:'Пакеты',insuranceShare:'Доля страхования',sim1:'SIM 1',sim2:'SIM 2',simT:'SIM всего',mnp:'MNP',shpd:'ШПД'};
+ const titles={point:'Мой салон',personal:'Личные показатели',managerPersonal:'Личные показатели руководителя',team:'Команда',motivation:'Мотивация',rut:'Мотивация РТТ/УТТ — снимок',rutScenario:'Мотивация РТТ/УТТ — сценарий',tmRating:'Рейтинг',vmrOfficial:'Официальный ВМР',vmrManual:'Ручной ВМР',vmrAnalytics:'Аналитика ВМР',vmrCoach:'Отработки ВМР',dov:'ДОВ',dovHistory:'История ДОВ',pulse:'Weekly Pulse',receiptAnalytics:'Аналитика чеков',receiptTasks:'Задания по чекам',receiptHistory:'История чека'};
+ const labels={sim:'SIM',phones:'Телефоны',acc:'Аксессуары',serv:'Услуги',ins:'Страховки',credRev:'Кредитная выручка',creditApps:'Кредитные заявки',sellOut:'Sell-out',combo:'Комбо',bp:'Кнопочные телефоны',packages:'Пакеты',insuranceShare:'Доля страхования',sim1:'SIM 1',sim2:'SIM 2',simT:'SIM всего',mnp:'MNP',shpd:'ШПД'};
  const units={rub:'₽',count:'шт.',percent:'%'},status={passed:'Выполнено',failed:'Не выполнено',unknown:'Не подтверждено',review:'На разбор',closed:'Закрыто',violation:'Нарушение подтверждено',stale:'Устарело',no_current_comment:'Без комментария',criterion_passed:'Критерий выполнен',criterion_failed:'Критерий не выполнен',pending:'Ожидание'};
  const device={smart:'Смартфоны',key:'Кнопочные телефоны',mixed:'Смешанные',unknown:'Неизвестный тип'};
  const v=x=>x==null?null:typeof x==='number'?Number.isFinite(x)?x:null:typeof x==='string'?x:typeof x==='boolean'?x?'Да':'Нет':null;
@@ -20,6 +20,9 @@
   const review=(group,subject,r)=>{if(!r)return;fields(group,subject,r,[['reasonLabel','Причина'],['comment','Комментарий'],['commentRole','Роль автора'],['commentAt','Дата комментария'],['decisionAt','Дата решения'],['evidence','Обоснование']]);add(group,subject,'Решение',r.decision?status[r.decision]??r.decision:null);};
   switch(id){
    case 'personal':case 'managerPersonal':personal();break;
+   case 'point':
+    context.push('Основная точка по фактическим часам; пропуски не равны нулю; сумма наблюдений не полный факт');
+    for(const r of d.directions){const sub=labels[r.id]??r.id,u=units[r.unit];add('Месячный итог',sub,'План месяца',r.plan,u);add('Месячный итог',sub,'Факт',r.fact,u);add('Месячный итог',sub,'Выполнение',r.pct,'%');add('Месячный итог',sub,'Наблюдаемая сумма',r.observedSubtotal,u);add('Месячный итог',sub,'Дней с данными',r.observedDays,'шт.');add('Месячный итог',sub,'Дней в источнике',d.day,'шт.');r.actual.forEach((v,i)=>add('Факт по дням',sub,String(i+1).padStart(2,'0')+'.'+d.period.slice(5),v,u));}context.push('Салон: '+d.shop.name);break;
    case 'team':
     context.push('Полнота состава не подтверждена');for(const r of d.rows){const sub=r.name;fields('Команда',sub,r,[['role','Роль'],['salon','Основной салон'],['hours','Часы','ч'],['mainHours','Часы в основном салоне','ч'],['salonCount','Салонов','шт.'],['salesBonusEstimate','Предварительный бонус','₽']]);}break;
    case 'motivation':{

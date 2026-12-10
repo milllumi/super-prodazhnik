@@ -11,7 +11,7 @@
  const row=(id,label,group,roles,actions=[],reason='report_pending')=>({id,label,group,roles,actions,reason});
  const items=[
  row('main','Результаты','Рабочие разделы',sellers,['q34_personal_get']),
- row('point','Мой салон','Рабочие разделы',sellers),
+ row('point','Мой салон','Рабочие разделы',sellers,['q34_point_get']),
  row('attach','Аттачмент','Рабочие разделы',all),
  row('vmr','ВМР','Рабочие разделы',all,['q34_vmr_get']),
  row('bonus','Мой бонус','Мои показатели',sellers,['q34_motivation_get']),
@@ -51,7 +51,7 @@
  function view(status,desktop=false){
   const r=role(status);
   if(!r)return {state:'signed_out',defaultId:null,menu:[],pinned:[],newsGate:'pending',productionReady:false};
-  const rows=items.filter(i=>i.roles.includes(r)).map(i=>{const pending=r==='НОВИЧОК'&&['main','bonus','vmr'].includes(i.id);return {id:i.id,label:i.label,group:i.group,state:i.actions.length&&!pending?'read_candidate':'unavailable',reason:pending?'newcomer_scope_pending':i.actions.length?'integration_pending':i.reason};});
+  const rows=items.filter(i=>i.roles.includes(r)).map(i=>{const pending=r==='НОВИЧОК'&&['main','point','bonus','vmr'].includes(i.id);return {id:i.id,label:i.label,group:i.group,state:i.actions.length&&!pending?'read_candidate':'unavailable',reason:pending?'newcomer_scope_pending':i.actions.length?'integration_pending':i.reason};});
   const docked=desktop===true&&sellers.includes(r);
   return {state:'active',defaultId:sellers.includes(r)?'main':'results',menu:rows.filter(i=>!docked||i.id!=='rating'),pinned:docked?rows.filter(i=>i.id==='rating'):[],newsGate:'pending',productionReady:false};
  }

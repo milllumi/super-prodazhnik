@@ -6,7 +6,7 @@
  const fmt=v=>v===null?'Нет данных':typeof v==='number'?v.toLocaleString('ru-RU',{maximumFractionDigits:2}):String(v);
  function model(d,m,metric,selected,tableDay){
   if(!d||!m||!Number.isInteger(selected)||selected<0||selected>=m.labels.length||!Array.isArray(d.shops)||!labels[metric])return null;
-  const title='SUPER PROдажник · '+({dayres:'Итоги дня',dayplan:'План день',eco:'Экономические KPI',op:'Операторские KPI'}[d.section??d.kind]??'KPI');
+  const title='SUPER PROдажник · '+(d.pointView===true?'Мой салон':({dayres:'Итоги дня',dayplan:'План день',eco:'Экономические KPI',op:'Операторские KPI'}[d.section??d.kind]??'KPI'));
   const chart={title:'График · '+m.subject+' · '+labels[metric],headers:['Дата / салон',...m.series.map(s=>s.label+' ('+m.unit+')')],rows:m.labels.map((v,i)=>[v,...m.series.map(s=>num(s.values[i]))])};
   let table;
   if(d.section==='dayres'){

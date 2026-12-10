@@ -14,6 +14,7 @@
  const entry=(section,roles,reader,method,args=[])=>({section,roles,reader,method,args});
  const registry=Object.freeze({
   personal:entry('main',seller,'personal','personal'),
+  point:entry('point',seller,'personal','point'),
   motivation:entry('bonus',seller,'personal','motivation'),
   managerPersonal:entry('results',local,'personal','personal'),
   dayResults:entry('dayres',tm,'reports','daily',['dayres']),
