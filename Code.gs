@@ -157,6 +157,7 @@ function doPost(e) {
     else if (req.action === 'q34_vmr_get') out = q34VmrRoute_(req);
     else if (req.action === 'q34_vmr_manual_get') out = q34VmrManualRoute_(req);
     else if (req.action === 'q34_vmr_manual_save') out = q34VmrManualSave_(req);
+    else if (req.action === 'q34_vmr_coach_get' || req.action === 'q34_vmr_coach_assign') out = q34VmrCoachRoute_(req);
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
@@ -2437,7 +2438,7 @@ function q34VmrScope_(ss,token){
 function q34VmrFingerprint_(c){
  return JSON.stringify([c.bookId,c.period,c.user.key,c.user.name,c.user.roleTitle,c.user.manager,c.owner.key,c.shops.map(s=>[s.key,s.name,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
 }
-function q34VmrOfficial_(ctx,grid,today){
+function q34VmrOfficial_(ctx,grid,today,internal=false){
  if(!ctx?.user||!ctx.owner||!Array.isArray(ctx.shops)||!Array.isArray(ctx.access)||ctx.period!=='2026-12'||!/^2026-12-\d{2}$/.test(today)||q34VmrDate_(today)!==today)return null;
  const h=q34VmrHeader_(grid);
  if(!h)return {sourceStatus:'unavailable',rows:[],incomplete:true};
@@ -2460,11 +2461,11 @@ function q34VmrOfficial_(ctx,grid,today){
    // Only the existing categorical scenario label, never links or free text.
    const scene=String(r[c.scene]??'').trim();
    const scenario=/^[\p{L}\p{N} ()+.,–—-]{1,80}$/u.test(scene)?scene:null;
-   rows.push({source:'official',date,name:persons[0].name,shop:shop.name,code:shop.code,score,scenario,answers});
+   rows.push({source:'official',date,name:persons[0].name,shop:shop.name,code:shop.code,score,scenario,answers,...(internal?{reviewRef:q34VmrCoachHash_(['official',shop.code,ctx.owner.key,persons[0].key,date,scene,score,answers]),targetKey:persons[0].key}:{})});
  }
  return {sourceStatus:'partial_observed',rows,incomplete:true};
 }
-function q34VmrRead_(ss,ctx){
+function q34VmrRead_(ss,ctx,internal=false){
  const props=PropertiesService.getScriptProperties(),id=props.getProperty('VMR_SPREADSHEET_ID')||VMR_SPREADSHEET_ID;
  const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
  let sh=null,source='external';
@@ -2473,7 +2474,7 @@ function q34VmrRead_(ss,ctx){
  if(!sh)return {id,source,out:{sourceStatus:'unavailable',rows:[],incomplete:true}};
  const n=sh.getLastRow(),w=sh.getLastColumn();
  if(n<1||w<1||n>6000||w>130)return {id,source,out:{sourceStatus:'unavailable',rows:[],incomplete:true}};
- const out=q34VmrOfficial_(ctx,sh.getRange(1,1,n,w).getDisplayValues(),today);
+ const out=q34VmrOfficial_(ctx,sh.getRange(1,1,n,w).getDisplayValues(),today,internal);
  return {id,source,out};
 }
 function q34VmrRoute_(req){
@@ -2517,7 +2518,7 @@ function q34VmrManualScore_(answers){
  if(!total)return null;
  return {answers:clean,score:Math.round((done/total*100+(clean['12']===1?7:0))*100)/100};
 }
-function q34VmrManualProject_(ctx,grid,mapping,hours,today){
+function q34VmrManualProject_(ctx,grid,mapping,hours,today,internal=false){
  const unavailable={sourceStatus:'unavailable',rows:[],incomplete:true,bonusEligible:false};
  if(!ctx?.user||!ctx.owner||!Array.isArray(ctx.shops)||!Array.isArray(ctx.access)||ctx.period!=='2026-12'||q34VmrDate_(today)!==today||!today.startsWith('2026-12-'))return null;
  if(!Array.isArray(grid)||!grid.every(Array.isArray)||!Array.isArray(grid[0])||grid[0].slice(0,11).map(kpiHeaderKey_).join('|')!==MANUAL_VMR_HEAD.map(kpiHeaderKey_).join('|'))return unavailable;
@@ -2554,15 +2555,15 @@ function q34VmrManualProject_(ctx,grid,mapping,hours,today){
    const score=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
    if(!result||!Number.isFinite(score)||score!==result.score)continue;
    // Do not return old comments, pictures, arbitrary scenario text, or storage IDs.
-   rows.push({source:'manual',date,shop:shop.name,code:shop.code,author:author.name,recipient:target?.name??null,score,answers:result.answers,mine,received:!!received,bonusEligible:false,...(mine&&meta.q34?.code===shop.code&&meta.q34?.owner===shop.owner&&Number.isSafeInteger(meta.q34.revision)&&meta.q34.revision>0?{revision:meta.q34.revision}:{})});
+   rows.push({source:'manual',date,shop:shop.name,code:shop.code,author:author.name,recipient:target?.name??null,score,answers:result.answers,mine,received:!!received,bonusEligible:false,...(internal&&target?{reviewRef:q34VmrCoachHash_(['manual',shop.code,ctx.owner.key,target.key,id,meta.q34?.revision??null,date,score,result.answers]),targetKey:target.key}:{}),...(mine&&meta.q34?.code===shop.code&&meta.q34?.owner===shop.owner&&Number.isSafeInteger(meta.q34.revision)&&meta.q34.revision>0?{revision:meta.q34.revision}:{})});
  }
  return {sourceStatus:'partial_observed',rows,incomplete:true,bonusEligible:false};
 }
-function q34VmrManualRead_(ss,ctx){
+function q34VmrManualRead_(ss,ctx,internal=false){
  const book=SpreadsheetApp.openById(ctx.bookId),mapping=rutFreshGrid_(book,'Сопоставления',true),hours=q34TeamHoursRead_(book);
  const sh=ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR),today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
  const grid=sh&&sh.getLastRow()<=6000&&sh.getLastColumn()>=11?sh.getRange(1,1,sh.getLastRow(),11).getDisplayValues():[];
- return q34VmrManualProject_(ctx,grid,mapping,hours,today);
+ return q34VmrManualProject_(ctx,grid,mapping,hours,today,internal);
 }
 function q34VmrManualRoute_(req){
  try{
@@ -2693,6 +2694,116 @@ function q34VmrManualSave_(req){
    }
    return {ok:true,duplicate:plan.duplicate,revision:plan.revision,bonusEligible:false,notificationStatus:'pending_review'};
  }catch(e){return fail(written?'write_status_unknown':'source_unavailable');}
+ finally{if(held)lock.releaseLock();}
+}
+// v58g4: coaching assignments from verified, scoped review snapshots.
+function q34VmrCoachHash_(value){
+ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(value)).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
+}
+function q34VmrCoachEligible_(r){
+ const keys=r.source==='manual'?MANUAL_VMR_SCORED:r.source==='official'?VMR_COACH_OFFICIAL_KEYS_.filter(k=>k!=='6.3'&&k!=='12'):[];
+ return Number.isFinite(r.score)&&r.score<80?keys.filter(k=>r.answers?.[k]===0):[];
+}
+function q34VmrCoachCompare_(entry,rows){
+ // Same employee, exact shop and later date; day-level sources cannot establish
+ // order inside one day. Never mark an ambiguous/missing criterion as passed.
+ const after=entry.since>entry.baseDate?entry.since:entry.baseDate;
+ const candidates=rows.filter(r=>r.targetKey===entry.target&&r.code===entry.code&&r.reviewRef!==entry.ref&&r.date>after).sort((a,b)=>a.date.localeCompare(b.date));
+ if(!candidates.length)return {status:'awaiting_review',next:null};
+ const day=candidates[0].date,first=candidates.filter(r=>r.date===day);
+ const same=first.filter(r=>r.source===entry.source),chosen=same.length?same:first;
+ if(chosen.length!==1)return {status:'ambiguous',next:{date:day}};
+ const r=chosen[0],value=r.answers?.[entry.criterion],answer=value===0||value===1?value:null;
+ return {status:answer===1?'criterion_passed':answer===0?'criterion_failed':'criterion_unknown',next:{date:r.date,source:r.source,score:r.score,criterionAnswer:answer}};
+}
+function q34VmrCoachProject_(ctx,rows,entries,today){
+ if(!ctx?.user||!ctx.owner||ctx.period!=='2026-12'||q34VmrDate_(today)!==today||!Array.isArray(rows)||!Array.isArray(entries))return null;
+ const shops=new Map(ctx.shops.filter(s=>s.code&&s.owner===ctx.owner.key).map(s=>[s.code,s]));
+ const own=rows.filter(r=>shops.get(r.code)?.name===r.shop&&typeof r.reviewRef==='string'&&/^[a-f0-9]{64}$/.test(r.reviewRef)&&typeof r.targetKey==='string'&&r.targetKey&&(!ctx.user.manager?r.targetKey===ctx.user.key:true));
+ const refs=new Map();for(const r of own)refs.set(r.reviewRef,(refs.get(r.reviewRef)||0)+1);
+ const valid=own.filter(r=>refs.get(r.reviewRef)===1);
+ const candidates=ctx.user.manager===true?valid.filter(r=>q34VmrCoachEligible_(r).length).map(r=>({reviewRef:r.reviewRef,source:r.source,date:r.date,shop:r.shop,code:r.code,person:r.name||r.recipient,score:r.score,criteria:q34VmrCoachEligible_(r)})):[];
+ const items=[];
+ for(const e of entries){
+   if(e?.q34Version!==1||typeof e.id!=='string'||entries.filter(x=>x?.id===e.id).length!==1||e.owner!==ctx.owner.key||shops.get(e.code)?.name!==e.tt||(!ctx.user.manager&&e.target!==ctx.user.key))continue;
+   const base=valid.find(r=>r.reviewRef===e.ref&&r.targetKey===e.target&&r.code===e.code&&r.source===e.source&&r.date===e.baseDate&&r.score===e.score);
+   if(!base||!q34VmrCoachEligible_(base).includes(e.criterion)||typeof e.text!=='string'||e.text.length<5||e.text.length>600||q34VmrDate_(e.since)!==e.since||e.since<e.baseDate||e.since>today)continue;
+   items.push({id:e.id,person:base.name||base.recipient,shop:e.tt,code:e.code,criterion:e.criterion,text:e.text,source:e.source,baseDate:e.baseDate,score:e.score,since:e.since,...q34VmrCoachCompare_(e,own)});
+ }
+ return {format:'q34-vmr-coach-v1',period:ctx.period,candidates,items:items.slice(-100).reverse(),truncated:items.length>100,incomplete:true,bonusEligible:false};
+}
+function q34VmrCoachPlan_(ctx,rows,entries,req,today,newId){
+ if(ctx?.user?.manager!==true||!['ТМ','РТТ','УТТ'].includes(ctx.user.roleTitle))return {error:'forbidden'};
+ if(typeof req.reviewRef!=='string'||!/^[a-f0-9]{64}$/.test(req.reviewRef)||typeof req.criterion!=='string'||typeof req.text!=='string')return {error:'bad_review'};
+ const text=req.text.trim();if(text.length<5||text.length>600)return {error:'bad_text'};
+ const project=q34VmrCoachProject_(ctx,rows,entries,today),candidate=project?.candidates.find(r=>r.reviewRef===req.reviewRef);
+ if(!candidate)return {error:'bad_review'};
+ if(!candidate.criteria.includes(req.criterion))return {error:'bad_criterion'};
+ const base=rows.find(r=>r.reviewRef===candidate.reviewRef);
+ const old=entries.filter(e=>e?.ref===base.reviewRef&&e.target===base.targetKey&&e.criterion===req.criterion);
+ if(old.length>1)return {error:'state_invalid'};
+ if(old.length){
+   const e=old[0];
+   if(e.q34Version!==1||e.owner!==ctx.owner.key||e.code!==base.code||e.by!==ctx.user.key||e.text!==text)return {error:'already_assigned'};
+   return {duplicate:true,id:e.id};
+ }
+ if(!newId||entries.some(e=>e?.id===newId))return {error:'state_invalid'};
+ return {duplicate:false,entry:{q34Version:1,id:newId,ref:base.reviewRef,tt:base.shop,code:base.code,owner:ctx.owner.key,source:base.source,person:base.name||base.recipient,target:base.targetKey,criterion:req.criterion,text,by:ctx.user.key,since:today,baseDate:base.date,score:base.score,notificationStatus:'pending_review'}};
+}
+function q34VmrCoachRead_(ss,ctx){
+ const official=q34VmrRead_(ss,ctx,true),manual=q34VmrManualRead_(ss,ctx,true);
+ if(!official.out||!manual)return null;
+ const book=SpreadsheetApp.openById(ctx.bookId),mapping=rutFreshGrid_(book,'Сопоставления',true),hours=q34TeamHoursRead_(book),index=q34Territory_(mapping,ctx.access);
+ if(!index.valid)return null;
+ // For assignments and follow-up checks, confirm the employee's current shop,
+ // not just the territory stamped on an old questionnaire.
+ const scopes=new Map(),rows=[...official.out.rows,...manual.rows].filter(r=>{
+   if(!r.targetKey)return false;
+   if(!scopes.has(r.targetKey)){
+     const people=ctx.access.filter(u=>u.key===r.targetKey);
+     const u=people.length===1?people[0]:null;
+     scopes.set(r.targetKey,u?.roleTitle==='ТМ'&&u.manager===true?{shops:index.shops.filter(s=>s.owner===u.key)}:u?q34PersonalScope_(u,ctx.access,index,mapping,hours):null);
+   }
+   return scopes.get(r.targetKey)?.shops.some(s=>s.code===r.code&&s.name===r.shop&&s.owner===ctx.owner.key)===true;
+ });
+ const sh=ss.getSheetByName(VMR_COACH_SHEET_);
+ let entries=[],grid=[];
+ if(sh){
+   if(sh.getLastRow()<1||sh.getLastRow()>6000)return null;
+   grid=sh.getRange(1,1,sh.getLastRow(),1).getDisplayValues();
+   if(grid[0]?.[0]!=='Действие · JSON')return null;
+   try{entries=grid.slice(1).map(r=>JSON.parse(r[0]));}catch(e){return null;}
+ }
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
+ return {rows,entries,grid,today,officialId:official.id,officialSource:official.source};
+}
+function q34VmrCoachRoute_(req){
+ let lock=null,held=false,written=false;
+ try{
+   if(!['q34_vmr_coach_get','q34_vmr_coach_assign'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const write=req.action==='q34_vmr_coach_assign',props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&(!write||props.getProperty('Q34_VMR_COACH_WRITE_ENABLED')==='1');
+   if(!enabled())return {error:'feature_disabled'};
+   const ss=ss_(),first=q34VmrScope_(ss,req.token);if(first.error)return {error:first.error};
+   if(write&&first.user.manager!==true)return {error:'forbidden'};
+   const fingerprint=q34VmrFingerprint_(first);
+   if(write){lock=LockService.getScriptLock();if(!lock.tryLock(10000))return {error:'busy'};held=true;}
+   const read=q34VmrCoachRead_(ss,first);if(!read)return {error:'source_unavailable'};
+   const second=q34VmrScope_(ss,req.token);if(second.error)return {error:second.error};
+   if(!enabled())return {error:'feature_disabled'};
+   if(fingerprint!==q34VmrFingerprint_(second))return {error:'scope_changed'};
+   if(JSON.stringify(read)!==JSON.stringify(q34VmrCoachRead_(ss,second)))return {error:'source_changed'};
+   const last=q34VmrScope_(ss,req.token);if(last.error)return {error:last.error};
+   if(!enabled())return {error:'feature_disabled'};
+   if(fingerprint!==q34VmrFingerprint_(last))return {error:'scope_changed'};
+   if(!write)return {ok:true,...q34VmrCoachProject_(last,read.rows,read.entries,read.today)};
+   const plan=q34VmrCoachPlan_(last,read.rows,read.entries,req,read.today,Utilities.getUuid());if(plan.error)return plan;
+   if(!plan.duplicate){
+     const sh=ss.getSheetByName(VMR_COACH_SHEET_);
+     if(!sh||!read.grid.length||sh.getLastRow()!==read.grid.length||JSON.stringify(sh.getRange(1,1,sh.getLastRow(),1).getDisplayValues())!==JSON.stringify(read.grid))return {error:'source_changed'};
+     written=true;sh.getRange(sh.getLastRow()+1,1,1,1).setNumberFormat('@').setValues([[JSON.stringify(plan.entry)]]);SpreadsheetApp.flush();
+   }
+   return {ok:true,duplicate:plan.duplicate,id:plan.duplicate?plan.id:plan.entry.id,notificationStatus:'pending_review',bonusEligible:false};
+ }catch(e){return {error:written?'write_status_unknown':'source_unavailable'};}
  finally{if(held)lock.releaseLock();}
 }
 function kpiShops_(ss, access) {
