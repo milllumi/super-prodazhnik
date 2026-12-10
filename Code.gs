@@ -2277,6 +2277,30 @@ function q34SellerRatingProject_(ctx,rank,roster){
  }
  return {ok:true,format:'q34-seller-rating-v1',period:ctx.period,asOf:rank.asOf,profile:{name:u.name,role:u.roleTitle,manager:false},scope:'own_verified_territory',kind:'turnover',provisional:true,payrollConfirmed:false,sourceStatus:'partial_observed',nominations};
 }
+// Seller-only explicit SIM schema. Missing property preserves the old named-column
+// parser; an unknown configured version must never fall back to another schema.
+function q34SellerRatingSchemaConfig_(props){
+ const raw=props.getProperty('Q34_SELLER_RATING_SIM_SCHEMA');
+ return raw==null?null:raw;
+}
+function q34SellerRatingExclusionsSnapshot_(ss,config){
+ const schema=config===null?'named-columns-v1':config;
+ const snap={config,schema,ids:[],shape:null,grid:null,exclusions:null,state:'unavailable'};
+ try{
+  const sheets=ss.getSheets().filter(s=>norm_(s.getName())===norm_(RAW_.EXCL));
+  snap.ids=sheets.map(s=>s.getSheetId());
+  if(sheets.length!==1)return snap;
+  const sh=sheets[0],n=sh.getLastRow(),cols=sh.getLastColumn();
+  snap.shape=[n,cols];
+  if(!Number.isInteger(n)||n<1||n>60000||!Number.isInteger(cols)||cols<2)return snap;
+  const grid=sh.getRange(1,1,n,2).getValues();
+  snap.grid=grid;
+  if(!Array.isArray(grid)||grid.length!==n)return snap;
+  snap.exclusions=q34RatingExclusionsSchema_(grid,schema);
+  if(snap.exclusions!==null)snap.state='parsed';
+  return snap;
+ }catch(e){snap.exclusions=null;snap.state='unavailable';return snap;}
+}
 function q34SellerRatingRead_(ss,ctx){
  if(!ctx||ctx.error)return null;
  const book=SpreadsheetApp.openById(ctx.bookId),mapping=rutFreshGrid_(book,'Сопоставления',true),index=q34Territory_(mapping,ctx.access),hours=q34TeamHoursRead_(book);
@@ -2285,13 +2309,15 @@ function q34SellerRatingRead_(ss,ctx){
  if(sheets.length!==1)return null;
  const sh=sheets[0],n=sh.getLastRow(),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
  if(n<1||n>60000||sh.getLastColumn()<11)return null;
- const exclusions=ss.getSheets().filter(s=>norm_(s.getName())===norm_(RAW_.EXCL));
- const excl=exclusions.length===1?q34RatingExclusionsRead_(ss):null,today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy'),grid=sh.getRange(1,1,n,11).getValues();
+ const props=PropertiesService.getScriptProperties(),config=q34SellerRatingSchemaConfig_(props);
+ const sim=q34SellerRatingExclusionsSnapshot_(ss,config);
+ const excl=sim.exclusions,today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy'),grid=sh.getRange(1,1,n,11).getValues();
+ if(q34SellerRatingSchemaConfig_(props)!==config)return null;
  const rank=q34RatingProject_(scoped.owner,hours,grid,today,tz,excl);
  const out=q34SellerRatingProject_(ctx,rank,scoped.roster);if(!out)return null;
  // Compare the exact source inputs privately; none are returned to the seller.
  const names=new Set(scoped.roster.map(x=>x.key)),visible=grid.slice(1).filter(r=>Array.isArray(r)&&names.has(norm_(r[5])));
- return {out,photoRoster:scoped.roster.map(x=>({key:x.key,name:x.name,role:x.role})),signature:q34VmrCoachHash_([ctx.bookId,today,tz,sh.getSheetId(),exclusions.length===1?exclusions[0].getSheetId():null,grid[0],visible,hours,scoped.scope.shops,scoped.roster,excl])};
+ return {out,photoRoster:scoped.roster.map(x=>({key:x.key,name:x.name,role:x.role})),signature:q34VmrCoachHash_([ctx.bookId,today,tz,sh.getSheetId(),sim,grid[0],visible,hours,scoped.scope.shops,scoped.roster])};
 }
 function q34SellerRatingRoute_(req){
  try{
@@ -2299,15 +2325,18 @@ function q34SellerRatingRoute_(req){
   if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
   const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_SELLER_RATING_ENABLED')==='1';
   if(!enabled())return {error:'feature_disabled'};
+  const config=q34SellerRatingSchemaConfig_(props);
   const ss=ss_(),first=q34PersonalContext_(ss,req.token);if(first.error)return {error:first.error};
   const allowed=c=>c?.user?.manager===false&&['СП','ПТТ'].includes(c.user.roleTitle)&&c.user.reset!==true;
   if(!allowed(first))return {error:'forbidden'};
   const f=q34PersonalFingerprint_(first),a=q34SellerRatingRead_(ss,first);if(!a)return {error:'source_unavailable'};
   const second=q34PersonalContext_(ss,req.token);if(second.error)return {error:second.error};
   if(!allowed(second)||q34PersonalFingerprint_(second)!==f)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  if(q34SellerRatingSchemaConfig_(props)!==config)return {error:'source_changed'};
   const b=q34SellerRatingRead_(ss,second);if(JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
   const last=q34PersonalContext_(ss,req.token);if(last.error)return {error:last.error};
   if(!allowed(last)||q34PersonalFingerprint_(last)!==f)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  if(q34SellerRatingSchemaConfig_(props)!==config)return {error:'source_changed'};
   return b.out;
  }catch(e){return {error:'source_unavailable'};}
 }
@@ -2349,15 +2378,18 @@ function q34SellerRatingRoute_(req){
    const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_SELLER_RATING_ENABLED','Q34_SELLER_RATING_PHOTOS_ENABLED'].every(k=>props.getProperty(k)==='1');
    if(!enabled())return {error:'feature_disabled'};
    const secret=props.getProperty(AVATAR_SECRET_PROP_);if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+   const config=q34SellerRatingSchemaConfig_(props);
    const valid=()=>enabled()&&props.getProperty(AVATAR_SECRET_PROP_)===secret,ss=ss_();
    const allowed=c=>c?.user?.manager===false&&c.user.reset===false&&['СП','ПТТ'].includes(c.user.roleTitle);
    const first=q34PersonalContext_(ss,req.token);if(first.error)return {error:first.error};if(!allowed(first))return {error:'forbidden'};
    const fp=q34PersonalFingerprint_(first),a=q34SellerRatingPhotosRead_(ss,first,props,secret,req.nomination);if(!a)return {error:'source_unavailable'};
    const second=q34PersonalContext_(ss,req.token);if(second.error)return {error:second.error};
    if(!allowed(second)||q34PersonalFingerprint_(second)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+   if(q34SellerRatingSchemaConfig_(props)!==config)return {error:'source_changed'};
    const b=q34SellerRatingPhotosRead_(ss,second,props,secret,req.nomination);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
    const last=q34PersonalContext_(ss,req.token);if(last.error)return {error:last.error};
    if(!allowed(last)||q34PersonalFingerprint_(last)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+   if(q34SellerRatingSchemaConfig_(props)!==config)return {error:'source_changed'};
    const selected=q34SellerRatingPhotoSelection_(last,b.read,req.nomination);
    if(!selected||JSON.stringify(selected)!==JSON.stringify(b.selection))return {error:'scope_changed'};
    return {ok:true,format:'q34-seller-rating-photos-v1',period:b.read.out.period,nomination:req.nomination,ranking:b.read.out,avatars:b.entries.map(({pointer,...r})=>r),provisional:true};

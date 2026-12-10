@@ -152,12 +152,36 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  const multi=scheduleContext.dlModel_({}).rows;
  for(const dir of ['sim','phones','acc','serv','ins'])eq(Math.abs(multi.reduce((sum,r)=>sum+r.plan[dir],0)-230*66)<1e-8,true);
 }
-let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp;
-c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
-c.q34PersonalContext_=(_ss,t)=>{auth++;if(t!=='token'||mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';const x=context(actor);if(mode==='scope'&&auth===2)x.scope.shops=[{...shop,code:'999'}];return x;};
+// d7: real seller-only snapshot, explicit configuration and raw source identity.
+{
+ const named=[['Номенклатура','Исключение'],['SIM тест',1]],legacy=[['Исключение',''],['SIM тест',1]];
+ const sheet=(grid=legacy,id=123,name='Сим исключения',cols=2)=>({getName:()=>name,getSheetId:()=>id,getLastRow:()=>grid.length,getLastColumn:()=>cols,getRange:(a,b,n,w)=>{eq([a,b,n,w],[1,1,grid.length,2]);return {getValues:()=>grid};}});
+ const snap=(config,sheets=[sheet()])=>c.q34SellerRatingExclusionsSnapshot_({getSheets:()=>sheets},config);
+ eq(c.q34SellerRatingSchemaConfig_({getProperty:()=>null}),null);
+ eq(c.q34SellerRatingSchemaConfig_({getProperty:k=>k==='Q34_SELLER_RATING_SIM_SCHEMA'?'legacy-exclusion-a1-v1':null}),'legacy-exclusion-a1-v1');
+ eq(snap(null).exclusions,null);
+ eq(snap(null,[sheet(named)]).exclusions,{'sim тест':1});
+ eq(snap('named-columns-v1',[sheet(named)]).state,'parsed');
+ eq(snap('legacy-exclusion-a1-v1').exclusions,{'sim тест':1});
+ eq(snap('legacy-exclusion-a1-v1',[sheet(named)]).exclusions,null);
+ for(const version of ['', 'unknown','LEGACY-EXCLUSION-A1-V1'])eq(snap(version).exclusions,null);
+ eq(snap('legacy-exclusion-a1-v1',[]).exclusions,null);
+ eq(snap('legacy-exclusion-a1-v1',[sheet(),sheet(legacy,124)]).exclusions,null);
+ eq(snap('legacy-exclusion-a1-v1',[sheet(legacy,123,'другой лист')]).exclusions,null);
+ eq(snap('legacy-exclusion-a1-v1',[sheet(legacy,123,'Сим исключения',1)]).exclusions,null);
+ eq(snap('legacy-exclusion-a1-v1',[sheet([...legacy,['SIM тест',0]])]).exclusions,null);
+ const one=snap('legacy-exclusion-a1-v1'),two=snap('legacy-exclusion-a1-v1',[sheet([...legacy,['SIM тест',1]])]);
+ eq(one.exclusions,two.exclusions);eq(JSON.stringify(one)===JSON.stringify(two),false);
+ eq(JSON.stringify(one)===JSON.stringify(snap('legacy-exclusion-a1-v1',[sheet(legacy,124)])),false);
+ eq(snap('legacy-exclusion-a1-v1',[{...sheet(),getRange:()=>{throw Error('unavailable')}}]).exclusions,null);
+}
+let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp,simConfig=null;
+c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:k==='Q34_SELLER_RATING_SIM_SCHEMA'?simConfig:null})};
+c.q34PersonalContext_=(_ss,t)=>{auth++;if(t!=='token'||mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';if(mode==='schema_second'&&auth===2||mode==='schema_last'&&auth===3)simConfig='legacy-exclusion-a1-v1';const x=context(actor);if(mode==='scope'&&auth===2)x.scope.shops=[{...shop,code:'999'}];return x;};
 c.q34SellerRatingRead_=(_ss,x)=>{reads++;return {out:c.q34SellerRatingProject_(x,rank(),roster),signature:mode==='source'&&reads===2?'changed':'same'};};
 const req={action:'q34_seller_rating_get',token:'token'},run=(m='',r=req)=>{mode=m;auth=reads=0;return c.q34SellerRatingRoute_(r);};
 eq(run().ok,true);eq(auth,3);eq(reads,2);eq(run('scope').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';eq(run('',{...req,owner:tm.key}).error,'bad_request');eq(auth,0);
+eq(run('schema_second').error,'source_changed');simConfig=null;eq(run('schema_last').error,'source_changed');simConfig=null;
 actor=tm;eq(run().error,'forbidden');eq(reads,0);actor=user('Демо Новичок','НОВИЧОК');eq(run().error,'forbidden');actor=ptt;eq(run().ok,true);actor=sp;flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';guest='0';eq(run().error,'feature_disabled');eq(c.q34SessionRouteAllowed_('q34_seller_rating_get'),true);
 
 // Synthetic photo test: no real account, storage, or photo data.
@@ -170,7 +194,7 @@ eq(c.q34SellerRatingPhotoSelection_(context(),{...photosRead,photoRoster:[sp]},'
 const noPeer=context();noPeer.access=[tm,sp];eq(c.q34SellerRatingPhotoSelection_(noPeer,photosRead,'all'),null);
 const resetPeer=context();resetPeer.access=[tm,sp,{...ptt,reset:true}];eq(c.q34SellerRatingPhotoSelection_(resetPeer,photosRead,'all')[0].active,false);
 flag=guest='1';actor=sp;let photoFlag='1',systemFlag='1',secret='synthetic-key-for-avatar-test-at-least-32',pointer='synthetic-pointer',statusReads=0;
-const props={getProperty:k=>k==='Q34_GUEST_ENABLED'?guest:k==='Q34_SYSTEM_ENABLED'?systemFlag:k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_SELLER_RATING_PHOTOS_ENABLED'?photoFlag:k==='avatar:v1:secret'?secret:k.startsWith('avatar:v1:file:')?pointer:null};
+const props={getProperty:k=>k==='Q34_GUEST_ENABLED'?guest:k==='Q34_SYSTEM_ENABLED'?systemFlag:k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_SELLER_RATING_PHOTOS_ENABLED'?photoFlag:k==='Q34_SELLER_RATING_SIM_SCHEMA'?simConfig:k==='avatar:v1:secret'?secret:k.startsWith('avatar:v1:file:')?pointer:null};
 c.PropertiesService={getScriptProperties:()=>props};
 c.q34AvatarKeyRead_=()=> 'a'.repeat(32);c.avatarDecode_=v=>v==='fixture'?[1]:null;
 c.avatarStatus_=()=>{statusReads++;return {hasAvatar:!!pointer,missing:!pointer,unavailable:false,avatar:pointer?(mode==='photo_changed'&&statusReads===2?'changed':'fixture'):''};};
@@ -179,6 +203,7 @@ const preq={action:'q34_seller_rating_photos_get',token:'token',nomination:'all'
 let photo=pr();eq(photo.format,'q34-seller-rating-photos-v1');eq(photo.avatars,[{name:'Сотрудник Другой',avatar:'fixture',state:'ready'}]);eq(auth,3);eq(reads,2);eq(statusReads,2);eq(JSON.stringify(photo).includes(pointer),false);eq(JSON.stringify(photo).includes(ptt.key),false);eq(JSON.stringify(photo).includes('photoRoster'),false);
 eq(pr('',{...preq,names:[ptt.name]}).error,'bad_request');eq(auth,0);eq(pr('',{...preq,nomination:'bad'}).error,'bad_request');
 eq(pr('source').error,'source_changed');eq(pr('photo_changed').error,'source_changed');eq(pr('scope').error,'scope_changed');eq(pr('logout').error,'auth');eq(pr('disable').error,'feature_disabled');flag='1';
+eq(pr('schema_second').error,'source_changed');simConfig=null;eq(pr('schema_last').error,'source_changed');simConfig=null;
 pointer=null;eq(pr().avatars[0].state,'missing');pointer='synthetic-pointer';eq(pr('',{...preq,nomination:'acc'}).avatars,[]);eq(statusReads,0);
 photoFlag='0';eq(pr().error,'feature_disabled');eq(auth,0);photoFlag='1';systemFlag='0';eq(pr().error,'feature_disabled');systemFlag='1';
 actor=tm;eq(pr().error,'forbidden');eq(reads,0);actor=sp;eq(c.q34SessionRouteAllowed_('q34_seller_rating_photos_get'),true);
