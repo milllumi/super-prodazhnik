@@ -211,6 +211,47 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  eq(c.q34SellerLegacyCompatibility_(obs.map((x,i)=>i===0?{...x,smart:NaN}:x),evidence),null);
  eq(c.q34SellerLegacyCompatibility_(obs,amend({plan:{...evidence[0].plan,smart:null}})).nominations.find(x=>x.id==='smart').rows[0].name,compNames[1]);
  eq(c.q34SellerLegacyCompatibility_(obs,amend({plan:{...evidence[0].plan,smart:0}})).nominations.find(x=>x.id==='smart').rows[0].name,compNames[1]);
+
+ // d8d: full DL evidence retains newcomer/manager weights and ranks against
+ // the full rated population, even if seller-facing projection is a subset.
+ {
+  const people=[['Демо А Первый','СП'],['Демо Б Второй','ПТТ'],['Демо В Новый','НОВИЧОК'],['Демо Г Руководитель','РТТ'],['Демо Д Руководитель','УТТ'],['Демо Е Безсмен','ПТТ']];
+  const dirs=['smart','acc','serv','ins','sim'],plan=Object.fromEntries(dirs.map(d=>[d,600]));
+  const snapshot={period:'2026-12',roster:people.map(([name,role])=>({name,role})),salons:[{name:'Демо А',plan},{name:'Демо Б',plan:{...plan}}],allocations:people.map(([name],i)=>({name,salon:i===4?'Демо Б':'Демо А',weight:i===3||i===4?30:100})),metrics:people.map(([name],i)=>({name,fact:{...Object.fromEntries(dirs.map(d=>[d,[40,40,90,900,900,20][i]])),screen:i},shiftPlan:20,shiftWorked:i===5?0:10,attachment:i===1?2:0,creditCount:i===0?1:0}))};
+  snapshot.allocations.push({name:people[0][0],salon:'Демо Б',weight:100});
+  const full=c.q34SellerLegacyEvidence_(snapshot),before=JSON.stringify(snapshot);
+  eq(!!full,true);eq(full.basis,'legacy-full-dl-evidence-v1');eq(full.provisional,true);eq(full.payrollConfirmed,false);
+  const old=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),old);
+  const graph=Array.from({length:5},()=>Array(88).fill(''));
+  for(const [i,p] of snapshot.roster.entries()){
+   const a=snapshot.allocations.filter(x=>x.name===p.name);
+   for(const [j,w] of a.entries()){const r=Array(88).fill('');r[4]=p.name;r[40]=j===0?snapshot.metrics[i].shiftPlan:0;r[77]=j===0?snapshot.metrics[i].shiftWorked:0;r[79]=p.role;r[80]=p.name;r[81]=w.salon;r[82]=w.weight;r[86]=1;r[87]=w.weight;graph.push(r);}
+  }
+  const header=Array(80).fill('');header[0]='Сотрудник';header[1]='Аттачмент';
+  const attachment=snapshot.metrics.map(m=>[m.name,m.attachment]);
+  old.cached_=(_key,_ttl,read)=>read();
+  old.sheetByName_=(_ss,name)=>name==='График'?{getLastRow:()=>graph.length,getLastColumn:()=>88,getRange:()=>({getDisplayValues:()=>graph})}:name==='Показатели сотрудников'?{getLastRow:()=>attachment.length+3,getRange:(r)=>({getDisplayValues:()=>r===3?[header]:attachment})}:null;
+  old.creditRows_=()=>({rows:snapshot.metrics.flatMap(m=>Array.from({length:m.creditCount},()=>['','',m.name,0]))});
+  old.empFacts_=()=>Object.fromEntries(snapshot.metrics.map(m=>[old.norm_(m.name),{...m.fact,phones:m.fact.smart}]));
+  old.dlMonthPlanFor_=(_ss,s)=>({...snapshot.salons.find(x=>x.name===s).plan,phones:plan.smart});
+  const legacy=old.dlModel_({}).rows;
+  eq(full.rows.map(r=>r.name),legacy.map(r=>r.name));
+  for(const r of full.rows){
+   const x=legacy.find(p=>p.name===r.name);
+   eq(r.rated,x.rated);eq(r.score,x.score);eq(r.place,x.place);
+   for(const d of dirs){const k=d==='smart'?'phones':d;eq(r.plan[d],x.plan[k]);eq(r.forecast[d],x.fc[k]);eq(r.ranks[d],x['rk_'+k]);}
+  }
+  eq(JSON.stringify(snapshot),before);
+  eq(full.rows.find(r=>r.role==='НОВИЧОК').rated,true);
+  eq(full.rows.filter(r=>['РТТ','УТТ'].includes(r.role)).every(r=>!r.rated&&r.place===null&&r.plan.smart>0),true);
+  eq(full.rows.find(r=>r.name===people[5][0]).place,null);
+  eq(Math.abs(full.rows.reduce((s,r)=>s+r.plan.smart,0)-1200)<1e-8,true);
+  const selected=full.rows.filter(r=>r.name===people[0][0]||r.name===people[1][0]);
+  const observed=selected.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
+  eq(c.q34SellerLegacyCompatibility_(observed,selected).nominations.length,7);
+  const edit=(k,v)=>({...snapshot,[k]:v});
+  for(const invalid of [edit('roster',snapshot.roster.slice(0,-1)),edit('metrics',snapshot.metrics.slice(0,-1)),edit('allocations',snapshot.allocations.filter(a=>a.name!==people[5][0])),edit('allocations',[...snapshot.allocations,{name:'Демо Чужой',salon:'Демо А',weight:1}]),edit('salons',[...snapshot.salons,snapshot.salons[0]]),edit('roster',[...snapshot.roster,snapshot.roster[0]]),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,creditCount:undefined})),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,attachment:null})),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,shiftWorked:-1})),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,fact:{...m.fact,sim:undefined}})),edit('salons',snapshot.salons.map((s,i)=>i?s:{...s,plan:{...s.plan,acc:undefined}}))])eq(c.q34SellerLegacyEvidence_(invalid),null);
+ }
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);
  for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){

@@ -2174,6 +2174,68 @@ function q34SellerLegacyCompatibility_(observed,evidence){
  });
  return {basis:'legacy-common-observed-v1',provisional:true,payrollConfirmed:false,nominations};
 }
+// v59h2a4d8d: offline full-population DL evidence. The private caller must
+// establish completeness, exact identities, legacy display-value semantics and
+// source revisions before constructing this snapshot. No client or route uses it.
+function q34SellerLegacyEvidence_(snapshot){
+ const dirs=['smart','acc','serv','ins','sim'],roles=['СП','ПТТ','НОВИЧОК','РТТ','УТТ'];
+ const owns=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),nonneg=v=>Number.isFinite(v)&&v>=0;
+ const identity=v=>typeof v==='string'&&v.trim()===v&&!!norm_(v)&&!norm_(v).startsWith('#');
+ if(!snapshot||snapshot.period!=='2026-12'||!['roster','allocations','salons','metrics'].every(k=>Array.isArray(snapshot[k])&&snapshot[k].length>0&&snapshot[k].length<=60000))return null;
+ const people=new Map(),salons=new Map(),den=new Map(),facts=new Map();
+ for(const r of snapshot.roster){
+  if(!r||!identity(r.name)||!roles.includes(r.role)||people.has(norm_(r.name)))return null;
+  people.set(norm_(r.name),{name:r.name,role:r.role,weights:new Map()});
+ }
+ for(const s of snapshot.salons){
+  if(!s||!identity(s.name)||salons.has(norm_(s.name))||!s.plan||!dirs.every(k=>owns(s.plan,k)&&(s.plan[k]===null||nonneg(s.plan[k]))))return null;
+  salons.set(norm_(s.name),s);
+ }
+ for(const a of snapshot.allocations){
+  if(!a||!identity(a.name)||!identity(a.salon)||!Number.isFinite(a.weight)||a.weight<=0)return null;
+  const k=norm_(a.name),s=norm_(a.salon),p=people.get(k);
+  if(!p||p.name!==a.name||!salons.has(s)||salons.get(s).name!==a.salon)return null;
+  p.weights.set(s,(p.weights.get(s)||0)+a.weight);
+  den.set(s,(den.get(s)||0)+a.weight);
+  if(!Number.isFinite(den.get(s)))return null;
+ }
+ if([...people.values()].some(p=>!p.weights.size)||den.size!==salons.size)return null;
+ for(const m of snapshot.metrics){
+  if(!m||!identity(m.name)||!people.has(norm_(m.name))||people.get(norm_(m.name)).name!==m.name||facts.has(norm_(m.name))||
+   !m.fact||![...dirs,'screen'].every(k=>owns(m.fact,k)&&Number.isFinite(m.fact[k]))||
+   !nonneg(m.shiftPlan)||!nonneg(m.shiftWorked)||!Number.isFinite(m.attachment)||!Number.isSafeInteger(m.creditCount)||m.creditCount<0)return null;
+  facts.set(norm_(m.name),m);
+ }
+ if(facts.size!==people.size)return null;
+ const rows=[];
+ for(const [k,p] of people){
+  const m=facts.get(k),plan={},forecast={};
+  for(const d of dirs){
+   let total=0,any=false;
+   for(const [s,w] of p.weights){
+    const v=salons.get(s).plan[d];if(v>0){total+=v*w/den.get(s);any=true;}
+   }
+   if(!Number.isFinite(total))return null;
+   plan[d]=any?total:null;
+   forecast[d]=plan[d]>0&&m.shiftWorked>0&&m.shiftPlan>0?m.fact[d]/m.shiftWorked*m.shiftPlan/plan[d]:null;
+   if(forecast[d]!==null&&!Number.isFinite(forecast[d]))return null;
+  }
+  rows.push({name:p.name,role:p.role,rated:['СП','ПТТ','НОВИЧОК'].includes(p.role),fact:Object.fromEntries([...dirs,'screen'].map(d=>[d,m.fact[d]])),plan,forecast,attachment:m.attachment,creditCount:m.creditCount,score:null,place:null});
+ }
+ for(const d of dirs){
+  const a=rows.map(r=>r.rated?r.forecast[d]:null);
+  for(let i=0;i<rows.length;i++){const r=rows[i];(r.ranks||(r.ranks={}))[d]=a[i]===null?null:dlRankAvg_(a,i,true);}
+ }
+ for(const r of rows){
+  if(!r.rated||dirs.some(d=>r.ranks[d]===null))continue;
+  r.score=dirs.reduce((s,d)=>s+r.ranks[d],0)-r.attachment-r.creditCount;
+  if(!Number.isFinite(r.score))return null;
+ }
+ const scores=rows.map(r=>r.score);
+ rows.forEach((r,i)=>{r.place=r.score===null?null:dlRankAvg_(scores,i,false);});
+ rows.sort((a,b)=>(a.place===null?1e9:a.place)-(b.place===null?1e9:b.place)||(a.name<b.name?-1:1));
+ return {basis:'legacy-full-dl-evidence-v1',period:snapshot.period,provisional:true,payrollConfirmed:false,rows};
+}
 // Existing A:B SIM exclusions, first row is a header. Do not equate missing or
 // conflicting exclusions with an empty list; fail closed for the SIM nomination.
 function q34RatingExclusions_(grid){
