@@ -1102,7 +1102,7 @@ try{
  let sessions=0,mode='ok',calls=[];
  c.sessionUser_=(ss,token,ctx)=>{sessions++;ctx.access=mode==='duplicate'?[u,u]:[u];return mode==='revoke'&&sessions===2?null:mode==='tm'?{...u,roleTitle:'ТМ'}:u};
  c.kpiSpreadsheetIdRaw_=()=>mode==='changed'&&sessions===2?'changed':'book';
- c.SpreadsheetApp={openById:id=>({id})};
+ c.SpreadsheetApp={openById:id=>({id,getName:()=> 'KPI ОСС Декабрь 26 (рабочая)',getSheetByName:()=>null})};
  c.rutFreshGrid_=(book,name)=>{calls.push(name);return [[name]]};
  c.rutAssignedSalons_=()=>mode==='scope'&&sessions===2?{...scope,salons:[{name:'B',brand:'т2',code:'002'}]}:scope;
  c.Utilities={formatDate:()=> '09.12.2026'};c.Session={getScriptTimeZone:()=> 'Europe/Moscow'};
@@ -1116,6 +1116,21 @@ try{
  eq(run('revoke').error,'auth');eq(run('changed').error,'source_changed');eq(run('scope').error,'scope_changed');eq(run('date').valid,false);
 }finally{for(const k of names){if(prev[k]===undefined)delete c[k];else c[k]=prev[k];}}
 }
+// Q16: distinct categories, exact scope and reconciled monthly hours.
+{
+ vm.runInContext(src.slice(src.indexOf('function rutWorkedCategory_('),src.indexOf('function rutAssignedPortfolio_(')),c);
+ const hdr=['Магазин','Сотрудник','Факт','Магазин УТ','Итого'];
+ const assignments=[['Салон','Руководитель','Категория'],['A','m','Дота2'],['B','m','Стандарт']];
+ const salons=[{name:'A'},{name:'B'}];
+ const test=(rows,book='KPI ОСС Декабрь 26 (рабочая)',grid=assignments)=>c.rutWorkedCategory_([hdr,...rows],grid,salons,'m',book,'09.12.2026');
+ const row=(name,h,total=45)=>[name,'m',h,name,total];
+ const sample=[row('A',20),row('B',7),row('A',18)];
+ eq(test(sample).category,'Дота2');eq(test(sample).hours,38);eq(test(sample.slice().reverse()).salon,'A');
+ eq(test([row('A',7),row('B',38)]).category,'Стандарт');
+ eq(test(sample,'KPI ОСС Ноябрь 26'),null);eq(test(sample,'KPI ОСС Декабрь 25'),null);
+ eq(test(sample,undefined,[assignments[0],['A','m','#N/A']]),null);
+ for(const rows of [[],[row('A',0,0)],[row('A',20,40),row('B',20,40)],[row('A',38)],[row('C',45)],[row('A',45),row('B',null)],[row('A',46),row('B',-1)]])eq(test(rows),null);
+}
 // RUT-7a: one provisional calculator; manual admin and aggregate sales only.
 {
 vm.runInContext(src.slice(src.indexOf('function rutCalculatorScenario_('),src.indexOf('function kpiGrades_(')),c);
@@ -1124,11 +1139,13 @@ const pair=(p,f=p)=>({plan:p,fact:f});
 const economic={phonesNet:pair(100000),creditApps:pair(10),accessories:pair(10000),services:pair(10000),insuranceShare:pair(.1),creditShare:pair(.2),attachment:2.5,combo:pair(4)};
 const operator={complete:true,earnedBeforeModifiers:15000,issues:[]};
 const blacklist={complete:true,coefficient:1,issues:[]};
-const snap={valid:true,snapshotOnly:true,date,salons,economic,operator,blacklist,issues:[]};
+const snap={valid:true,snapshotOnly:true,date,salons,economic,operator,blacklist,workedCategory:{salon:'A',category:'Стандарт',hours:38},issues:[]};
 const input={date,grade:'3',category:'Стандарт',hours:160,normHours:160,salesGross:10000,intensiveApplicable:false,admin:{}};
 const schema=c.rutAdmin_({grade:'3',salons,manual:{}});
 const admin=Object.fromEntries(schema.rows.map(r=>[r.id,r.id.endsWith(':focus')?0:r.budget]));
 const run=(s=snap,m={...input,admin})=>c.rutCalculatorScenario_(s,m);
+eq(run({...snap,workedCategory:null}).scenarioTotal,null);
+eq(run(snap,{...input,admin,category:'Дота 2',salesGross:15500}).base.sales,9000);
 let q=run();eq(q.valid,true);eq(q.provisional,true);eq(q.payrollConfirmed,false);eq(q.scenarioComplete,true);eq(q.base.salary,25000);eq(q.base.sales,9000);eq(q.base.salesGross,undefined);eq(q.economic.earnedBeforeModifiers,18000);eq(q.administrative.earnedBeforeModifiers,12000);eq(q.scenarioTotal,79000);eq(q.blocks.length,5);
 q=run(snap,{...input,admin,intensiveApplicable:true,intensivePct:79});eq(q.scenarioTotal,70000);eq(q.totals.salary,25000);
 q=run({...snap,blacklist:{...blacklist,coefficient:.9}});eq(q.scenarioTotal,74500);
