@@ -47,10 +47,19 @@ const {period,shop,e,a,t,tasks,h,inbox,ref}=exercise(R,b=>eq(b,true));
  for(const title of ['СП','ПТТ']){
   if(title==='ПТТ'){queue.push({ok:true,allSessions:false});await c.logout();queue.push({...login,role:'seller',roleTitle:title});await c.login('Демо '+title,'1234');}
   const p=personal(title);calls.length=0;queue.push(p,a,p);eq((await c.load('attachment',period)).state,'partial');eq(calls.map(x=>x.action),['q34_personal_get','q34_receipt_analytics_get','q34_personal_get']);
+  const own={...t,employee:'Демо '+title,review:{...t.review,commentRole:title}},ownTasks={...tasks,repeated:null,rows:[own]},ownDetail={...ownTasks,detail:own};delete ownDetail.rows;
+  const ownHistory={...h,rows:[{...h.rows[0],comment:{...h.rows[0].comment,role:title}}]};
+  calls.length=0;queue.push(p,filtered,ownTasks,filtered,p);const read=await c.load('attachmentReview',period,{receiptOptions:{filter:f,review:'review'}});eq(read.state,'partial');eq(read.data.rows[0].employee,'Демо '+title);eq(read.data.repeated,null);eq(read.data.canComment,false);eq(read.data.canDecide,false);eq(read.data.automaticViolation,false);eq(calls[2].filter,f);
+  const reviewExport=E.project('attachmentReview',read.data);eq(reviewExport.table.rows.some(r=>r[3]==='Забыл про акцию'),true);eq(JSON.stringify(reviewExport).includes(ref),false);
+  queue.push(p,filtered,ownDetail,ownHistory,ownDetail,filtered,p);const hr=await c.load('attachmentHistory',period,{receiptOptions:{filter:f,ref}});eq(hr.state,'partial');eq(hr.data.rows[0].comment.role,title);eq(JSON.stringify(E.project('attachmentHistory',hr.data)).includes(ref),false);
+  queue.push(p,a,{...ownTasks,rows:[{...own,employee:'Чужой сотрудник'}]});eq((await c.load('attachmentReview',period)).state,'invalid_response');
+  queue.push(p,a,{...ownTasks,repeated:tasks.repeated});eq((await c.load('attachmentReview',period)).state,'invalid_response');
+  calls.length=0;eq((await c.load('attachmentReview',period,{receiptOptions:{ref}})).state,'invalid_request');eq(calls.length,0);
+  calls.length=0;eq((await c.load('receiptTasks',period)).state,'forbidden');eq((await c.load('receiptHistory',period,{receiptOptions:{ref}})).state,'forbidden');eq(calls.length,0);
   calls.length=0;queue.push(p);eq((await c.load('attachment',period,{receiptOptions:{filter:{codes:['999']}}})).state,'invalid_request');eq(calls.map(x=>x.action),['q34_personal_get']);
   calls.length=0;queue.push(p);eq((await c.load('attachment',period,{receiptOptions:{filter:mf}})).state,'invalid_request');eq(calls.map(x=>x.action),['q34_personal_get']);
  }
- for(const title of ['СП','ПТТ','НОВИЧОК','ТМ','РТТ','УТТ']){const cat=C.catalog({state:'active',roleTitle:title,role:['ТМ','РТТ','УТТ'].includes(title)?'manager':'seller'});eq(cat.reports.some(r=>r.id==='attachment'),title!=='НОВИЧОК');}
+ for(const title of ['СП','ПТТ','НОВИЧОК','ТМ','РТТ','УТТ']){const cat=C.catalog({state:'active',roleTitle:title,role:['ТМ','РТТ','УТТ'].includes(title)?'manager':'seller'});eq(cat.reports.some(r=>r.id==='attachment'),title!=='НОВИЧОК');eq(cat.reports.some(r=>r.id==='attachmentReview'),title!=='НОВИЧОК');eq(cat.reports.some(r=>r.id==='attachmentHistory'),title!=='НОВИЧОК');}
 
  console.log('PASS '+n+' Q34 client receipt assertions');
 })().catch(e=>{console.error(e);process.exitCode=1;});
