@@ -181,6 +181,7 @@ function doPost(e) {
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
     else if (req.action === 'notif_list') out = notifList_(req);
+    else if (req.action === 'q34_tariff_catalog_get') out = q34TariffCatalogRoute_(req);
     else if (req.action === 'tariffs_get') out = tariffsGet_(req);
     else if (req.action === 'bonus_audit_get') out = bonusAuditGet_(req);
     else if (req.action === 'rut_calculator_get' || req.action === 'rut_calculator_scenario') out = rutCalculatorRoute_(req);
@@ -6239,6 +6240,83 @@ function tariffsSnapshot_(ss, view, expectedCatalog) {
   catalog.revision = tariffRevision_(grid.concat(newNames.map(function (name) { return [name]; })));
   return catalog;
 }
+
+// v58h2f: bounded, versioned read-only view of shared tariff configuration.
+// This is an observed configuration, never a new effective payroll version.
+function q34TariffRate_(value){
+ if(value===''||value===null||value===undefined)return null;
+ if(typeof value!=='string')return null;
+ const v=value.trim();
+ if(!/^-?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d+)?)[ ]?%?$/.test(v))return null;
+ const percent=v.endsWith('%'),number=Number(v.replace(/[\s%]/g,'').replace(',','.'));
+ if(!Number.isFinite(number))return null;
+ return {raw:v,unit:percent?'percent':'rub',value:percent?number/100:number};
+}
+function q34TariffCatalogProject_(grid,rates,page){
+ if(!Array.isArray(grid)||grid.length<1||grid.length>10001||!Array.isArray(rates)||rates.length<2||rates.length>39||!Number.isSafeInteger(page)||page<1||page>200)return null;
+ if(!Array.isArray(grid[0])||grid[0].map(kpiHeaderKey_).join('|')!=='тарифы|группа|группа для абонемента')return null;
+ if(!Array.isArray(rates[0])||rates[0].slice(1,5).map(kpiHeaderKey_).join('|')!=='стандарт|дота1|дота2|коэфф сезонности'||norm_(rates[1]?.[0])!=='экономический блок')return null;
+ if(grid.some(r=>!Array.isArray(r)||r.length!==3||r.some(v=>typeof v!=='string'))||rates.some(r=>!Array.isArray(r)||r.length!==5||r.some(v=>typeof v!=='string')))return null;
+ const index=new Map(),catalog=[],counts=new Map(),categories=rates[0].slice(1,4),sections=[];
+ let block='economic';
+ for(const r of rates.slice(2)){
+  const label=r[0].trim();
+  if(!label)continue;
+  if(norm_(label)==='операторский блок'){block='operator';continue;}
+  const values=r.slice(1,4).map(q34TariffRate_),k=lcase_(label);
+  const entry={label,block,rates:values,valid:values.every(Boolean)&&new Set(values.filter(Boolean).map(v=>v.unit)).size===1};
+  if(!index.has(k))index.set(k,[]);
+  index.get(k).push(entry);
+ }
+ const groupState=value=>{
+  if(!value)return 'unassigned';
+  const matches=index.get(lcase_(value))||[];
+  if(!matches.length)return 'unknown';
+  if(matches.length!==1)return 'ambiguous';
+  if(matches[0].label!==value)return 'non_exact';
+  return matches[0].valid?'observed':'invalid_rate';
+ };
+ for(let i=1;i<grid.length;i++){
+  const [name,group,addon]=grid[i].map(v=>v.trim());
+  if(!name&&!group&&!addon)continue;
+  const k=lcase_(name);counts.set(k,(counts.get(k)||0)+1);
+  catalog.push({row:i+1,name,group,addon,groupState:groupState(group),addonState:addon?groupState(addon):'not_set'});
+ }
+ let issues=0;
+ for(const r of catalog){
+  r.status=!r.name?'invalid_name':counts.get(lcase_(r.name))>1?'duplicate':r.groupState!=='observed'?'needs_review':r.addon&&r.addonState!=='observed'?'needs_review':'observed';
+  if(r.status!=='observed')issues++;
+ }
+ for(const matches of index.values())for(const item of matches)sections.push({...item,ambiguous:matches.length!==1});
+ return {format:'q34-tariff-catalog-v1',period:null,effectiveDateVerified:false,payrollConfirmed:false,writeAllowed:false,sourceStatus:'observed_configuration',categories,rateGroups:sections,seasonSource:{raw:rates[1][4],applied:false,scope:'economic_only'},total:catalog.length,issues,page,pages:Math.max(1,Math.ceil(catalog.length/50)),rows:catalog.slice((page-1)*50,page*50)};
+}
+function q34TariffCatalogRead_(ss,page){
+ const tabs=ss.getSheets(),pick=name=>{const found=tabs.filter(sh=>norm_(sh.getName())===norm_(name));return found.length===1?found[0]:null;};
+ const ts=pick(RAW_.TARIFFS),rs=pick(RAW_.RATES);if(!ts||!rs)return null;
+ const n=ts.getLastRow(),rn=Math.min(39,rs.getLastRow());if(n<1||n>10001||ts.getLastColumn()<3||rn<2||rs.getLastColumn()<5)return null;
+ const grid=ts.getRange(1,1,n,3).getDisplayValues(),rates=rs.getRange(1,1,rn,5).getDisplayValues();
+ const out=q34TariffCatalogProject_(grid,rates,page);if(!out)return null;
+ const revision=tariffRevision_([ts.getSheetId(),rs.getSheetId(),grid,rates]);
+ return {out:{...out,revision},revision};
+}
+function q34TariffCatalogRoute_(req){
+ try{
+  if(req?.action!=='q34_tariff_catalog_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token','page','revision'].includes(k))||req.page!==undefined&&(!Number.isSafeInteger(req.page)||req.page<1||req.page>200)||req.revision!==undefined&&(typeof req.revision!=='string'||!/^[a-f0-9]{64}$/.test(req.revision)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_TARIFF_CATALOG_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};if(first.user.roleTitle!=='ТМ'||first.user.manager!==true)return {error:'forbidden'};
+  const fp=q34SystemActorFingerprint_(first),page=req.page??1,a=q34TariffCatalogRead_(ss,page);if(!a)return {error:'source_unavailable'};
+  if(req.revision!==undefined&&req.revision!==a.revision)return {error:'conflict'};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34TariffCatalogRead_(ss,page);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  return {ok:true,...b.out};
+ }catch(e){return {error:'source_unavailable'};}
+}
+
 function tariffsGet_(req) {
   const ss = ss_(), user = sessionUser_(ss, req.token);
   if (!user) return { error: 'auth' };

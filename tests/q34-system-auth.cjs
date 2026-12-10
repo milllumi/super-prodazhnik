@@ -129,4 +129,31 @@ const lreq={action:'q34_auth_activity_get',token},lroute=(m='',r=lreq)=>{logMode
 eq(lroute().ok,true);eq(logScopes,3);eq(logReads,2);eq(lroute('scope').error,'scope_changed');eq(lroute('source').error,'source_changed');eq(lroute('logout').error,'auth');eq(lroute('disable').error,'feature_disabled');logFlag='1';
 eq(lroute('forbidden').error,'forbidden');eq(logReads,0);eq(lroute('',{...lreq,owner:tm.key}).error,'bad_request');eq(lroute('',{...lreq,page:81}).error,'bad_request');logFlag='0';eq(lroute().error,'feature_disabled');eq(logScopes,0);logFlag='1';
 
+
+const th=['Тарифы','Группа','Группа для абонемента'],rh=['','Стандарт','Дота1','Дота2','Коэфф сезонности'];
+const ratesFixture=[rh,['Экономический блок','','','','0,9'],['Тестовые услуги','0%','12,5%','20%',''],['Операторский блок','','','',''],['Тестовый тариф','40','50','60',''],['Тестовое исключение','-40','-50','-60',''],['Повтор','1','2','3',''],['Повтор','3','4','5',''],['Ошибка','#N/A','5','7','']];
+const tariffsFixture=[th,['Тариф А','Тестовый тариф',''],['Тариф Б','Тестовые услуги',''],['Тариф В','Неизвестный',''],['Тариф Г','Повтор',''],['Тариф Д','Ошибка',''],['Тариф Е','Тестовое исключение',''],['Тариф Е','Тестовый тариф',''],['Тариф Ж','тестовый тариф',''],['Тариф З','Тестовый тариф','Неизвестный'],['','Тестовый тариф','']];
+eq(c.q34TariffRate_('12,5%').value,.125);eq(c.q34TariffRate_('0%').value,0);eq(c.q34TariffRate_('-40').value,-40);eq(c.q34TariffRate_('1 200,50').value,1200.5);eq(c.q34TariffRate_('12,5%').unit,'percent');eq(c.q34TariffRate_('40').unit,'rub');
+for(const bad of ['12abc','#REF!','1,2,3','3e4','Infinity','','NaN','40 руб',null])eq(c.q34TariffRate_(bad),null);
+const tp=(g=tariffsFixture,r=ratesFixture,p=1)=>c.q34TariffCatalogProject_(g,r,p);
+let tc=tp();eq(tc.total,10);eq(tc.issues,8);eq(tc.rows[0].status,'observed');eq(tc.rows[1].status,'observed');eq(tc.rows[2].groupState,'unknown');eq(tc.rows[3].groupState,'ambiguous');eq(tc.rows[4].groupState,'invalid_rate');eq(tc.rows[5].status,'duplicate');eq(tc.rows[6].status,'duplicate');eq(tc.rows[7].groupState,'non_exact');eq(tc.rows[8].addonState,'unknown');eq(tc.rows[9].status,'invalid_name');
+eq(tc.rateGroups.find(x=>x.label==='Тестовые услуги').rates[0].value,0);eq(tc.rateGroups.find(x=>x.label==='Тестовое исключение').rates[0].value,-40);eq(tc.rateGroups.find(x=>x.label==='Тестовый тариф').block,'operator');eq(tc.seasonSource.scope,'economic_only');eq(tc.seasonSource.applied,false);eq(tc.effectiveDateVerified,false);eq(tc.payrollConfirmed,false);eq(tc.writeAllowed,false);
+eq(tp([['bad','Группа','Группа для абонемента']]),null);eq(tp(tariffsFixture,[['wrong','Стандарт','Дота1','Дота2','Коэфф сезонности'],['wrong','','','','']]),null);eq(tp(tariffsFixture,ratesFixture,0),null);
+const bigTariffs=[th,...Array.from({length:51},(_,i)=>['Тест '+i,'Тестовый тариф',''])];eq(tp(bigTariffs).rows.length,50);eq(tp(bigTariffs).pages,2);eq(tp(bigTariffs,ratesFixture,2).rows.length,1);
+c.Utilities.DigestAlgorithm={SHA_256:'sha256'};c.Utilities.computeDigest=(_a,v)=>[...crypto.createHash('sha256').update(v).digest()];
+let tg=tariffsFixture,rg=ratesFixture,tariffSheetCount=1,tariffReads=0;
+const tSheet={getName:()=> 'Разбивка по тарифам',getLastRow:()=>tg.length,getLastColumn:()=>3,getSheetId:()=>101,getRange:()=>({getDisplayValues:()=>{tariffReads++;return tg;}})};
+const rSheet={getName:()=> 'Надстройка',getLastRow:()=>rg.length,getLastColumn:()=>5,getSheetId:()=>102,getRange:()=>({getDisplayValues:()=>rg})};
+const tBook={getSheets:()=>[...Array.from({length:tariffSheetCount},()=>tSheet),rSheet]};
+const snap=c.q34TariffCatalogRead_(tBook,1);eq(/^[a-f0-9]{64}$/.test(snap.revision),true);eq(c.q34TariffCatalogRead_(tBook,2).revision,snap.revision);
+rg=ratesFixture.map((r,i)=>i===4?[r[0],'41',r[2],r[3],r[4]]:r);eq(c.q34TariffCatalogRead_(tBook,1).revision===snap.revision,false);rg=ratesFixture;
+tariffSheetCount=2;eq(c.q34TariffCatalogRead_(tBook,1),null);tariffSheetCount=1;
+let tariffFlag='1',tariffMode='';
+c.ss_=()=>tBook;current=tm;roster=[tm,sp,nov];mode='';
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_TARIFF_CATALOG_ENABLED'?tariffFlag:props2.getProperty(k)})};
+const originalTariffRead=c.q34TariffCatalogRead_;
+c.q34TariffCatalogRead_=(ss,page)=>{const a=originalTariffRead(ss,page);if(tariffMode==='change'&&tariffReads===2)return {...a,revision:'0'.repeat(64)};return a;};
+const trq={action:'q34_tariff_catalog_get',token},tariffRoute=(m='',r=trq)=>{tariffMode=m;tariffReads=auth=0;mode='';return c.q34TariffCatalogRoute_(r);};
+eq(tariffRoute().ok,true);eq(auth,3);eq(tariffReads,2);eq(tariffRoute('',{...trq,revision:snap.revision}).ok,true);eq(tariffRoute('',{...trq,revision:'0'.repeat(64)}).error,'conflict');eq(tariffRoute('change').error,'source_changed');eq(tariffRoute('',{...trq,changes:[]}).error,'bad_request');current=sp;eq(tariffRoute().error,'forbidden');eq(tariffReads,0);current=tm;tariffFlag='0';eq(tariffRoute().error,'feature_disabled');eq(auth,0);tariffFlag='1';
+
 console.log('PASS '+n+' Q34 system authorization assertions');
