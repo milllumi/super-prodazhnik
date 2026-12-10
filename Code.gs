@@ -145,6 +145,7 @@ function doPost(e) {
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
     else if (req.action === 'q34_daily_get') out = q34DailyRoute_(req);
+    else if (req.action === 'q34_kpi_get') out = q34KpiRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
@@ -1593,6 +1594,73 @@ function q34AdminRoute_(req){
      if(!result.unchanged)props.setProperty(key,JSON.stringify(result.state));
      return q34AdminResponse_(result.state,second,b,now);
    }finally{lock.releaseLock();}
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v58c: TM-only KPI projection. Never return spreadsheet rows, totals or forecasts from the network.
+function q34KpiProject_(ctx,kind,plan,grid,today){
+ if(ctx?.user?.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12'||!['eco','op'].includes(kind))return null;
+ const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);
+ const ps=kpiResultIdentity_(plan,'plan'),gs=kpiResultIdentity_(grid,kind);
+ const date=kpiResultGeneralDate_(grid);
+ if(!scope||!ps||!gs||!date||!/^\d{2}\.12\.2026$/.test(date)||kpiReportDate_([[today]])!==today)return null;
+ const time=x=>{const [d,m,y]=x.split('.').map(Number);return Date.UTC(y,m-1,d);};
+ if(time(date)>time(today))return null;
+ const identity=(g,s,local)=>{
+   const h=g[s.start-(local?1:2)],tm=kpiUniqueColumn_(h,['ТМ']),brand=kpiUniqueColumn_(h,['Бренд']);
+   return tm===null||brand===null?null:{tm,brand};
+ };
+ const pi=identity(plan,ps,true),gi=identity(grid,gs,false);
+ if(!pi||!gi)return null;
+ const own=(row,ids,shop)=>{
+   const name=norm_(row[ids.tm]),hits=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===name||(!name.includes(' ')&&u.key.split(' ')[0]===name)));
+   return !!name&&hits.length===1&&hits[0].key===ctx.user.key&&kpiBrand_(row[ids.brand])===shop.brand;
+ };
+ const shops=[],unavailable=[];
+ const number=v=>Number.isFinite(v)?v:null;
+ for(const shop of scope.shops){
+   const p=kpiResultRow_(plan,ps,shop.name),g=kpiResultRow_(grid,gs,shop.name);
+   if(!shop.code||!p||!g||g.code!==shop.code||(p.code&&p.code!==shop.code)||!own(p.row,pi,shop)||!own(g.row,gi,shop)){
+     unavailable.push({name:shop.name,code:shop.code,reason:'identity_unconfirmed'});continue;
+   }
+   let metrics;
+   if(kind==='eco'){
+     const money=kpiResultMoney_(plan,grid,p.row,g.row).values;
+     metrics={...money,creditApps:kpiResultCreditApps_(grid,g.row),sellOut:kpiResultSellOut_(grid,g.row),combo:kpiResultCombo_(plan,grid,p.row,g.row),...kpiResultServiceUnits_(grid,g.row).values,insuranceShare:kpiResultInsuranceShare_(grid,g.row,money)};
+   }else{
+     metrics={...kpiResultSim_(plan,grid,p.row,g.row).values,mnp:kpiResultMnp_(plan,grid,p.row,g.row),shpd:kpiResultShpd_(plan,grid,p.row,g.row)};
+   }
+   const safe={};
+   const ids=kind==='eco'?['phones','acc','serv','ins','credRev','creditApps','sellOut','combo','bp','packages','insuranceShare']:['sim1','sim2','simT','mnp','shpd'];
+   for(const id of ids){
+     const x=metrics[id],unit=id==='insuranceShare'?'percent':['phones','acc','serv','ins','credRev'].includes(id)?'rub':'count';
+     safe[id]={plan:number(x?.plan),fact:number(x?.fact),unit,sourceStatus:'observed'};
+   }
+   shops.push({name:shop.name,code:shop.code,brand:shop.brand,metrics:safe});
+ }
+ return {ok:true,format:'q34-kpi-v1',kind,period:ctx.period,asOf:date,shops,unavailable,payrollConfirmed:false};
+}
+function q34KpiRoute_(req){
+ try{
+   if(req?.action!=='q34_kpi_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   if(!['eco','op'].includes(req.kind))return {error:'bad_request'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   if(first.user.roleTitle!=='ТМ'||first.user.manager!==true)return {error:'forbidden'};
+   const a=q34UserScope_(first.index,first.access,first.user,null);
+   if(!a)return {error:'forbidden'};
+   const book=SpreadsheetApp.openById(first.bookId),plan=rutFreshGrid_(ss,'План'),grid=rutFreshGrid_(book,req.kind==='eco'?'Экономические KPI':'Операторские таргеты');
+   const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||Session.getScriptTimeZone(),'dd.MM.yyyy');
+   const out=q34KpiProject_(first,req.kind,plan,grid,today);
+   if(!out)return {error:'source_unavailable'};
+   const second=q34FreshContext_(ss,req.token);
+   if(second.error)return {error:second.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(second.user.roleTitle!=='ТМ'||second.user.manager!==true)return {error:'scope_changed'};
+   const b=q34UserScope_(second.index,second.access,second.user,null);
+   if(!b||q34ScopeFingerprint_(first,{...a,section:req.kind,until:null,revision:null})!==q34ScopeFingerprint_(second,{...b,section:req.kind,until:null,revision:null}))return {error:'scope_changed'};
+   return out;
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
