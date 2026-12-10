@@ -296,6 +296,48 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
    const invalid=mutate(f);eq(c.q34SellerLegacySourcePair_(invalid,clone(invalid)),null);
   }
   const peers=out.rows.filter(r=>['СП','ПТТ'].includes(r.role));eq(c.q34SellerLegacyCompatibility_(peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins})),peers).nominations.length,7);
+  // d8h: offline, strictly paired source contract; no shadow rows or live route.
+  const legacyUser=user(people[0][0],'СП'),legacyContext=context(legacyUser);
+  const legacyRoster=people.slice(0,2).map(([name,role])=>({name,key:c.norm_(name),role}));
+  const legacyRaw=(bundle,rr=legacyRoster)=>{
+   const evidence=c.q34SellerLegacySourcePair_(bundle,clone(bundle));
+   const observed=evidence.rows.filter(r=>rr.some(p=>p.name===r.name)&&r.fact!==null).map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
+   const nominations=c.q34RatingNominations_(observed,true);
+   return {ok:true,format:'q34-rating-v1',period:bundle.period,asOf:bundle.asOf,sourceStatus:'partial_observed',provisional:true,payrollConfirmed:false,nominations,rows:nominations[0].rows.map(r=>({name:r.name,place:r.place,turnover:r.score}))};
+  };
+  const legacyProject=(bundle=b,other=clone(bundle),raw=legacyRaw(bundle),ctx=legacyContext,rr=legacyRoster)=>c.q34SellerLegacyAuditProjection_(ctx,raw,rr,bundle,other);
+  const legacyOut=legacyProject(),legacyClient=require('../q34-client-rating.js');
+  const validate=(v,role='СП',actor=n=>n===legacyUser.name)=>legacyClient.legacySellerAudit(clone(v),b.period,role,actor);
+  eq(legacyOut.format,'q34-seller-rating-legacy-audit-v1');
+  eq(legacyOut.basis,'legacy-common-observed-v1');eq(legacyOut.auditOnly,true);eq(legacyOut.servingReady,false);eq(legacyOut.productionReady,false);
+  eq(legacyOut.nominations.length,7);eq(legacyOut.nominations.every(n=>n.leaderConfirmed===false),true);
+  eq(legacyOut.nominations[0].rows.map(r=>r.score),[111,110]);eq(legacyOut.nominations[0].rows.map(r=>r.place),[1,2]);
+  eq(JSON.stringify(legacyOut).includes(people[1][0]),false);eq(JSON.stringify(legacyOut).includes(people[2][0]),false);
+  eq(JSON.stringify(legacyOut).includes('creditCount'),false);eq(JSON.stringify(legacyOut).includes('private-id'),false);
+  eq(validate(legacyOut).state,'partial');eq(validate(legacyOut).data.servingReady,false);eq(validate(legacyOut).data.leaderAwardsConfirmed,false);
+  eq(legacyClient.sellerRanking(clone(legacyOut),b.period,'СП',n=>n===legacyUser.name).state,'invalid_response');
+  eq(validate(c.q34SellerRatingProject_(legacyContext,legacyRaw(b),legacyRoster)).state,'invalid_response');
+  eq(validate(legacyOut,'ПТТ').state,'invalid_response');eq(validate(legacyOut,'СП',()=>false).state,'scope_changed');
+  const equalBundle=mutate(a=>{a.sales.find(r=>r[5]===people[1][0]&&r[0]==='Телефоны и планшеты')[10]=100;});
+  const equalOut=legacyProject(equalBundle);
+  eq(equalOut.nominations[0].rows.map(r=>r.score),[110,110]);eq(equalOut.nominations[0].rows.map(r=>r.place),[1,2]);eq(equalOut.nominations[0].equalDisplayedLeaders,true);
+  eq(legacyRaw(equalBundle).nominations[0].rows.map(r=>r.place),[1,1]);eq(validate(equalOut).state,'partial');
+  for(const change of [
+   a=>a.format='q34-seller-rating-v1',a=>a.servingReady=true,a=>a.productionReady=true,a=>a.auditOnly=false,a=>a.payrollConfirmed=true,
+   a=>a.nominations[0].leaderConfirmed=true,a=>a.nominations[0].rows[1].place=1,a=>a.nominations[0].rows[0].score=110.5,
+   a=>a.nominations[0].rows[0].avatar='unsafe',a=>a.nominations[0].rows[0].name=people[0][0],
+   a=>a.nominations[0].equalDisplayedLeaders=false,a=>a.nominations[0].ownObserved=false,a=>a.nominations[0].rows[0].me=!a.nominations[0].rows[0].me,
+   a=>a.nominations[6].sourceStatus='unavailable',a=>a.profile.manager=true,a=>a.rawRows=[]
+  ]){const bad=clone(equalOut);change(bad);eq(validate(bad).state,'invalid_response');}
+  const badDate=legacyRaw(b);badDate.asOf='09.12.2026';eq(legacyProject(b,clone(b),badDate),null);
+  const wrongScoreRank=legacyRaw(b);wrongScoreRank.nominations[0].rows[0].score+=1;eq(legacyProject(b,clone(b),wrongScoreRank),null);
+  eq(legacyProject(b,mutate(a=>a.sales[1][10]+=1)),null);
+  eq(legacyProject(b,clone(b),legacyRaw(b),{...legacyContext,scope:{...legacyContext.scope,shops:[{...shop,name:'Чужой'}]}}),null);
+  eq(legacyProject(b,clone(b),legacyRaw(b),{...legacyContext,user:tm}),null);
+  eq(legacyProject(b,clone(b),legacyRaw(b),legacyContext,legacyRoster.slice(1)),null);
+  const shadowOnlyBundle=mutate(a=>a.unmatchedSalesPolicy='quarantine-no-legacy-match-v1');
+  eq(legacyProject(shadowOnlyBundle),null);eq(legacyProject(b,shadowOnlyBundle),null);
+  eq(c.q34SessionRouteAllowed_('q34_seller_rating_legacy_audit_get'),false);
   // d8f: missing observations with zero worked shifts are not fabricated zeros;
   // the planned weights remain, and the historical forecast/place are null.
   const noWork=mutate(a=>{a.sales=a.sales.filter((r,i)=>i===0||r[5]!==people[0][0]);a.shifts[1][2]='0';});
