@@ -1618,6 +1618,7 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  const hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['Raw A',sp.key,120,'A',180],['Raw B',sp.key,60,'B',180]];
  const ctx=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),ctx);
  const now=Date.now(),grant={bookId:'id',period:'2026-12',target:sp.key,owner:tm.key,revoked:false,until:now+600000,sections:['dayres','dayplan'],shopKeys:['a','b'],revision:1};
+ grant.history=[{...grant,actor:grant.owner,action:'issue',at:now}];
  let user=sp,rows=g,people=access,mode='',reads=0,opens=0,auths=0,writes=0,enabled=true,raw=JSON.stringify(grant);
  const props={getProperty:k=>k==='Q34_GUEST_ENABLED'?(enabled?'1':'0'):k===ctx.q34GrantKey_('id',sp.key)?raw:null,setProperty:()=>{writes++;}};
  ctx.PropertiesService={getScriptProperties:()=>props};
@@ -1650,5 +1651,43 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  user=tm;const x=run();eq(x.ok,true);eq(x.until,null);eq(x.salons.map(s=>s.name).join(','),'A,B');
  user=tm2;eq(run().salons.map(s=>s.name).join(','),'C');
  eq(writes,0);eq(src.includes("req.action === 'q34_scope_get'"),true);
+}
+// Q34 v57: scoped grant administration, atomic history and capacity for revocation.
+{
+ const tm={key:'tm one',roleTitle:'ТМ',manager:true},sp={key:'sp one',roleTitle:'СП',manager:false};
+ const now=Date.now(),ctx0={user:tm,bookId:'id',period:'2026-12'},target={target:sp.key,work:{salonKey:'a'},scope:{owner:tm.key,shops:[{key:'a',name:'A',code:'001',brand:'т2'},{key:'b',name:'B',code:'002',brand:'мтс'}]}};
+ const issue={action:'q34_grant_issue',revision:0,until:now+86400000,sections:['dayres','dayplan'],shopKeys:['b','a']};
+ const empty=c.q34AdminState_(null,'id',sp.key);eq(empty.revision,0);
+ const result=c.q34AdminChange_(empty,ctx0,target,issue,now),state=result.state;
+ eq(result.ok,true);eq(state.revision,1);eq(state.shopKeys.join(','),'a,b');eq(state.history[0].actor,tm.key);eq(state.history[0].action,'issue');eq(c.q34AdminState_(JSON.stringify(state),'id',sp.key).revision,1);
+ for(const change of [{revision:1},{revision:'0'}])eq(c.q34AdminChange_(empty,ctx0,target,{...issue,...change},now).error,'revision_conflict');
+ for(const change of [{until:now},{until:now+61*86400000},{until:'10000'},{sections:[]},{sections:['dayres','dl']},{sections:['dayres','dayres']},{shopKeys:[]},{shopKeys:['c']},{shopKeys:['a','a']}])eq(c.q34AdminChange_(empty,ctx0,target,{...issue,...change},now).error,'bad_scope');
+ const revoked=c.q34AdminChange_(state,ctx0,target,{action:'q34_grant_revoke',revision:1},now+1).state;
+ eq(revoked.revoked,true);eq(revoked.revision,2);eq(revoked.history[1].action,'revoke');
+ eq(c.q34AdminChange_(revoked,ctx0,target,{action:'q34_grant_revoke',revision:2},now+2).unchanged,true);
+ eq(c.q34AdminChange_(empty,ctx0,target,{action:'q34_grant_revoke',revision:0},now).error,'forbidden');
+ for(const raw of ['bad','{}',JSON.stringify({...state,history:[]}),JSON.stringify({...state,revoked:true}),JSON.stringify({...state,history:[{...state.history[0],actor:'other'}]})])eq(c.q34AdminState_(raw,'id',sp.key),null);
+ const other={...ctx0,user:{...tm,key:'tm two'}},newTarget={...target,scope:{...target.scope,owner:'tm two'}};
+ eq(c.q34AdminResponse_(state,other,newTarget,now).grant,null);eq(c.q34AdminResponse_(state,other,newTarget,now).history.length,0);
+ const replacement=c.q34AdminChange_(state,other,newTarget,{...issue,revision:1},now+1).state;
+ eq(replacement.owner,'tm two');eq(replacement.history.length,2);eq(c.q34AdminResponse_(replacement,other,newTarget,now).history.length,1);
+ let full=empty,stopped=false;
+ for(let i=0;i<41;i++){const x=c.q34AdminChange_(full,ctx0,target,{...issue,revision:full.revision},now+i);if(!x.ok){eq(x.error,'history_limit');stopped=true;break;}full=x.state;}
+ eq(stopped,true);eq(c.q34AdminChange_(full,ctx0,target,{action:'q34_grant_revoke',revision:full.revision},now+50).ok,true);
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ let raw=null,writes=0,mode='',calls=0,release=0,actor=tm;
+ v.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_GUEST_ENABLED'?(mode==='disabled'?'0':'1'):raw,setProperty:(_k,value)=>{writes++;raw=value;}})};
+ v.ss_=()=>({});v.q34FreshContext_=()=>{calls++;return {...ctx0,user:mode==='revoked'&&calls>1?sp:actor}};
+ v.q34AdminTarget_=(_ss,_ctx,k)=>k===sp.key?(mode==='moved'&&calls>1?null:target):null;
+ v.LockService={getScriptLock:()=>({tryLock:()=>mode!=='busy',releaseLock:()=>release++})};
+ const get={action:'q34_grant_get',token:'t',target:sp.key},save={...get,...issue},run=(r=get,m='')=>{calls=0;mode=m;return v.q34AdminRoute_(r);};
+ eq(run(get,'disabled').error,'feature_disabled');eq(run({...get,target:'other'}).error,'forbidden');eq(run(save,'busy').error,'busy');eq(run(save,'moved').error,'scope_changed');eq(run(save,'revoked').error,'scope_changed');
+ actor=sp;eq(run(save).error,'forbidden');actor=tm;eq(writes,0);
+ eq(run().revision,0);eq(run(save).grant.active,true);eq(writes,1);eq(run(save).error,'revision_conflict');eq(writes,1);
+ eq(run({...get,action:'q34_grant_revoke',revision:1}).grant.revoked,true);eq(writes,2);
+ eq(run().history.length,2);eq(run({...get,action:'q34_grant_revoke',revision:2}).revision,2);eq(writes,2);
+ eq(v.q34GrantRead_({getProperty:()=>raw},'id',sp.key).revoked,true);
+ eq(v.q34GrantRead_({getProperty:()=>JSON.stringify({...state,history:[]})},'id',sp.key),null);
+ eq(src.includes("'q34_grant_get','q34_grant_issue','q34_grant_revoke'"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
