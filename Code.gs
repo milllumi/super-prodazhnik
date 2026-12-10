@@ -3066,9 +3066,63 @@ function q34ReceiptRoute_(req){
 function q34ReceiptTaskHash_(secret,value){
  return Utilities.computeHmacSha256Signature(JSON.stringify(value),secret).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
 }
-function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref){
+
+// v58h1d: signed, append-only receipt review projection; no production writes.
+const Q34_RECEIPT_JOURNAL_SHEET_='Q34 Журнал разбора чеков';
+const Q34_RECEIPT_JOURNAL_HEAD_=['Событие JSON','Подпись'];
+const Q34_RECEIPT_REASONS_=Object.freeze({promoUnaware:'Не знал про акцию',promoForgot:'Забыл про акцию',refuse:'Клиент отказался'});
+function q34ReceiptJournalParse_(grid,secret){
+ if(typeof secret!=='string'||secret.length<32||!Array.isArray(grid)||JSON.stringify(grid[0])!==JSON.stringify(Q34_RECEIPT_JOURNAL_HEAD_)||grid.length>60001)return null;
+ const result=new Map(),hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const str=(v,min,max)=>typeof v==='string'&&v===v.trim()&&v.length>=min&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
+ for(const line of grid.slice(1)){
+  if(!Array.isArray(line)||line.length!==2)return null;
+  if(line[0]===''&&line[1]==='')continue;
+  if(typeof line[0]!=='string'||line[0].length>5000||!hex(line[1]))return null;
+  let e;try{e=JSON.parse(line[0]);}catch(_){return null;}
+  if(!Array.isArray(e)||e.length!==15||q34ReceiptTaskHash_(secret,e)!==line[1])return null;
+  const [version,kind,ref,revision,owner,code,period,employee,actor,role,at,reason,comment,decision,evidence]=e;
+  if(version!==1||!['comment','decision'].includes(kind)||!hex(ref)||!hex(revision)||!str(owner,1,160)||norm_(owner)!==owner||!str(employee,1,160)||norm_(employee)!==employee||!str(actor,1,160)||norm_(actor)!==actor||!str(code,1,160)||!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(period)||!['ТМ','РТТ','УТТ','СП','ПТТ'].includes(role)||typeof at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(at)||!Number.isFinite(Date.parse(at))||new Date(at).toISOString()!==at)return null;
+  if(role==='ТМ'&&actor!==owner||['СП','ПТТ'].includes(role)&&actor!==employee)return null;
+  const key=JSON.stringify([ref,revision]),prev=result.get(key);
+  if(kind==='comment'){
+   if(prev||!Object.prototype.hasOwnProperty.call(Q34_RECEIPT_REASONS_,reason)||!str(comment,3,500)||decision!==''||evidence!=='')return null;
+   result.set(key,{comment:e,decision:null});
+  }else{
+   if(!prev||prev.decision||role!=='ТМ'||actor!==owner||reason!==''||comment!==''||!['closed','violation'].includes(decision)||!str(evidence,decision==='violation'?3:0,500)||at<prev.comment[10]||[4,5,6,7].some(i=>e[i]!==prev.comment[i]))return null;
+   prev.decision=e;
+  }
+ }
+ return result;
+}
+function q34ReceiptReview_(task,ctx,journal){
+ const initial={...task,reviewStatus:'unknown',review:null,violationConfirmed:false};
+ if(!(journal instanceof Map))return initial;
+ const k=JSON.stringify([task.ref,task.revision]),entry=journal.get(k);
+ if(!entry){
+  const prefix=JSON.stringify([task.ref]).slice(0,-1)+',';
+  const stale=[...journal.keys()].some(key=>key.startsWith(prefix));
+  return {...initial,reviewStatus:stale?'stale':'no_current_comment'};
+ }
+ const c=entry.comment,d=entry.decision;
+ if(c[4]!==ctx.owner.key||c[5]!==task.code||c[6]!==ctx.period||c[7]!==norm_(task.employee))return null;
+ return {...initial,reviewStatus:d?d[13]:'review',violationConfirmed:d?.[13]==='violation',review:{reason:c[11],reasonLabel:Q34_RECEIPT_REASONS_[c[11]],comment:c[12],commentAt:c[10],commentRole:c[9],decision:d?d[13]:null,evidence:d?d[14]:null,decisionAt:d?d[10]:null}};
+}
+function q34ReceiptJournalRead_(ss,secret){
+ const sheets=ss.getSheets().filter(x=>norm_(x.getName())===norm_(Q34_RECEIPT_JOURNAL_SHEET_));
+ if(sheets.length!==1)return null;
+ const sh=sheets[0],n=sh.getLastRow();if(n<1||n>60001||sh.getLastColumn()!==2)return null;
+ const range=sh.getRange(1,1,n,2);
+ if(range.getFormulas().some(r=>r.some(Boolean)))return null;
+ const grid=range.getValues(),journal=q34ReceiptJournalParse_(grid,secret);
+ if(!journal)return null;
+ return {journal,signature:q34ReceiptTaskHash_(secret,[sh.getSheetId(),grid])};
+}
+
+function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref,journal,reviewFilter){
  if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
  if(!Number.isSafeInteger(page)||page<1||page>1200||ref!==undefined&&(typeof ref!=='string'||!/^[a-f0-9]{64}$/.test(ref)))return {error:'bad_filter'};
+ if(reviewFilter!==undefined&&(!['all','review','no_current_comment','closed','violation','stale'].includes(reviewFilter)||!(journal instanceof Map)))return {error:'bad_filter'};
  const tasks=[],shops=new Map((ctx?.shops||[]).map(s=>[s.code,s]));
  const result=q34ReceiptAnalytics_(ctx,grid,filter,today,tz,(item,g,ph)=>{
   const identity=JSON.parse([...g.lines][0]),raw=String(identity[6]??'').trim(),person=[...g.people][0];
@@ -3081,32 +3135,38 @@ function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref){
  if(!result||result.error)return result;
  tasks.sort((a,b)=>b.date.localeCompare(a.date)||a.code.localeCompare(b.code)||a.ref.localeCompare(b.ref));
  if(new Set(tasks.map(r=>r.ref)).size!==tasks.length)return {error:'source_unavailable'};
- const detail=ref===undefined?null:tasks.find(r=>r.ref===ref);
+ const reviewed=journal instanceof Map?tasks.map(t=>q34ReceiptReview_(t,ctx,journal)):tasks;
+ if(reviewed.some(t=>!t))return {error:'source_unavailable'};
+ const selected=reviewFilter&&reviewFilter!=='all'?reviewed.filter(t=>t.reviewStatus===reviewFilter):reviewed;
+ const detail=ref===undefined?null:selected.find(r=>r.ref===ref);
  if(ref!==undefined&&!detail)return {error:'not_found'};
- return {format:'q34-receipt-tasks-v1',period:ctx.period,incomplete:true,sourceStatus:result.sourceStatus,sourceIssues:result.sourceIssues,journalStatus:'unavailable',reviewFilterAvailable:false,total:tasks.length,page,pages:Math.max(1,Math.ceil(tasks.length/50)),...(ref===undefined?{rows:tasks.slice((page-1)*50,page*50)}:{detail})};
+ return {format:'q34-receipt-tasks-v1',period:ctx.period,incomplete:true,sourceStatus:result.sourceStatus,sourceIssues:result.sourceIssues,journalStatus:journal instanceof Map?'current_signed_only':'unavailable',reviewFilterAvailable:journal instanceof Map,legacyHistoryIncluded:false,total:selected.length,page,pages:Math.max(1,Math.ceil(selected.length/50)),...(ref===undefined?{rows:selected.slice((page-1)*50,page*50)}:{detail})};
 }
-function q34ReceiptTasksRead_(ss,ctx,req,secret){
+function q34ReceiptTasksRead_(ss,ctx,req,secret,journalEnabled){
  const sheets=ss.getSheets().filter(x=>norm_(x.getName())===norm_(RAW_.SHEET));if(sheets.length!==1)return null;
  const sh=sheets[0],n=sh.getLastRow(),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';if(n<1||n>60000||sh.getLastColumn()<11)return null;
  const today=Utilities.formatDate(new Date(),tz,'yyyy-MM-dd'),grid=sh.getRange(1,1,n,11).getValues();
- const out=q34ReceiptTasks_(ctx,grid,req.filter,today,tz,secret,req.page??1,req.ref);
+ const state=journalEnabled?q34ReceiptJournalRead_(ss,secret):null;
+ if(journalEnabled&&!state)return null;
+ const out=q34ReceiptTasks_(ctx,grid,req.filter,today,tz,secret,req.page??1,req.ref,state?.journal,req.review);
  const keys=new Set(ctx.shops.map(s=>s.key)),visible=grid.slice(1).filter(r=>keys.has(norm_(r[4])));
- return {out,signature:q34ReceiptTaskHash_(secret,[today,tz,sh.getSheetId(),grid[0],visible])};
+ return {out,signature:q34ReceiptTaskHash_(secret,[today,tz,sh.getSheetId(),grid[0],visible,state?.signature??null])};
 }
 function q34ReceiptTasksRoute_(req){
  try{
   if(req?.action!=='q34_receipt_tasks_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
-  if(Object.keys(req).some(k=>!['action','token','filter','page','ref'].includes(k)))return {error:'bad_filter'};
+  if(Object.keys(req).some(k=>!['action','token','filter','page','ref','review'].includes(k)))return {error:'bad_filter'};
   const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_RECEIPT_ENABLED')==='1'&&props.getProperty('Q34_RECEIPT_TASKS_ENABLED')==='1';
   if(!enabled())return {error:'feature_disabled'};
   const secret=props.getProperty('Q34_RECEIPT_REF_SECRET');if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
-  const validConfig=()=>enabled()&&props.getProperty('Q34_RECEIPT_REF_SECRET')===secret;
+  const journalEnabled=props.getProperty('Q34_RECEIPT_JOURNAL_ENABLED')==='1';
+  const validConfig=()=>enabled()&&props.getProperty('Q34_RECEIPT_REF_SECRET')===secret&&(props.getProperty('Q34_RECEIPT_JOURNAL_ENABLED')==='1')===journalEnabled;
   const ss=ss_(),first=q34ReceiptScope_(ss,req.token);if(first.error)return {error:first.error};
-  const fingerprint=c=>JSON.stringify([q34VmrFingerprint_(c),c.managers]),f=fingerprint(first),read=q34ReceiptTasksRead_(ss,first,req,secret);
+  const fingerprint=c=>JSON.stringify([q34VmrFingerprint_(c),c.managers]),f=fingerprint(first),read=q34ReceiptTasksRead_(ss,first,req,secret,journalEnabled);
   if(!read?.out)return {error:'source_unavailable'};if(read.out.error)return read.out;
   const second=q34ReceiptScope_(ss,req.token);if(second.error)return {error:second.error};
   if(f!==fingerprint(second))return {error:'scope_changed'};if(!validConfig())return {error:'feature_disabled'};
-  if(JSON.stringify(read)!==JSON.stringify(q34ReceiptTasksRead_(ss,second,req,secret)))return {error:'source_changed'};
+  if(JSON.stringify(read)!==JSON.stringify(q34ReceiptTasksRead_(ss,second,req,secret,journalEnabled)))return {error:'source_changed'};
   const last=q34ReceiptScope_(ss,req.token);if(last.error)return {error:last.error};
   if(f!==fingerprint(last))return {error:'scope_changed'};if(!validConfig())return {error:'feature_disabled'};
   return {ok:true,...read.out};

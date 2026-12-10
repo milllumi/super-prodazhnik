@@ -41,4 +41,26 @@ c.q34ReceiptTasksRead_=()=>({out:task(),signature:mode==='source'&&++reads===2?'
 const treq={action:'q34_receipt_tasks_get',token:'t'},troute=(m='',r=treq)=>{mode=m;auth=reads=0;return c.q34ReceiptTasksRoute_(r);};
 eq(troute().ok,true);eq(auth,3);eq(troute('scope').error,'scope_changed');eq(troute('source').error,'source_changed');eq(troute('logout').error,'auth');eq(troute('disable').error,'feature_disabled');receipt='1';eq(troute('',{...treq,employee:s2.key}).error,'bad_filter');taskFlag='0';eq(troute().error,'feature_disabled');eq(auth,0);taskFlag='1';refSecret='';eq(troute().error,'source_unavailable');eq(auth,0);
 
+
+const jrHead=['Событие JSON','Подпись'],t=tasks.rows.find(r=>r.type==='smart'&&r.code==='01'),keyTask=tasks.rows.find(r=>r.type==='key'&&r.code==='01');
+const event=(target,kind='comment',patch={})=>{const e=[1,kind,target.ref,target.revision,tm.key,target.code,'2026-12',c.norm_(target.employee),kind==='comment'?c.norm_(target.employee):tm.key,kind==='comment'?'ПТТ':'ТМ',kind==='comment'?'2026-12-10T09:00:00.000Z':'2026-12-10T10:00:00.000Z',kind==='comment'?'promoForgot':'',kind==='comment'?'Комментарий тест':'',kind==='decision'?'violation':'',kind==='decision'?'Проверено руководителем':''];for(const [i,v] of Object.entries(patch))e[i]=v;return e;};
+const signed=e=>[JSON.stringify(e),c.q34ReceiptTaskHash_(secret,e)],parse=(...events)=>c.q34ReceiptJournalParse_([jrHead,...events.map(signed)],secret);
+const project=(journal,review,ref,x=ctx,g=grid)=>c.q34ReceiptTasks_(x,g,{},'2026-12-10','Europe/Moscow',secret,1,ref,journal,review);
+const empty=parse();eq(project(empty).journalStatus,'current_signed_only');eq(project(empty).legacyHistoryIncluded,false);eq(project(empty).rows.every(r=>r.reviewStatus==='no_current_comment'&&!r.violationConfirmed),true);
+const comment=event(t),pending=parse(comment);eq(project(pending,'review').total,1);eq(project(pending,'review').rows[0].review.reasonLabel,'Забыл про акцию');eq(project(pending,'review').rows[0].violationConfirmed,false);eq(project(pending,'no_current_comment').total,7);
+const decided=parse(comment,event(t,'decision'));eq(project(decided,'violation').total,1);eq(project(decided,'review').total,0);eq(project(decided,'violation').rows[0].violationConfirmed,true);eq(project(decided,'violation').rows[0].promotionStatus,'unknown');eq(project(decided,'closed').total,0);
+const closed=parse(comment,event(t,'decision',{13:'closed',14:''}));eq(project(closed,'closed').total,1);eq(project(closed,'closed').rows[0].violationConfirmed,false);
+const old=parse(event(t,'comment',{3:'a'.repeat(64)}));eq(project(old,'stale').total,1);eq(project(old,'stale').rows[0].review,null);
+eq(project(pending,undefined,t.ref).detail.review.comment,'Комментарий тест');eq(project(pending,'violation',t.ref).error,'not_found');eq(project(undefined,'review').error,'bad_filter');
+for(const invalid of [event(t,'comment',{11:'other'}),event(t,'comment',{12:''}),event(t,'comment',{8:s2.key}),event(t,'comment',{10:'2026-02-31T09:00:00.000Z'}),event(t,'comment',{0:2}),event(t,'comment',{2:'raw'}),event(t,'comment',{9:'ТМ'}),event(t,'comment',{14:'extra'})])eq(parse(invalid),null);
+eq(parse(comment,comment),null);eq(parse(event(t,'decision')),null);eq(parse(comment,event(t,'decision',{9:'РТТ'})),null);eq(parse(comment,event(t,'decision',{14:''})),null);eq(parse(comment,event(t,'decision',{10:'2026-12-09T10:00:00.000Z'})),null);eq(parse(comment,event(t,'decision'),event(t,'decision')),null);eq(parse(comment,event(t,'decision',{5:'02'})),null);
+eq(c.q34ReceiptJournalParse_([jrHead,[JSON.stringify(comment),'0'.repeat(64)]],secret),null);
+eq(c.q34ReceiptJournalParse_([['wrong','Подпись']],secret),null);
+const mismatch=parse(event(t,'comment',{5:'wrong'}));eq(project(mismatch).error,'source_unavailable');
+const keyReview=parse(event(keyTask));eq(project(keyReview,'review').rows[0].promotionStatus,'unknown');eq(project(keyReview,'review').rows[0].violationConfirmed,false);
+let sheetGrid=[jrHead,signed(comment)],formulas=[['',''],['','']],sheetCount=1,readCount=0;
+const mockSheet={getName:()=> 'Q34 Журнал разбора чеков',getLastRow:()=>sheetGrid.length,getLastColumn:()=>2,getSheetId:()=>7,getRange:()=>({getFormulas:()=>formulas,getValues:()=>{readCount++;return sheetGrid;}})};
+const mockBook={getSheets:()=>Array.from({length:sheetCount},()=>mockSheet)};
+eq(c.q34ReceiptJournalRead_(mockBook,secret).journal.size,1);eq(readCount,1);sheetCount=0;eq(c.q34ReceiptJournalRead_(mockBook,secret),null);sheetCount=2;eq(c.q34ReceiptJournalRead_(mockBook,secret),null);sheetCount=1;formulas=[['',''],['=1','']];eq(c.q34ReceiptJournalRead_(mockBook,secret),null);
+
 console.log('PASS '+n+' Q34 strict receipt analytics assertions');
