@@ -1385,4 +1385,59 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  eq(c.spBonus_({...base,services:{...base.services,fact:99.9999}}).earned,4000);
  eq(c.spBonus_({...base,services:{...base.services,fact:100.0001}}).earned,6000);
 }
+// Q32/Q33 source adapter: observed data is not automatically earned bonus.
+{
+ const h=['Магазин','Сотрудник','Факт','Магазин УТ','Итого'];
+ const work=c.pttHoursSummary_(h,[['Raw A','p',120,'A',180],['Raw B','p',60,'B',180]],'p');
+ const plan=[['ТМ','Бренд','Салон','SIM-карты 1 декада','SIM-карты 2 декада','SIM-карты итого за вычетом некорр ПД','MNP','Услуги'],['T','Т2','A',20,30,100,10,2000]];
+ const fixtures=(day)=>{
+   const date=String(day).padStart(2,'0')+'.12.2026';
+   const eco=[[date],['','','','','Услуги',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План, руб','Факт, руб'],[],['T','Т2','A','001',2000,2500]];
+   const op=[[date,null,null,null,null,null,null,null,null,null,null,null,day],[],[],['','','','','1 декада','','2 декада','','Итого','','MNP','',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План','Факт','План','Факт','План','Факт','План','Факт','Прогноз,%'],[],['T','Т2','A','001',20,25,30,35,100,70,10,12,1]];
+   const pri=[['','',day],['MNP по ТТ'],['Код ТТ','Портации Факт','Заявки Факт'],['001',12,20]];
+   return {eco,op,calendar:{date,day,dim:31,issues:[]},primary:{t2Mnp:pri,headers:{t2:pri}}};
+ };
+ for(const day of [1,9,10,19,20,30,31]){
+   const f=fixtures(day),data=c.spSource_(work,plan,f.eco,f.op,f.calendar,f.primary),out=c.spBonus_(data);
+   eq(data.salonKey,'a');eq(data.observed.sim1.plan,20);eq(data.observed.sim1.fact,25);eq(data.observed.sim2.fact,35);
+   eq(data.observed.services.plan,2000);eq(data.observed.services.fact,2500);
+   eq(data.observed.sim1.closed,day>=10);eq(data.observed.sim2.closed,day>=20);eq(data.observed.services.closed,day===31);
+   eq(data.observed.sim1.verified,false);eq(data.observed.sim2.verified,false);eq(data.observed.services.verified,false);
+   eq(data.observed.mnp.verified,true);eq(data.observed.mnp.fact,12);eq(data.observed.mnp.closed,day===31);
+   eq(out.earned,null);eq(out.confirmedSubtotal,day===31?2000:0);eq(out.upper,6000);
+ }
+ const f=fixtures(31);
+ const read=(x=f,w=work,p=plan)=>c.spSource_(w,p,x.eco,x.op,x.calendar,x.primary);
+ for(const calendar of [{...f.calendar,date:'31.11.2026'},{...f.calendar,date:'30.12.2026'},{...f.calendar,day:30},{...f.calendar,dim:30},{...f.calendar,issues:['bad']},null]){
+   const out=read({...f,calendar});eq(Object.keys(out.observed).length,0);eq(c.spBonus_(out).earned,null);
+ }
+ for(const change of [g=>g[4][3]='002',g=>g[4][1]='МТС',g=>g.push(g[4]),g=>g[0][0]='30.12.2026']){
+   const eco=copyMoney(f.eco);change(eco);const out=read({...f,eco});eq(Object.keys(out.observed).length,0);eq(c.spBonus_(out).earned,null);
+ }
+ for(const change of [g=>g[3][1]=0,g=>g[0][2]=30,g=>g[3][0]='002',g=>g.push(g[3]),g=>g[2][1]='Заявки Факт']){
+   const pri=copyMoney(f.primary.t2Mnp);change(pri);const out=read({...f,primary:{t2Mnp:pri,headers:{t2:pri}}});eq(out.observed.mnp.verified,false);eq(c.spBonus_(out).confirmedSubtotal,0);
+ }
+ eq(Object.keys(read(f,null).observed).length,0);
+ eq(Object.keys(read(f,{...work,salon:'B',salonKey:'b'}).observed).length,0);
+ const ctx=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function spLive_('),src.indexOf('function sellerData_(')),ctx);
+ const user={roleTitle:'СП',key:'p',manager:false},cal={year:2026,month:12},access=[user];
+ let idReads=0,opens=0,mode='';
+ const book={getName:()=>mode==='wrongMonth'?'KPI ОСС ноябрь 26':'KPI ОСС декабрь 26'};
+ ctx.kpiSpreadsheetIdRaw_=()=>++idReads>1&&mode==='changed'?'other':'id';
+ ctx.SpreadsheetApp={openById:()=>{opens++;return book}};
+ const hours=[h,['Raw A','p',120,'A',180],['Raw B','p',60,'B',180]];
+ ctx.sheetByName_=()=>({getLastRow:()=>4,getRange:()=>({getValues:()=>hours})});
+ ctx.rutFreshGrid_=(_book,name)=>name==='План'?plan:name==='Экономические KPI'?f.eco:f.op;
+ ctx.Utilities={formatDate:()=>f.calendar.date};ctx.kpiResultCalendar_=()=>f.calendar;
+ ctx.rutReadPrimary_=()=>f.primary.t2Mnp;ctx.readOperatorDateHeaders_=()=>f.primary.headers;
+ ctx.readAccessRaw_=()=>mode==='revoked'?[]:access;
+ const ss={getSpreadsheetTimeZone:()=> 'Europe/Moscow'};
+ for(const roleTitle of ['ПТТ','ТМ','РТТ','УТТ',''])eq(ctx.spLive_(ss,{...user,roleTitle},cal,access),null);
+ eq(ctx.spLive_(ss,user,cal,[user,user]),null);eq(ctx.spLive_(ss,{...user,manager:true},cal,access),null);eq(opens,0);
+ eq(ctx.spLive_(ss,user,{year:2026,month:11},access).earned,null);eq(opens,0);
+ const run=m=>{mode=m;idReads=0;return ctx.spLive_(ss,user,cal,access)};
+ const ok=run('');eq(ok.salon,'A');eq(ok.confirmedSubtotal,2000);eq(ok.earned,null);eq(ok.payrollConfirmed,false);
+ eq(run('wrongMonth').observed.mnp,undefined);eq(run('changed').observed.mnp,undefined);eq(run('revoked'),null);
+ eq(src.includes('spBonus: spLive_(ss,sess,sched.cal,access)'),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
