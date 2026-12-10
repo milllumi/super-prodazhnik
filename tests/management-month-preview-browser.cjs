@@ -43,8 +43,10 @@ async function run(){
  });
  const verify=async()=>{const g=await geometry();assert.ok(g.contained&&g.noPageOverflow&&g.localScroll&&g.separate&&g.nowrap&&g.buttons&&g.theme,JSON.stringify({role,width,theme,dark,g}));if(width<=900)assert.ok(g.scrolls,'local table must scroll');};
  await verify();assert.equal(await p.locator('tbody tr').count(),n);
+ const shot=path.join(root,'audit-month-preview-screenshots',role+'-'+width+'x'+height+'-'+theme+'-'+(dark?'dark':'light'));
+ await fs.mkdir(shot,{recursive:true});await p.screenshot({path:path.join(shot,'all.png'),animations:'disabled'});
  await p.locator('[data-month-salon]').selectOption('demo-1');assert.equal(await p.locator('tbody tr').count(),1);
- await p.locator('[data-month-metric]').selectOption('sim');await p.locator('[data-month-full]').click();assert.equal(await p.locator('tbody tr').count(),5);await verify();
+ await p.locator('[data-month-metric]').selectOption('sim');await p.locator('[data-month-full]').click();assert.equal(await p.locator('tbody tr').count(),5);await verify();await p.screenshot({path:path.join(shot,'selected.png'),animations:'disabled'});
  assert.ok((await p.locator('tfoot').innerText()).includes('доступная территория'));
  // Native browser workbook download and PNG encoding on a representative
  // desktop and narrow mobile configuration for every role/theme/scheme.
