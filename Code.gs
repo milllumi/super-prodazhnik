@@ -1879,7 +1879,7 @@ function spDovChange_(state,scope,pct,revision,actor,at){
  if(state.pct===pct)return {ok:true,unchanged:true,state};
  if(state.history.length>=40)return {error:'history_limit'};
  const next={...scope,pct,revision:state.revision+1,history:[...state.history,{revision:state.revision+1,before:state.pct,after:pct,actor,at}]};
- if(JSON.stringify(next).length>7500)return {error:'history_limit'};
+ if(encodeURIComponent(JSON.stringify(next)).replace(/%[0-9A-F]{2}/g,'x').length>7500)return {error:'history_limit'};
  return {ok:true,state:next};
 }
 function spDovScope_(ss,code){
