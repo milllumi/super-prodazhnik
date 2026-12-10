@@ -41,7 +41,7 @@ function create(host){
   if(!live(g,a.guard))return stop(g,'stale');
   const v=ui.render(a.data,a.context.scope,a.request,a.selection,a.metric,a.full,a.rights);
   if(!v)return stop(g,'invalid_response');
-  try{const r=host.paint(v);if(r===false||r&&typeof r.then==='function')return stop(g,'cleanup_failed');}catch(_){return stop(g,'cleanup_failed');}
+  try{const r=host.paint(v,{mode:a.request.mode,date:a.request.date,asOf:a.request.asOf,canResults:a.context.scope.canResults,canPlan:a.context.scope.canPlan});if(r===false||r&&typeof r.then==='function')return stop(g,'cleanup_failed');}catch(_){return stop(g,'cleanup_failed');}
   return live(g,a.guard)?{state:'ready'}:stop(g,'stale');
  }
  async function load(query){
