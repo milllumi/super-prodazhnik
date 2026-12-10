@@ -111,7 +111,7 @@ function cached_(key, ttl, fn) {
 
 // v58b: legacy report quarantine when the new guest policy is enabled.
 function q34LegacyReportBlocked_(action){
- if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign'].includes(action))return false;
+ if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign','attach','attach_tasks','receipt_dashboard','receipt_quality','att_comment','att_confirm'].includes(action))return false;
  return PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')==='1';
 }
 function doPost(e) {
