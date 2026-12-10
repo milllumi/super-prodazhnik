@@ -1952,15 +1952,18 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  v.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});v.Utilities={formatDate:()=> '10.12.2026'};
  v.q34PersonalContext_=()=>{auth++;if(mode==='logout'&&auth>1)return {error:'auth'};if(mode==='disable'&&auth>1)flag='0';const result=ctx(user);if(mode==='change'&&auth>1)result.bookId='other';if(mode==='hours'&&auth>1)result.ownHours=[];return result;};
  v.q34RatingExclusionsRead_=()=>{exreads++;return mode==='missing'?null:mode==='exChange'&&exreads>1?{x:1}:{};};
- v.ratesBook_=()=>rates;
- v.sheetByName_=()=>({getLastRow:()=>sales.length,getRange:()=>({getValues:()=>{reads++;return sales;}})});
+ v.ratesBook_=()=>{throw Error('legacy cache must not be used');};
+ v.rutFreshGrid_=()=>[];v.scheduleBlock_=(_ss,fresh)=>{eq(fresh,true);return [];};v.bonusCatalogRead_=()=>({});
+ v.q34SalesRates_=()=>rates;v.q34StrictSaleBonus_=(r,f,T)=>v.rowBonus_(r,f,T);
+ v.sheetByName_=()=>({getLastRow:()=>sales.length,getRange:()=>({getValues:()=>{reads++;return mode==='salesChanged'&&reads>1?[h,row(a,'A',1001),...sales.slice(2)]:mode==='foreignChanged'&&reads>1?[...sales,row(b,'B',123456)]:sales;}})});
  const req={action:'q34_personal_get',token:'t'};
  const call=(r=req,m='')=>{mode=m;auth=reads=exreads=0;return v.q34PersonalRoute_(r);};
  flag='0';eq(call().error,'feature_disabled');eq(auth,0);flag='1';eq(call({...req,token:''}).error,'auth');
- const result=call({...req,target:b.key,owner:other.key,shopKeys:['c'],raw:true,bonus:999999});eq(result.salesBonusEstimate,100);eq(result.shops[0].code,'001');eq(JSON.stringify(result).includes('999999'),false);eq(auth,2);eq(reads,1);
+ const result=call({...req,target:b.key,owner:other.key,shopKeys:['c'],raw:true,bonus:999999});eq(result.salesBonusEstimate,100);eq(result.shops[0].code,'001');eq(JSON.stringify(result).includes('999999'),false);eq(auth,3);eq(reads,2);
  user=rut;eq(call().salesBonusEstimate,null);eq(reads,0);eq(exreads,0);user=a;
  eq(call(req,'missing').salesBonusEstimate,null);eq(reads,0);
- eq(call(req,'logout').error,'auth');eq(call(req,'change').error,'scope_changed');eq(call(req,'hours').error,'scope_changed');eq(call(req,'exChange').error,'scope_changed');eq(call(req,'disable').error,'feature_disabled');flag='1';
+ eq(call(req,'salesChanged').error,'source_changed');eq(call(req,'foreignChanged').salesBonusEstimate,100);
+ eq(call(req,'logout').error,'auth');eq(call(req,'change').error,'scope_changed');eq(call(req,'hours').error,'scope_changed');eq(call(req,'exChange').error,'source_changed');eq(call(req,'disable').error,'feature_disabled');flag='1';
 
  // Q34 v58e-c2: protection, independent SP bonus and incomplete PTT multiplier.
  vm.runInContext(src.slice(src.indexOf('function sellerGradeMap_('),src.indexOf('function salaryBook_(')),v);
@@ -2102,5 +2105,47 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  user=seller;eq(run().error,'forbidden');eq(reads,0);user=rut;
  q34='0';v.rutSnapshotRequest_=()=>snap;eq(run().scopePolicy,undefined);q34='1';
  eq(src.includes("blnRevenue:rutReadPrimary_(book,'Билайн','blnRevenue')"),true);
+}
+// Q34 v58e-c5: actual legacy row formula, strict fresh input gate, signed returns.
+{
+ const v=vm.createContext({...c,lcase_:x=>String(x??'').toLowerCase().replace(/ё/g,'е'),words_:s=>String(s??'').trim().split(/\s+/),catFor_:(T,s)=>T.grade[String(s).toLowerCase()]});
+ const fn=name=>{const a=src.indexOf('function '+name+'(');return src.slice(a,src.indexOf('\n}',a)+2);};
+ vm.runInContext(src.slice(src.indexOf('function bonusSeason_('),src.indexOf('const CARD_DEFS_')),v);
+ vm.runInContext(src.split('\n').find(line=>line.startsWith('const GOLD_ = '))+['rowBonus_','bonusProductKey_','bonusProductRate_','bonusPayment_','bonusDecember_','isPhoneRow_','saleFlags_'].map(fn).join('\n'),v);
+ vm.runInContext(src.slice(src.indexOf('function q34SalesRateValue_('),src.indexOf('function q34PersonalSalesRead_(')),v);
+ v.RAW_={TM:'Миллер'};
+ const gold=vm.runInContext('GOLD_',v),header=['','Стандарт','Дота1','Дота2','Коэфф сезонности'];
+ const seasonal=['Экономический блок','','','','янв-июнь=1,1 июль-дек=0,9','','A','','Стандарт'];
+ const row=(n,a,b=a,d=a)=>[n,a,b,d];
+ const grid=[header,seasonal,row('Услуги | Настройки','10%'),row('Аксессуары и носимая электроника 10%','10%'),row('Носимая электроника Premium 4%','4%'),row('Страхование остальное / КСЖ /','10%'),row('Смартфоны категории Standart и планшеты','10%'),row('Тариф','100'),row(gold,60),row('Абонемент',40),row('Экстра-Sim',-40)];
+ const tariffs=[['Тариф','Группа','Абонемент'],['sim','Тариф',''],['gold',gold,'Абонемент'],['extra','Экстра-Sim','']];
+ const schedule=[{name:'Продавец А',use:1},{name:'Продавец Б',use:0}],products={phones:{},accessories:{}};
+ const read=(g=grid,t=tariffs,sch=schedule,p=products)=>v.q34SalesRates_(g,t,sch,p,'продавец а');
+ const T=read();eq(T.season.status,'source');eq(T.season.months[11],.9);eq(T.grade.a,'Стандарт');eq(T.fil['продавец а'],1);
+ eq(T.fil['продавец б'],undefined);eq(read(grid,tariffs,[...schedule,{name:'Продавец А',use:0}]).fil['продавец а'],undefined);
+ for(const [x,y] of [['0',0],['0%',0],['12,5%',.125],['1 000',1000],['-40',-40],['',null],['#REF!',null],['10 руб',null],['NaN',null],[null,null]])eq(v.q34SalesRateValue_(x),y);
+ const sale=(g,n='Тест',k=1000,q=1,p='Наличные')=>({g,n,k,q,p,s:'A',tm:'Миллер',d:'10.12.2026'});
+ const pay=(r,t=T,ex={})=>v.q34StrictSaleBonus_(r,v.saleFlags_(r,ex),t);
+ eq(pay(sale('Услуги','Настройка')),90);eq(pay(sale('Услуги','Настройка',-1000,-1)),-90);
+ eq(pay(sale('Услуги','Услуга ЦУП')),0);eq(pay(sale('Аксессуары')),90);eq(pay(sale('Страхование и защита')),90);
+ eq(pay(sale('Телефоны и планшеты','Смартфон тест')),112.5);
+ eq(pay(sale('Телефоны и планшеты','Смартфон тест',1000,1,'Банковская карта')),67.5);
+ eq(pay(sale('Телефоны и планшеты','Смартфон тест',1000,1,'unknown')),null);
+ eq(pay(sale('Сим-карты','sim')),100);eq(pay(sale('Сим-карты','gold')),100);
+ eq(pay(sale('Сим-карты','extra')),null);eq(pay(sale('Сим-карты','unknown')),null);
+ eq(pay(sale('Сим-карты','sim',1000,1),T,{sim:1}),0);eq(pay(sale('Сим-карты','sim',1000,1),T,{sim:''}),null);
+ for(const q of [-1,0,2,.5])eq(pay(sale('Сим-карты','sim',1000,q)),null);
+ eq(pay(sale('Сим-карты','sim',-1000)),null);
+ eq(pay(sale('Страхование и защита','Ренессанс Комбо')),null);eq(pay(sale('Финансовые продукты','Выкуп')),null);eq(pay(sale('Телефоны и планшеты','Trade-in')),null);eq(pay(sale('Неизвестная группа')),null);
+ eq(pay(sale('Аксессуары'),read(grid.map(r=>r[0]==='Аксессуары и носимая электроника 10%'?row(r[0],'0%'):r))),0);
+ eq(pay(sale('Аксессуары'),read(grid.filter(r=>r[0]!=='Аксессуары и носимая электроника 10%'))),null);
+ eq(pay(sale('Аксессуары'),read([...grid,row('Аксессуары и носимая электроника 10%','20%')])),null);
+ eq(pay(sale('Сим-карты','sim'),read(grid,[...tariffs,['sim','Другой','']])),null);
+ eq(pay(sale('Аксессуары'),read([header,[...seasonal.slice(0,4),'',...seasonal.slice(5)],...grid.slice(2)])),null);
+ eq(pay(sale('Сим-карты','sim'),read([header,[...seasonal.slice(0,4),'',...seasonal.slice(5)],...grid.slice(2)])),100);
+ const conflicting=read(grid,tariffs,schedule,{phones:{'тест':null},accessories:{}});
+ const k=v.bonusProductKey_('Смартфон тест',true);conflicting.products.phones[k]=null;
+ eq(pay(sale('Телефоны и планшеты','Смартфон тест'),conflicting),null);
+ eq(read([['','Стандарт','Стандарт','Дота2'],...grid.slice(1)]),null);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
