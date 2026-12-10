@@ -138,6 +138,7 @@ function doPost(e) {
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
+    else if (req.action === 'q34_daily_get') out = q34DailyRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
@@ -3533,6 +3534,54 @@ function dailySheetRequest_(req) {
   if(model.status==='ok'){try { if(cache)cache.put(cacheKey,JSON.stringify(model),30); } catch (e) {}}
   return Object.assign({},model,{canPlan:canPlan});
 }
+// v58: isolated report endpoint; strict server projection, no legacy guest cache.
+function q34DailyProject_(model,scope,period){
+ if(model?.status!=='ok'||model.format!=='inputs-v1'||period!=='2026-12'||model.period!=='12.2026'||!Number.isInteger(model.day)||model.day<1||model.day>31||dailySheetDate_(model.asOf)?.day!==model.day||dailySheetDate_(model.asOf)?.key!==model.period||!Array.isArray(model.shops)||!Array.isArray(scope?.shops)||!['dayplan','dayres'].includes(scope.section))return null;
+ const plan=scope.section==='dayplan',n=v=>Number.isFinite(v)?v:null,shops=[];
+ if(plan&&(!Number.isFinite(model.divisor)||model.divisor<1||!Array.isArray(model.weights)||model.weights.length!==31))return null;
+ for(const allowed of scope.shops){
+   const rows=model.shops.filter(r=>norm_(r?.name)===allowed.key);
+   if(rows.length!==1||norm_(rows[0].label)!==allowed.key)continue;
+   const dirs={};
+   for(const k of ['phones','acc','serv','sim','ins']){
+     const v=rows[0].directions?.[k];
+     if(!Array.isArray(v)||v.length!==4||!Array.isArray(v[2])||v[2].length!==model.day)continue;
+     const actual=v[2].map(n);
+     if(plan){if(!Number.isFinite(v[0])||v[0]<=0||!Number.isFinite(v[1])||v[1]<0)continue;dirs[k]=[v[0],v[1],actual,Number.isFinite(v[3])&&v[3]>=0?v[3]:null];}
+     else dirs[k]={actual};
+   }
+   shops.push({name:allowed.name,code:allowed.code,brand:allowed.brand,directions:dirs});
+ }
+ const out={ok:true,status:'ok',format:plan?'q34-plan-v1':'q34-results-v1',section:scope.section,period,asOf:model.asOf,day:model.day,shops,missing:scope.shops.length-shops.length};
+ if(plan){out.divisor=model.divisor;out.weights=model.weights.map(v=>Number.isFinite(v)&&v>=0&&v<=1?v:null);}
+ return out;
+}
+function q34DailyRead_(ss,scope){
+ const goals=sheetByName_(ss,'Цели'),summary=sheetByName_(ss,'общий свод'),details=sheetByName_(ss,'Детали продаж салоны');
+ if(!goals||!summary||!details)return {error:'source_missing'};
+ const tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow',range=summary.getRange('A3:U16'),rows=range.getValues();
+ return dailySheetInputs_(scope.shops.map(s=>s.name),goals.getRange('C2:U62').getValues(),(rows[0]||[])[0],details.getRange('A1:N179').getValues(),v=>v instanceof Date?Utilities.formatDate(v,tz,'dd.MM.yyyy'):String(v||'').trim(),dailySheetOverrides_(rows,range.getFormulas()),true);
+}
+function q34DailyRoute_(req){
+ try{
+   if(req?.action!=='q34_daily_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   if(!['dayplan','dayres'].includes(req.section))return {error:'forbidden'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   const a=q34Authorize_(first,props,req.section,Date.now());
+   if(!a)return {error:'forbidden'};
+   const model=q34DailyRead_(ss,a),out=q34DailyProject_(model,a,first.period);
+   if(!out)return {error:'source_unavailable'};
+   const second=q34FreshContext_(ss,req.token);
+   if(second.error)return {error:second.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const b=q34Authorize_(second,props,req.section,Date.now());
+   if(!b||q34ScopeFingerprint_(first,a)!==q34ScopeFingerprint_(second,b))return {error:'scope_changed'};
+   return out;
+ }catch(e){return {error:'source_unavailable'};}
+}
 function dailySheetDate_(value) {
   if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value)) return null;
   const p=dateParts_(value);
@@ -3570,8 +3619,9 @@ function dailySheetOverrides_(rows,formulas) {
   }
   return overrides;
 }
-function dailySheetInputs_(names,goals,rawDivisor,details,dateLabel,overrides) {
+function dailySheetInputs_(names,goals,rawDivisor,details,dateLabel,overrides,exactOnly) {
   overrides=overrides||[];
+  const match=exactOnly===true?function(name,labels){const key=norm_(name),hits=labels.map((v,i)=>norm_(v)===key&&key?i:-1).filter(i=>i>=0);return hits.length===1?hits[0]:-1;}:dailySheetMatch_;
   const asOf=dateLabel((goals[0]||[])[0]), month=dailySheetDate_(asOf);
   const divisor=dailySheetNumber_(rawDivisor);
   if(!month || !divisor || divisor<1) return {error:'source_parameters'};
@@ -3593,16 +3643,16 @@ function dailySheetInputs_(names,goals,rawDivisor,details,dateLabel,overrides) {
   const distinct=new Set(), shops=[];
   names.forEach(function(name){
     const k=norm_(name); if(!k||distinct.has(k))return; distinct.add(k);
-    const gi=dailySheetMatch_(name,labels), goal=targets[gi];
+    const gi=match(name,labels), goal=targets[gi];
     if(!goal)return;
     const directions={};
-    const manual=overrides[dailySheetMatch_(labels[gi],overrides.map(function(x){return x.name;}))];
+    const manual=overrides[match(labels[gi],overrides.map(function(x){return x.name;}))];
     Object.keys(specs).forEach(function(key){
       const s=specs[key], monthly=dailySheetNumber_(goal[s.month]), base=dailySheetNumber_(goal[s.base]);
       if(monthly===null||monthly<=0||base===null||base<0)return;
       const start=details[s.start]||[], header=details[s.start+3]||[];
       const sourceLabels=header.slice(3).map(function(x){return /^(итого|всего)$/.test(norm_(x))?'':x;});
-      const ci=norm_(start[2])===s.label ? dailySheetMatch_(labels[gi],sourceLabels) : -1;
+      const ci=norm_(start[2])===s.label ? match(labels[gi],sourceLabels) : -1;
       const actual=new Map(), seen=new Set();
       if(ci>=0){
         details.slice(s.start+4,s.start+35).forEach(function(row){
