@@ -1249,7 +1249,7 @@ try{
 {
  const ctx=vm.createContext({...c,lcase_:v=>v.toLowerCase(),catFor_:()=> 'Стандарт'});
  const fn=name=>{const a=src.indexOf('function '+name+'(');return src.slice(a,src.indexOf('\n}',a)+2);};
- vm.runInContext(src.split('\n').find(line=>line.startsWith('function bonusSeason_(')),ctx);
+ vm.runInContext(src.slice(src.indexOf('function bonusSeason_('),src.indexOf('const CARD_DEFS_')),ctx);
  vm.runInContext(src.split('\n').find(line=>line.startsWith('const GOLD_ = '))+fn('rowBonus_')+fn('bonusProtection_'),ctx);
  const gold=vm.runInContext('GOLD_',ctx);
  const rates={};
