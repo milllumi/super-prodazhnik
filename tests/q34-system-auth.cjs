@@ -1,0 +1,27 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),c=vm.createContext({});vm.runInContext(src,c);
+let n=0;const eq=(a,b)=>{assert.equal(a,b);n++;};
+const user=(name,roleTitle,manager,row=2)=>({name,key:c.norm_(name),roleTitle,manager,row,reset:false});
+const tm=user('Тестов Иван','ТМ',true),sp=user('Сотрудник Один','СП',false),nov=user('Сотрудник Два','НОВИЧОК',false);
+let current=sp,access=[tm,sp,nov],mode='',auth=0,reads=0,flag='1',guest='1',secret='fixture-avatar-secret-at-least-32-chars',pointer='file-id-private-test';
+const token='12345678-1234-1234-1234-123456789abc';
+c.sessionUser_=(_ss,t,ctx)=>{auth++;if(t!==token||mode==='logout'&&auth===3)return null;ctx.access=access;if(mode==='role'&&auth===2){ctx.access=[tm,{...sp,roleTitle:'ПТТ'},nov];return ctx.access[1];}if(mode==='disable'&&auth===3)flag='0';return current;};
+c.ss_=()=>({});
+c.Utilities={Charset:{UTF_8:'UTF-8'},computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()]};
+const props={getProperty:k=>k==='Q34_GUEST_ENABLED'?guest:k==='Q34_SYSTEM_ENABLED'?flag:k==='avatar:v1:secret'?secret:k.startsWith('avatar:v1:file:')?pointer:null};
+c.PropertiesService={getScriptProperties:()=>props};
+c.avatarStatus_=(_props,key)=>{reads++;return {key,avatar:pointer?(mode==='changed'&&reads===2?'new-photo':'fixture-photo'):'',hasAvatar:!!pointer,missing:!pointer,unavailable:false};};
+eq(c.q34SystemActor_({},token).user.key,sp.key);eq(c.q34SystemActor_({},'wrong').error,'auth');
+access=[tm,sp,sp];eq(c.q34SystemActor_({},token).error,'forbidden');access=[tm,sp,nov];
+current={...sp,reset:true};access=[tm,current,nov];eq(c.q34SystemActor_({},token).error,'forbidden');current=nov;access=[tm,sp,nov];eq(c.q34SystemActor_({},token).user.roleTitle,'НОВИЧОК');
+current=sp;const req={action:'q34_avatar_self_get',token},route=(m='',r=req)=>{mode=m;auth=reads=0;return c.q34AvatarSelfRoute_(r);};
+let a=route();eq(a.ok,true);eq(a.hasAvatar,true);eq(a.avatar,'fixture-photo');eq(a.key,crypto.createHmac('sha256',secret).update('super-prodazhnik-avatar-v1:'+sp.key).digest('hex').slice(0,32));eq(JSON.stringify(a).includes(pointer),false);eq(auth,3);eq(reads,2);
+eq(route('',{...req,key:tm.key}).error,'bad_request');eq(auth,0);eq(route('role').error,'scope_changed');eq(route('changed').error,'source_changed');eq(route('logout').error,'auth');eq(route('disable').error,'feature_disabled');flag='1';
+pointer=null;a=route();eq(a.ok,true);eq(a.missing,true);eq(a.hasAvatar,false);eq(a.avatar,'');
+pointer='file-id-private-test';flag='0';eq(route().error,'feature_disabled');eq(auth,0);flag='1';guest='0';eq(route().error,'feature_disabled');guest='1';
+const saved=secret;secret='';eq(route().error,'source_unavailable');eq(auth,0);secret=saved;
+eq(src.includes("req.action === 'q34_avatar_self_get'"),true);
+for(const action of ['avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete','links_get','links_set','auth_log','tariffs_get','tariffs_set']){guest='0';eq(c.q34LegacyReportBlocked_(action),false);guest='1';eq(c.q34LegacyReportBlocked_(action),true);}
+eq(c.q34LegacyReportBlocked_('q34_avatar_self_get'),false);
+console.log('PASS '+n+' Q34 system authorization assertions');

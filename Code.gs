@@ -111,7 +111,7 @@ function cached_(key, ttl, fn) {
 
 // v58b: legacy report quarantine when the new guest policy is enabled.
 function q34LegacyReportBlocked_(action){
- if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign','attach','attach_tasks','receipt_dashboard','receipt_quality','att_comment','att_confirm'].includes(action))return false;
+ if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign','attach','attach_tasks','receipt_dashboard','receipt_quality','att_comment','att_confirm','avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete','links_get','links_set','auth_log','tariffs_get','tariffs_set'].includes(action))return false;
  return PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')==='1';
 }
 function doPost(e) {
@@ -126,6 +126,7 @@ function doPost(e) {
     else if (req.action === 'login') out = login_(req);
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
+    else if (req.action === 'q34_avatar_self_get') out = q34AvatarSelfRoute_(req);
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
     else if (req.action === 'links_get') out = linksGet_(req);
     else if (req.action === 'tm_sheets') out = tmSheets_(req);
@@ -8672,6 +8673,56 @@ function avatarDelete_(props,key) {
     return removed ? {ok:true,avatar:''} : {ok:true,avatar:'',cleanupPending:true};
   } finally { lock.releaseLock(); }
 }
+
+// v58h2a: system self-service independent of KPI availability.
+// Never create a secret or expose a file pointer on a read.
+function q34SystemActor_(ss,token){
+ if(typeof token!=='string'||!/^[a-f0-9-]{36}$/i.test(token))return {error:'auth'};
+ const c={},u=sessionUser_(ss,token,c);
+ if(!u||!Array.isArray(c.access)||typeof u.key!=='string'||norm_(u.name)!==u.key)return {error:'auth'};
+ const matches=c.access.filter(a=>a.key===u.key);
+ if(matches.length!==1||matches[0].reset!==false||u.reset!==false||matches[0].roleTitle!==u.roleTitle||matches[0].manager!==u.manager||matches[0].name!==u.name)return {error:'forbidden'};
+ if(!(u.manager===true&&['ТМ','РТТ','УТТ'].includes(u.roleTitle)||u.manager===false&&['СП','ПТТ','НОВИЧОК'].includes(u.roleTitle)))return {error:'forbidden'};
+ return {user:u};
+}
+function q34SystemActorFingerprint_(ctx){
+ const u=ctx.user;return JSON.stringify([u.key,u.name,u.roleTitle,u.manager,u.reset,u.row]);
+}
+function q34AvatarKeyRead_(secret,key){
+ if(typeof secret!=='string'||secret.length<32||typeof key!=='string'||!key)return null;
+ const bytes=Utilities.computeHmacSha256Signature('super-prodazhnik-avatar-v1:'+key,secret,Utilities.Charset.UTF_8);
+ return bytes.slice(0,16).map(b=>('0'+(b&255).toString(16)).slice(-2)).join('');
+}
+function q34AvatarSelfRead_(props,actor,secret){
+ const key=q34AvatarKeyRead_(secret,actor.user.key);
+ if(!key)return null;
+ const pointer=props.getProperty(AVATAR_POINTER_PREFIX_+key),status=avatarStatus_(props,key);
+ if(props.getProperty(AVATAR_POINTER_PREFIX_+key)!==pointer||status.hasAvatar!==!!pointer)return null;
+ // pointer stays server-side for repeated read consistency.
+ return {pointer:pointer??null,out:{format:'q34-avatar-self-v1',key,avatar:status.avatar,hasAvatar:status.hasAvatar,missing:status.missing,unavailable:status.unavailable}};
+}
+function q34AvatarSelfRoute_(req){
+ try{
+  if(req?.action!=='q34_avatar_self_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_SYSTEM_ENABLED')==='1';
+  if(!enabled())return {error:'feature_disabled'};
+  const secret=props.getProperty(AVATAR_SECRET_PROP_);
+  if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+  const valid=()=>enabled()&&props.getProperty(AVATAR_SECRET_PROP_)===secret;
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};
+  const fp=q34SystemActorFingerprint_(first),a=q34AvatarSelfRead_(props,first,secret);
+  if(!a)return {error:'source_changed'};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  const b=q34AvatarSelfRead_(props,second,secret);
+  if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  return {ok:true,...a.out};
+ }catch(e){return {error:'source_unavailable'};}
+}
+
 function avatarRequest_(req) {
   try {
     const ctx = avatarActor_(req);
