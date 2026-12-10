@@ -2385,6 +2385,32 @@ function q34SellerLegacyScopedAudit_(rank,evidence,roster){
  });
  return {basis:'legacy-scoped-audit-v1',provisional:true,servingReady:false,payrollConfirmed:false,shadowOnly:evidence.shadowOnly===true,observedCount:peers.length,categories};
 }
+// d8h: offline versioned compatibility candidate. Trusted private callers must
+// establish full source provenance and authorized roster before calling.
+// No route, serving flag, photo request or shadow-data projection is permitted.
+function q34SellerLegacyAuditProjection_(ctx,rank,roster,first,second){
+ const u=ctx?.scope?.user;
+ if(!u||u.manager!==false||u.reset===true||!['СП','ПТТ'].includes(u.roleTitle)||
+  ctx.user?.key!==u.key||ctx.user?.name!==u.name||ctx.user?.roleTitle!==u.roleTitle||ctx.user?.manager!==false||
+  !Array.isArray(roster)||roster.filter(r=>r?.key===u.key&&r.name===u.name&&r.role===u.roleTitle).length!==1||
+  !Array.isArray(ctx.scope.shops)||!Array.isArray(first?.scopeSalons)||rank?.asOf!==first.asOf||
+  ctx.period!==first.period||first.unmatchedSalesPolicy!==undefined||second?.unmatchedSalesPolicy!==undefined)return null;
+ const salons=ctx.scope.shops.map(s=>norm_(s?.name)),source=first.scopeSalons.map(norm_);
+ if(!salons.length||salons.some(s=>!s)||new Set(salons).size!==salons.length||
+  JSON.stringify(salons.slice().sort())!==JSON.stringify(source.slice().sort()))return null;
+ const evidence=q34SellerLegacySourcePair_(first,second);
+ if(!evidence||evidence.shadowOnly===true||!q34SellerLegacyScopedAudit_(rank,evidence,roster))return null;
+ const byName=new Map(evidence.rows.map(r=>[r.name,r]));
+ const peers=roster.map(r=>byName.get(r.name)).filter(r=>r.fact!==null);
+ const observed=peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
+ const compatible=q34SellerLegacyCompatibility_(observed,peers);if(!compatible)return null;
+ // Reuse existing short-name collision and visible top-24 + own projection.
+ // The ordinal legacy positions are NOT v1 competition positions.
+ const privateRank={...rank,nominations:compatible.nominations.map((n,i)=>({...rank.nominations[i],rows:n.rows,tieUnresolved:n.rows.length>1&&n.rows[0].score===n.rows[1].score}))};
+ const out=q34SellerRatingProject_(ctx,privateRank,roster);if(!out)return null;
+ return {...out,format:'q34-seller-rating-legacy-audit-v1',basis:'legacy-common-observed-v1',auditOnly:true,servingReady:false,productionReady:false,
+  nominations:out.nominations.map(({tieUnresolved,...n})=>({...n,equalDisplayedLeaders:tieUnresolved}))};
+}
 // Existing A:B SIM exclusions, first row is a header. Do not equate missing or
 // conflicting exclusions with an empty list; fail closed for the SIM nomination.
 function q34RatingExclusions_(grid){
