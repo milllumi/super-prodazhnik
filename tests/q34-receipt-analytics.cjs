@@ -133,4 +133,24 @@ c.q34ReceiptTasksRead_=()=>({out:view(history,'history',t.ref),signature:hMode==
 const hr={action:'q34_receipt_history_get',token:'t',ref:t.ref},runH=(m='',r=hr)=>{hMode=m;hAuth=hReads=0;return c.q34ReceiptTasksRoute_(r);};
 eq(runH().ok,true);eq(hAuth,3);eq(runH('scope').error,'scope_changed');eq(runH('source').error,'source_changed');eq(runH('logout').error,'auth');eq(runH('disable').error,'feature_disabled');hFlag='1';eq(runH('',{...hr,review:'all'}).error,'bad_filter');eq(runH('',{action:'q34_receipt_history_get',token:'t'}).error,'bad_filter');eq(runH('',{...hr,action:'q34_receipt_inbox_get'}).error,'bad_filter');jFlag='0';eq(runH().error,'feature_disabled');eq(hAuth,0);jFlag='1';hFlag='0';eq(runH().error,'feature_disabled');eq(hAuth,0);
 
+
+const archiveKey='fixture-independent-archive-key-123456',closedAt='2027-01-01T00:00:00.000Z';
+const archiveGrid=[jrHead,signed(comment),signed(dec),signed(event(two)),signed(event(two,'decision'))];
+const manifest=c.q34ReceiptArchiveManifest_(archiveGrid,secret,archiveKey,'id','2026-12',closedAt);
+eq(manifest.events,4);eq(manifest.rows,4);eq(manifest.period,'2026-12');eq(/^[a-f0-9]{64}$/.test(manifest.digest),true);
+const verify=(g=archiveGrid,m=manifest,b='id',p='2026-12',key=archiveKey)=>c.q34ReceiptArchiveVerify_(g,secret,key,m,b,p);
+eq(verify().ok,true);eq(verify().readAccessGranted,false);eq(verify().deletionAuthorized,false);
+eq(verify(archiveGrid.slice(0,-1)).error,'archive_unverified');
+eq(verify([jrHead,...archiveGrid.slice(3),...archiveGrid.slice(1,3)]).error,'archive_unverified');
+eq(verify([...archiveGrid,['','']]).error,'archive_unverified');
+eq(verify(archiveGrid,{...manifest,events:3}).error,'archive_unverified');
+eq(verify(archiveGrid,{...manifest,signature:'0'.repeat(64)}).error,'archive_unverified');
+eq(verify(archiveGrid,manifest,'foreign').error,'archive_unverified');eq(verify(archiveGrid,manifest,'id','2026-11').error,'archive_unverified');eq(verify(archiveGrid,manifest,'id','2026-12',secret).error,'archive_unverified');
+eq(c.q34ReceiptArchiveManifest_(archiveGrid,secret,archiveKey,'id','2026-12','2026-12-10T00:00:00.000Z'),null);
+eq(c.q34ReceiptArchiveManifest_(archiveGrid,secret,archiveKey,'id','2026-11',closedAt),null);
+eq(c.q34ReceiptArchiveManifest_(archiveGrid,secret,secret,'id','2026-12',closedAt),null);
+eq(c.q34ReceiptArchiveManifest_(archiveGrid,secret,archiveKey,'id','2026-12','bad'),null);
+eq(c.q34ReceiptArchiveManifest_([jrHead,signed(event(t,'comment',{10:'2027-01-02T00:00:00.000Z'}))],secret,archiveKey,'id','2026-12',closedAt),null);
+const promo=run().promotionEvidence;eq(promo.sourceStatus,'unconfirmed');eq(promo.sourceAvailable,false);eq(promo.applied,null);eq(promo.missed,null);eq(promo.rate,null);eq(promo.automaticViolation,false);
+
 console.log('PASS '+n+' Q34 strict receipt analytics assertions');

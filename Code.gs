@@ -3019,7 +3019,7 @@ function q34ReceiptAnalytics_(ctx,grid,filter,today,tz,collect){
   rows.push(item);
   if(typeof collect==='function'&&item.phoneOnly)collect(item,g,ph);
  }
- return {format:'q34-receipt-analytics-v1',period:ctx.period,filter:f,sourceStatus:'partial_observed',promotionSource:false,incomplete:true,total:q34ReceiptStats_(rows),shops:ctx.shops.filter(s=>selected.has(s.code)).map(s=>({name:s.name,code:s.code,sourceIssues:unresolved.has(s.code),devices:q34ReceiptStats_(rows.filter(r=>r.code===s.code))})),weeks:[...new Set(rows.map(r=>q34ReceiptWeek_(r.day)))].sort().map(week=>({week,devices:q34ReceiptStats_(rows.filter(r=>q34ReceiptWeek_(r.day)===week))})),managers:ctx.user.roleTitle==='ТМ'?managers.map(m=>({key:m.key,name:m.name,role:m.role,codes:m.codes.filter(c=>selected.has(c))})).filter(m=>m.codes.length):[],sourceIssues:unresolved.size>0};
+ return {format:'q34-receipt-analytics-v1',period:ctx.period,filter:f,sourceStatus:'partial_observed',promotionSource:false,promotionEvidence:q34ReceiptPromoEvidence_(),incomplete:true,total:q34ReceiptStats_(rows),shops:ctx.shops.filter(s=>selected.has(s.code)).map(s=>({name:s.name,code:s.code,sourceIssues:unresolved.has(s.code),devices:q34ReceiptStats_(rows.filter(r=>r.code===s.code))})),weeks:[...new Set(rows.map(r=>q34ReceiptWeek_(r.day)))].sort().map(week=>({week,devices:q34ReceiptStats_(rows.filter(r=>q34ReceiptWeek_(r.day)===week))})),managers:ctx.user.roleTitle==='ТМ'?managers.map(m=>({key:m.key,name:m.name,role:m.role,codes:m.codes.filter(c=>selected.has(c))})).filter(m=>m.codes.length):[],sourceIssues:unresolved.size>0};
 }
 function q34ReceiptScope_(ss,token){
  const ctx=q34VmrScope_(ss,token);if(ctx.error)return ctx;
@@ -3122,6 +3122,39 @@ function q34ReceiptJournalRead_(ss,secret){
 
 
 // v58h1g: derived internal inbox and historical revisions, never a delivery claim.
+
+// v58h1h: frozen archive verification only; no route, deletion or historical access.
+// The independent manifest must be held outside the archived sheet.
+function q34ReceiptArchiveManifest_(grid,secret,archiveKey,bookId,period,closedAt){
+ if(typeof secret!=='string'||secret.length<32||typeof archiveKey!=='string'||archiveKey.length<32||archiveKey===secret||typeof bookId!=='string'||!bookId.trim()||bookId.length>200||typeof period!=='string'||!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(period)||typeof closedAt!=='string'||!Number.isFinite(Date.parse(closedAt))||new Date(closedAt).toISOString()!==closedAt)return null;
+ const [year,month]=period.split('-').map(Number),end=new Date(Date.UTC(year,month,1)).toISOString();
+ if(closedAt<end)return null;
+ const journal=q34ReceiptJournalParse_(grid,secret);if(!journal)return null;
+ let count=0;
+ for(const entry of journal.values()){
+  for(const event of [entry.comment,entry.decision].filter(Boolean)){
+   if(event[6]!==period||event[10]>closedAt)return null;
+   count++;
+  }
+ }
+ // Include order, blank rows and every signed byte, so removal and reordering
+ // differ from the independently retained manifest, even with valid event HMACs.
+ const digest=q34ReceiptTaskHash_(archiveKey,['q34-receipt-archive-grid-v1',bookId,period,grid]);
+ const payload={format:'q34-receipt-archive-manifest-v1',bookId,period,closedAt,rows:grid.length-1,events:count,digest};
+ return {...payload,signature:q34ReceiptTaskHash_(archiveKey,payload)};
+}
+function q34ReceiptArchiveVerify_(grid,secret,archiveKey,manifest,expectedBook,expectedPeriod){
+ if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||manifest.bookId!==expectedBook||manifest.period!==expectedPeriod)return {ok:false,error:'archive_unverified'};
+ const generated=q34ReceiptArchiveManifest_(grid,secret,archiveKey,expectedBook,expectedPeriod,manifest.closedAt);
+ if(!generated||Object.keys(manifest).length!==Object.keys(generated).length||Object.keys(generated).some(k=>manifest[k]!==generated[k]))return {ok:false,error:'archive_unverified'};
+ return {ok:true,format:generated.format,period:generated.period,events:generated.events,readAccessGranted:false,deletionAuthorized:false};
+}
+// A promotion source is a separately verified receipt-level relation, not
+// a calendar, seller explanation, or signed TM decision.
+function q34ReceiptPromoEvidence_(){
+ return {sourceStatus:'unconfirmed',sourceAvailable:false,applied:null,missed:null,rate:null,automaticViolation:false};
+}
+
 function q34ReceiptHistoryView_(ctx,rows,journal,view,page,ref){
  if(!(journal instanceof Map)||!['history','inbox'].includes(view))return {error:'source_unavailable'};
  if(view==='history'&&ref===undefined||view==='inbox'&&ref!==undefined)return {error:'bad_filter'};
