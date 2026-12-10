@@ -21,7 +21,7 @@ async function run(host,analytics,staff,sim,fixture,engine,charts){
  ck(s.h.exportAction('xlsx').state==='dispatched','xlsx');ck(s.urls[0].parts[0] instanceof Uint8Array&&s.records.at(-1)[1].includes(section),'bytes filename');s.timers.forEach(f=>f());ck(s.revoked.length===1,'url cleanup');
  ck(s.h.exportAction('card').state==='dispatched','card');s.png[0]({type:'image/png'});await flush();ck(s.status.textContent==='Изображение скопировано','card settled');ck(s.h.cancel().state==='stale'&&!s.content.children.length,'cancel');s.h.destroy();ck(!s.root.children.length,'destroy');
  }
- let s=scenario();s.cfg.unavailable=true;ck((await s.h.load(q,'staff')).state==='source_unavailable'&&!s.find(x=>x.tag==='table'),'unavailable');ck(s.h.exportAction('text').state==='stale'||s.status.textContent!=='Текст скопирован','no false success');s.cfg.unavailable=false;ck((await s.h.load(q,'staff')).state==='ready','recover');
+ let s=scenario();s.cfg.unavailable=true;ck((await s.h.load(q,'staff')).state==='source_unavailable'&&!s.find(x=>x.tag==='table'),'unavailable');ck(s.h.exportAction('text').state==='unavailable'&&!s.records.length&&!s.retry.hidden&&!!s.find(x=>x.getAttribute('data-analytics-card')==='staff'),'unavailable retained and retry enabled');s.cfg.unavailable=false;ck((await s.h.retry()).state==='ready','recover');
  s=scenario();s.cfg.staff=false;ck((await s.h.load(q,'staff')).state==='forbidden'&&!s.content.children.length,'denied');ck((await s.h.load(q)).state==='ready'&&!s.find(x=>x.getAttribute('data-analytics-section')==='staff'),'hidden staff');
  s=scenario();const g=defer();s.cfg.onReport=(i,r,v)=>i===1?g.promise:v;const old=s.h.load(q);await flush();ck(s.status.textContent==='Загрузка отчёта…','loading');ck((await s.h.load({...q,selection:'S0'})).state==='ready','new filter');const oldPacket=s.packet(q);g.resolve({revision:oldPacket.revision,data:oldPacket.data});ck((await old).state==='stale'&&s.find(x=>x.getAttribute('data-analytics-salon')==='').value==='S0','old load ignored');
  s=scenario();s.cfg.onReport=()=>Promise.reject(Error('offline'));ck((await s.h.load(q)).state==='unavailable'&&!s.retry.hidden,'retry shown');s.cfg.onReport=null;ck((await s.h.retry()).state==='ready'&&s.retry.hidden,'retry works');
@@ -31,6 +31,9 @@ async function run(host,analytics,staff,sim,fixture,engine,charts){
  s=scenario();await s.h.load(q);s.h.exportAction('card');ck((await s.h.load(q,'weekly')).state==='ready','reload while pending');s.png[0]({type:'image/png'});await flush();ck(s.status.textContent===''&&!!s.find(x=>x.getAttribute('data-analytics-card')==='weekly'),'stale completion ignored');
  s=scenario();await s.h.load(q);s.cfg.revision='r2';ck(!s.h.checkSession()&&!s.content.children.length,'revision invalidation');
  s=scenario();await s.h.load(q);const oldButton=s.find(x=>x.getAttribute('data-analytics-export')==='text');s.h.destroy();oldButton.click();ck(!s.records.length&&(await s.h.load(q)).state==='stale','destroyed handler');
+ for(const mutate of [v=>{v.data.pace.pace.daily[2].observed=NaN;},v=>{delete v.data.pace.pace.daily[2];},v=>{v.data.pace.pace.daily[2].observed=undefined;}]){
+ const x=scenario();x.cfg.onReport=(i,r,v)=>{mutate(v);return v;};ck((await x.h.load(q)).state!=='ready'&&!x.content.children.length&&!x.records.length,'malformed JSON rejected');
+ }
  return {checks,cases};
 }
 module.exports={run};
