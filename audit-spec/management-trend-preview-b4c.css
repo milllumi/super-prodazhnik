@@ -1,0 +1,27 @@
+/* Isolated trend audit only; existing preview theme tokens and chart classes. */
+[data-trend-audit]{min-width:0;max-width:100%;gap:12px;padding:14px}
+[data-trend-audit] .trend-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px}
+[data-trend-audit] .chart-filter{min-width:0;font-size:13px;color:var(--muted)}
+[data-trend-audit] select,[data-trend-audit] button{min-width:0;min-height:44px;text-align:center}
+[data-trend-audit] .chart-filter select{width:100%;padding:6px 8px}
+[data-trend-audit] .chart{min-width:0;max-width:100%}
+[data-trend-audit] .chart-plot svg{overflow:hidden}
+[data-trend-audit] .chart-bar.estimate{fill:var(--muted)}
+[data-trend-audit] .chart-mark.estimate{stroke:var(--muted)}
+[data-trend-audit] .chart-swatch.estimate{height:4px;border:0;background:var(--muted)}
+[data-trend-audit] .chart-detail,[data-trend-audit] .trend-coverage,[data-trend-audit] .chart-endpoint{overflow-wrap:anywhere;min-width:0}
+[data-trend-audit] .table{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+[data-trend-audit] table{width:100%;min-width:760px;font-variant-numeric:tabular-nums}
+[data-trend-audit] td.num{white-space:nowrap;text-align:right}
+[data-trend-audit] td.muted{white-space:normal;min-width:140px;max-width:220px}
+[data-trend-audit] tr[aria-selected=true]{background:var(--track)}
+[data-trend-audit] .export-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);padding-top:10px}
+[data-trend-audit] .export-controls:empty{display:none}
+[data-trend-audit] .export-controls button{white-space:nowrap;padding:6px}
+@media(max-width:600px){
+ [data-trend-audit]{padding:10px;gap:8px}
+ [data-trend-audit] .trend-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-trend-audit] .trend-filters label:last-child{grid-column:1/-1}
+ [data-trend-audit] .export-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-trend-audit] .chart-filter select,[data-trend-audit] .export-controls button{font-size:13px}
+}
