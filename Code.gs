@@ -1982,6 +1982,59 @@ function q34PersonalDov_(ctx,props){
  if(state.history.some(h=>h.actor!==a.owner.key))return fail('owner_unconfirmed');
  return {status:'recorded',value:{period:ctx.period,salonKey:shop.key,pct:state.pct}};
 }
+// v58e-c3: semantic observations for PTT, with primary cross-checks where established.
+// Missing or ambiguous sources never become a passed KPI.
+function q34PttOperatorInputs_(ctx,x,eco,op){
+ const a=ctx?.scope,w=a?.work,shop=a?.shops.find(s=>s.key===w?.salonKey);
+ const brand=shop?.brand,operator=({'т2':'Т2','блн':'БЛН','мф':'МФ','мтс':'МТС'})[brand];
+ const result={operator:operator||null,conversion:null,creditClosed:null,focus:[null,null,null],observations:{conversion:null,creditShare:null,focus:[null,null,null]},asOf:null};
+ if(!operator||a.user.roleTitle!=='ПТТ'||ctx.period!=='2026-12'||eco?.shops?.length!==1||op?.shops?.length!==1||eco.asOf!==op.asOf)return result;
+ const exact=p=>p?.name===shop.name&&p.code===shop.code&&p.brand===brand;
+ if(!exact(eco.shops[0])||!exact(op.shops[0]))return result;
+ if(!Array.isArray(x?.eco)||!Array.isArray(x?.op))return result;
+ const es=kpiResultIdentity_(x.eco,'eco'),os=kpiResultIdentity_(x.op,'op');
+ const er=kpiResultRow_(x.eco,es,shop.name),orr=kpiResultRow_(x.op,os,shop.name);
+ if(!er||!orr||er.code!==shop.code||orr.code!==shop.code)return result;
+ const calendar=kpiResultCalendar_(x.eco,x.op,true,true,{year:2026,month:12,dim:31},x.today);
+ if(!calendar?.date||calendar.issues?.length||calendar.date!==eco.asOf)return result;
+ result.asOf=calendar.date;
+ const eh=es.start-2,oh=os.start-2;
+ const ec=kpiHeaderGroups_(x.eco[eh-1]||[],x.eco[eh]||[]),oc=kpiHeaderGroups_(x.op[oh-1]||[],x.op[oh]||[]);
+ const ep=(g,p,f,fg,scale)=>kpiReadPair_(ec,er.row,g,[p],[f],null,fg,scale);
+ const p=(g,pl,f,fg,scale)=>kpiReadPair_(oc,orr.row,g,[pl],[f],null,fg,scale);
+ const credit=ep('Кредиты','Доля План %','Дол Факт, %',null,100);
+ const conversion=p('Конв без Экстра план','План,%','Факт,%','Конв без Экстра',100);
+ const percent=m=>m&&m.plan<=100&&m.fact<=100?m:null;
+ result.observations.creditShare=percent(credit);
+ result.observations.conversion=percent(conversion);
+ // A summary observation can inform the provisional scenario, not certify payroll.
+ result.conversion=result.observations.conversion;
+ if(result.observations.creditShare)result.creditClosed=credit.fact>=credit.plan;
+ const mnp=op.shops[0].metrics?.mnp;
+ const mnpMetric=pttMetric_(mnp?.plan,mnp?.fact);
+ let primary=null;
+ if(brand==='т2')primary=rutOperatorPrimary_(x.primary?.t2Mnp,'t2Mnp',shop.code,calendar);
+ if(brand==='блн')primary=spBlnMnp_(x.primary?.blnMnp,shop.name,calendar);
+ const date=primary&&mnpMetric?kpiResultOperatorCalendar_('mnp',brand,x.op,orr.row,x.primary?.headers,calendar,mnpMetric.fact):null;
+ const verifiedMnp=primary&&date&&primary.date===date.date&&primary.date===calendar.date&&primary.fact===mnpMetric?.fact&&Number.isSafeInteger(primary.fact)?mnpMetric:null;
+ const revenue=brand==='блн'?p('Выручка 1М','План всего','Факт всего'):null;
+ const revPrimary=brand==='блн'?rutOperatorPrimary_(x.primary?.blnRevenue,'blnRevenue',shop.name,calendar):null;
+ const verifiedRevenue=revenue&&revPrimary&&revPrimary.date===calendar.date&&revPrimary.fact===revenue.fact?revenue:null;
+ if(brand==='блн'){
+   result.observations.focus=[p('50% плана сим с 1 по 15','План всего','Факт,шт'),revenue,mnpMetric];
+   result.focus=[null,verifiedRevenue,verifiedMnp];
+ }else if(brand==='т2'){
+   const digital=p('Цифровые сервисы','План всего','Факт обор РТК'),sub=p('Подписки ( Wink, Eset, Абон Mixx)','План всего','Факт всего');
+   const shpd=op.shops[0].metrics?.shpd;
+   result.observations.focus=[pttMetric_(shpd?.plan,shpd?.fact),pttProductMetric_(digital,sub),null];
+ }else if(brand==='мф'){
+   result.observations.focus=[p('Абон МФ + Yota','План, шт','Факт'),null,mnpMetric];
+ }else if(brand==='мтс'){
+   result.observations.focus=[p('tNPS','План всего','Факт всего'),null,pttProductMetric_(p('Абонементы','План всего','Факт всего'),mnpMetric)];
+ }
+ // No confirmed personal eligible SIM, activation deadline, FTP or PA source here.
+ return result;
+}
 function q34PersonalMotivation_(ctx,estimate,inputs){
  const a=ctx?.scope,w=a?.work,shop=a?.shops.find(x=>x.key===w?.salonKey);
  if(!shop||a.user.manager||ctx.period!=='2026-12')return null;
@@ -2006,10 +2059,12 @@ function q34PersonalMotivation_(ctx,estimate,inputs){
  // focus and credit exception are not confirmed by the present source contract.
  const m=coherent?eco.shops[0].metrics:null,metric=id=>m?pttMetric_(m[id]?.plan,m[id]?.fact):null;
  const acc=metric('acc'),serv=metric('serv');
- const input={phones:metric('phones'),accserv:acc&&serv?pttMetric_(acc.plan+serv.plan,acc.fact+serv.fact):null,insurance:metric('insuranceShare')};
+ const remaining=q34PttOperatorInputs_(ctx,x,eco,op);
+ const input={phones:metric('phones'),accserv:acc&&serv?pttMetric_(acc.plan+serv.plan,acc.fact+serv.fact):null,insurance:metric('insuranceShare'),
+  operator:remaining.operator,conversion:remaining.conversion,creditClosed:remaining.creditClosed,focus:remaining.focus};
  const result=pttMultiplier_(input,protection.base);
  const conditional=pttMultiplier_(input,protection.baseIfEligible);
- return {role:'ПТТ',protection:{...protection,eligibilityConfirmed:false,provisional:true},multiplier:{...result,provisional:true,sourceStatus:coherent?'partial_observed':'unconfirmed',conditionalAdjusted:conditional.adjusted},payrollConfirmed:false};
+ return {role:'ПТТ',protection:{...protection,eligibilityConfirmed:false,provisional:true},multiplier:{...result,provisional:true,sourceStatus:coherent?'partial_observed':'unconfirmed',conditionalAdjusted:conditional.adjusted,observations:remaining.observations,operator:remaining.operator,operatorAsOf:remaining.asOf,personalSimStatus:'unconfirmed'},payrollConfirmed:false};
 }
 function q34PersonalMotivationRead_(ss,ctx,estimate){
  const a=ctx.scope,book=SpreadsheetApp.openById(ctx.bookId);
@@ -2022,6 +2077,7 @@ function q34PersonalMotivationRead_(ss,ctx,estimate){
  }else if(a.user.roleTitle==='ПТТ'){
    inputs.rates=rutFreshGrid_(ss,RAW_.RATES,true);
    inputs.grades=rutFreshGrid_(book,'Показатели сотрудников',true);
+   inputs.primary={t2Mnp:rutReadPrimary_(book,'Т2','t2Mnp'),blnMnp:spReadBlnMnp_(book),blnRevenue:rutReadPrimary_(book,'БЛН','blnRevenue'),headers:readOperatorDateHeaders_(book)};
  }
  return q34PersonalMotivation_(ctx,estimate,inputs);
 }
