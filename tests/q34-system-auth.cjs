@@ -60,4 +60,19 @@ eq(wr({...set,key:spKey},'target').error,'scope_changed');eq(trashed,1);roster=[
 write='0';eq(wr().error,'feature_disabled');eq(locked,0);write='1';
 eq(wr({...set,account:sp.key}).error,'bad_request');
 
+
+let ratingFlag='1',ratingCalls=0,ratingMode='',ratingRoster=[tm,sp,nov];
+const rating={format:'q34-rating-v1',period:'2026-12',sourceStatus:'partial_observed',nominations:['all','smart','acc','screen','serv','ins','sim'].map(id=>({id,rows:id==='all'?[{name:sp.name,place:1,score:100}]:id==='sim'?[{name:nov.name,place:1,score:3}]:[]}))};
+const selection=(names=[sp.name],r=rating,access=ratingRoster)=>c.q34RatingAvatarSelection_(r,access,names,secret);
+eq(selection().rows[0].key,spKey);eq(selection([sp.name,nov.name]).rows.length,2);eq(selection([tm.name]).error,'forbidden');eq(selection(['Не в рейтинге']).error,'forbidden');eq(selection([sp.name.toLowerCase()]).error,'forbidden');eq(selection([sp.name],rating,[tm,sp,sp,nov]).error,'forbidden');eq(selection([sp.name],rating,[tm,{...sp,reset:true},nov]).error,'forbidden');eq(selection([sp.name],{...rating,sourceStatus:'unavailable'}),null);eq(selection([sp.name],{...rating,nominations:rating.nominations.slice(1)}),null);
+roster=ratingRoster;current=tm;mode='';store.set('avatar:v1:file:'+spKey,'private-rating-fixture');
+c.PropertiesService={getScriptProperties:()=>({...props2,getProperty:k=>k==='Q34_AVATAR_RATING_ENABLED'?ratingFlag:props2.getProperty(k)})};
+c.dataRouteFixture=rating;
+c.q34DataRoute_=()=>{ratingCalls++;if(ratingMode==='rating'&&ratingCalls===2)return {...rating,asOf:'changed'};if(ratingMode==='error')return {error:'scope_unavailable'};if(ratingMode==='disable'&&ratingCalls===2)ratingFlag='0';return rating;};
+const rq={action:'q34_avatar_rating_get',token,names:[sp.name,nov.name]};
+const rr=(m='',r=rq)=>{ratingMode=m;ratingCalls=auth=0;mode='';return c.q34RatingAvatarRoute_(r);};
+let av=rr();eq(av.ok,true);eq(av.avatars.length,2);eq(av.avatars[0].avatar,'fixture-photo');eq(av.avatars[1].missing,true);eq(JSON.stringify(av).includes('private-rating-fixture'),false);eq(auth,3);eq(ratingCalls,2);
+eq(rr('',{...rq,names:[tm.name]}).error,'forbidden');eq(rr('',{...rq,names:[sp.name,sp.name]}).error,'bad_request');eq(rr('',{...rq,names:[]}).error,'bad_request');eq(rr('',{...rq,names:Array.from({length:25},(_,i)=>'Тест '+i)}).error,'bad_request');eq(rr('',{...rq,owner:tm.key}).error,'bad_request');
+eq(rr('rating').error,'source_changed');eq(rr('error').error,'scope_unavailable');eq(rr('disable').error,'feature_disabled');ratingFlag='1';current=sp;eq(rr().error,'forbidden');eq(ratingCalls,0);current=tm;ratingFlag='0';eq(rr().error,'feature_disabled');eq(auth,0);ratingFlag='1';
+
 console.log('PASS '+n+' Q34 system authorization assertions');

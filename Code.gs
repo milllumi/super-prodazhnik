@@ -127,6 +127,7 @@ function doPost(e) {
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
     else if (req.action === 'q34_avatar_self_get') out = q34AvatarSelfRoute_(req);
+    else if (req.action === 'q34_avatar_rating_get') out = q34RatingAvatarRoute_(req);
     else if (req.action === 'q34_avatar_admin_get' || req.action === 'q34_avatar_admin_list') out = q34AvatarAdminRoute_(req);
     else if (req.action === 'q34_avatar_set' || req.action === 'q34_avatar_delete') out = q34AvatarWriteRoute_(req);
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
@@ -8823,6 +8824,70 @@ function q34AvatarWriteRoute_(req){
   if(created&&!committed&&!attempted)try{created.setTrashed(true);}catch(e){}
   if(locked)try{lock.releaseLock();}catch(e){}
  }
+}
+
+
+// v58h2c: only participants of the fresh authorized rating, never the global roster.
+function q34RatingAvatarSelection_(rating,access,names,secret){
+ if(rating?.format!=='q34-rating-v1'||rating.period!=='2026-12'||rating.sourceStatus!=='partial_observed'||!Array.isArray(rating.nominations)||rating.nominations.map(x=>x.id).join('|')!=='all|smart|acc|screen|serv|ins|sim'||!Array.isArray(access))return null;
+ const eligible=new Set(),users=new Map(),duplicates=new Set();
+ for(const nom of rating.nominations){
+  if(!Array.isArray(nom.rows))return null;
+  for(const row of nom.rows){
+   if(typeof row.name!=='string'||!row.name.trim()||!Number.isSafeInteger(row.place)||row.place<1||!Number.isFinite(row.score))return null;
+   eligible.add(row.name);
+  }
+ }
+ for(const u of access){
+  if(!u.key||norm_(u.name)!==u.key)return null;
+  if(users.has(u.key))duplicates.add(u.key);
+  users.set(u.key,u);
+ }
+ const out=[],ids=new Set();
+ for(const name of names){
+  if(!eligible.has(name))return {error:'forbidden'};
+  const k=norm_(name),u=users.get(k);
+  if(!u||duplicates.has(k)||u.name!==name||u.reset!==false||u.manager!==false||!['СП','ПТТ','НОВИЧОК'].includes(u.roleTitle))return {error:'forbidden'};
+  const key=q34AvatarKeyRead_(secret,k);
+  if(!key||ids.has(key))return null;
+  ids.add(key);out.push({name,key,account:k,role:u.roleTitle,row:u.row});
+ }
+ return {rows:out};
+}
+function q34RatingAvatarRead_(ss,props,token,names,secret){
+ const rating=q34DataRoute_({action:'q34_rating_get',token});
+ if(rating?.error)return {error:rating.error};
+ const selected=q34RatingAvatarSelection_(rating,readAccessRaw_(ss),names,secret);
+ if(!selected)return null;if(selected.error)return selected;
+ const entries=[];
+ for(const r of selected.rows){
+  const pointer=props.getProperty(AVATAR_POINTER_PREFIX_+r.key),status=avatarStatus_(props,r.key);
+  if(props.getProperty(AVATAR_POINTER_PREFIX_+r.key)!==pointer||status.hasAvatar!==!!pointer)return null;
+  entries.push({name:r.name,key:r.key,pointer,avatar:status.avatar,hasAvatar:status.hasAvatar,missing:status.missing,unavailable:status.unavailable});
+ }
+ return {rating,selection:selected.rows,entries};
+}
+function q34RatingAvatarRoute_(req){
+ try{
+  if(req?.action!=='q34_avatar_rating_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token','names'].includes(k))||!Array.isArray(req.names)||!req.names.length||req.names.length>AVATAR_BATCH_LIMIT_||new Set(req.names).size!==req.names.length||req.names.some(n=>typeof n!=='string'||!n.trim()||n!==n.trim()||n.length>160))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_AVATAR_RATING_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const secret=props.getProperty(AVATAR_SECRET_PROP_);if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+  const valid=()=>enabled()&&props.getProperty(AVATAR_SECRET_PROP_)===secret,ss=ss_();
+  const first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};if(first.user.roleTitle!=='ТМ')return {error:'forbidden'};
+  const fp=q34SystemActorFingerprint_(first);
+  const a=q34RatingAvatarRead_(ss,props,req.token,req.names,secret);if(!a)return {error:'source_unavailable'};if(a.error)return {error:a.error};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  const b=q34RatingAvatarRead_(ss,props,req.token,req.names,secret);
+  if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  const final=q34RatingAvatarSelection_(b.rating,readAccessRaw_(ss),req.names,secret);
+  if(!final||final.error||JSON.stringify(final.rows)!==JSON.stringify(b.selection))return {error:'scope_changed'};
+  return {ok:true,format:'q34-avatar-rating-v1',period:b.rating.period,provisional:true,avatars:b.entries.map(({pointer,...entry})=>entry)};
+ }catch(e){return {error:'source_unavailable'};}
 }
 
 function avatarRequest_(req) {
