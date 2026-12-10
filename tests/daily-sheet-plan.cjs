@@ -126,3 +126,6 @@ assert.ok(JSON.stringify(model()).length<JSON.stringify(read()).length/3);
  console.log('PASS '+checks+' Q34 strict daily report assertions');
 }
 console.log('PASS workbook plan: scoped goals, calendar weights, sheet divisor, positive debt only, insurance in rubles, SIM rounding, history and guest authorization');
+
+// v59h2b1e: keep the existing CI calculation matrix; run the new private management regression too.
+require('./q34-management-audit.cjs');
