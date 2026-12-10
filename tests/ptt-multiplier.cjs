@@ -2109,7 +2109,7 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
 // Q34 v58e-c5: actual legacy row formula, strict fresh input gate, signed returns.
 {
  const v=vm.createContext({...c,lcase_:x=>String(x??'').toLowerCase().replace(/ё/g,'е'),words_:s=>String(s??'').trim().split(/\s+/),catFor_:(T,s)=>T.grade[String(s).toLowerCase()]});
- const fn=name=>{const a=src.indexOf('function '+name+'(');return src.slice(a,src.indexOf('\n}',a)+2);};
+ const fn=name=>{const a=src.indexOf('function '+name+'('),line=src.slice(a,src.indexOf('\n',a));return line.endsWith('}')?line:src.slice(a,src.indexOf('\n}',a)+2);};
  vm.runInContext(src.slice(src.indexOf('function bonusSeason_('),src.indexOf('const CARD_DEFS_')),v);
  vm.runInContext(src.split('\n').find(line=>line.startsWith('const GOLD_ = '))+['rowBonus_','bonusProductKey_','bonusProductRate_','bonusPayment_','bonusDecember_','isPhoneRow_','saleFlags_'].map(fn).join('\n'),v);
  vm.runInContext(src.slice(src.indexOf('function q34SalesRateValue_('),src.indexOf('function q34PersonalSalesRead_(')),v);
