@@ -4057,6 +4057,31 @@ function bonusPaymentScope_(category,receipt){
   if(!receipt||receipt.status!=='confirmed'||![.75,1,1.25].includes(receipt.factor))return {status:'unconfirmed_payment',factor:null};
   return {status:'confirmed',factor:receipt.factor};
 }
+// Q27: Kaspersky has no separate bonus. Keep source rows and standard service calculation.
+// Q28 candidate: December presentation rates and owner-approved Combo mean.
+// Explicit confirmed product classification is required before live use.
+function bonusInsuranceRate_(category,kind){
+  const rates={
+    'Стандарт':{renaissance_solo:.12,renaissance_combo:.10,other:.08},
+    'Дота1':{renaissance_solo:.15,renaissance_combo:.125,other:.10},
+    'Дота2':{renaissance_solo:.18,renaissance_combo:.15,other:.12}
+  };
+  if(!Object.prototype.hasOwnProperty.call(rates,category))return null;
+  const row=rates[category];
+  return Object.prototype.hasOwnProperty.call(row,kind)?row[kind]:null;
+}
+function bonusInsuranceSourceAudit_(rates){
+  const result=[];
+  for(const [kind,label] of [['renaissance_solo','Страхование ММБ Ренессанс без Комбо'],['other','Страхование остальное / КСЖ /']]){
+    const source=(rates||{})[lcase_(label)]||{};
+    for(const category of ['Стандарт','Дота1','Дота2']){
+      const expected=bonusInsuranceRate_(category,kind);
+      const actual=Number.isFinite(source[category])?source[category]:null;
+      result.push({kind,category,expected,actual,matches:actual===null?null:actual===expected});
+    }
+  }
+  return result;
+}
 function bonusDecember_(d){return /^\d{2}\.12\.2026$/.test(String(d||''));}
 function rowBonus_(r, f, T) {
   const cat = catFor_(T, r.s), rt = function (lbl) { const o = T.rates[lcase_(lbl)]; const x = o && o[cat]; return x === null || x === undefined ? 0 : x; };
@@ -4125,7 +4150,7 @@ function bonusExtraRateAudit_(rates){
 function bonusAudit_(ss) {
   const data=salesRows_(ss),m=salesModel_(ss),T=ratesBook_(ss),audit={counts:{},items:Object.create(null),omittedLines:0};
   data.rows.forEach(r=>{const p=r.d.split('.');if(Number(p[1])+Number(p[2])*12!==m.month+m.year*12||T.fil[norm_(r.e)]!==1)return;const f=saleFlags_(r,data.excl);bonusAuditRow_(audit,r,f,T,rowBonus_(r,f,T));});
-  return {month:m.month,year:m.year,seasonConfig:T.season||bonusSeasonConfig_(''),extraSimRates:m.year===2026&&m.month===12?bonusExtraRateAudit_(T.rates):[],catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
+  return {month:m.month,year:m.year,seasonConfig:T.season||bonusSeasonConfig_(''),insuranceRates:m.year===2026&&m.month===12?bonusInsuranceSourceAudit_(T.rates):[],extraSimRates:m.year===2026&&m.month===12?bonusExtraRateAudit_(T.rates):[],catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
 }
 function bonusAuditGet_(req) {
   const ss=ss_(),user=sessionUser_(ss,req.token);
