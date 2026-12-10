@@ -1,0 +1,28 @@
+/* Isolated monthly adapter. All colors/radii/control sizes inherit preview tokens.
+   Scope every rule to the audit report; no existing site stylesheet is modified. */
+[data-month-audit]{display:grid;gap:12px;min-width:0;max-width:100%;padding:14px}
+[data-month-audit] .dy-heading{display:grid;gap:4px;min-width:0}
+[data-month-audit] .dy-note{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+[data-month-audit] .dm-status{padding:9px 10px;border:1px solid var(--line);border-radius:var(--control);background:var(--bg)}
+[data-month-audit] .dm-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,auto);align-items:end;gap:8px;min-width:0;max-width:100%}
+[data-month-audit] .dm-toolbar label{display:grid;gap:4px;min-width:0;font-size:13px;color:var(--muted)}
+[data-month-audit] .dm-toolbar select,[data-month-audit] .dy-btn{width:100%;min-width:0;min-height:44px;text-align:center;padding:6px 8px}
+[data-month-audit] .dy-btn[aria-pressed=true]{background:var(--track);border-color:var(--blue);font-weight:700}
+[data-month-audit] .dm-scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--line);border-radius:var(--control)}
+[data-month-audit] .dm-table{width:100%;min-width:940px;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+[data-month-audit] .dm-table th,[data-month-audit] .dm-table td{padding:9px 10px;white-space:nowrap;vertical-align:middle;border-bottom:1px solid var(--line)}
+[data-month-audit] .dm-table th[scope=row],[data-month-audit] .dm-table td:last-child{white-space:normal;overflow-wrap:anywhere;min-width:128px;max-width:240px}
+[data-month-audit] .dm-table td:nth-child(3),[data-month-audit] .dm-table td:nth-child(4),[data-month-audit] .dm-table td:nth-child(5),[data-month-audit] .dm-table td:nth-child(6),[data-month-audit] .dm-table td:nth-child(7),[data-month-audit] .dm-table td:nth-child(8){text-align:right;white-space:nowrap}
+[data-month-audit] .dm-table td small{display:block;color:var(--muted);font-size:11px;white-space:nowrap}
+[data-month-audit] .dm-table tfoot{background:var(--track);font-weight:650}
+[data-month-audit] .dm-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;border-top:1px solid var(--line);padding-top:10px}
+[data-month-audit] .dm-tools:empty{display:none}
+[data-month-audit] .dm-tools button{white-space:nowrap}
+@media(max-width:600px){
+ [data-month-audit]{padding:10px;gap:8px}
+ [data-month-audit] .dm-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-month-audit] .dm-toolbar>button{grid-column:1/-1}
+ [data-month-audit] .dm-toolbar select{font-size:13px;padding:5px}
+ [data-month-audit] .dm-tools button{font-size:13px;padding:5px}
+}
+@media(max-width:365px){[data-month-audit] .dm-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
