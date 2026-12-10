@@ -303,7 +303,7 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
    const evidence=c.q34SellerLegacySourcePair_(bundle,clone(bundle));
    const observed=evidence.rows.filter(r=>rr.some(p=>p.name===r.name)&&r.fact!==null).map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins}));
    const nominations=c.q34RatingNominations_(observed,true);
-   return {ok:true,format:'q34-rating-v1',period:bundle.period,asOf:bundle.asOf,sourceStatus:'partial_observed',provisional:true,payrollConfirmed:false,nominations,rows:nominations[0].rows.map(r=>({name:r.name,place:r.place,turnover:r.score}))};
+   return {ok:true,format:'q34-rating-v1',period:bundle.period,asOf:bundle.asOf,sourceStatus:'partial_observed',provisional:true,payrollConfirmed:false,nominations,rows:nominations[0].rows.map(r=>({place:r.place,name:r.name,turnover:r.score}))};
   };
   const legacyProject=(bundle=b,other=clone(bundle),raw=legacyRaw(bundle),ctx=legacyContext,rr=legacyRoster,os=legacyOwnerScope)=>c.q34SellerLegacyAuditProjection_(ctx,raw,rr,bundle,other,os);
   const legacyOut=legacyProject(),legacyClient=require('../q34-client-rating.js');
