@@ -1429,7 +1429,7 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  ctx.sheetByName_=(source,name)=>{eq(source,book);eq(name,'Рабочее время сотрудников');return {getLastRow:()=>hours.length,getRange:(row,col,n,width)=>{eq(row,1);eq(col,1);eq(n,hours.length);eq(width,5);return {getValues:()=>hours}}};};
  ctx.rutFreshGrid_=(_book,name)=>name==='План'?plan:name==='Экономические KPI'?f.eco:f.op;
  ctx.Utilities={formatDate:()=>f.calendar.date};ctx.kpiResultCalendar_=()=>f.calendar;
- ctx.rutReadPrimary_=()=>f.primary.t2Mnp;ctx.readOperatorDateHeaders_=()=>f.primary.headers;
+ ctx.rutReadPrimary_=()=>f.primary.t2Mnp;ctx.readOperatorDateHeaders_=()=>f.primary.headers;ctx.spReadBlnMnp_=()=>[];
  ctx.readAccessRaw_=()=>mode==='revoked'?[]:access;
  const ss={getSpreadsheetTimeZone:()=> 'Europe/Moscow'};
  for(const roleTitle of ['ПТТ','ТМ','РТТ','УТТ',''])eq(ctx.spLive_(ss,{...user,roleTitle},cal,access),null);
@@ -1539,5 +1539,40 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  eq(dataCode.indexOf('delete out.spBonus;')>dataCode.indexOf('cached_(accessRevision'),true);
  eq(dataCode.includes("if(user.roleTitle==='СП'&&!user.manager)out.spBonus=spLive_(ss,user,readScheduleRaw_(ss).cal,access)"),true);
  eq(src.slice(src.indexOf('function sellerData_('),src.indexOf('function primarySalon_(')).includes('spBonus: spLive_'),false);
+}
+// v54: Beeline primary portations must be unique, dated, and reconciled with the summary.
+{
+ const date='09.12.2026',calendar={date,day:9,dim:31,issues:[]};
+ const g=[[null,null,6],['факт','Перенос номера',''],['Код ТТ (формула)','Код точки продаж','Кол-во портаций'],['A','dealer-1',4]];
+ const h=c.spBlnMnpBlock_(g);eq(h.start,1);eq(h.width,3);
+ const shifted=g.map(r=>['','',...r]);eq(c.spBlnMnpBlock_(shifted).start,3);
+ const dup=g.map(r=>[...r,...r]);eq(c.spBlnMnpBlock_(dup),null);
+ for(const [d,valid] of [[1,true],[6,true],[9,true],[10,false],[30,false],['06.12.2026',true],['06.11.2026',false],[null,false]]){
+   const x=copyMoney(g);x[0][2]=d;const r=c.spBlnMnp_(x,'A',calendar);
+   eq(!!r,valid);if(valid)eq(r.fact,4);
+ }
+ for(const v of [0,4,10,-1,1.5,null,'4',NaN,Infinity]){
+   const x=copyMoney(g);x[3][2]=v;const r=c.spBlnMnp_(x,'A',calendar);
+   eq(r?.fact??null,Number.isSafeInteger(v)&&v>=0?v:null);
+ }
+ eq(c.spBlnMnp_(g,'B',calendar),null);eq(c.spBlnMnp_([...g,g[3]],'A',calendar),null);
+ for(const [i,j,v] of [[1,0,'заявки'],[2,2,'Заявки'],[3,1,''],[3,1,'#N/A']]){
+   const x=copyMoney(g);x[i][j]=v;eq(c.spBlnMnp_(x,'A',calendar),null);
+ }
+ const work={salon:'A',salonKey:'a',hours:100};
+ const p=[['ТМ','Бренд','Салон','SIM-карты 1 декада','SIM-карты 2 декада','SIM-карты итого за вычетом некорр ПД','MNP','Услуги'],['T','БЛН','A',20,30,100,10,2000]];
+ for(const d of [9,20,31]){
+   const date=String(d).padStart(2,'0')+'.12.2026',cal={date,day:d,dim:31,issues:[]};
+   const e=[[date],['','','','','Услуги',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План, руб','Факт, руб'],[],['T','БЛН','A','001',2000,2500]];
+   const o=[[date],[],[],['','','','','1 декада','','2 декада','','Итого','','MNP','',''],['ТМ','Бренд','Наименование ТТ','Код ТТ','План','Факт','План','Факт','План','Факт','План','Факт','Прогноз,%'],[],['T','БЛН','A','001',20,25,30,35,100,70,10,12,1]];
+   for(const [fact,day,expected] of [[12,d,true],[12,d-1,true],[11,d,false],[null,d,false],[12,d+1,false]]){
+     const x=copyMoney(g);x[0][2]=day;x[3][2]=fact;
+     const r=c.spSource_(work,p,e,o,cal,{blnMnp:x}),b=c.spBonus_(r);
+     eq(r.observed.mnp.verified,expected);
+     eq(r.observed.mnp.closed,expected&&d===31&&day===31 || !expected&&fact===11&&d===31&&day===31);
+     eq(b.confirmedSubtotal,expected&&d===31&&day===31?2000:0);
+     eq(b.earned,null);eq(r.observed.services.verified,false);eq(r.observed.sim1.verified,false);
+   }
+ }
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
