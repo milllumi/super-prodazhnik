@@ -4020,7 +4020,7 @@ function bonusPayment_(payment){
  if(['кредит','qr','qr-код','сбп','оплата по qr'].includes(p))return 1;
  return null;
 }
-// Q26 candidate: accepts verified PAYMENT allocations, never item turnover.
+// Q26 candidate: accepts verified PAYMENT allocations in integer minor currency units, never item turnover.
 // The raw sales export has not yet been validated as an allocation source.
 function bonusPaymentKind_(payment){
   const p=String(payment||'').toLowerCase().trim().replace(/ё/g,'е').replace(/\s+/g,' ');
@@ -4034,15 +4034,15 @@ function bonusReceiptPayment_(allocations){
   if(!Array.isArray(allocations)||!allocations.length)return {status:'missing',kind:null,factor:null};
   const sums=Object.create(null);let sign=0;
   for(const a of allocations){
-    if(!a||!Number.isFinite(a.amount))return {status:'invalid_amount',kind:null,factor:null};
-    if(a.amount===0)continue;
+    if(!a||!Number.isSafeInteger(a.amountMinor))return {status:'invalid_amount',kind:null,factor:null};
+    if(a.amountMinor===0)continue;
     const kind=bonusPaymentKind_(a.payment);
     if(!kind)return {status:'unknown_payment',kind:null,factor:null};
-    const nextSign=Math.sign(a.amount);
+    const nextSign=Math.sign(a.amountMinor);
     if(sign&&sign!==nextSign)return {status:'mixed_sign',kind:null,factor:null};
     sign=nextSign;
-    sums[kind]=(sums[kind]||0)+Math.abs(a.amount);
-    if(!Number.isFinite(sums[kind]))return {status:'invalid_amount',kind:null,factor:null};
+    sums[kind]=(sums[kind]||0)+Math.abs(a.amountMinor);
+    if(!Number.isSafeInteger(sums[kind]))return {status:'invalid_amount',kind:null,factor:null};
   }
   const ranked=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]);
   if(!ranked.length)return {status:'missing',kind:null,factor:null};
