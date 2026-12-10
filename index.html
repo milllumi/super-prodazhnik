@@ -2925,6 +2925,19 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
 }
 </style>
 <style>.sl-fallback{box-sizing:border-box;min-block-size:220px;display:grid;align-content:center;justify-items:center;gap:12px;padding:18px 14px;text-align:center;border:1px solid var(--line,#bdcbe4);border-radius:20px;background:var(--card,#edf3ff);color:var(--text,#17243f);overflow-wrap:anywhere}.sl-fallback svg{width:48px;height:48px}</style>
+<style id="sp-motivation-style">
+.spm-card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.spm-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.spm-summary>div{padding:10px;border:1px solid var(--line);border-radius:var(--r,12px);min-width:0}
+.spm-card small{display:block;color:var(--muted);font-size:12px;line-height:1.45}
+.spm-summary b{display:block;font-size:clamp(16px,2vw,22px);font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:5px}
+.spm-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+.spm-row small{margin-top:4px}.spm-amount{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spm-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}.spm-form label{display:grid;gap:5px;min-width:0;font-size:13px;color:var(--muted)}
+.spm-form input{width:100%;min-width:0;box-sizing:border-box;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:var(--r,10px);padding:10px;min-height:44px}
+.spm-actions{display:flex;flex-wrap:wrap;gap:8px}.spm-form button{min-height:44px;white-space:normal}.spm-card :focus-visible{outline:2px solid var(--accent,var(--blue));outline-offset:3px}
+@media(max-width:480px){.spm-summary{grid-template-columns:minmax(0,1fr)}.spm-form{grid-template-columns:minmax(0,1fr)}.spm-actions>*{flex:1}.spm-row{gap:8px}}
+</style>
 </head>
 <body>
 <canvas id="bkDots" aria-hidden="true"></canvas>
@@ -5654,6 +5667,7 @@ function renderSeller(d){
   if(renewedDesign()&&globalThis.ThemeSellerBonus)ThemeSellerBonus.render($('#bonusc'),d);
   else $('#bonusc').innerHTML = `<div class="card hero fade"><div><div class="eyebrow">Бонус за месяц</div><div class="hero-big num" style="margin-top:8px">${fmt(d.bonus.total)}<small>₽</small></div></div><div class="hero-row num"><div><b>${d.bonus.shifts}</b><span>Отработано смен</span></div><div><b>${fmt(d.bonus.avgDaily)} ₽</b><span>В среднем за смену</span></div></div></div>`+bonusGroupsHTML(d)+`<div class="card fade"><h2>Бонус по дням</h2>${bars(d.bonus.days, d.bonus.avgDaily, 'среднее', rub)}</div>`;
   if(d.pttMultiplier)$('#bonusc').insertAdjacentHTML('beforeend',pttMultiplierHTML(d.pttMultiplier));
+  if(d.spBonus&&!d.pttMultiplier)$('#bonusc').insertAdjacentHTML('beforeend',spBonusHTML(d.spBonus));
   const salonSkin=renewedDesign()&&globalThis.ThemeSalon;
   const activeSalonGroup=salonSkin?$('#pointc [data-g][aria-selected=true]')?.dataset.g:null;
   $('#pointc').innerHTML = salonSkin?salonSkin.render(d.pointRes,fmt,ST_WARN,ST_OK):pointHTML(d);
@@ -6947,6 +6961,47 @@ function pttMultiplierHTML(m){
  return '<section class="card ba-card pttm-card"><h2>Мультипликатор ПТТ</h2><p class="note-s">Декабрь 2026 · '+esc(m.salon||'Салон не подтверждён')+' · '+esc(m.asOf||'Дата не подтверждена')+'</p><div class="ba-summary"><div><span>Базовый бонус</span><b>'+money(m.base)+'</b></div><div><span>'+ (m.complete?'Мультипликатор':'Возможный диапазон')+'</span><b>'+ (m.complete?coef(m.coefficient):coef(m.low)+' – '+coef(m.high))+'</b></div></div><p class="note-s">'+(m.complete?'Расчётный бонус: '+money(m.adjusted):'Итоговый коэффициент не определён: часть KPI не подтверждена. Диапазон по текущему факту, не прогноз месяца. Начисления не изменены.')+'</p><div>'+lines+'</div><h2>Рекомендации</h2>'+(tips||'<p class="note-s">Нет подтверждённых целей для расчёта остатка.</p>')+(m.notes||[]).map(n=>'<p class="note-s">'+esc(n)+'</p>').join('')+'</section>';
 }
 
+function spBonusHTML(m){
+ if(!m)return '';
+ const money=v=>Number.isFinite(v)?v.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽':'—',num=v=>Number.isFinite(v)?v.toLocaleString('ru-RU',{maximumFractionDigits:4}):'—';
+ const labels={dov:'Чек-лист ДОВ',sim:'Обе SIM-декады',services:'Услуги',mnp:'MNP'},budgets={dov:1000,sim:1000,services:2000,mnp:2000};
+ const metric=k=>{const x=m.observed?.[k];return x?num(x.fact)+' / '+num(x.plan)+(x.verified?' · источник подтверждён':' · факт не подтверждён')+(x.closed?'':' · период не закрыт'):'Нет данных';};
+ const rows=Object.keys(labels).map(k=>{const r=(Array.isArray(m.rows)?m.rows:[]).find(x=>x.id===k),earned=r?.earned,status=earned===budgets[k]?'Выполнено':earned===0?'Не выполнено':'Не подтверждено';
+ const detail=k==='dov'?(Number.isFinite(m.dovPct)?num(m.dovPct)+'% · порог 90%':'Ручное значение отсутствует'):k==='sim'?'1 декада: '+metric('sim1')+'; 2 декада: '+metric('sim2'):metric(k);
+ return '<div class="spm-row"><div><b>'+labels[k]+'</b><small>'+esc(detail)+'</small><small>'+status+'</small></div><div class="spm-amount"><strong>'+money(earned)+'</strong><small>из '+money(budgets[k])+'</small></div></div>';}).join('');
+ return '<section class="card spm-card" aria-label="Дополнительный бонус СП"><h2>Дополнительный бонус СП</h2><p class="note-s">'+esc(m.period==='2026-12'?'Декабрь 2026':'Период не подтверждён')+' · '+esc(m.salon||'Салон не подтверждён')+'</p><div class="spm-summary"><div><small>Подтверждённые показатели</small><b>'+money(m.confirmedSubtotal)+'</b></div><div><small>Возможная сумма</small><b>'+money(m.upper)+'</b></div><div><small>Расчётный итог</small><b>'+money(m.earned)+'</b></div></div><p class="note-s">Лимит 6 000 ₽. Отдельно от бонуса за продажи. '+(m.payrollConfirmed===true?'':'Не является подтверждённой выплатой.')+'</p>'+rows+(Array.isArray(m.issues)?m.issues.map(x=>'<p class="note-s">'+esc(x)+'</p>').join(''):'')+'</section>';
+}
+function mountSpDov(el,view){
+ if(!bonusAuditAllowed()||!el?.isConnected||el.querySelector('.spm-admin'))return;
+ const host=document.createElement('section');host.className='card spm-card spm-admin';host.setAttribute('aria-label','ДОВ для СП');
+ host.innerHTML='<h2>ДОВ для СП</h2><p class="note-s">Декабрь 2026 · ввод по коду ТТ. Не подтверждает выплату.</p><div class="spm-form"><label>Код ТТ<input data-sp-code autocomplete="off" maxlength="80"></label><button type="button" class="btn" data-sp-load>Загрузить</button><label>ДОВ, %<input data-sp-pct type="number" min="0" max="100" step="any" disabled></label><div class="spm-actions"><button type="button" class="btn" data-sp-save disabled>Сохранить</button><button type="button" class="btn ghost" data-sp-clear disabled>Снять значение</button></div></div><p data-sp-status class="note-s" role="status" aria-live="polite"></p><div data-sp-history></div>';
+ el.prepend(host);
+ const q=s=>host.querySelector(s),code=q('[data-sp-code]'),pct=q('[data-sp-pct]'),load=q('[data-sp-load]'),save=q('[data-sp-save]'),clear=q('[data-sp-clear]'),status=q('[data-sp-status]'),history=q('[data-sp-history]');
+ const token=store.get('token'),login=store.get('login');let state=null,busy=false;
+ const valid=()=>host.isConnected&&bonusAuditAllowed()&&view()&&store.get('token')===token&&store.get('login')===login;
+ const enable=()=>{code.disabled=busy;load.disabled=busy;pct.disabled=busy||!state;save.disabled=busy||!state;clear.disabled=busy||!state;host.setAttribute('aria-busy',String(busy));};
+ const reset=()=>{state=null;pct.value='';history.textContent='';enable();};
+ const errors={feature_disabled:'Ручной ввод пока отключён.',revision_conflict:'Значение изменилось. Загрузите его заново.',scope_changed:'Источник изменился. Загрузите заново.',forbidden:'Доступ запрещён.',scope_unavailable:'Код ТТ не подтверждён.',history_limit:'Достигнут лимит истории.',busy:'Данные заняты. Повторите запрос.'};
+ const request=async(action,extra={})=>api({action,token,period:'2026-12',code:code.value.trim(),...extra},{signal:new AbortController().signal});
+ const draw=r=>{state={code:r.code,revision:r.revision};pct.value=r.pct===null?'':String(r.pct);status.textContent=r.salon+' · ревизия '+r.revision;const list=Array.isArray(r.history)?r.history:[];history.innerHTML='<h3>История изменений</h3>'+(list.length?list.slice().reverse().map(h=>'<div class="spm-row"><div><b>Ревизия '+esc(h.revision)+'</b><small>'+esc(h.actor)+' · '+esc(h.at)+'</small></div><strong class="spm-amount">'+esc(h.before===null?'—':h.before+'%')+' → '+esc(h.after===null?'—':h.after+'%')+'</strong></div>').join(''):'<p class="note-s">Изменений нет.</p>');};
+ code.oninput=()=>{reset();status.textContent='';};
+ async function run(action,value){
+   if(!valid()||busy)return;
+   if(!code.value.trim()){status.textContent='Введите код ТТ.';return;}
+   if(action==='sp_dov_save'&&(!state||state.code!==code.value.trim()))return;
+   busy=true;enable();status.textContent='Загрузка…';
+   try{let r=await request(action,action==='sp_dov_save'?{pct:value,revision:state.revision}:{});if(!valid())return;
+     if(!r?.ok){reset();status.textContent=errors[r?.error]||'Не удалось выполнить запрос.';return;}
+     if(action==='sp_dov_save'){r=await request('sp_dov_history');if(!valid())return;if(!r?.ok){reset();status.textContent='Запись сохранена. Загрузите историю заново.';return;}}
+     draw(r);
+   }catch(e){if(valid()){reset();status.textContent='Нет связи. Загрузите актуальное значение.';}}
+   finally{busy=false;if(valid())enable();}
+ }
+ load.onclick=()=>run('sp_dov_history');
+ save.onclick=()=>{const v=pct.value.trim();if(!v||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>100){status.textContent='Введите число от 0 до 100.';return;}run('sp_dov_save',Number(v));};
+ clear.onclick=()=>run('sp_dov_save',null);
+}
+
 function bonusAuditAllowed(){return ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&!!DATA?.canLinks&&!$('#app').hidden;}
 function bonusAuditTable(r,reason='',query=''){
   const money=n=>typeof n==='number'&&Number.isFinite(n)?n.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽':'—';
@@ -6958,6 +7013,7 @@ function bonusAuditTable(r,reason='',query=''){
 }
 function mountBonusAudit(el,view){
   if(!bonusAuditAllowed()||!el||!el.isConnected)return;
+  mountSpDov(el,view);
   const host=document.createElement('section');host.className='card ba-card';host.setAttribute('aria-label','Контроль начислений');
   host.innerHTML='<div class="ba-head"><div><h2>Контроль начислений</h2><p class="note-s">Проверка ставок и товарных справочников за отчётный месяц. Не изменяет начисления.</p></div><button type="button" class="chipb ba-load">Проверить</button></div><div class="ba-result" aria-live="polite"></div>';
   el.prepend(host);
