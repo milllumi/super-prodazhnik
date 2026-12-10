@@ -1759,18 +1759,64 @@ function q34DataProject_(ctx){
    shops:tm?a.shops.filter(x=>x.code!==null&&typeof x.code==='string'&&x.code.trim()).map(x=>({name:x.name,code:x.code,brand:x.brand})):[],
    incomplete:true,payrollConfirmed:false};
 }
-function q34RatingProject_(ctx,hours,grid,today,tz){
+// v58e-b2: exactly the seven production LEAD_T/RT_TABS categories.
+function q34RatingNominations_(observed,simReady){
+ const spec=[
+  ['all','Общий','👑','Звезда команды','rub'],
+  ['smart','Телефоны','📱','Король смартфонов','rub'],
+  ['acc','Аксессуары','🎧','Волшебник комплекта','rub'],
+  ['screen','Защита экрана','🖥️','Повелитель экранов','count'],
+  ['serv','Услуги','🛠️','Золотые руки','rub'],
+  ['ins','Страховки','🛡️','Рыцарь защиты','rub'],
+  ['sim','Сим','📡','Человек-антенна','count']
+ ];
+ return spec.map(([id,tab,icon,title,unit])=>{
+   const available=observed.length>0&&(id!=='sim'||simReady);
+   const ranked=available?observed.filter(u=>Number.isFinite(u[id])&&(id==='all'||u[id]>0)).map(u=>({name:u.name,score:u[id]})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)):[];
+   let place=0;
+   const rows=ranked.map((r,i)=>{if(!i||r.score!==ranked[i-1].score)place=i+1;return {place,name:r.name,score:r.score};});
+   const tied=rows.length>1&&rows[0].score===rows[1].score;
+   // No actual title is assigned from an incomplete territorial snapshot.
+   const candidate=rows.length&&rows[0].score>0&&!tied?rows[0].name:null;
+   return {id,tab,icon,title,unit,sourceStatus:available?'partial_observed':'unavailable',rows,leaderCandidate:candidate,leaderConfirmed:false,tieUnresolved:tied};
+ });
+}
+// Existing A:B SIM exclusions, first row is a header. Do not equate missing or
+// conflicting exclusions with an empty list; fail closed for the SIM nomination.
+function q34RatingExclusions_(grid){
+ if(!Array.isArray(grid)||!Array.isArray(grid[0])||grid[0].length!==2||grid[0].some(v=>typeof v!=='string'||!v.trim()||v.trim().startsWith('#'))||norm_(grid[0][0])===norm_(grid[0][1]))return null;
+ const out=Object.create(null);
+ for(const r of grid.slice(1)){
+   if(!Array.isArray(r)||r.length!==2)return null;
+   const name=typeof r[0]==='string'?lcase_(r[0].trim()):'';
+   const raw=r[1],value=raw===''||raw===null?'':raw===0||raw==='0'?0:raw===1||raw==='1'?1:null;
+   if(!name){if((r[0]===''||r[0]===null)&&value==='')continue;return null;}
+   if(name.startsWith('#')||value===null)return null;
+   if(Object.prototype.hasOwnProperty.call(out,name)&&out[name]!==value)return null;
+   out[name]=value;
+ }
+ return out;
+}
+function q34RatingExclusionsRead_(ss){
+ try{
+   const sh=sheetByName_(ss,RAW_.EXCL);
+   if(!sh||sh.getLastRow()<1||sh.getLastColumn()<2)return null;
+   return q34RatingExclusions_(sh.getRange(1,1,sh.getLastRow(),2).getValues());
+ }catch(e){return null;}
+}
+function q34RatingProject_(ctx,hours,grid,today,tz,excl){
  const scope=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
  if(!scope||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12')return null;
  const base={ok:true,format:'q34-rating-v1',period:ctx.period,kind:'turnover',provisional:true,payrollConfirmed:false};
  // Only the local legacy turnover rule is verified; do not extend it to another TM.
  const local=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&u.key.split(' ')[0]===norm_(RAW_.TM));
- if(local.length!==1||local[0].key!==ctx.user.key)return {...base,sourceStatus:'unavailable',rows:[]};
+ if(local.length!==1||local[0].key!==ctx.user.key)return {...base,sourceStatus:'unavailable',rows:[],nominations:q34RatingNominations_([],false)};
  const roster=q34TeamRoster_(ctx,hours);
  if(!roster||!Array.isArray(grid)||!Array.isArray(grid[0])||grid[0].slice(0,11).map(kpiHeaderKey_).join('|')!==['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'].map(kpiHeaderKey_).join('|')||kpiReportDate_([[today]])!==today||!today.endsWith('.12.2026'))return null;
  const allowed=new Set(scope.shops.filter(s=>typeof s.code==='string'&&s.code.trim()).map(s=>s.key));
  const eligible=new Map(roster.filter(u=>hours.slice(1).every(r=>norm_(r[1])!==u.key||r[2]===0||allowed.has(norm_(r[3])))).map(u=>[u.key,u]));
  const bad=new Set(),sums=new Map();
+ const simReady=excl!==null&&typeof excl==='object'&&!Array.isArray(excl)&&Object.values(excl).every(x=>x===0||x===1||x==='');
  const stamp=d=>{const [a,b,c]=d.split('.').map(Number);return c*10000+b*100+a;};
  for(const r of grid.slice(1)){
    if(!Array.isArray(r))continue;
@@ -1781,19 +1827,26 @@ function q34RatingProject_(ctx,hours,grid,today,tz){
    if(stamp(d)>stamp(today)||!allowed.has(norm_(r[4]))||String(r[3]??'').trim()!==RAW_.TM||!String(r[1]??'').trim()||!Number.isFinite(r[9])||!Number.isFinite(r[10])){bad.add(key);continue;}
    const sale={g:String(r[0]??'').trim(),n:String(r[1]).trim(),tm:RAW_.TM};
    const f=saleFlags_(sale,{});
-   let value=sums.get(key)||0;
-   // Same four money directions as the legacy employee turnover, without SIM.
-   if(isPhoneRow_(sale)&&f.tm)value+=r[10];
-   if(sale.g==='Аксессуары'&&f.tm)value+=r[10];
-   if(sale.g==='Услуги'&&f.serv)value+=r[10];
-   if(sale.g==='Страхование и защита')value+=r[10];
-   if(!Number.isFinite(value)){bad.add(key);continue;}
+   const value=sums.get(key)||{smart:0,acc:0,screen:0,serv:0,ins:0,sim:0};
+   if(isPhoneRow_(sale)&&f.tm)value.smart+=r[10];
+   if(sale.g==='Аксессуары'&&f.tm)value.acc+=r[10];
+   if(sale.g==='Услуги'&&f.serv)value.serv+=r[10];
+   if(sale.g==='Страхование и защита')value.ins+=r[10];
+   if(f.screen)value.screen+=r[9];
+   if(simReady&&sale.g==='Сим-карты'){
+     const n=lcase_(sale.n),flag=Object.prototype.hasOwnProperty.call(excl,n)?excl[n]:0;
+     if(flag===0||flag==='')value.sim+=r[9];
+   }
+   if(!Object.values(value).every(Number.isFinite)||!Number.isFinite(value.smart+value.acc+value.serv+value.ins)){bad.add(key);continue;}
    sums.set(key,value);
  }
- const rows=[...eligible.values()].filter(u=>sums.has(u.key)&&!bad.has(u.key)).map(u=>({name:u.name,turnover:sums.get(u.key)})).sort((a,b)=>b.turnover-a.turnover||a.name.localeCompare(b.name));
- // Equal amounts share a place; this is a provisional scoped comparison, not the existing network ranking.
+ const observed=[...eligible.values()].filter(u=>sums.has(u.key)&&!bad.has(u.key)).map(u=>{
+   const v=sums.get(u.key);return {name:u.name,...v,all:v.smart+v.acc+v.serv+v.ins};
+ });
+ const rows=observed.map(u=>({name:u.name,turnover:u.all})).sort((a,b)=>b.turnover-a.turnover||a.name.localeCompare(b.name));
+ // Preserve the v1 preliminary overall list until the original tie-break source is verified.
  let place=0;
- return {...base,sourceStatus:rows.length?'partial_observed':'unavailable',asOf:today,rows:rows.map((r,i)=>{if(!i||r.turnover!==rows[i-1].turnover)place=i+1;return {place,name:r.name,turnover:r.turnover};})};
+ return {...base,sourceStatus:rows.length?'partial_observed':'unavailable',asOf:today,rows:rows.map((r,i)=>{if(!i||r.turnover!==rows[i-1].turnover)place=i+1;return {place,name:r.name,turnover:r.turnover};}),nominations:q34RatingNominations_(observed,simReady)};
 }
 function q34DataRoute_(req){
  try{
@@ -1806,13 +1859,14 @@ function q34DataRoute_(req){
    const rating=req.action==='q34_rating_get';
    if(rating&&first.user.roleTitle!=='ТМ')return {error:'forbidden'};
    const a=q34UserScope_(first.index,first.access,first.user,first.work);
-   let out=profile,hours=null,roster=null;
+   let out=profile,hours=null,roster=null,exclusions=null;
    if(rating){
      hours=q34TeamHoursRead_(SpreadsheetApp.openById(first.bookId));roster=q34TeamRoster_(first,hours);
      const sh=sheetByName_(ss,RAW_.SHEET),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
      if(!roster||!sh||sh.getLastRow()<1)return {error:'source_unavailable'};
      const today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy');
-     out=q34RatingProject_(first,hours,sh.getRange(1,1,sh.getLastRow(),11).getValues(),today,tz);
+     exclusions=q34RatingExclusionsRead_(ss);
+     out=q34RatingProject_(first,hours,sh.getRange(1,1,sh.getLastRow(),11).getValues(),today,tz,exclusions);
      if(!out)return {error:'source_unavailable'};
    }
    const second=q34FreshContext_(ss,req.token);
@@ -1823,7 +1877,7 @@ function q34DataRoute_(req){
    if(rating){
      const again=q34TeamHoursRead_(SpreadsheetApp.openById(second.bookId));
      // Compare full hour inputs, not merely the primary salon or total.
-     if(JSON.stringify(again)!==JSON.stringify(hours)||JSON.stringify(q34TeamRoster_(second,again))!==JSON.stringify(roster))return {error:'scope_changed'};
+     if(JSON.stringify(again)!==JSON.stringify(hours)||JSON.stringify(q34TeamRoster_(second,again))!==JSON.stringify(roster)||JSON.stringify(q34RatingExclusionsRead_(ss))!==JSON.stringify(exclusions))return {error:'scope_changed'};
    }
    return out;
  }catch(e){return {error:'source_unavailable'};}
