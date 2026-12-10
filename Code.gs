@@ -1811,7 +1811,7 @@ function spBonus_(input){
 // v54: Beeline portations by exact unique salon name, not requests or masked lookup zeros.
 function spBlnMnpBlock_(heads){
  const top=heads?.[1]||[],leaf=heads?.[2]||[],hits=[];
- for(let i=0;i<top.length;i++)if(kpiHeaderKey_(top[i])==='факт'&&kpiHeaderKey_(top[i+1])==='перенос номера'&&!kpiHeaderKey_(top[i+2])&&kpiHeaderKey_(leaf[i])==='код тт (формула)'&&kpiHeaderKey_(leaf[i+1])==='код точки продаж'&&kpiHeaderKey_(leaf[i+2])==='кол-во портаций')hits.push(i);
+ for(let i=0;i<top.length;i++)if(kpiHeaderKey_(top[i])==='факт'&&kpiHeaderKey_(top[i+1])==='перенос номера'&&!kpiHeaderKey_(top[i+2])&&kpiHeaderKey_(leaf[i])===kpiHeaderKey_('Код ТТ (формула)')&&kpiHeaderKey_(leaf[i+1])==='код точки продаж'&&kpiHeaderKey_(leaf[i+2])==='кол-во портаций')hits.push(i);
  return hits.length===1?{start:hits[0]+1,width:3}:null;
 }
 function spBlnMnp_(grid,salon,calendar){
