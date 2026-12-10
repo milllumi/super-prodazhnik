@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
 const date='08.12.2026',scope='test-scope',salons=[{code:'001',name:'Учебный салон А',brand:'т2',date}];
 const adminSchema=[{id:'common:card',label:'Доля продаж по карте',allowed:[0,1000]},{id:'common:training',label:'Тренинг',allowed:[0,3000]}];
-const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfirmed:false,date,scope,salons,adminSchema,
+const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfirmed:false,date,scope,salons,adminSchema,workedCategory:{salon:salons[0].name,category:'Стандарт',hours:38},base:{cap:9000},
  blocks:[{label:'Оклад',amount:null,source:'manual_scenario'},{label:'Личные продажи',amount:null,source:'manual_scenario'},{label:'Административный блок',amount:null,source:'manual'},{label:'Экономический блок',amount:0,source:'snapshot'}],
  economic:{rows:[{label:'Телефоны за вычетом выкупов',earned:0,pct:0,factor:1}]},operator:{unknown:1,rows:[{label:'MNP',salon:'Учебный салон А',pct:null,closed:null}]},blacklist:{low:.575,high:1.1,rows:[]},totals:{intensive:null},issues:['Первичный факт не подтверждён']};
 (async()=>{
@@ -38,7 +38,7 @@ const fixture={valid:true,scenarioComplete:false,scenarioTotal:null,payrollConfi
   assert.equal(await p.locator('#calc').isVisible(),false);assert.equal(await host.locator('.hero-big').innerText(),'—');
   assert.match(await host.locator('.rut-breakdown').innerText(),/Первичный факт не подтверждён/);
   const field=k=>host.locator('[data-rut-field="'+k+'"]');
-  await field('grade').selectOption('3');await field('category').selectOption('Стандарт');
+  await field('grade').selectOption('3');assert.equal(await field('category').count(),0);assert.ok(await p.getByText(/38 ч по месячной выгрузке/).isVisible());
   await field('hours').fill('160');await field('normHours').fill('160');await field('salesGross').fill('0');await field('intensiveApplicable').selectOption('false');
   assert.equal(await field('intensivePct').isDisabled(),true);
   assert.equal(await host.locator('[data-rut-training="1"]').isVisible(),false);
