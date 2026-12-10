@@ -1,0 +1,71 @@
+name: Design transfer regression (no deploy)
+on:
+  push:
+    branches: ['audit-design-transfer-123']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run existing suites with loopback-only network
+        env:
+          SHARD: ${{ matrix.shard }}
+        shell: bash
+        run: |
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" SHARD="$4" bash .github/scripts/design-transfer-regression.sh' _ "$(id -un)" "$HOME" "$PATH" "$SHARD"
+      - name: Store test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-regression-${{ matrix.shard }}
+          path: audit-transfer-results/
+          if-no-files-found: warn
+          retention-days: 7
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [seller, manager, tm]
+        scheme: [light, dark]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run real shell visual matrix with no external network
+        env:
+          DESIGN_ROLE: ${{ matrix.role }}
+          DESIGN_SCHEME: ${{ matrix.scheme }}
+        shell: bash
+        run: |
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" DESIGN_ROLE="$4" DESIGN_SCHEME="$5" node tests/design-transfer-visual.cjs' _ "$(id -un)" "$HOME" "$PATH" "$DESIGN_ROLE" "$DESIGN_SCHEME"
+      - name: Retain visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-visual-${{ matrix.role }}-${{ matrix.scheme }}
+          path: audit-transfer-visual/
+          if-no-files-found: warn
+          retention-days: 7
