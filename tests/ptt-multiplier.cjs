@@ -1264,4 +1264,23 @@ try{
    eq(ctx.bonusProtection_(services+sim,2,140,true),280-(services+sim));
  }
 }
+// Q24: resolve seller grades only from the scoped monthly employee report.
+{
+ const ctx=vm.createContext({...c});
+ vm.runInContext(src.slice(src.indexOf('function sellerGradeMap_('),src.indexOf('function salaryBook_(')),ctx);
+ const h=['Сотрудник','Должность','Грейд'],row=v=>['Иванов','Продавец',v];
+ const read=(...rows)=>ctx.sellerGradeMap_(h,rows)['иванов'];
+ for(const [cell,g] of [['А','A'],['B','B'],['С','C'],[' a ','A'],['','C'],['Не определён','C'],['#N/A',null],['Рук',null],['D',null]])eq(read(row(cell)),g);
+ eq(read(),undefined);eq(read(row('A'),row('А')),'A');eq(read(row('A'),row('B'),row('A')),null);
+ eq(read(['Иванов','РТТ','A']),null);eq(read(row('A'),['Иванов','УТТ','Рук']),null);
+ eq(ctx.sellerGradeMap_([...h,'Грейд'],[row('A')])['иванов'],undefined);
+ let bookName='KPI ОСС Декабрь 26 (рабочая)',id='current',missing=false;
+ ctx.kpiSpreadsheetIdRaw_=()=>id;ctx.cached_=(_key,_ttl,fn)=>fn();ctx.TTL_=60;
+ ctx.SpreadsheetApp={openById:()=>({getName:()=>bookName})};
+ ctx.sheetByName_=()=>missing?null:{getLastRow:()=>3,getLastColumn:()=>3,getRange:(r)=>({getDisplayValues:()=>r===2?[h]:[row('B')]})};
+ eq(ctx.decemberSellerGrades_({})['иванов'],'B');
+ bookName='KPI ОСС Декабрь 25';eq(ctx.decemberSellerGrades_({})['иванов'],undefined);
+ bookName='KPI ОСС Декабрь 2026';missing=true;eq(ctx.decemberSellerGrades_({})['иванов'],undefined);
+ id=null;eq(ctx.decemberSellerGrades_({})['иванов'],undefined);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
