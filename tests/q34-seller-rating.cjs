@@ -74,6 +74,19 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  eq(cutOut.nominations[0].rows.every(r=>r.place===1),true);
  eq(cutOut.nominations[0].rows.at(-1).me,true);
  eq(client.sellerRanking(JSON.parse(JSON.stringify(cutOut)),'2026-12','СП',name=>name===sp.name).state,'partial');
+ eq(c.q34RatingExclusions_([['Исключение',''],['Демо SIM',1],['Демо SIM',1]]),null);
+ eq(c.q34RatingExclusions_([['Исключение',''],['Демо SIM',0]]),null);
+ const legacyContext=vm.createContext({});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),legacyContext);
+ legacyContext.dlModel_=()=>({rows:[
+  {name:sp.name,plan:{acc:200.2},fact:{acc:100.1},fc:{},day:{},rem:{},tt:'Демо',planH:100,factH:50},
+  {name:peer.name,plan:{acc:400.8},fact:{acc:100.2},fc:{},day:{},rem:{},tt:'Демо',planH:100,factH:50}
+ ]});
+ const legacyPeople=legacyContext.readPlanRaw_({});
+ eq(legacyPeople.map(p=>p.metrics.find(m=>m.key==='acc').fact),[100,100]);
+ eq(legacyPeople.map(p=>p.metrics.find(m=>m.key==='acc').pct),[50,25]);
+ eq(legacyContext.ratingsFor_(legacyPeople,sp.key,null).acc.map(r=>r.name),[c.short_(sp.name),c.short_(peer.name)]);
+ eq(c.q34RatingNominations_([{name:sp.name,acc:100.1},{name:peer.name,acc:100.2}],false).find(x=>x.id==='acc').rows.map(r=>r.name),[peer.name,sp.name]);
 }
 let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp;
 c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
