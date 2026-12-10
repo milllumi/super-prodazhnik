@@ -122,6 +122,22 @@
   for(const r of raw.avatars){const a=avatar(r);if(!a||!names.includes(r.name)||seen.has(r.name)||keys.has(a.key))return fail('invalid_response');seen.add(r.name);keys.add(a.key);avatars.push({name:r.name,...a});}
   return {state:'partial',data:{period,avatars,productionReady:false}};
  }
+
+ function sellerPhotos(raw,expected,period,role,actor,selector){
+  if(!obj(raw)||raw.ok!==true||own(raw,'error')||raw.format!=='q34-seller-rating-photos-v1'||raw.period!==period||raw.nomination!==selector||raw.provisional!==true||!Array.isArray(raw.avatars)||!expected)return fail('invalid_response');
+  const rank=sellerRanking(raw.ranking,period,role,actor);
+  if(!good(rank))return rank;
+  if(JSON.stringify(rank.data)!==JSON.stringify(expected))return fail('conflict');
+  const names=expected.nominations.find(x=>x.id===selector)?.rows.filter(x=>!x.me).map(x=>x.name);
+  if(!names||names.length>24||raw.avatars.length!==names.length)return fail('invalid_response');
+  const seen=new Set(),avatars=[];
+  for(const a of raw.avatars){
+   if(!obj(a)||!names.includes(a.name)||seen.has(a.name)||!['ready','missing','unavailable'].includes(a.state)||typeof a.avatar!=='string'||(a.state==='ready'?!jpeg(a.avatar):a.avatar!==''))return fail('invalid_response');
+   seen.add(a.name);avatars.push({name:a.name,avatar:a.avatar||null,state:a.state});
+  }
+  return {state:'partial',data:{period,avatars,productionReady:false}};
+ }
+
  function create(session,clearView){
   if(typeof session?.status!=='function'||typeof session.capture!=='function'||typeof session.matchesActor!=='function'||typeof session.discardScope!=='function'||typeof session.read!=='function'||typeof clearView!=='function')throw new TypeError('Session and synchronous cleanup required');
   let serial=0;
@@ -144,10 +160,18 @@
      else if(!good(ar))return ar;
      else{const av=self(ar.data,period);if(!good(av))return av;photo=av.data.avatar;photoState=av.data.unavailable?'unavailable':av.data.missing?'missing':'ready';}
     }
+    let peers=[],peerStatus='not_requested';
+    if(a.data.nominations.find(n=>n.id===selector).rows.some(x=>!x.me)){
+     const pr=await read('q34_seller_rating_photos_get',{nomination:selector});
+     if(pr.state==='unavailable')peerStatus='unavailable';
+     else if(!good(pr))return pr;
+     else{const projected=sellerPhotos(pr.data,a.data,period,role,session.matchesActor,selector);if(projected.state==='scope_changed')return fail(session.discardScope()?'scope_changed':'cleanup_failed');if(!good(projected))return projected;peers=projected.data.avatars;peerStatus='partial_observed';}
+    }
     const final=await read('q34_seller_rating_get');if(!good(final))return final;
     const b=sellerRanking(final.data,period,role,session.matchesActor);if(b.state==='scope_changed')return fail(session.discardScope()?'scope_changed':'cleanup_failed');if(!good(b))return b;
     if(!live())return fail('stale');if(JSON.stringify(a.data)!==JSON.stringify(b.data))return fail('conflict');
-    return {state:'partial',data:{...a.data,selected:selector,avatarStatus:'own_only',nominations:a.data.nominations.map(n=>({...n,rows:n.rows.map(x=>({...x,avatar:x.me?photo:null,avatarState:x.me?photoState:'not_requested'}))}))}};
+    const byName=new Map(peers.map(x=>[x.name,x]));
+    return {state:'partial',data:{...a.data,selected:selector,avatarStatus:peerStatus,nominations:a.data.nominations.map(n=>({...n,rows:n.rows.map(x=>({...x,avatar:x.me?photo:n.id===selector?byName.get(x.name)?.avatar??null:null,avatarState:x.me?photoState:n.id===selector?byName.get(x.name)?.state??peerStatus:'not_requested'}))}))}};
    }
    if(kind==='roster'){const r=await read('q34_avatar_admin_list');return good(r)&&live()?roster(r.data,period):safe(r);}
    if(kind==='admin'){
@@ -196,5 +220,5 @@
   }
   return Object.freeze({rating:(p,id='all')=>load(p,'rating',id),sellerRating:(p,id='all')=>load(p,'sellerRating',id),self:p=>load(p,'self'),roster:p=>load(p,'roster'),admin:(p,key)=>load(p,'admin',key),cancel:()=>{serial++;}});
  }
- return Object.freeze({ranking,sellerRanking,self,roster,admin,batch,jpeg,create});
+ return Object.freeze({ranking,sellerRanking,sellerPhotos,self,roster,admin,batch,jpeg,create});
 });
