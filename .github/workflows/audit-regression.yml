@@ -1,7 +1,7 @@
 name: Audit regression (no deploy)
 on:
   push:
-    branches: [audit-p0-p1-2026-12-09, audit-kpi-35-3-2-1-money]
+    branches: ['audit-*']
   workflow_dispatch:
 permissions:
   contents: read
