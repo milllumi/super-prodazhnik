@@ -109,6 +109,44 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  eq(adapt([['Исключение',''],['__proto__',1]])['__proto__'],1);
  eq(adapt([Object.freeze(['Исключение','']),Object.freeze(['Демо SIM',1])]),{'демо sim':1});
  eq(adapt([['Исключение',''],...Array.from({length:60000},()=>['',''])]),null);
+
+ // d8a: compare real legacy source reader/aggregator with the candidate on the same
+ // synthetic input. Only the common observed population; no change to either policy.
+ const parityContext=vm.createContext({});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),parityContext);
+ parityContext.cached_=(_key,_ttl,read)=>read();
+ parityContext.Utilities={getUuid:()=> 'synthetic-read-id'};
+ const oldRegistry=[['Исключение',''],['SIM исключенная',1]];
+ const adapter=(gg,rr=oldRegistry)=>{
+  const raw={getLastRow:()=>gg.length,getRange:()=>({getValues:()=>gg.slice(1)})};
+  const registry={getLastRow:()=>rr.length,getRange:()=>({getValues:()=>rr})};
+  parityContext.sheetByName_=(_ss,name)=>name==='Группа товаров'?raw:name==='Сим исключения'?registry:null;
+  return {getSpreadsheetTimeZone:()=> 'Europe/Moscow'};
+ };
+ const common=[...grid,row(sp,'Аксессуары',-5.15,1,'Тест возврат'),row(sp,'Аксессуары',3.4,1,'Защитное стекло'),row(sp,'Аксессуары',3.4,1,'Защитное стекло'),row(sp,'нет',10.2,1,'Смартфон Демо'),row(sp,'Сим-карты',0,-1,'SIM обычная'),row(sp,'Услуги',500,1,'Тест','09.11.2026')];
+ const sheet=adapter(common),legacyRows=parityContext.salesRows_(sheet),legacyAgg=parityContext.salesAgg_(legacyRows);
+ const checkedEx=c.q34RatingExclusionsSchema_(oldRegistry,'legacy-exclusion-a1-v1');
+ const candidate=calculate(common,checkedEx);
+ const oldFact=legacyAgg.emp[sp.name];
+ const oldValues={smart:oldFact.phones,acc:oldFact.acc,serv:oldFact.serv,ins:oldFact.ins,sim:oldFact.sim,screen:parityContext.screenQty_(sheet)(sp.name),all:oldFact.phones+oldFact.acc+oldFact.serv+oldFact.ins};
+ for(const [id,value] of Object.entries(oldValues)){
+  const observed=candidate.nominations.find(x=>x.id===id).rows.find(r=>r.name===sp.name);
+  eq(!!observed,true);eq(Math.abs(observed.score-value)<1e-8,true);
+ }
+ eq(oldValues.sim,2);eq(oldValues.screen,4);
+ eq(legacyRows.rows.length,common.length-1); // identical line values are not deduplicated
+ eq(legacyAgg.month,12);eq(legacyAgg.year,2026);
+ eq(candidate.nominations.find(x=>x.id==='all').leaderConfirmed,false);
+ eq(calculate(common,null).nominations.find(x=>x.id==='sim').sourceStatus,'unavailable');
+ // Explicitly preserve known non-equivalence, not a permission expansion.
+ const textMoney=Object.assign(row(sp,'Аксессуары',1),{10:'1 393,00'});
+ const legacyText=parityContext.salesAgg_(parityContext.salesRows_(adapter([...common,textMoney])));
+ eq(Math.abs(legacyText.emp[sp.name].acc-oldFact.acc-1393)<1e-8,true);
+ eq(calculate([...common,textMoney],checkedEx).rows.some(r=>r.name===sp.name),false);
+ const foreignInsurance=Object.assign(row(sp,'Страхование и защита',15),{3:'Другой ТМ',4:'Чужая точка'});
+ const legacyForeign=parityContext.salesAgg_(parityContext.salesRows_(adapter([...common,foreignInsurance])));
+ eq(legacyForeign.emp[sp.name].ins,oldFact.ins+15);
+ eq(calculate([...common,foreignInsurance],checkedEx).rows.some(r=>r.name===sp.name),false);
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);
  for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){
