@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [card-layout, report-action-geometry, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, rut-calculator]
+        suite: [card-layout, report-action-geometry, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, rut-calculator, sp-motivation]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
