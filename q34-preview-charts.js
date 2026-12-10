@@ -52,7 +52,7 @@
   for(const s of g.series){
    for(const r of s.rects){if(r.height===0)svg.append(svgEl('line',{x1:r.x,x2:r.x+r.width,y1:g.zero,y2:g.zero,class:'chart-mark '+s.id,'data-index':r.index}));else svg.append(svgEl('rect',{x:r.x,y:r.y,width:r.width,height:r.height,rx:Math.min(4,r.height/2),class:'chart-bar '+s.id,'data-index':r.index}));}
    // Dotted fact trend uses the same observed points, not another calculation.
-   if(s.style!=='bar'||m.kind==='fact')for(const path of s.paths)svg.append(svgEl('path',{d:path,class:'chart-line '+s.id+(s.style==='dashed'||m.kind==='fact'?' dotted':'')}));
+   if(s.style!=='bar'||m.kind==='fact')for(const path of s.paths.filter(p=>p.includes(' C')))svg.append(svgEl('path',{d:path,class:'chart-line '+s.id+(s.style==='dashed'||m.kind==='fact'?' dotted':'')}));
    if(s.style!=='bar'||m.kind==='fact')for(const q of s.points.filter(Boolean))svg.append(svgEl('circle',{cx:q.x,cy:q.y,r:3.5,class:'chart-point '+s.id,'data-index':q.index}));
   }
   const cursor=svgEl('line',{x1:0,x2:0,y1:g.top,y2:g.bottom,class:'chart-cursor'});svg.append(cursor);plot.append(svg);
