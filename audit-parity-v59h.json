@@ -1,0 +1,511 @@
+{
+  "baselineMain": "b93562f63dd2eff5879985c866fafa9b21ed2990",
+  "baselineAudit": "73cab1955307b761ff78077a611130c5ddd0e11e",
+  "productionReady": false,
+  "sections": [
+    {
+      "id": "main",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК"
+      ],
+      "reports": [
+        "personal"
+      ],
+      "status": "partial",
+      "gap": "Личные результаты: исторические поля, период/темп, новичок без подтверждённого источника."
+    },
+    {
+      "id": "point",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Мой салон: закрепление и scoped итог, не глобальный отчёт."
+    },
+    {
+      "id": "attach",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК",
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Полный attachment; недельный/месячный срез, фильтры, смартфоны отдельно от кнопочных."
+    },
+    {
+      "id": "vmr",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК",
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "vmrOfficial",
+        "vmrManual",
+        "vmrAnalytics",
+        "vmrCoach",
+        "vmrInbox"
+      ],
+      "status": "partial",
+      "gap": "Фильтры и отработки, история и запись; ручные замеры исключены из бонуса."
+    },
+    {
+      "id": "bonus",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК"
+      ],
+      "reports": [
+        "motivation"
+      ],
+      "status": "partial",
+      "gap": "Полный расчёт/защита/мультипликатор и рекомендации; подтверждение источников."
+    },
+    {
+      "id": "rating",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Защищённые 7 номинаций, Top-5, первое место, аватары, расшифровка; pinned desktop."
+    },
+    {
+      "id": "results",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "managerPersonal"
+      ],
+      "status": "partial",
+      "gap": "Месяц по салонам, выбор всех/одной точки, прогноз; ТМ отсутствует."
+    },
+    {
+      "id": "dayres",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "dayResults",
+        "dayPlan"
+      ],
+      "status": "partial",
+      "gap": "ТМ demo only; За месяц, полный отчёт, фильтр салона, scoped РТТ/УТТ."
+    },
+    {
+      "id": "days",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "По дням: тренды, данные по всем точкам и направлениям."
+    },
+    {
+      "id": "cards",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Исторические карточки продаж, компактность, сортировка, графики и экспорт."
+    },
+    {
+      "id": "analytics",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Аналитика, вклад сотрудников, прогноз/риски месяца, накопление."
+    },
+    {
+      "id": "reports",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [
+        "eco",
+        "op",
+        "dov",
+        "dovHistory"
+      ],
+      "status": "partial",
+      "gap": "Детали продаж, детализация SIM, сопоставления 1С и рег.; реальные источники."
+    },
+    {
+      "id": "recon",
+      "roles": [
+        "РТТ",
+        "УТТ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Сопоставления по подтверждённой территории; две сводные диаграммы."
+    },
+    {
+      "id": "dl",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "team"
+      ],
+      "status": "partial",
+      "gap": "РТТ/УТТ только собственные сотрудники, план/отставание/прогноз, поля и экспорт."
+    },
+    {
+      "id": "tasks",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "receiptTasks",
+        "receiptHistory",
+        "receiptInbox"
+      ],
+      "status": "partial",
+      "gap": "Реальные назначения, запись и readback, уведомления, фильтр на разбор."
+    },
+    {
+      "id": "receiptanalytics",
+      "roles": [
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "receiptAnalytics"
+      ],
+      "status": "partial",
+      "gap": "Неделя/РТТ/УТТ, причины, комментарии, промо; legacy вложенный маршрут attach."
+    },
+    {
+      "id": "receiptquality",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Журнал расхождений с проверенной областью и источником."
+    },
+    {
+      "id": "managerbonus",
+      "roles": [
+        "РТТ",
+        "УТТ"
+      ],
+      "reports": [
+        "rut",
+        "rutScenario"
+      ],
+      "status": "partial",
+      "gap": "Legacy bonus; реальные ручные поля и полный расчёт, без выдуманного результата."
+    },
+    {
+      "id": "tmbonus",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Выполнение/аналитика; ВМР ≥80%, операторский прогноз ≥100%, все точки; экспорт."
+    },
+    {
+      "id": "tmrating",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [
+        "tmRating"
+      ],
+      "status": "partial",
+      "gap": "Отдельная кандидатная навигация; 7 номинаций, подтверждение данных и scope."
+    },
+    {
+      "id": "pulse",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [
+        "pulse"
+      ],
+      "status": "partial",
+      "gap": "Legacy PPTX с выбором темы/отчётов, фильтрами ВМР, 33 базовыми слайдами и дополнительными; не заменять XLSX."
+    },
+    {
+      "id": "pivot",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Сводная таблица, фильтры, проверка missing vs zero."
+    },
+    {
+      "id": "auth",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "server_candidate",
+      "gap": "q34_auth_activity_get; только текущая команда, не историческая принадлежность."
+    },
+    {
+      "id": "access",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "missing",
+      "gap": "Строгий lifecycle выдачи/отзыва, срок, аудит; не переносить legacy глобальное расширение."
+    },
+    {
+      "id": "links",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "server_candidate",
+      "gap": "q34_source_registry_get; без raw IDs и cutover, DATA/SYSTEM/BONUS/KPI."
+    },
+    {
+      "id": "tariffs",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [],
+      "status": "server_candidate",
+      "gap": "q34_tariff_catalog_get; только чтение, версии/периоды/право изменения отдельно."
+    },
+    {
+      "id": "news",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК",
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "news"
+      ],
+      "status": "partial",
+      "gap": "Gate/read acknowledgement, публикация/модерация/вложения; не bypass."
+    },
+    {
+      "id": "notifications",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК",
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "notifications"
+      ],
+      "status": "partial",
+      "gap": "Адресные события, unread/delivery не выдумывать, merge с ВМР/чеками."
+    },
+    {
+      "id": "avatar",
+      "roles": [
+        "СП",
+        "ПТТ",
+        "НОВИЧОК",
+        "РТТ",
+        "УТТ",
+        "ТМ"
+      ],
+      "reports": [
+        "avatarSelf"
+      ],
+      "status": "partial",
+      "gap": "Собственный аватар после новостей, загрузка/удаление с readback."
+    },
+    {
+      "id": "avatars",
+      "roles": [
+        "ТМ"
+      ],
+      "reports": [
+        "avatarRoster",
+        "avatarAdmin"
+      ],
+      "status": "partial",
+      "gap": "Администрирование фото по подтверждённым правам; запись не включена."
+    }
+  ],
+  "reportRoles": {
+    "personal": [
+      "СП",
+      "ПТТ"
+    ],
+    "motivation": [
+      "СП",
+      "ПТТ"
+    ],
+    "managerPersonal": [
+      "РТТ",
+      "УТТ"
+    ],
+    "dayResults": [
+      "ТМ"
+    ],
+    "dayPlan": [
+      "ТМ"
+    ],
+    "eco": [
+      "ТМ"
+    ],
+    "op": [
+      "ТМ"
+    ],
+    "team": [
+      "ТМ"
+    ],
+    "pulse": [
+      "ТМ"
+    ],
+    "vmrOfficial": [
+      "СП",
+      "ПТТ",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "vmrManual": [
+      "СП",
+      "ПТТ",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "vmrAnalytics": [
+      "СП",
+      "ПТТ",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "vmrCoach": [
+      "СП",
+      "ПТТ",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "vmrInbox": [
+      "СП",
+      "ПТТ",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "dov": [
+      "ТМ"
+    ],
+    "dovHistory": [
+      "ТМ"
+    ],
+    "rut": [
+      "РТТ",
+      "УТТ"
+    ],
+    "rutScenario": [
+      "РТТ",
+      "УТТ"
+    ],
+    "tmRating": [
+      "ТМ"
+    ],
+    "avatarSelf": [
+      "СП",
+      "ПТТ",
+      "НОВИЧОК",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "avatarRoster": [
+      "ТМ"
+    ],
+    "avatarAdmin": [
+      "ТМ"
+    ],
+    "receiptAnalytics": [
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "receiptTasks": [
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "receiptHistory": [
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "receiptInbox": [
+      "ТМ"
+    ],
+    "news": [
+      "СП",
+      "ПТТ",
+      "НОВИЧОК",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ],
+    "notifications": [
+      "СП",
+      "ПТТ",
+      "НОВИЧОК",
+      "РТТ",
+      "УТТ",
+      "ТМ"
+    ]
+  },
+  "crossCutting": [
+    "Поиск отчётов: siteReports/srOpen, keyboard, role filter, analytics-risk alias; не раскрывать недоступные маршруты.",
+    "Гостевые разделы: GR_SECS; отдельно scoped grants, срок/отзыв, без legacy tmData.",
+    "Экспорт: реальные Excel/PNG/TSV/PPTX, поля/числа/единицы/права, Safari; не считать demo полным.",
+    "Сессия/первичный вход/PIN recovery; production auth и записи выключены до v60/MIG.",
+    "Системные данные: стабильные ID/история/источники, реальные проверки и сверка начислений."
+  ]
+}
