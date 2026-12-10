@@ -1186,4 +1186,20 @@ try{
  c.rutSnapshotRequest_=()=>({error:'auth'});eq(c.rutCalculatorRoute_({action:'rut_calculator_get'}).error,'auth');
 }finally{c.rutSnapshotRequest_=saved;if(prop===undefined)delete c.PropertiesService;else c.PropertiesService=prop;}
 }
+// Q17/Q37. Fixed December rates and read-only comparison with configured rates.
+{
+ const ctx=vm.createContext({lcase_:s=>s.toLowerCase()});
+ vm.runInContext(src.slice(src.indexOf('function bonusExtraRate_('),src.indexOf('function bonusAudit_(ss)')),ctx);
+ for(const [role,within,over] of [['РТТ',-20,-70],['УТТ',-20,-70],['СП',-40,-80],['ПТТ',-40,-80]]){
+   eq(ctx.bonusExtraRate_(role,false),within);eq(ctx.bonusExtraRate_(role,true),over);
+   for(const missing of [null,undefined,0,1,'false'])eq(ctx.bonusExtraRate_(role,missing),null);
+ }
+ for(const role of ['ТМ','',null])eq(ctx.bonusExtraRate_(role,false),null);
+ const rates={'экстра-sim':{'Стандарт':-40,'Дота1':-50,'Дота2':-60},'экстра-sim (при превышении лимита)':{'Стандарт':-80,'Дота1':-100,'Дота2':-120}};
+ const original=JSON.stringify(rates),rows=ctx.bonusExtraRateAudit_(rates);
+ eq(rows.length,6);eq(rows.filter(r=>r.matches===false).length,4);eq(rows.filter(r=>r.matches===true).length,2);
+ eq(rows[1].actual,-50);eq(rows[1].expected,-40);eq(rows[5].expected,-80);
+ eq(ctx.bonusExtraRateAudit_({}).every(r=>r.actual===null&&r.matches===null),true);
+ eq(JSON.stringify(rates),original);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
