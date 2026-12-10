@@ -23,6 +23,9 @@ function exercise(R,check){
  const full={...good,missing:0,shops:[{...shop,directions:clean},{...other,directions:clean}]};
  check(R.daily(full,scope).state==='ready');
  check(R.daily({...full,shops:[{...full.shops[0],private:'secret'},full.shops[1]]},scope).data.shops[0].private===undefined);
+ check(R.daily({...full,day:0,asOf:'bad',shops:[],missing:2},scope).data===null);
+ check(R.daily({...full,shops:[],missing:0},{...scope,salons:[]}).state==='partial');
+ const sparse=Array(3);sparse[0]=0;sparse[2]=1;check(R.daily({...good,shops:[{...shop,directions:{...dirs,phones:{actual:sparse}}}]},scope).data===null);
  const planScope={...scope,section:'dayplan'};
  const weights=Array.from({length:31},(_,i)=>(i+1)/31);
  const planDirs=Object.fromEntries(keys.map(k=>[k,[310,10,[0,null,1.25],0]]));
@@ -30,6 +33,7 @@ function exercise(R,check){
  a=R.daily(plan,planScope);check(a.state==='partial');check(a.data.shops[0].directions.phones[0].value===12.5);check(a.data.shops[0].directions.phones[1].value===null);check(a.data.shops[0].directions.phones[1].estimate===15);check(a.data.shops[0].directions.phones[2].value===0);check(a.data.shops[0].directions.phones[2].verified);check(a.data.shops[0].directions.phones[3].value===null);check(a.data.shops[0].directions.phones[3].estimate===10);
  for(const patch of [{divisor:0},{divisor:'4'},{weights:weights.slice(1)},{weights:[2,...weights.slice(1)]},{weights:['0',...weights.slice(1)]},{format:'q34-results-v1'}])check(R.daily({...plan,...patch},planScope).data===null);
  for(const k of keys)for(const v of [[0,10,[0,null,1.25],null],[310,-1,[0,null,1.25],0],[310,10,[0,null,1.25],-1],[310,10,[0,null,1.25]], [310,10,[0,'0',1.25],0]])check(R.daily({...plan,shops:[{...shop,directions:{...planDirs,[k]:v}}]},planScope).data===null);
+ const sparseWeights=weights.slice();delete sparseWeights[1];check(R.daily({...plan,weights:sparseWeights},planScope).data===null);
  const overflow={...plan,weights:Array(31).fill(1),divisor:1,shops:[{...shop,directions:{...planDirs,phones:[Number.MAX_VALUE,Number.MAX_VALUE,[-Number.MAX_VALUE,0,0],null]}}]};check(R.daily(overflow,planScope).data===null);
  for(const [kind,ids] of [['eco',['phones','acc','serv','ins','credRev','creditApps','sellOut','combo','bp','packages','insuranceShare']],['op',['sim1','sim2','simT','mnp','shpd']]]){
   const metrics=Object.fromEntries(ids.map(k=>[k,{plan:0,fact:null,unit:k==='insuranceShare'?'percent':['phones','acc','serv','ins','credRev'].includes(k)?'rub':'count',sourceStatus:'observed'}]));

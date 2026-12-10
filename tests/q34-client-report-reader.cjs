@@ -27,7 +27,7 @@ const kpi={ok:true,format:'q34-kpi-v1',period,kind:'op',asOf:'02.12.2026',shops:
  const transport=async b=>{calls.push(b);if(!queue.length)throw Error('unexpected');const next=queue.shift();if(next instanceof Error)throw next;return next;};
  const s=S.create(transport,{now:()=>clock,purge:r=>{purges.push(r);}});
  const reader=R.create(s,()=>{clears++;});
- async function sign(role='manager',title='ТМ',t=token){queue.push(login(role,title,t));eq((await s.login('Демо','1234')).state,'active');calls.length=0;}
+ async function sign(role='manager',title='ТМ',t=token){queue.push(login(role,title,t));eq((await s.login('Демо ТМ','1234')).state,'active');calls.length=0;}
  async function out(){queue.push({ok:true,allSessions:false});await s.logout();}
  eq((await reader.daily(period,'dayres')).state,'signed_out');
  for(const [role,title] of [['seller','СП'],['seller','ПТТ'],['seller','НОВИЧОК'],['manager','РТТ'],['manager','УТТ']]){
@@ -49,6 +49,7 @@ const kpi={ok:true,format:'q34-kpi-v1',period,kind:'op',asOf:'02.12.2026',shops:
  for(const changed of [scope('dayres',[shop]),scope('dayres',[{...shop,brand:'wrong'},other]),scope('dayres',[{...shop,name:'wrong'},other])]){
   calls.length=0;queue.push(scope(),daily,changed);r=await reader.daily(period,'dayres');eq(r.state,'scope_changed');eq(r.data,null);eq(s.status().state,'signed_out');eq(purges.at(-1),'scope_changed');await sign();
  }
+ calls.length=0;queue.push(tm([shop,other],'Другой ТМ'));eq((await reader.kpi(period,'op')).state,'scope_changed');eq(calls.length,1);eq(s.status().state,'signed_out');await sign();
  calls.length=0;queue.push(tm(),kpi,tm([shop,other],'Другой ТМ'));eq((await reader.kpi(period,'op')).state,'scope_changed');eq(s.status().state,'signed_out');await sign();
  for(const [stage,error] of [[0,'source_unavailable'],[1,'feature_disabled'],[2,'source_changed']]){
   calls.length=0;const seq=[scope(),daily,scope()];queue.push(...seq.slice(0,stage),{error,private:'secret'});r=await reader.daily(period,'dayres');eq(r.data,null);eq(JSON.stringify(r).includes('secret'),false);eq(calls.length,stage+1);

@@ -12,7 +12,7 @@
  const periodOK=p=>typeof p==='string'&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(p);
  const canonical=s=>JSON.stringify([s.period,s.section??null,s.actor??null,s.salons.map(x=>[x.code,x.name,x.brand]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
  function create(session,clearView){
-  if(typeof session?.status!=='function'||typeof session.capture!=='function'||typeof session.read!=='function'||typeof session.discardScope!=='function'||typeof clearView!=='function')throw new TypeError('Session and synchronous view cleanup required');
+  if(typeof session?.status!=='function'||typeof session.capture!=='function'||typeof session.matchesActor!=='function'||typeof session.read!=='function'||typeof session.discardScope!=='function'||typeof clearView!=='function')throw new TypeError('Session and synchronous view cleanup required');
   let serial=0;
   async function load(type,period,selector){
    const id=++serial;
@@ -37,11 +37,12 @@
    };
    const first=await request(scopeAction,scopeParams);if(!ok(first))return first;
    const before=projectScope(first.data);if(!ok(before))return safeError(before);
+   if(type==='kpi'&&!session.matchesActor(before.data.actor))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
    const raw=await request(reportAction,reportParams);if(!ok(raw))return raw;
    const last=await request(scopeAction,scopeParams);if(!ok(last))return last;
    if(!live())return fail('stale');
    const after=projectScope(last.data);if(!ok(after))return safeError(after);
-   if(canonical(before.data)!==canonical(after.data)){
+   if(type==='kpi'&&!session.matchesActor(after.data.actor)||canonical(before.data)!==canonical(after.data)){
     return fail(session.discardScope()?'scope_changed':'cleanup_failed');
    }
    const result=type==='daily'?reports.daily(raw.data,before.data):reports.kpi(raw.data,before.data,selector);

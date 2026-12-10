@@ -41,16 +41,16 @@
   if(!obj(expected)||!month(expected.period)||!['dayres','dayplan'].includes(expected.section))return fail('invalid_request');
   const map=index(expected.salons);if(!map)return fail('invalid_request');
   const plan=expected.section==='dayplan',period=expected.period,days=month(period);
-  if(!obj(response)||own(response,'error')||response.ok!==true||response.status!=='ok'||response.format!==(plan?'q34-plan-v1':'q34-results-v1')||response.section!==expected.section||response.period!==period||!Number.isInteger(response.day)||date(response.asOf,period)!==response.day||!Array.isArray(response.shops)||response.shops.length>map.size||!Number.isInteger(response.missing)||response.missing!==map.size-response.shops.length)return fail('invalid_response');
-  if(plan&&(!num(response.divisor)||response.divisor<1||!Array.isArray(response.weights)||response.weights.length!==days||!response.weights.every(x=>x===null||num(x)&&x>=0&&x<=1)))return fail('invalid_response');
-  let partial=response.missing>0||(plan&&response.weights.includes(null)),seen=new Set(),rows=[];
+  if(!obj(response)||own(response,'error')||response.ok!==true||response.status!=='ok'||response.format!==(plan?'q34-plan-v1':'q34-results-v1')||response.section!==expected.section||response.period!==period||!Number.isInteger(response.day)||response.day<1||response.day>days||date(response.asOf,period)!==response.day||!Array.isArray(response.shops)||response.shops.length>map.size||!Number.isInteger(response.missing)||response.missing!==map.size-response.shops.length)return fail('invalid_response');
+  if(plan&&(!num(response.divisor)||response.divisor<1||!Array.isArray(response.weights)||response.weights.length!==days||!Array.from(response.weights).every(x=>x===null||num(x)&&x>=0&&x<=1)))return fail('invalid_response');
+  let partial=map.size===0||response.missing>0||(plan&&response.weights.includes(null)),seen=new Set(),rows=[];
   for(const shop of response.shops){
    if(!matches(map,shop)||seen.has(shop.code)||!obj(shop.directions)||Object.keys(shop.directions).some(k=>!keys.includes(k)))return fail('invalid_response');
    seen.add(shop.code);const directions={};
    for(const k of keys){
     if(!own(shop.directions,k)){partial=true;directions[k]=null;continue;}
     const v=shop.directions[k],actual=plan?Array.isArray(v)&&v[2]:obj(v)&&v.actual;
-    if(!Array.isArray(actual)||actual.length!==response.day||!actual.every(cell))return fail('invalid_response');
+    if(!Array.isArray(actual)||actual.length!==response.day||!Array.from(actual).every(cell))return fail('invalid_response');
     if(actual.includes(null))partial=true;
     if(plan){
      if(v.length!==4||!num(v[0])||v[0]<=0||!num(v[1])||v[1]<0||!(v[3]===null||num(v[3])&&v[3]>=0))return fail('invalid_response');
