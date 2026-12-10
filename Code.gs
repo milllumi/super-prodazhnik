@@ -159,6 +159,7 @@ function doPost(e) {
     else if (req.action === 'q34_vmr_manual_save') out = q34VmrManualSave_(req);
     else if (req.action === 'q34_vmr_coach_get' || req.action === 'q34_vmr_coach_assign') out = q34VmrCoachRoute_(req);
     else if (req.action === 'q34_vmr_inbox_get') out = q34VmrInboxRoute_(req);
+    else if (req.action === 'q34_vmr_analytics_get') out = q34VmrAnalyticsRoute_(req);
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
@@ -2475,8 +2476,9 @@ function q34VmrRead_(ss,ctx,internal=false){
  if(!sh)return {id,source,out:{sourceStatus:'unavailable',rows:[],incomplete:true}};
  const n=sh.getLastRow(),w=sh.getLastColumn();
  if(n<1||w<1||n>6000||w>130)return {id,source,out:{sourceStatus:'unavailable',rows:[],incomplete:true}};
- const out=q34VmrOfficial_(ctx,sh.getRange(1,1,n,w).getDisplayValues(),today,internal);
- return {id,source,out};
+ const grid=sh.getRange(1,1,n,w).getDisplayValues();
+ const out=q34VmrOfficial_(ctx,grid,today,internal===true);
+ return {id,source,out,...(internal==='analytics'?{coverage:q34VmrCoverage_(ctx,grid,today)}:{})};
 }
 function q34VmrRoute_(req){
  try{
@@ -2875,6 +2877,88 @@ function q34VmrInboxRoute_(req){
    if(!enabled())return {error:'feature_disabled'};
    if(f!==q34VmrFingerprint_(last))return {error:'scope_changed'};
    return out;
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v58g6: separate official monthly store coverage from filtered learning analytics.
+function q34VmrCoverage_(ctx,grid,today){
+ const fail={state:'unavailable',ratio:null,payrollConfirmed:false,manualIncluded:false};
+ if(ctx?.user?.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12'||q34VmrDate_(today)!==today||!today.startsWith('2026-12'))return null;
+ const h=q34VmrHeader_(grid);
+ if(!h||!Array.isArray(ctx.shops)||!ctx.shops.length||ctx.shops.some(s=>!s.code||s.owner!==ctx.user.key)||new Set(ctx.shops.map(s=>s.code)).size!==ctx.shops.length)return fail;
+ const shops=new Map(ctx.shops.map(s=>[s.key,{name:s.name,code:s.code,count:0,sum:0}]));
+ const c=h.columns,seen=new Set();let uncertain=false,lastCheck=null;
+ for(const r of grid.slice(h.row+1)){
+   const name=norm_(r[c.tt]),owner=norm_(r[c.tm]),shop=shops.get(name);
+   if(!name&&!owner&&!String(r[c.score]??'').trim()&&!String(r[c.date]??'').trim())continue;
+   const owners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===owner||(!owner.includes(' ')&&u.key.split(' ')[0]===owner)));
+   const own=owners.length===1&&owners[0].key===ctx.user.key;
+   const date=q34VmrDate_(r[c.date]);
+   if(date&&!date.startsWith('2026-12-'))continue;
+   if(date&&date>today)continue;
+   if(!shop&&!own)continue;
+   if(!shop||!own||!date){uncertain=true;continue;}
+   const raw=String(r[c.score]??'').trim().replace(/\s*%$/,'').replace(',','.');
+   const score=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
+   if(!Number.isFinite(score)||score<0||score>100){uncertain=true;continue;}
+   // Duplicate identities cannot prove two independent checks. Do not silently drop one
+   // and certify payroll. Employee roster is not the denominator of store coverage.
+   const identity=JSON.stringify([shop.code,date,norm_(r[c.fio]),String(r[c.scene]??'').trim(),score]);
+   if(seen.has(identity)){uncertain=true;continue;}seen.add(identity);
+   shop.count++;shop.sum+=score;if(!lastCheck||date>lastCheck)lastCheck=date;
+ }
+ const stores=[...shops.values()].map(s=>({name:s.name,code:s.code,count:s.count,average:s.count?s.sum/s.count:null,passed:s.count?s.sum+1e-10>=80*s.count:false}));
+ const total=stores.length,measured=stores.filter(s=>s.count>0).length,passed=stores.filter(s=>s.passed).length;
+ return {state:uncertain?'identity_unconfirmed':measured?'provisional':'no_checks',total,measured,passed,stores,lastCheck,ratio:!uncertain&&measured?passed/total:null,period:ctx.period,payrollConfirmed:false,manualIncluded:false};
+}
+function q34VmrAnalytics_(ctx,official,manual,filter,today){
+ if(!ctx?.user||!ctx.owner||ctx.period!=='2026-12'||q34VmrDate_(today)!==today||!today.startsWith('2026-12'))return null;
+ const f=filter??{};
+ if(typeof f!=='object'||Array.isArray(f)||Object.keys(f).some(k=>!['source','codes','from','to','person','quality'].includes(k)))return {error:'bad_filter'};
+ if(f.source!==undefined&&!['all','official','manual'].includes(f.source)||f.quality!==undefined&&!['all','pass','low'].includes(f.quality))return {error:'bad_filter'};
+ const allowed=new Map(ctx.shops.filter(s=>s.code&&s.owner===ctx.owner.key).map(s=>[s.code,s]));
+ if(f.codes!==undefined&&(!Array.isArray(f.codes)||f.codes.length>allowed.size||new Set(f.codes).size!==f.codes.length||f.codes.some(c=>typeof c!=='string'||!allowed.has(c))))return {error:'bad_filter'};
+ if(f.person!==undefined&&(typeof f.person!=='string'||f.person.length>160))return {error:'bad_filter'};
+ for(const v of [f.from,f.to])if(v!==undefined&&(q34VmrDate_(v)!==v||!v.startsWith('2026-12-')||v>today))return {error:'bad_filter'};
+ if(f.from&&f.to&&f.from>f.to)return {error:'bad_filter'};
+ const rows=[...(official?.rows||[]),...(manual?.rows||[])].filter(r=>allowed.get(r.code)?.name===r.shop&&['official','manual'].includes(r.source)&&Number.isFinite(r.score)&&r.score>=0&&r.score<=(r.source==='manual'?107:100)&&q34VmrDate_(r.date)===r.date&&r.date.startsWith('2026-12-')&&r.date<=today);
+ const person=r=>r.source==='official'?r.name:r.recipient;
+ const visible=rows.filter(r=>ctx.user.manager===true||norm_(person(r))===ctx.user.key);
+ if(f.person&&f.person!=='all'&&!visible.some(r=>person(r)===f.person))return {error:'bad_filter'};
+ const selected=visible.filter(r=>(!f.source||f.source==='all'||r.source===f.source)&&(!f.codes?.length||f.codes.includes(r.code))&&(!f.from||r.date>=f.from)&&(!f.to||r.date<=f.to)&&(!f.person||f.person==='all'||person(r)===f.person)&&(!f.quality||f.quality==='all'||(f.quality==='pass'?r.score>=80:r.score<80)));
+ const stats=list=>{
+   const n=list.length,sum=list.reduce((a,r)=>a+r.score,0);
+   return {count:n,average:n?sum/n:null,passed:list.filter(r=>r.score>=80).length,below:list.filter(r=>r.score<80).length};
+ };
+ const criteria={};
+ for(const k of VMR_COACH_OFFICIAL_KEYS_){
+   const known=selected.filter(r=>r.answers?.[k]===0||r.answers?.[k]===1);
+   const passed=known.filter(r=>r.answers[k]===1).length;
+   criteria[k]={count:known.length,passed,rate:known.length?passed/known.length*100:null};
+ }
+ return {format:'q34-vmr-analytics-v1',period:ctx.period,filter:f,total:stats(selected),official:stats(selected.filter(r=>r.source==='official')),manual:stats(selected.filter(r=>r.source==='manual')),shops:[...allowed.values()].filter(s=>!f.codes?.length||f.codes.includes(s.code)).map(s=>({name:s.name,code:s.code,...stats(selected.filter(r=>r.code===s.code))})),criteria,days:[...new Set(selected.map(r=>r.date))].sort().map(date=>({date,...stats(selected.filter(r=>r.date===date))})),officialStatus:official?.sourceStatus||'unavailable',manualStatus:manual?.sourceStatus||'unavailable',incomplete:true,payrollConfirmed:false};
+}
+function q34VmrAnalyticsRead_(ss,ctx,filter){
+ const official=q34VmrRead_(ss,ctx,'analytics'),manual=q34VmrManualRead_(ss,ctx);
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
+ const analytics=q34VmrAnalytics_(ctx,official.out,manual,filter,today);
+ return {id:official.id,source:official.source,out:analytics?.error?analytics:analytics?{...analytics,coverage:official.coverage??null}:null};
+}
+function q34VmrAnalyticsRoute_(req){
+ try{
+   if(req?.action!=='q34_vmr_analytics_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34VmrScope_(ss,req.token);if(first.error)return {error:first.error};
+   const f=q34VmrFingerprint_(first),read=q34VmrAnalyticsRead_(ss,first,req.filter);
+   if(!read.out)return {error:'source_unavailable'};if(read.out.error)return read.out;
+   const second=q34VmrScope_(ss,req.token);if(second.error)return {error:second.error};
+   if(f!==q34VmrFingerprint_(second))return {error:'scope_changed'};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(JSON.stringify(read)!==JSON.stringify(q34VmrAnalyticsRead_(ss,second,req.filter)))return {error:'source_changed'};
+   const last=q34VmrScope_(ss,req.token);if(last.error)return {error:last.error};
+   if(f!==q34VmrFingerprint_(last))return {error:'scope_changed'};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   return {ok:true,...read.out};
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
