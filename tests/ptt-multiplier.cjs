@@ -2054,4 +2054,53 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  z=makeOperator();z.x.primary={blnRevenue:[...rev,['A',125]]};eq(observe(z).focus[1],null);
  eq(src.includes("req.action === 'q34_personal_get'"),true);
 }
+// Q34 v58e-c4: strict calculator policy and own portfolio snapshots.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ vm.runInContext(src.slice(src.indexOf('function rutCalculatorScope_('),src.indexOf('function kpiGrades_(')),v);
+ const person=(name,roleTitle,manager=true)=>({name,key:name.toLowerCase(),roleTitle,manager});
+ const tm=person('Миллер Иван','ТМ'),other=person('Петров Петр','ТМ'),rut=person('Руководитель А','РТТ'),ut=person('Руководитель Б','УТТ'),seller=person('Продавец А','ПТТ',false);
+ const access=[tm,other,rut,ut,seller];
+ const mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер','Руководитель','Категория'],['001','A','A','Т2','Миллер',rut.name,'Стандарт'],['002','B','B','БЛН','Миллер',rut.name,'Дота2'],['003','C','C','МТС','Петров',ut.name,'Стандарт']];
+ const index=v.q34Territory_(mapping,access);
+ const ctx=(user=rut)=>({user,access,scope:v.q34PersonalScope_(user,access,index,mapping,null),bookId:'id',period:'2026-12',ownHours:null});
+ const date='10.12.2026',salons=[{code:'001',name:'A',brand:'т2',date},{code:'002',name:'B',brand:'блн',date}];
+ const pair=(p,f=p)=>({plan:p,fact:f}),economic={phonesNet:pair(100000),creditApps:pair(10),accessories:pair(10000),services:pair(10000),insuranceShare:pair(.1),creditShare:pair(.2),attachment:2.5,combo:pair(4)};
+ const snap={valid:true,snapshotOnly:true,date,salons,economic,operator:{complete:true,earnedBeforeModifiers:15000,issues:[]},blacklist:{complete:true,coefficient:1,issues:[]},workedCategory:{salon:'A',category:'Стандарт',hours:100},issues:[]};
+ const match=(s=salons,d=date,cx=ctx())=>v.q34RutPortfolioMatch_(cx,s,d);
+ eq(match(),true);eq(match(salons.slice().reverse()),true);eq(match([salons[0]]),false);eq(match([salons[0],salons[0]]),false);
+ for(const patch of [{code:'1'},{code:'003'},{name:'A чужой'},{brand:'мтс'},{date:'09.12.2026'}])eq(match([{...salons[0],...patch},salons[1]]),false);
+ eq(match(salons,'10.11.2026'),false);eq(match(salons,date,ctx(ut)),false);eq(match(salons,date,{...ctx(),period:'2026-11'}),false);
+ const ownHours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['A',rut.name,100,'A',100],['C',ut.name,999999,'C',999999]];
+ let calls=[],mode='';
+ v.SpreadsheetApp={openById:id=>({getName:()=> 'KPI ОСС Декабрь 26'})};
+ v.Utilities={formatDate:()=>date};v.readScheduleRaw_=()=>({cal:{year:2026,month:12}});
+ v.rutFreshGrid_=(_book,name)=>{calls.push(name);if(name==='Сопоставления'){if(mode==='mapChanged'){const m=mapping.map(r=>r.slice());m[2][4]='Петров';return m;}return mapping;}return [[name]];};
+ v.kpiResultCalendar_=()=>({date:mode==='date'?'10.11.2026':date,issues:[],day:10,dim:31});
+ v.q34KpiProject_=(team,kind)=>{eq(team.user.key,tm.key);eq(team.index.shops.map(s=>s.code).join(','),'001,002');return {asOf:date,shops:mode==='foreignKpi'?[salons[0],{code:'003',name:'C',brand:'мтс'}]:salons};};
+ v.rutReadPrimary_=(_book,name,kind)=>{calls.push(name+':'+kind);return [];};
+ v.q34TeamHoursRead_=()=>ownHours;
+ v.rutAssignedPortfolio_=(u,grid,input)=>{eq(u.key,rut.key);eq(grid,mapping);eq(input.hoursGrid.length,2);eq(input.hoursGrid[1][1],rut.name);eq(JSON.stringify(input.hoursGrid).includes('999999'),false);return snap;};
+ const read=()=>v.q34RutSnapshot_({getSpreadsheetTimeZone:()=> 'Europe/Moscow'},ctx());
+ eq(read().valid,true);eq(calls.includes('Билайн:blnRevenue'),true);eq(calls.includes('Т2:t2Mnp'),true);
+ mode='mapChanged';eq(read().error,'scope_changed');mode='date';eq(read().error,'source_unavailable');mode='foreignKpi';eq(read().error,'scope_unavailable');mode='';
+ let q34='1',rutFlag='1',auth=0,reads=0,user=rut;
+ v.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_GUEST_ENABLED'?q34:k==='RUT_CALCULATOR_ENABLED'?rutFlag:null})};
+ v.ss_=()=>({});
+ v.q34PersonalContext_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)q34='0';if(mode==='transfer'&&auth===2)return ctx(ut);if(user===seller)return {...ctx(),user:seller};return ctx(user);};
+ v.q34RutSnapshot_=()=>{reads++;return mode==='changed'&&reads===2?{...snap,economic:{...economic,attachment:2.6}}:snap;};
+ const get={action:'rut_calculator_get',token:'t'},run=(r=get,m='')=>{mode=m;auth=reads=0;return v.rutCalculatorRoute_(r);};
+ let result=run({...get,target:ut.key,salons:['C'],snapshot:{}});eq(result.valid,true);eq(result.scopePolicy,'q34-personal-v1');eq(result.payrollConfirmed,false);eq(result.scenarioTotal,null);eq(auth,3);eq(reads,2);eq(result.salons.map(x=>x.code).join(','),'001,002');eq(result.adminSchema.every(x=>x.earned===undefined),true);
+ const scope=result.scope,manual={date,grade:'3',hours:160,normHours:160,salesGross:10000,intensiveApplicable:false};
+ const admin=Object.fromEntries(v.rutAdmin_({grade:'3',salons,manual:{}}).rows.map(r=>[r.id,r.budget]));
+ const scenario={action:'rut_calculator_scenario',token:'t',scope,scenario:{...manual,admin}};
+ const expected=v.rutCalculatorScenario_(snap,{...manual,admin}).scenarioTotal;
+ result=run({...scenario,scenario:{...manual,admin,economic:{},operator:{earnedBeforeModifiers:999999},salons:['C'],blacklist:{coefficient:100}}});eq(result.valid,true);eq(result.scenarioTotal,expected);eq(result.adminSchema,undefined);
+ eq(run({...scenario,scope:'wrong'}).error,'scope_changed');eq(run({...scenario,scope:undefined}).error,'bad_request');
+ eq(run(get,'changed').error,'source_changed');eq(run(get,'transfer').error,'scope_changed');eq(run(get,'logout').error,'auth');eq(run(get,'disable').error,'feature_disabled');q34='1';
+ rutFlag='0';eq(run().error,'feature_disabled');eq(auth,0);rutFlag='1';
+ user=seller;eq(run().error,'forbidden');eq(reads,0);user=rut;
+ q34='0';v.rutSnapshotRequest_=()=>snap;eq(run().scopePolicy,undefined);q34='1';
+ eq(src.includes("blnRevenue:rutReadPrimary_(book,'Билайн','blnRevenue')"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
