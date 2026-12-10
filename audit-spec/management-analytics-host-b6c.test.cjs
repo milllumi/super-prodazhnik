@@ -41,6 +41,15 @@ async function run(host,analytics,staff,sim,fixture,engine,charts){
  let x=scenario('ТМ',11,true);const g2=defer();x.cfg.onReport=(i,r,v)=>i===1?g2.promise:v;const p2=x.h.load(q);await flush();ck(x.leases[0].ended===0,'pending lease');ck((await x.h.load({...q,selection:'S0'})).state==='ready','replacement');ck(x.leases.length===2&&x.leases.every(l=>l.ended===1),'old/new release');const old2=x.packet(q);g2.resolve({revision:old2.revision,data:old2.data});ck((await p2).state==='stale'&&x.leases.every(l=>l.ended===1),'late cannot release current');
  x=scenario('ТМ',11,true);x.cfg.onReport=()=>Promise.reject(Error('offline'));ck((await x.h.load(q)).state==='unavailable'&&x.leases[0].ended===1,'error release');x.cfg.onReport=null;ck((await x.h.retry()).state==='ready'&&x.leases[1].ended===1,'retry release');
  x=scenario('ТМ',11,true);const g3=defer();x.cfg.onReport=()=>g3.promise;const p3=x.h.load(q);await flush();x.h.cancel();ck(x.leases[0].ended===1,'cancel release');const a3=x.packet(q);g3.resolve({revision:a3.revision,data:a3.data});ck((await p3).state==='stale'&&x.leases[0].ended===1,'cancel late');
+ // Malformed query and source objects must fail closed without executing accessors.
+ for(const mutate of [x=>Object.defineProperty(x,'selection',{enumerable:true,get(){throw Error('query getter invoked');}}),x=>{x.extra=x;},x=>{x[Symbol('extra')]=true;},x=>{Object.defineProperty(x,'extra',{value:true});}]){
+ const z=scenario(),bad=clone(q);mutate(bad);ck((await z.h.load(bad)).state==='invalid_request'&&!z.content.children.length&&!z.records.length,'invalid query resolved');
+ }
+ let hits=0;
+ for(const mutate of [v=>Object.defineProperty(v.data.pace.pace.daily,'2',{enumerable:true,get(){hits++;return null;}}),v=>{v.data.pace.pace.daily[Symbol('hidden')]=true;},v=>{Object.defineProperty(v.data.pace.pace.daily,'hidden',{value:true});},v=>{v.data.pace.pace.daily[2]=v.data.pace.pace.daily;},v=>{let a={};v.data.extra=a;for(let i=0;i<66;i++){a.next={};a=a.next;}},v=>{Object.setPrototypeOf(v.data.pace.pace.daily,Object.create(Array.prototype));},v=>{Object.defineProperty(v.data,'extra',{enumerable:true,get(){hits++;return null;}});}]) {
+ const z=scenario();z.cfg.onReport=(i,r,v)=>{mutate(v);return v;};ck((await z.h.load(q)).state!=='ready'&&!z.content.children.length&&!z.records.length,'malformed source rejected');
+ }
+ ck(hits===0,'accessors not executed');
  return {checks,cases};
 }
 module.exports={run};
