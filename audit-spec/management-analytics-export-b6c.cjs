@@ -1,10 +1,10 @@
 'use strict';
 const combined=require('./management-analytics-combined-b6c.cjs');
 // Isolated export adapter, explicit card pagination and hard limits; never truncates data.
-function exportFor(d,s,q,section,kind,rights,page,engine,geometry,doc){
+function exportFor(d,s,q,section,kind,rights,page,engine,geometry,doc,interaction=null){
  try{
- const m=combined.model(d,s,q,section,kind,rights);if(!m)return null;
- if(kind==='text'){if(page!==null)return null;return combined.exportText(d,s,q,section,rights);}
+ const m=combined.model(d,s,q,section,kind,rights,interaction);if(!m)return null;
+ if(kind==='text'){if(page!==null)return null;return combined.exportText(d,s,q,section,rights,interaction);}
  if(kind==='xlsx'){
   if(page!==null||!engine||typeof engine.workbook!=='function')return null;
   const tabs=[m.chart,m.table].filter(Boolean);if(tabs.some(t=>t.rows.length+m.context.length+3>1048576||t.headers.length>16384)||tabs.reduce((n,t)=>n+(t.rows.length+1)*t.headers.length,0)>1000000)return {state:'size_limit',format:'xlsx',suggestion:'Уточните фильтр или используйте текст'};
