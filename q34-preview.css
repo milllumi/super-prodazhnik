@@ -20,3 +20,5 @@
 
 /* Shared export rail. */
 .export-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.export-controls button{min-width:0;width:100%;padding:6px;white-space:nowrap}.export-controls[aria-busy=true]{cursor:progress}.export-status{min-height:2.9em;margin:0;overflow-wrap:anywhere}@media(max-width:500px){.export-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.export-controls.table-export{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:365px){.export-controls.table-export{grid-template-columns:repeat(2,minmax(0,1fr))}}
