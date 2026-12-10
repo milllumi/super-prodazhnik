@@ -2257,4 +2257,44 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(run('change').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';
  eq(run('',{...req,token:''}).error,'auth');eq(src.includes("req.action === 'q34_vmr_get'"),true);
 }
+// Q34 v58g2: manual score, strict author and recipient, source isolation.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ v.MANUAL_VMR_HEAD=['ID','Ключ','ФИО','Роль','ТТ','Дата','Оценка','Критерии','Комментарий','Отправлен','Картинка'];
+ v.MANUAL_VMR_SCORED=['1','2','3','5','5.1','6','6.2','7','11'];
+ const person=(name,roleTitle='ТМ',manager=true)=>({name,key:name.toLowerCase(),roleTitle,manager});
+ const tm=person('Миллер Иван'),other=person('Петров Петр'),rut=person('Руководитель А','РТТ'),ut=person('Руководитель Б','УТТ'),a=person('Продавец А','СП',false),b=person('Продавец Б','ПТТ',false);
+ const access=[tm,other,rut,ut,a,b],mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер','Руководитель'],['001','A','A','Т2','Миллер',rut.name],['002','B','B','БЛН','Миллер',ut.name],['003','C','C','МТС','Петров','']];
+ const index=v.q34Territory_(mapping,access),hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['A',a.name,100,'A',100],['B',b.name,80,'B',80]];
+ const ctx=(user=tm)=>({user,owner:tm,access,shops:user===tm?index.shops.filter(s=>s.owner===tm.key):v.q34PersonalScope_(user,access,index,mapping,hours).shops,bookId:'id',period:'2026-12'});
+ const today='2026-12-10',h=v.MANUAL_VMR_HEAD;
+ for(const [d,expect] of [['2026-12-10',today],['10.12.2026',today],['10.12.2026 09:00',today],['1.12.2026','2026-12-01'],['2026-02-29',''],['29.02.2024','2024-02-29'],['2026-12-32',''],['10.12.2026junk','']])eq(v.q34VmrDate_(d),expect);
+ const score=answers=>v.q34VmrManualScore_(answers)?.score??null;
+ for(const [answers,n] of [[{'1':1,'12':1},107],[{'1':0,'12':1},7],[{'1':0},0],[{'1':1,'2':0,'3':null},50],[{'1':1,'2':0,'3':0},33.33],[{'1':null,'12':1},null],[{'12':1},null],[{'1':'1'},null],[{'1':2},null],[[],null],[null,null]])eq(score(answers),n);
+ const row=(id,author,shop,target,answers={'1':1,'12':1},over={})=>[id,author.key,author.name,author.roleTitle,shop,'10.12.2026',score(answers),JSON.stringify({fio:target?.name||'',targetKey:target?.key||'',answers,...over}),'SECRET_COMMENT','10.12.2026 10:00','SECRET_IMAGE'];
+ const grid=[h,row('a1',tm,'A',a),row('a2',rut,'A',null,{'1':0}),row('b1',ut,'B',b),row('bad1',other,'A',a),row('bad2',rut,'B',b),row('bad3',tm,'A',b),row('bad4',tm,'A',null),row('bad5',tm,'A',a,{'1':1},{targetKey:b.key}),row('bad6',tm,'A',a,{'1':1},{fio:b.name})];
+ const get=(g=grid,cx=ctx(),m=mapping,hh=hours)=>v.q34VmrManualProject_(cx,g,m,hh,today);
+ let q=get();eq(q.rows.length,3);eq(q.rows[0].score,107);eq(q.rows[1].score,0);eq(q.rows[1].recipient,null);eq(q.bonusEligible,false);eq(q.rows.every(r=>r.bonusEligible===false),true);
+ eq(q.rows[0].mine,true);eq(q.rows[0].received,false);eq(q.rows[0].recipient,a.name);eq(q.rows[0].author,tm.name);
+ for(const secret of ['SECRET_COMMENT','SECRET_IMAGE','bad1','Петров'])eq(JSON.stringify(q).includes(secret),false);
+ eq(get(grid,ctx(rut)).rows.length,2);eq(get(grid,ctx(ut)).rows.length,1);eq(get(grid,ctx(a)).rows.length,1);eq(get(grid,ctx(a)).rows[0].received,true);eq(get(grid,ctx(b)).rows.length,1);
+ let g=grid.map(r=>r.slice());g[1][6]=100;eq(get(g).rows.length,2);
+ g=grid.map(r=>r.slice());g[1][7]='invalid json';eq(get(g).rows.length,2);
+ g=grid.map(r=>r.slice());g.push(g[1].slice());eq(get(g).rows.length,2);
+ g=grid.map(r=>r.slice());g[1][5]='11.12.2026';eq(get(g).rows.length,2);
+ g=grid.map(r=>r.slice());g[1][2]='Другой автор';eq(get(g).rows.length,2);
+ g=grid.map(r=>r.slice());g[1][3]='УТТ';eq(get(g).rows.length,2);
+ g=grid.map(r=>r.slice());g[1][7]=JSON.stringify({fio:a.name,answers:{'1':1,'12':1}});eq(get(g).rows.length,3);
+ eq(get(grid,ctx(),mapping,[hours[0],hours[2]]).rows.length,2);
+ eq(get([['wrong'],...grid.slice(1)]).sourceStatus,'unavailable');
+ const moved=mapping.map(r=>r.slice());moved[1][4]='Петров';eq(get(grid,ctx(),moved).rows.length,1);
+ let flag='1',auth=0,reads=0,mode='';
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};v.ss_=()=>({});
+ v.q34VmrScope_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';return {...ctx(),bookId:mode==='change'&&auth===2?'other':'id'};};
+ v.q34VmrManualRead_=()=>{reads++;return mode==='source'&&reads>1?{...q,rows:[]}:q;};
+ const req={action:'q34_vmr_manual_get',token:'t'},run=(m='',r=req)=>{mode=m;auth=reads=0;return v.q34VmrManualRoute_(r);};
+ let result=run('',{...req,target:b.key,raw:true,shopKeys:['c']});eq(result.format,'q34-vmr-manual-v1');eq(result.rows.length,3);eq(result.canSend,false);eq(result.bonusEligible,false);eq(auth,3);eq(reads,2);
+ eq(run('change').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';
+ eq(run('',{...req,token:''}).error,'auth');eq(src.includes("req.action === 'q34_vmr_manual_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
