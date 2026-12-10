@@ -1474,4 +1474,28 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  eq(JSON.parse([...store.values()][0]).history.length,2);eq(unlocks,locks-1);
  eq(src.includes("req.action === 'sp_dov_get' || req.action === 'sp_dov_save'"),true);
 }
+// Q33 actual canonical scope resolver, not the mocked route dependency.
+{
+ const ctx=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function spDovScope_('),src.indexOf('function spDovRoute_(')),ctx);
+ const plan=[['ТМ','Бренд','Салон'],['T','Т2','A']];
+ const eco=[[],['ТМ','Бренд','Наименование ТТ','Код ТТ'],[],['T','Т2','A','001']];
+ const op=copyMoney(eco);
+ let p=plan,e=eco,o=op,name='KPI ОСС Декабрь 26 (рабочая)',cal={year:2026,month:12},id='id';
+ ctx.kpiSpreadsheetIdRaw_=()=>id;ctx.SpreadsheetApp={openById:()=>({getName:()=>name})};ctx.readScheduleRaw_=()=>({cal});
+ ctx.rutFreshGrid_=(_book,s)=>s==='План'?p:s==='Экономические KPI'?e:o;
+ const read=(code='001')=>ctx.spDovScope_({},code);
+ const valid=read();eq(valid.code,'001');eq(valid.period,'2026-12');eq(valid.salon,'A');eq(valid.salonKey,'a');eq(valid.bookId,'id');
+ for(const code of [1,'1',' 001','001 ','#N/A','',null,'undefined','—','x'.repeat(81)])eq(read(code),null);
+ name='KPI ОСС Ноябрь 26';eq(read(),null);name='KPI ОСС Декабрь 26';
+ cal={year:2026,month:11};eq(read(),null);cal={year:2026,month:12};
+ id=null;eq(read(),null);id='id';
+ for(const change of [g=>g[3][3]='002',g=>g[3][1]='МТС',g=>g.push(g[3]),g=>g[3][2]='B']){o=copyMoney(op);change(o);eq(read(),null);}o=op;
+ e=copyMoney(eco);e.push(e[3]);eq(read(),null);e=eco;
+ p=copyMoney(plan);p[1][1]='МТС';eq(read(),null);
+ const scope={period:'2026-12',bookId:'id',code:'001',salon:'A',salonKey:'a'},at='2026-12-10T00:00:00Z';
+ let state=c.spDovState_(null,scope);
+ for(let i=0;i<40;i++){const next=c.spDovChange_(state,scope,i,state.revision,'tm',at);eq(next.ok,true);state=next.state;}
+ eq(c.spDovChange_(state,scope,41,state.revision,'tm',at).error,'history_limit');
+ eq(c.spDovChange_(c.spDovState_(null,scope),scope,90,0,'я'.repeat(4000),at).error,'history_limit');
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
