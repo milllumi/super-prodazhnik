@@ -46,6 +46,31 @@
   const overall=new Set(all.map(r=>r.name));if(nominations.some(n=>n.rows.some(r=>!overall.has(r.name))))return fail('invalid_response');
   return {state:'partial',data:{period,asOf:raw.asOf,nominations,sourceStatus:'partial_observed',payrollConfirmed:false,leaderAwardsConfirmed:false,productionReady:false}};
  }
+
+ function sellerRanking(raw,period,role,actor){
+  if(!periodOK(period)||!['СП','ПТТ'].includes(role)||typeof actor!=='function')return fail('invalid_request');
+  if(!obj(raw)||own(raw,'error')||raw.ok!==true||raw.format!=='q34-seller-rating-v1'||raw.period!==period||raw.kind!=='turnover'||raw.provisional!==true||raw.payrollConfirmed!==false||raw.sourceStatus!=='partial_observed'||raw.scope!=='own_verified_territory'||!dateOK(raw.asOf,period)||!obj(raw.profile)||!str(raw.profile.name)||raw.profile.role!==role||raw.profile.manager!==false||!Array.isArray(raw.nominations)||raw.nominations.length!==7)return fail('invalid_response');
+  if(!actor(raw.profile.name))return fail('scope_changed');
+  const short=raw.profile.name.split(/\s+/).slice(0,2).join(' '),nominations=[];
+  for(let i=0;i<specs.length;i++){
+   const [id,tab,icon,title,unit,basis]=specs[i],n=raw.nominations[i];
+   if(!obj(n)||n.id!==id||n.tab!==tab||n.icon!==icon||n.title!==title||n.unit!==unit||!['partial_observed','unavailable'].includes(n.sourceStatus)||id!=='sim'&&n.sourceStatus!=='partial_observed'||n.leaderConfirmed!==false||typeof n.tieUnresolved!=='boolean'||typeof n.ownObserved!=='boolean'||!Number.isSafeInteger(n.totalObserved)||n.totalObserved<0||n.totalObserved>60000||!Array.isArray(n.rows)||n.shown!==n.rows.length||n.shown<Math.min(n.totalObserved,24)||n.shown>Math.min(n.totalObserved,25)||n.sourceStatus==='unavailable'&&n.totalObserved!==0)return fail('invalid_response');
+   const seen=new Set(),rows=[];let prev=null,me=0;
+   for(let j=0;j<n.rows.length;j++){
+    const r=n.rows[j],tail=j===24&&n.totalObserved>24;
+    if(!obj(r)||!str(r.name)||r.name.split(/\s+/).length>2||seen.has(norm(r.name))||typeof r.me!=='boolean'||r.me!==(r.name===short)||!num(r.score)||id!=='all'&&r.score<=0||!Number.isSafeInteger(r.place)||r.place<1||r.place>n.totalObserved||prev&&r.score>prev.score||tail&&!r.me)return fail('invalid_response');
+    const expected=!prev?1:r.score===prev.score?prev.place:j+1;
+    if(!tail&&r.place!==expected||tail&&(r.score===prev.score?r.place!==prev.place:r.place<25))return fail('invalid_response');
+    seen.add(norm(r.name));if(r.me)me++;
+    rows.push({name:r.name,me:r.me,score:r.score,place:r.place,emphasis:r.place===1?'first':r.place<=5?'top5':'normal',avatarPosition:'left',avatar:null,avatarState:'not_requested'});prev=r;
+   }
+   if(me>1||n.ownObserved!==(me===1)||n.shown>24&&!n.ownObserved||n.tieUnresolved!==(rows.length>1&&rows[0].score===rows[1].score))return fail('invalid_response');
+   nominations.push({id,tab,icon,title,unit,basis,sourceStatus:n.sourceStatus,leaderConfirmed:false,tieUnresolved:n.tieUnresolved,totalObserved:n.totalObserved,shown:n.shown,ownObserved:n.ownObserved,rows});
+  }
+  if(!nominations[0].totalObserved)return fail('invalid_response');
+  return {state:'partial',data:{period,asOf:raw.asOf,profile:{name:raw.profile.name,role,manager:false},scope:'own_verified_territory',sourceStatus:'partial_observed',payrollConfirmed:false,leaderAwardsConfirmed:false,productionReady:false,nominations}};
+ }
+
  // Strict structural JPEG validation. Reject metadata, remote URLs, SVG, oversized data,
  // and trailing bytes. UI must still use fixed image/jpeg data source, never HTML.
  function jpeg(value){
@@ -103,10 +128,27 @@
   async function load(period,kind,selector){
    const id=++serial;try{const c=clearView();if(c===false||c&&typeof c.then==='function')return fail('cleanup_failed');}catch(e){return fail('cleanup_failed');}
    const status=session.status(),role=status.roleTitle,tm=role==='ТМ'&&status.role==='manager';
-   if(status.state!=='active')return fail('signed_out');if(!periodOK(period))return fail('invalid_request');if(!roles.includes(role)||status.role!==(['ТМ','РТТ','УТТ'].includes(role)?'manager':'seller')||kind!=='self'&&!tm)return fail('forbidden');
+   if(status.state!=='active')return fail('signed_out');if(!periodOK(period))return fail('invalid_request');if(!roles.includes(role)||status.role!==(['ТМ','РТТ','УТТ'].includes(role)?'manager':'seller')||kind!=='self'&&!(kind==='sellerRating'&&['СП','ПТТ'].includes(role))&&!tm)return fail('forbidden');
    const guard=session.capture(),live=()=>id===serial&&guard();
    async function read(a,params={}){if(!live())return fail('stale');let r;try{r=await session.read(a,params,'q34-rating-reader');}catch(e){return fail(live()?'unavailable':'stale');}if(id!==serial)return fail('stale');return !good(r)?safe(r):live()?r:fail('stale');}
    if(kind==='self'){const r=await read('q34_avatar_self_get');return good(r)&&live()?self(r.data,period):safe(r);}
+   if(kind==='sellerRating'){
+    if(!specs.some(x=>x[0]===selector))return fail('invalid_request');
+    const r=await read('q34_seller_rating_get');if(!good(r))return r;
+    const a=sellerRanking(r.data,period,role,session.matchesActor);
+    if(a.state==='scope_changed')return fail(session.discardScope()?'scope_changed':'cleanup_failed');if(!good(a))return a;
+    let photo=null,photoState='not_requested';
+    if(a.data.nominations.some(n=>n.ownObserved)){
+     const ar=await read('q34_avatar_self_get');
+     if(ar.state==='unavailable')photoState='unavailable';
+     else if(!good(ar))return ar;
+     else{const av=self(ar.data,period);if(!good(av))return av;photo=av.data.avatar;photoState=av.data.unavailable?'unavailable':av.data.missing?'missing':'ready';}
+    }
+    const final=await read('q34_seller_rating_get');if(!good(final))return final;
+    const b=sellerRanking(final.data,period,role,session.matchesActor);if(b.state==='scope_changed')return fail(session.discardScope()?'scope_changed':'cleanup_failed');if(!good(b))return b;
+    if(!live())return fail('stale');if(JSON.stringify(a.data)!==JSON.stringify(b.data))return fail('conflict');
+    return {state:'partial',data:{...a.data,selected:selector,avatarStatus:'own_only',nominations:a.data.nominations.map(n=>({...n,rows:n.rows.map(x=>({...x,avatar:x.me?photo:null,avatarState:x.me?photoState:'not_requested'}))}))}};
+   }
    if(kind==='roster'){const r=await read('q34_avatar_admin_list');return good(r)&&live()?roster(r.data,period):safe(r);}
    if(kind==='admin'){
     if(!keyOK(selector))return fail('invalid_request');
@@ -152,7 +194,7 @@
    const byName=new Map(avatars.map(x=>[x.name,x]));
    return {state:'partial',data:{...rank.data,selected:selector,avatarStatus,nominations:rank.data.nominations.map(n=>({...n,rows:n.rows.map(r=>({...r,avatar:n.id===selector?byName.get(r.name)?.avatar??null:null,avatarState:n.id!==selector?'not_requested':byName.has(r.name)?byName.get(r.name).unavailable?'unavailable':byName.get(r.name).missing?'missing':'ready':avatarStatus==='unavailable'&&visible.includes(r.name)?'unavailable':'not_requested'}))}))}};
   }
-  return Object.freeze({rating:(p,id='all')=>load(p,'rating',id),self:p=>load(p,'self'),roster:p=>load(p,'roster'),admin:(p,key)=>load(p,'admin',key),cancel:()=>{serial++;}});
+  return Object.freeze({rating:(p,id='all')=>load(p,'rating',id),sellerRating:(p,id='all')=>load(p,'sellerRating',id),self:p=>load(p,'self'),roster:p=>load(p,'roster'),admin:(p,key)=>load(p,'admin',key),cancel:()=>{serial++;}});
  }
- return Object.freeze({ranking,self,roster,admin,batch,jpeg,create});
+ return Object.freeze({ranking,sellerRanking,self,roster,admin,batch,jpeg,create});
 });

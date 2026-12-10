@@ -23,7 +23,23 @@ function exercise(R,check){
  check(R.self({...self,avatar:encode(bytes),hasAvatar:true,missing:false},period).state==='ready');
  return {period,names,rating,missing,self,batch,roster,key};
 }
-let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+let n=0;
+// Seller projection accepts only the minimized, actor-bound response; never trusts peer avatar bytes.
+(function(){
+ const period='2026-12',name='Демо СП Тест',short='Демо СП',role='СП',actor=x=>x===name;
+ const specs=[['all','Общий','👑','Звезда команды','rub'],['smart','Телефоны','📱','Король смартфонов','rub'],['acc','Аксессуары','🎧','Волшебник комплекта','rub'],['screen','Защита экрана','🖥️','Повелитель экранов','count'],['serv','Услуги','🛠️','Золотые руки','rub'],['ins','Страховки','🛡️','Рыцарь защиты','rub'],['sim','Сим','📡','Человек-антенна','count']];
+ const rows=[{name:short,me:true,place:1,score:10},{name:'Демо Другой',me:false,place:2,score:5,avatar:'untrusted'}];
+ const raw={ok:true,format:'q34-seller-rating-v1',period,asOf:'10.12.2026',profile:{name,role,manager:false},scope:'own_verified_territory',kind:'turnover',provisional:true,payrollConfirmed:false,sourceStatus:'partial_observed',nominations:specs.map(([id,tab,icon,title,unit])=>({id,tab,icon,title,unit,sourceStatus:'partial_observed',leaderConfirmed:false,tieUnresolved:false,totalObserved:2,shown:2,ownObserved:true,rows}))};
+ const project=r=>R.sellerRanking(r,period,role,actor),eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+ const x=project(raw);eq(x.state,'partial');eq(x.data.nominations.length,7);eq(x.data.nominations[0].rows[0].emphasis,'first');eq(x.data.nominations[0].rows[1].avatar,null);eq(x.data.nominations[0].rows[0].me,true);
+ for(const patch of [{scope:'global'},{payrollConfirmed:true},{asOf:'31.02.2026'},{nominations:raw.nominations.slice(1)},{profile:{...raw.profile,role:'ТМ'}}])eq(project({...raw,...patch}).data,null);
+ eq(project({...raw,profile:{...raw.profile,name:'Другой'}}).state,'scope_changed');
+ for(const patch of [{name:'Демо Другой Отчество'},{me:false},{place:2},{score:NaN}])eq(project({...raw,nominations:[{...raw.nominations[0],rows:[{...rows[0],...patch},rows[1]]},...raw.nominations.slice(1)]}).data,null);
+ const many=Array.from({length:24},(_,i)=>({name:'Демо '+i,me:false,place:i+1,score:100-i}));many.push({name:short,me:true,place:28,score:50});
+ const tail={...raw.nominations[0],rows:many,totalObserved:30,shown:25};eq(project({...raw,nominations:[tail,...raw.nominations.slice(1)]}).data.nominations[0].rows.at(-1).place,28);
+ eq(project({...raw,nominations:[{...tail,rows:[...many.slice(0,-1),{...many.at(-1),me:false}]},...raw.nominations.slice(1)]}).data,null);
+})();
+const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
 const {period,names,rating,missing,self,batch,roster,key}=exercise(R,b=>eq(b,true));
 (async()=>{
  const shop={name:'Демо А',code:'001',brand:'блн'},token='12345678-1234-1234-1234-123456789abc',actor='Демо ТМ',login={ok:true,token,role:'manager',roleTitle:'ТМ',expires:'2026-12-10T18:00:00.000Z'};
