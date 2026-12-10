@@ -10510,3 +10510,85 @@ function q34ManagementAuditRead_(ss,token){
  if(typeof token!=='string'||!token)return {error:'auth'};
  return q34ManagementOrchestrate_(()=>q34ManagementContext_(ss,token),ctx=>q34ManagementPacket_(ss,ctx),q34ManagementBuildPair_,q34ManagementProject_);
 }
+
+// v59h2b2c-c: private monthly audit projection. No route, serving flag or grant.
+function q34ManagementMonthProject_(snapshot,scope){
+const IDS=['phones','acc','serv','sim','ins'];
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.getPrototypeOf(o)===Object.prototype;
+const exact=(o,k)=>plain(o)&&Object.keys(o).length===k.length&&k.every(x=>own(o,x));
+const text=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&x.length<=200;
+const norm=x=>String(x??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+const finite=Number.isFinite,optional=x=>x===null||finite(x),plan=x=>x===null||finite(x)&&x>=0;
+const near=(a,b)=>a===b||finite(a)&&finite(b)&&Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(a),Math.abs(b));
+const identity=x=>exact(x,['name','code','brand'])&&Object.values(x).every(text)&&!x.code.startsWith('#');
+const identities=x=>Array.isArray(x)&&x.length>0&&x.length<=2000&&Array.from(x).every(identity)&&new Set(x.map(s=>s.code)).size===x.length&&new Set(x.map(s=>norm(s.name))).size===x.length;
+const same=(a,b)=>a.name===b.name&&a.code===b.code&&a.brand===b.brand;
+function summarize(values,days){
+ const knownPlans=values.filter(x=>x.monthly!==null),knownObs=values.filter(x=>x.observedSubtotal!==null);
+ const sum=(rows,key)=>rows.length?rows.reduce((s,x)=>s+x[key],0):null;
+ const plannedSubtotal=sum(knownPlans,'monthly'),observedSubtotal=sum(knownObs,'observedSubtotal');
+ if(!optional(plannedSubtotal)||!optional(observedSubtotal))return null;
+ const planComplete=knownPlans.length===values.length;
+ const observedCells=values.reduce((s,x)=>s+x.observedDays,0),expectedCells=values.length*days;
+ const planStates={matched:0,unconfirmed:0,conflict:0},comparison={matched:0,different:0,raw_only:0,pivot_only:0,both_absent:0};
+ for(const x of values){planStates[x.planState]++;for(const d of x.days)comparison[d.comparison]++;}
+ return {monthly:planComplete?plannedSubtotal:null,plannedSubtotal,planComplete,planStates,observedSubtotal,
+  observedCells,expectedCells,unknownCells:expectedCells-observedCells,observedShops:knownObs.length,expectedShops:values.length,
+  comparison,fact:null,pct:null,forecast:null,complete:false};
+}
+function month(snapshot,scope,filter=null){
+ if(!exact(scope,['period','role','shops'])||scope.period!=='2026-12'||!['ТМ','РТТ','УТТ'].includes(scope.role)||!identities(scope.shops)||
+    !exact(snapshot,['format','period','asOf','day','role','auditOnly','servingReady','productionReady','payrollConfirmed','sourceComplete','calendar','shops'])||
+    snapshot.format!=='management-snapshot-audit-v1'||snapshot.period!==scope.period||snapshot.role!==scope.role||
+    snapshot.auditOnly!==true||snapshot.servingReady!==false||snapshot.productionReady!==false||snapshot.payrollConfirmed!==false||snapshot.sourceComplete!==false||
+    !Number.isSafeInteger(snapshot.day)||snapshot.day<1||snapshot.day>31||snapshot.asOf!==String(snapshot.day).padStart(2,'0')+'.12.2026'||
+    !exact(snapshot.calendar,['goalsCumulative','conversionDaily'])||
+    !Object.values(snapshot.calendar).every(a=>Array.isArray(a)&&a.length===31&&Array.from(a).every(x=>x===null||finite(x)&&x>=0&&x<=1))||
+    !Array.isArray(snapshot.shops)||snapshot.shops.length!==scope.shops.length||
+    !(filter===null||text(filter)&&scope.shops.some(s=>s.code===filter)))return null;
+ const seen=new Set(),rows=[];
+ for(const item of snapshot.shops){
+  if(!exact(item,['shop','directions'])||!identity(item.shop)||!scope.shops.some(s=>same(s,item.shop))||seen.has(item.shop.code)||!exact(item.directions,IDS))return null;
+  seen.add(item.shop.code);
+  const directions={};
+  for(const id of IDS){
+   const v=item.directions[id];
+   if(!exact(v,['unit','monthly','planState','days','observedDays','observedSubtotal','fact','pct','forecast','complete'])||
+      v.unit!==(id==='sim'?'count':'rub')||!plan(v.monthly)||!['matched','unconfirmed','conflict'].includes(v.planState)||
+      (v.planState==='matched')!==(v.monthly!==null)||v.fact!==null||v.pct!==null||v.forecast!==null||v.complete!==false||
+      !Array.isArray(v.days)||v.days.length!==snapshot.day||!optional(v.observedSubtotal)||!Number.isSafeInteger(v.observedDays))return null;
+   let count=0,sum=0;
+   for(let i=0;i<v.days.length;i++){
+    const d=v.days[i];if(!exact(d,['day','value','observation','comparison'])||d.day!==i+1||!optional(d.value))return null;
+    const known=d.value!==null;
+    if(d.observation!==(known?'observed_raw':'unknown')||!(known?['matched','different','raw_only']:['pivot_only','both_absent']).includes(d.comparison))return null;
+    if(known){count++;sum+=d.value;}
+   }
+   if(!finite(sum)||v.observedDays!==count||!near(v.observedSubtotal,count?sum:null))return null;
+   const s=summarize([v],snapshot.day);if(!s)return null;
+   directions[id]={unit:v.unit,...s};
+  }
+  rows.push({shop:{...item.shop},directions});
+ }
+ const selected=filter===null?rows:rows.filter(r=>r.shop.code===filter);
+ // Total only per metric and only inside the trusted role scope. Never mix RUB and SIM.
+ const totals=items=>{const out={};for(const id of IDS){
+  const values=items.map(r=>snapshot.shops.find(x=>x.shop.code===r.shop.code).directions[id]),s=summarize(values,snapshot.day);
+  if(!s)return null;out[id]={unit:id==='sim'?'count':'rub',...s};
+ }return out;};
+ const scopeTotals=totals(rows),selectedTotals=totals(selected);if(!scopeTotals||!selectedTotals)return null;
+ return {format:'management-month-audit-v1',period:snapshot.period,asOf:snapshot.asOf,day:snapshot.day,role:scope.role,
+  auditOnly:true,servingReady:false,productionReady:false,payrollConfirmed:false,sourceComplete:false,
+  selection:filter,scopeShopCount:rows.length,selectedShopCount:selected.length,rows:selected,scopeTotals,selectedTotals};
+}
+
+ return month(snapshot,scope,null);
+}
+function q34ManagementMonthAuditRead_(ss,token){
+ if(typeof token!=='string'||!token)return {error:'auth'};
+ return q34ManagementOrchestrate_(()=>q34ManagementContext_(ss,token),ctx=>q34ManagementPacket_(ss,ctx),q34ManagementBuildPair_,(a,b,before,after,last)=>{
+  const snapshot=q34ManagementProject_(a,b,before,after,last);
+  return snapshot?q34ManagementMonthProject_(snapshot,{period:before.period,role:before.role,shops:before.shops}):null;
+ });
+}
