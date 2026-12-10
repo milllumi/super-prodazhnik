@@ -1,7 +1,7 @@
 'use strict';
 const exportController=require('./management-analytics-export-controller-b6c.cjs'),analyticsView=require('./management-analytics-view-b6c.cjs'),combined=require('./management-analytics-combined-b6c.cjs');
 // Isolated host. current() is a synchronous authoritative redacted packet provider; no live grants or network here.
-function mount(root,providers,engine,charts){
+function mount(root,providers,engine,charts,loader=null){
  const exact=(o,ks)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===ks.length&&ks.every(k=>Object.prototype.hasOwnProperty.call(o,k));
  const sections=['daily','weekly','risk','staff','staffSalons','tariffs','tariffSalons','simKpi','barakat'],kinds=['chart','card','text','xlsx'];
  const rightsOK=r=>exact(r,kinds)&&kinds.every(k=>typeof r[k]==='boolean'),queryOK=q=>exact(q,['selection','metric','week','riskState'])&&(q.selection===null||typeof q.selection==='string')&&['turn','phones','acc','serv','sim','ins'].includes(q.metric)&&(q.week===null||Number.isSafeInteger(q.week)&&q.week>=0&&q.week<5)&&['all','none','below','ok'].includes(q.riskState);
@@ -15,11 +15,12 @@ function mount(root,providers,engine,charts){
  if(!root?.ownerDocument||!providers||!['capture','readContext','readReport','readRights','current'].every(k=>typeof providers[k]==='function')||typeof charts?.geometry!=='function')throw Error('host');
  const doc=root.ownerDocument,win=doc.defaultView;if(!win)throw Error('window');
  const content=doc.createElement('div'),status=doc.createElement('p'),retryButton=doc.createElement('button');status.className='muted export-status';status.setAttribute('role','status');retryButton.type='button';retryButton.textContent='Повторить';retryButton.hidden=true;root.replaceChildren(content,status,retryButton);
- let dead=false,epoch=0,operation=0,active=null,session=null,view=null,busy=false,pending=null,retrySpec=null;
+ let dead=false,epoch=0,operation=0,active=null,session=null,view=null,busy=false,pending=null,retrySpec=null,lease=null;
+ function release(){const l=lease;lease=null;if(l)l.end();}
  const live=g=>{try{return !dead&&typeof g==='function'&&g()===true;}catch(_){return false;}};
  const say=(text,op=operation)=>{if(!dead&&op===operation)status.textContent=text;};
  function lock(b){busy=b;view?.setBusy(b);content.setAttribute('aria-busy',String(b));retryButton.disabled=b;}
- function clear(){epoch++;operation++;controller.cancel();active=null;session=null;pending=null;view?.destroy();view=null;content.replaceChildren();lock(false);say('');retryButton.hidden=true;}
+ function clear(){epoch++;operation++;release();controller.cancel();active=null;session=null;pending=null;view?.destroy();view=null;content.replaceChildren();lock(false);say('');retryButton.hidden=true;}
  function authoritative(){if(!active||!live(session))return null;const p=copy(providers.current(copy(active.query),active.section));return same(p,active.packet)?p:null;}
  function isCurrent(){try{return authoritative()!==null;}catch(_){return false;}}
  function stop(state,op,gen){if(dead||gen!==epoch||op!==operation)return fail('stale');const spec=retrySpec;clear();retrySpec=state==='signed_out'||state==='stale'?null:spec;say(({signed_out:'Войдите в систему',stale:'Сеанс изменился',scope_changed:'Доступ или данные изменились',forbidden:'Доступ запрещён',invalid_response:'Данные не прошли проверку',invalid_request:'Недопустимый выбор',unavailable:'Отчёт недоступен. Повторите загрузку.'})[state]||'Отчёт недоступен');retryButton.hidden=!retrySpec;return fail(state);}
@@ -54,6 +55,7 @@ function mount(root,providers,engine,charts){
   try{
    g=providers.capture();session=g;if(!valid())return stop('signed_out',op,gen);
    lock(true);say('Загрузка отчёта…',op);
+   if(loader){lease=loader.start();if(!lease||typeof lease.paint!=='function'||typeof lease.end!=='function')throw Error('loader lease');await lease.paint();if(!valid())return stop('stale',op,gen);}
    const scope=copy(await providers.readContext(copy(q)));if(!valid())return stop('stale',op,gen);
    if(!scope||scope.canPace!==true||!Array.isArray(scope.shops)||q.selection!==null&&!scope.shops.some(sh=>sh.code===q.selection)||section==='risk'&&!scope.canRisk||section.startsWith('staff')&&!scope.canStaff||['tariffs','tariffSalons','simKpi','barakat'].includes(section)&&!scope.canSim)return stop('forbidden',op,gen);
    const report=copy(await providers.readReport(copy(q)));if(!valid())return stop('stale',op,gen);
@@ -67,7 +69,7 @@ function mount(root,providers,engine,charts){
    const state=controller.refresh(section);if(available&&state.state!=='ready')return stop('invalid_response',op,gen);
    view=analyticsView.mount(content,packet.data,scope,q,section,rights,charts,{load:x=>void load(x,section),section:x=>void load(q,x),page:navigate,select,exportAction});
    if(!view||!valid()||!isCurrent())return stop('scope_changed',op,gen);
-   lock(false);say(available?'':'Источник раздела недоступен. Повторите загрузку.',op);retryButton.hidden=available;return fail(available?'ready':'source_unavailable');
+   release();lock(false);say(available?'':'Источник раздела недоступен. Повторите загрузку.',op);retryButton.hidden=available;return fail(available?'ready':'source_unavailable');
   }catch(_){return stop('unavailable',op,gen);}
  }
  function checkSession(){if(dead)return false;if(session&&!live(session)||active&&!isCurrent()){clear();retrySpec=null;say('Доступ или данные изменились');return false;}return true;}
