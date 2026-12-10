@@ -1323,4 +1323,33 @@ eq(pair(groups(['Тел, руб',''],['План, руб','Факт, руб']),[0
 for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  for(const operator of ['Т2','МФ','БЛН','МТС'])eq(c.pttMultiplier_({...full(),operator,focus:[m(p),m(100),m(100)]},10000).rows.at(-1).delta,expected);
 }
+// Q31: reconciled hours use canonical column D, not raw shop label or rounded totals.
+{
+ const h=['Магазин','Сотрудник','Факт','Магазин УТ','Итого'];
+ const rates={salons:[{key:'a',rates:{A:155,B:140,C:125}},{key:'b',rates:{A:100,B:90,C:80}}],grade:{p:'B'}};
+ const rows=(a,b,c0=0)=>[['RAW A','p',a,'A',a+b+c0],['RAW B','p',b,'B',a+b+c0],['RAW A2','p',c0,' a ',a+b+c0],['OTHER','q',999,'B',999]];
+ for(const [a,b,c0] of [[120,60,40],[60,100,60],[1,2,0],[100,80,0],[90,90,1],[0,20,0],[179,0,0],[180,0,0],[181,0,0]]){
+   const sum=a+b+c0,win=a+c0>b?'a':'b',winHours=Math.max(a+c0,b),rate=win==='a'?140:90;
+   for(const ordered of [rows(a,b,c0),rows(a,b,c0).reverse()]){
+     const result=c.pttHoursSummary_(h,ordered,'p');
+     eq(result.salonKey,win);eq(result.hours,sum);eq(result.salonHours,winHours);eq(result.salonCount,b>0&&a+c0>0?2:1);
+     eq(String(c.kpiPttHours_(h,ordered,'p')).trim().toLowerCase(),win);
+     for(const delta of [-1,0,1]){
+       const earned=Math.min(sum,180)*rate+delta;
+       const p=c.pttProtectedSales_(earned,h,ordered,'p',win,rates);
+       eq(p.hours,sum);eq(p.rate,rate);eq(p.topUpIfEligible,Math.max(0,-delta));eq(p.base,delta<0?null:earned);
+     }
+     eq(c.pttProtectedSales_(0,h,ordered,'p',win==='a'?'b':'a',rates).topUpIfEligible,null);
+   }
+ }
+ const bad=[
+  [],rows(90,90),rows(0,0),[['A','p',1,'A',2]],[['A','p',1,'',1]],[['A','p',1,'#N/A',1]],[['A','p',1,'A',null]],[['A','p',-1,'A',-1]],[['A','p','1','A',1]],[['A','p',NaN,'A',1]],[['A','p',Infinity,'A',1]],[['','p',1,'A',1]],[['A','p',3,'A',4],['a','p',1,'B',4]],[['A','p',3,'A',5],['B','p',1,'B',4]],[['A','p',1,'A',1],['B','p',null,'B',1]]
+ ];
+ for(const r of bad){eq(c.pttHoursSummary_(h,r,'p'),null);eq(c.kpiPttHours_(h,r,'p'),null);eq(c.pttProtectedSales_(100,h,r,'p','a',rates).topUpIfEligible,null);}
+ eq(c.pttHoursSummary_(['Магазин','Сотрудник','Факт','Неизвестно','Итого'],rows(100,50),'p'),null);
+ eq(c.pttHoursSummary_(h,rows(100,50),'absent'),null);
+ eq(c.pttProtectedSales_(100,h,rows(100,50),'p','a',{...rates,grade:{p:'Рук'}}).topUpIfEligible,null);
+ eq(c.pttProtectedSales_(100,h,rows(100,50),'p','a',{...rates,salons:[rates.salons[1]]}).topUpIfEligible,null);
+ eq(c.pttProtectedSales_(100,h,rows(100,50),'p','a',{...rates,salons:[...rates.salons,rates.salons[0]]}).topUpIfEligible,null);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
