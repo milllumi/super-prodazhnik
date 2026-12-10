@@ -41,7 +41,7 @@ function project(snapshot,scope,request){
  return {format:'management-trend-audit-v1',period:snapshot.period,asOf:snapshot.asOf,role:scope.role,selection:request.selection,metric:k,mode:request.mode,unit,
  auditOnly:true,servingReady:false,sourceComplete:false,productionReady:false,payrollConfirmed:false,
  notice:'Аудит данных · наблюдения не являются подтверждённым фактом · полнота не подтверждена',
- filters:[{code:null,label:'Все доступные салоны'},...checked.rows.map(r=>({code:r.shop.code,label:r.shop.name}))],
+ filters:[{code:null,label:'Все доступные салоны'},...scope.shops.map(r=>({code:r.code,label:r.name}))],
  points,scopeObservedSubtotal:checked.scopeTotals[k].observedSubtotal,selectedObservedSubtotal:checked.selectedTotals[k].observedSubtotal,
  chart:{labels:points.map(p=>p.date),series,unit,defaultIndex:snapshot.day-1,asOf:snapshot.asOf,kind:'audit',subject:subject+' · '+labels[k]}};
 }
