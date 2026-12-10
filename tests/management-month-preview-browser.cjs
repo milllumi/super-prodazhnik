@@ -12,7 +12,7 @@ function fixture(role,n){
 async function run(){
  const sources=await Promise.all(names.map(n=>fs.readFile(path.join(root,'audit-spec',n+'.cjs'),'utf8')));
  // Bundle actual CommonJS candidates only inside this local test server.
- const bundle='(()=>{const modules={},cache={};'+sources.map((s,i)=>'modules['+JSON.stringify('./'+names[i]+'.cjs')+']=(require,module,exports)=>{'+s+'\n};').join('\n')+'function require(n){if(cache[n])return cache[n].exports;if(!modules[n])throw Error(n);const m=cache[n]={exports:{}};modules[n](require,m,m.exports);return m.exports;}window.monthSpec=require("./management-month-b2a.cjs");window.monthHost=require("./management-month-host-b2c.cjs");})();';
+ const bundle='(()=>{const modules={},cache={};'+sources.map((s,i)=>'modules['+JSON.stringify('./'+names[i]+'.cjs')+']=(require,module,exports)=>{'+s+'\n};').join('\n')+'function require(n){if(cache[n])return cache[n].exports;if(!modules[n])throw Error(n);const m=cache[n]={exports:{}};modules[n](require,m,m.exports);return m.exports;}window.monthSpec=require("./management-month-b2a.cjs");window.monthHost=require("./management-month-host-b2c.cjs");window.monthView=require("./management-month-view-b2c.cjs");})();';
  const html="<!doctype html><html lang=\"ru\" data-pre=\"classic\" data-theme=\"light\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src data:; base-uri 'none'\"><link rel=\"stylesheet\" href=\"/preview.css\"><link rel=\"stylesheet\" href=\"/month.css\"><script defer src=\"/engine.js\"></script><script defer src=\"/bundle.js\"></script></head><body><main id=\"root\"></main></body></html>";
  const assets={'/':['text/html; charset=utf-8',html],'/preview.css':['text/css',await fs.readFile(path.join(root,'q34-preview.css'))],'/month.css':['text/css',await fs.readFile(path.join(root,'audit-spec/management-month-preview-b2c.css'))],'/engine.js':['application/javascript',await fs.readFile(path.join(root,'q34-preview-export.js'))],'/bundle.js':['application/javascript',bundle]};
  const server=http.createServer((req,res)=>{const a=assets[req.url];if(!a){res.statusCode=404;res.end();return;}res.setHeader('content-type',a[0]);res.end(a[1]);});
@@ -49,13 +49,20 @@ async function run(){
  // Native browser workbook download and PNG encoding on a representative
  // desktop and narrow mobile configuration for every role/theme/scheme.
  if(width===320||width===1440){
- const event=p.waitForEvent('download');await p.locator('[data-month-export=xlsx]').click();const dl=await event;assert.equal(dl.suggestedFilename(),'SUPER-month-audit.xlsx');const file=await dl.path();const bytes=await fs.readFile(file);assert.equal(bytes.readUInt32LE(0),0x04034b50);
+ const event=p.waitForEvent('download',{timeout:15000});await p.locator('[data-month-export=xlsx]').click();const dl=await event;assert.equal(dl.suggestedFilename(),'SUPER-month-audit.xlsx');const file=await dl.path();const bytes=await fs.readFile(file);assert.equal(bytes.readUInt32LE(0),0x04034b50);
  const png=await p.evaluate(async({fixture})=>{
  const d=window.monthSpec.month(fixture.snapshot,fixture.scope);
  // Render an actual native canvas from the existing engine, not a mock.
- const canvas=window.Q34PreviewExport.image({title:'Аудит данных',context:['Тестовые данные'],chart:null,table:{headers:['Объект','План','Наблюдения','Статус','%'],rows:[[d.rows[0].shop.name,0,0,'Не подтверждено','—']]}},'card',document,()=>null);
+ const canvas=window.monthView.exportFor(d,fixture.scope,'demo-1','sim',true,'png',{png:true,text:true,xlsx:true},window.Q34PreviewExport,document);
  const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));return blob?{type:blob.type,size:blob.size}:null;
  },{fixture:fixture(role,n)});assert.ok(png&&png.type==='image/png'&&png.size>100);exports++;
+ }
+ if(width===1440){
+ await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin});
+ await p.locator('[data-month-export=text]').click();
+ await p.getByText('Текст скопирован',{exact:true}).waitFor({timeout:15000});
+ const copied=await p.evaluate(()=>navigator.clipboard.readText());
+ assert.ok(copied.includes('Аудит данных')&&copied.includes('Демо салон 1')&&!copied.includes('Демо салон 2'));
  }
  await p.evaluate(()=>{window.testRights.text=false;});const denied=await p.evaluate(()=>window.testHost.exportAction('text'));assert.equal(denied.state,'forbidden');assert.equal(await p.locator('[data-month-audit]').count(),0);
  await p.evaluate(()=>window.testLogout());assert.equal(await p.locator('[data-month-audit]').count(),0);
