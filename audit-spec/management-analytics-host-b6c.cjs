@@ -5,11 +5,17 @@ function mount(root,providers,engine,charts,loader=null){
  const exact=(o,ks)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===ks.length&&ks.every(k=>Object.prototype.hasOwnProperty.call(o,k));
  const sections=['daily','weekly','risk','staff','staffSalons','tariffs','tariffSalons','simKpi','barakat'],kinds=['chart','card','text','xlsx'];
  const rightsOK=r=>exact(r,kinds)&&kinds.every(k=>typeof r[k]==='boolean'),queryOK=q=>exact(q,['selection','metric','week','riskState'])&&(q.selection===null||typeof q.selection==='string')&&['turn','phones','acc','serv','sim','ins'].includes(q.metric)&&(q.week===null||Number.isSafeInteger(q.week)&&q.week>=0&&q.week<5)&&['all','none','below','ok'].includes(q.riskState);
- function copy(x){
+ function copy(x,depth=0,ancestors=new Set()){
+ if(depth>64)throw Error('DTO depth');
  if(x===null||typeof x==='string'||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x))return x;
- if(Array.isArray(x)){if(Object.keys(x).length!==x.length||Array.from({length:x.length},(_,i)=>Object.prototype.hasOwnProperty.call(x,i)).some(v=>!v))throw Error('sparse or extra array');return x.map(copy);}
- if(!x||Object.getPrototypeOf(x)!==Object.prototype||Reflect.ownKeys(x).length!==Object.keys(x).length)throw Error('non-json');
- return Object.fromEntries(Object.keys(x).map(k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!Object.prototype.hasOwnProperty.call(d,'value'))throw Error('accessor');return [k,copy(d.value)];}));
+ if(!x||typeof x!=='object'||ancestors.has(x))throw Error('non-json or cyclic DTO');
+ ancestors.add(x);
+ try{
+ const keys=Reflect.ownKeys(x),read=k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!d.enumerable||!Object.prototype.hasOwnProperty.call(d,'value'))throw Error('accessor or hidden property');return copy(d.value,depth+1,ancestors);};
+ if(Array.isArray(x)){if(Object.getPrototypeOf(x)!==Array.prototype||keys.length!==x.length+1)throw Error('sparse or extra array');return Array.from({length:x.length},(_,i)=>read(String(i)));}
+ if(Object.getPrototypeOf(x)!==Object.prototype||keys.some(k=>typeof k!=='string'))throw Error('non-json');
+ return Object.fromEntries(keys.map(k=>[k,read(k)]));
+ }finally{ancestors.delete(x);}
  }
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),fail=state=>({state});
  if(!root?.ownerDocument||!providers||!['capture','readContext','readReport','readRights','current'].every(k=>typeof providers[k]==='function')||typeof charts?.geometry!=='function')throw Error('host');
@@ -49,8 +55,9 @@ function mount(root,providers,engine,charts,loader=null){
  const controller=exportController.create({capture:()=>{const gen=epoch,g=session;return ()=>gen===epoch&&live(g);},read:()=>authoritative()},engine,charts.geometry,doc,deliver);
  async function load(q,section='daily'){
   if(dead)return fail('stale');clear();const gen=epoch,op=operation;
+  try{q=copy(q);}catch(_){retrySpec=null;return stop('invalid_request',op,gen);}
   if(!queryOK(q)||!sections.includes(section)){retrySpec=null;return stop('invalid_request',op,gen);}
-  q=copy(q);retrySpec={query:q,section};let g;
+  retrySpec={query:q,section};let g;
   const valid=()=>gen===epoch&&op===operation&&live(g);
   try{
    g=providers.capture();session=g;if(!valid())return stop('signed_out',op,gen);
