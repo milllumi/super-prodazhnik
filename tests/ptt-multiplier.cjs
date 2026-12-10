@@ -1961,6 +1961,57 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  user=rut;eq(call().salesBonusEstimate,null);eq(reads,0);eq(exreads,0);user=a;
  eq(call(req,'missing').salesBonusEstimate,null);eq(reads,0);
  eq(call(req,'logout').error,'auth');eq(call(req,'change').error,'scope_changed');eq(call(req,'hours').error,'scope_changed');eq(call(req,'exChange').error,'scope_changed');eq(call(req,'disable').error,'feature_disabled');flag='1';
+
+ // Q34 v58e-c2: protection, independent SP bonus and incomplete PTT multiplier.
+ vm.runInContext(src.slice(src.indexOf('function sellerGradeMap_('),src.indexOf('function salaryBook_(')),v);
+ vm.runInContext(src.slice(src.indexOf('function bonusProtection_('),src.indexOf('function dlBonusCompute_(')),v);
+ const rr=(name,A=155,B=140,C=125)=>{const r=Array(13).fill('');r[6]=name;r[10]=A;r[11]=B;r[12]=C;return r;};
+ const rateGrid=[Array(13).fill('header'),rr('A'),rr('B',999,999,999)];
+ const gradeGrid=[['meta'],['Сотрудник','Должность','Грейд'],[a.name,'Продавец','B'],[b.name,'Продавец','A']];
+ const protect=(value=10000,rg=rateGrid,gg=gradeGrid,cx=ctx())=>v.q34PersonalProtection_(cx,value,rg,gg);
+ const prot=protect();eq(prot.grade,'B');eq(prot.rate,140);eq(prot.hours,100);eq(prot.protectedHours,100);eq(prot.minimum,14000);eq(prot.topUpIfEligible,4000);eq(prot.baseIfEligible,14000);eq(prot.base,null);
+ eq(protect(14000).base,14000);eq(protect(14000).topUpIfEligible,0);eq(protect(15000).base,15000);eq(protect(15000).baseIfEligible,15000);
+ eq(protect(null).topUpIfEligible,null);eq(protect(null).baseIfEligible,null);eq(protect(0).topUpIfEligible,14000);
+ const cap=ctx();cap.scope.work={...cap.scope.work,hours:220};eq(protect(20000,rateGrid,gradeGrid,cap).protectedHours,180);eq(protect(20000,rateGrid,gradeGrid,cap).topUpIfEligible,5200);
+ eq(protect(100,rateGrid,gradeGrid,ctx(b)).topUpIfEligible,null);
+ eq(protect(100,rateGrid,gradeGrid,ctx(rut)).topUpIfEligible,null);
+ eq(protect(100,[...rateGrid,rr('A')]).rate,null);
+ eq(protect(100,[rateGrid[0],rr('A чужой')]).rate,null);
+ eq(protect(100,[rateGrid[0],rr('A',155,'#REF!',125)]).rate,null);
+ eq(protect(100,[rateGrid[0],rr('A',155,'',125)]).rate,null);
+ eq(protect(100,[rateGrid[0],rr('A',155,'140xyz',125)]).rate,null);
+ eq(protect(100,[rateGrid[0],rr('A',155,'0',125)]).rate,0);
+ eq(protect(100,rateGrid,[...gradeGrid,[a.name,'Продавец','A']]).grade,null);
+ eq(protect(100,rateGrid,gradeGrid.filter(r=>r[0]!==a.name)).grade,null);
+ eq(protect(100,rateGrid,[gradeGrid[0],gradeGrid[1],[a.name,'Продавец','']]).grade,'C');
+ // Use real DOV state validation with a synthetic owner/period-specific history.
+ const dovCtx=ctx(b),dovScope={bookId:'id',period:'2026-12',code:'002',salonKey:'b'};
+ const state=pct=>({...dovScope,revision:1,pct,history:[{revision:1,before:null,after:pct,actor:tm.key,at:'2026-12-10T00:00:00Z'}]});
+ const dov=(value=state(90),enabled=true,cx=dovCtx)=>v.q34PersonalDov_(cx,{getProperty:k=>k==='SP_DOV_ENABLED'?enabled?'1':'0':JSON.stringify(value)});
+ eq(dov().status,'recorded');eq(dov().value.pct,90);eq(dov(state(0)).value.pct,0);eq(dov(state(null)).status,'missing');eq(dov(state(90),false).status,'disabled');
+ eq(dov({...state(90),code:'003'}).status,'state_invalid');eq(dov({...state(90),history:[{...state(90).history[0],actor:other.key}]}).status,'owner_unconfirmed');
+ eq(dov(state(90),true,ctx()).status,'scope_unavailable');
+ // Integration: already-audited scoped KPI adapter, real multiplier/bonus formulas.
+ let kpiGood=true;
+ v.q34KpiProject_=(team,kind)=>{eq(team.index.shops.length,1);eq(team.user.key,tm.key);return kpiGood?{asOf:'10.12.2026',shops:[{metrics:{phones:{plan:100,fact:100},acc:{plan:100,fact:100},serv:{plan:100,fact:100},insuranceShare:{plan:10,fact:10}}}]}:null;};
+ v.kpiResultCalendar_=()=>({date:'10.12.2026'});
+ v.spSource_=(w)=>({period:'2026-12',work:w,salonKey:w.salonKey,code:'002',sim1:{plan:10,fact:10,verified:false,closed:true},sim2:{plan:10,fact:10,verified:false,closed:false},services:{plan:100,fact:100,verified:false,closed:false},mnp:{plan:10,fact:10,verified:false,closed:false}});
+ const input={today:'10.12.2026',rates:rateGrid,grades:gradeGrid,dov:dov()};
+ const mot=v.q34PersonalMotivation_(ctx(),10000,input);eq(mot.role,'ПТТ');eq(mot.protection.topUpIfEligible,4000);eq(mot.protection.eligibilityConfirmed,false);eq(mot.multiplier.base,null);eq(mot.multiplier.coefficient,null);eq(mot.multiplier.adjusted,null);eq(mot.multiplier.conditionalAdjusted,null);eq(mot.multiplier.sourceStatus,'partial_observed');eq(mot.payrollConfirmed,false);
+ eq(v.q34PersonalMotivation_(ctx(),15000,input).multiplier.base,15000);
+ const sp=v.q34PersonalMotivation_(dovCtx,999999,input);eq(sp.role,'СП');eq(sp.additional.confirmedSubtotal,1000);eq(sp.additional.upper,6000);eq(sp.additional.earned,null);eq(sp.additional.budget,6000);eq(sp.additional.dovPct,90);eq(sp.protection,undefined);eq(sp.multiplier,undefined);eq(JSON.stringify(sp).includes('999999'),false);
+ eq(v.q34PersonalMotivation_(dovCtx,0,{...input,dov:dov(state(89.99))}).additional.confirmedSubtotal,0);
+ eq(v.q34PersonalMotivation_(dovCtx,0,{...input,dov:{status:'owner_unconfirmed',value:null}}).additional.rows[0].earned,null);
+ kpiGood=false;eq(v.q34PersonalMotivation_(ctx(),10000,input).multiplier.sourceStatus,'unconfirmed');eq(v.q34PersonalMotivation_(dovCtx,0,input).additional.confirmedSubtotal,1000);kpiGood=true;
+ eq(v.q34PersonalMotivation_(ctx(rut),0,input),null);
+ // Route must ignore client supplied coefficients and amounts; third authorization after reads.
+ let detailReads=0;v.q34PersonalMotivationRead_=(_ss,cx,estimate)=>{detailReads++;return {role:cx.user.roleTitle,estimate,payrollConfirmed:false};};
+ const mr={action:'q34_motivation_get',token:'t'};
+ const mrOut=call({...mr,target:b.key,coefficient:1.4,bonus:999999});eq(mrOut.format,'q34-motivation-v1');eq(mrOut.motivation.estimate,100);eq(auth,3);eq(detailReads,1);
+ user=rut;eq(call(mr).error,'forbidden');eq(reads,0);user=a;
+ const prior=v.q34PersonalContext_;v.q34PersonalContext_=(ss,token)=>{const o=prior(ss,token);if(auth===3&&mode==='lateChange')o.bookId='other';return o;};
+ eq(call(mr,'lateChange').error,'scope_changed');
+ eq(src.includes("req.action === 'q34_motivation_get'"),true);
  eq(src.includes("req.action === 'q34_personal_get'"),true);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
