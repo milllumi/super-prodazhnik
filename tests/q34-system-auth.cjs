@@ -100,4 +100,33 @@ eq(sr('change').error,'source_changed');registrySheetCount=2;eq(sr().error,'sour
 current=sp;eq(sr().error,'forbidden');eq(registryReads,0);current=tm;registryFlag='0';eq(sr().error,'feature_disabled');eq(auth,0);registryFlag='1';
 eq(sr('',{...srq,spreadsheetId:sourceIds.DATA}).error,'bad_request');eq(sr('',{...srq,period:'2027-01'}).error,'bad_request');
 
+
+const logHead=['Время','Сотрудник','Роль','Событие'],logNow=Date.parse('2026-12-10T12:00:00Z'),dt=v=>vm.runInContext('new Date('+JSON.stringify(v)+')',c);
+const logCtx={period:'2026-12',roster:[{key:tm.key,name:tm.name,role:tm.roleTitle},{key:sp.key,name:sp.name,role:sp.roleTitle}]};
+const lr=(person,event,date='2026-12-10T09:00:00Z',role=person.roleTitle)=>[dt(date),person.name,role,event];
+const logs=[lr(sp,'вход'),lr(tm,'визит','2026-12-10T11:00:00Z'),lr(nov,'вход'),lr(sp,'ошибка PIN'),lr(sp,'PIN задан'),lr(sp,'вход','2026-11-30T20:59:59Z'),lr(sp,'визит','2026-11-30T21:00:00Z'),lr(sp,'вход','2026-12-10T13:00:00Z'),lr(sp,'вход','2026-12-10T08:00:00Z','ПТТ'),[dt('2026-12-10T08:00:00Z'),sp.name.toLowerCase(),'СП','вход'],['invalid',sp.name,'СП','визит']];
+const project=(g=logs,h=logHead,p=1,t=logNow,x=logCtx)=>c.q34AuthLogProject_(x,h,g,t,p,false);
+let la=project();eq(la.total,3);eq(la.rows[0].event,'visit');eq(la.rows[0].name,tm.name);eq(la.rows[1].event,'login');eq(la.rows[2].at,'2026-11-30T21:00:00.000Z');eq(la.historicalMembershipVerified,false);eq(la.incomplete,true);eq(la.sourceIssues,true);eq(JSON.stringify(la).includes(nov.name),false);eq(JSON.stringify(la).includes('PIN'),false);
+eq(project([],logHead).total,0);eq(project(logs,['wrong',...logHead.slice(1)]),null);eq(project(logs,logHead,0),null);eq(project(logs,logHead,81),null);eq(project(logs,logHead,1,Date.parse('2027-01-02T00:00:00Z')),null);
+eq(project(logs,logHead,1,logNow,{...logCtx,roster:[...logCtx.roster,logCtx.roster[0]]}),null);
+const many=Array.from({length:51},()=>lr(sp,'вход'));eq(project(many).rows.length,50);eq(project(many).pages,2);eq(project(many,logHead,2).rows.length,1);
+const rt=user('Руководитель Один','РТТ',true),foreignRt=user('Другой Руководитель','УТТ',true),otherSp=user('Чужой Сотрудник','ПТТ',false);
+const area={owner:tm.key,shops:[{key:'салон а',name:'Салон А',code:'001',brand:'т2'}]};
+const territory={user:tm,period:'2026-12',index:{valid:true,shops:[{...area.shops[0],owner:tm.key}]},access:[tm,sp,rt,foreignRt,otherSp]};
+const originalTeam=c.q34TeamRoster_,originalAssigned=c.rutAssignedSalons_;
+c.q34TeamRoster_=()=>[{key:sp.key,name:sp.name,role:'СП',code:'001'},{key:otherSp.key,name:otherSp.name,role:'ПТТ',code:'002'}];
+c.rutAssignedSalons_=u=>({valid:true,salons:[{name:u.key===rt.key?'Салон А':'Салон Б',code:u.key===rt.key?'001':'002',brand:'т2'}]});
+let rosterLog=c.q34AuthLogRoster_(territory,[],[['x']]);eq(rosterLog.length,3);eq(rosterLog.some(x=>x.key===rt.key),true);eq(rosterLog.some(x=>x.key===foreignRt.key),false);eq(rosterLog.some(x=>x.key===otherSp.key),false);
+eq(c.q34AuthLogRoster_({...territory,access:territory.access.map(u=>u.key===sp.key?{...u,reset:true}:u)},[],[['x']]).length,2);
+eq(c.q34AuthLogRoster_({...territory,access:[...territory.access,sp]},[],[['x']]).length,2);
+eq(c.q34AuthLogRoster_({...territory,user:{...tm,reset:true}},[],[['x']]),null);
+c.q34TeamRoster_=originalTeam;c.rutAssignedSalons_=originalAssigned;
+let logFlag='1',logMode='',logReads=0,logScopes=0;
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_AUTH_ACTIVITY_ENABLED'?logFlag:props2.getProperty(k)})};
+c.q34AuthLogScope_=()=>{logScopes++;if(logMode==='logout'&&logScopes===3)return {error:'auth'};if(logMode==='disable'&&logScopes===3)logFlag='0';if(logMode==='forbidden')return {error:'forbidden'};return {...logCtx,signature:logMode==='scope'&&logScopes===2?'changed':'scope'};};
+c.q34AuthLogRead_=()=>{logReads++;return {out:la,signature:logMode==='source'&&logReads===2?'changed':'source'};};
+const lreq={action:'q34_auth_activity_get',token},lroute=(m='',r=lreq)=>{logMode=m;logReads=logScopes=0;return c.q34AuthLogRoute_(r);};
+eq(lroute().ok,true);eq(logScopes,3);eq(logReads,2);eq(lroute('scope').error,'scope_changed');eq(lroute('source').error,'source_changed');eq(lroute('logout').error,'auth');eq(lroute('disable').error,'feature_disabled');logFlag='1';
+eq(lroute('forbidden').error,'forbidden');eq(logReads,0);eq(lroute('',{...lreq,owner:tm.key}).error,'bad_request');eq(lroute('',{...lreq,page:81}).error,'bad_request');logFlag='0';eq(lroute().error,'feature_disabled');eq(logScopes,0);logFlag='1';
+
 console.log('PASS '+n+' Q34 system authorization assertions');

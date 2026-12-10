@@ -147,6 +147,7 @@ function doPost(e) {
     else if (req.action === 'news_file') out = newsFileGet_(req);
     else if (req.action === 'news_moderate') out = newsModerate_(req);
     else if (req.action === 'links_set') out = linksSet_(req);
+    else if (req.action === 'q34_auth_activity_get') out = q34AuthLogRoute_(req);
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
@@ -6911,6 +6912,90 @@ function authLog_(user, event, dev) {
     sh.appendRow([new Date(), user.name, user.roleTitle, event, safeCell_(String(dev || '').slice(0, 60))]);
   } catch (e) {}
 }
+
+// v58h2e: current-team activity only, not a global authentication/security log.
+// Legacy entries have no event-time territory or stable employment identifier.
+function q34AuthLogRoster_(ctx,hours,mapping){
+ if(ctx?.user?.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.user.reset!==false||!Array.isArray(ctx.access))return null;
+ const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);
+ if(!scope||!Array.isArray(mapping)||!Array.isArray(mapping[0]))return null;
+ const shops=scope.shops.filter(s=>typeof s.code==='string'&&s.code.trim()),codes=new Set(shops.map(s=>s.code));
+ if(!shops.length||codes.size!==shops.length)return null;
+ const team=q34TeamRoster_(ctx,hours);if(!team)return null;
+ const eligible=new Map();
+ const active=u=>u&&u.reset===false&&typeof u.name==='string'&&norm_(u.name)===u.key&&ctx.access.filter(x=>x.key===u.key).length===1;
+ const add=u=>{if(active(u))eligible.set(u.key,{key:u.key,name:u.name,role:u.roleTitle});};
+ add(ctx.user);
+ for(const t of team){
+  if(!codes.has(t.code))continue;
+  const u=ctx.access.find(x=>x.key===t.key);
+  if(u?.manager===false&&['СП','ПТТ'].includes(u.roleTitle)&&u.name===t.name&&u.roleTitle===t.role)add(u);
+ }
+ for(const u of ctx.access){
+  if(!active(u)||u.manager!==true||!['РТТ','УТТ'].includes(u.roleTitle))continue;
+  const own=rutAssignedSalons_(u,mapping);
+  if(own.valid&&own.salons.length&&own.salons.every(s=>shops.some(q=>q.code===s.code&&q.key===norm_(s.name)&&q.brand===s.brand)))add(u);
+ }
+ return [...eligible.values()].sort((a,b)=>a.key.localeCompare(b.key));
+}
+function q34AuthLogScope_(ss,token){
+ const actor=q34SystemActor_(ss,token);if(actor.error)return actor;
+ if(actor.user.roleTitle!=='ТМ'||actor.user.manager!==true)return {error:'forbidden'};
+ const ctx=q34FreshContext_(ss,token);if(ctx.error)return ctx;
+ if(q34SystemActorFingerprint_({user:ctx.user})!==q34SystemActorFingerprint_(actor))return {error:'scope_changed'};
+ const book=SpreadsheetApp.openById(ctx.bookId);
+ const roster=q34AuthLogRoster_(ctx,q34TeamHoursRead_(book),rutFreshGrid_(book,'Сопоставления',true));
+ if(!roster||!roster.some(r=>r.key===ctx.user.key)||kpiSpreadsheetIdRaw_(ss)!==ctx.bookId)return {error:'scope_unavailable'};
+ const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);
+ return {period:ctx.period,roster,signature:JSON.stringify([q34SystemActorFingerprint_(actor),q34ScopeFingerprint_(ctx,{...scope,section:'auth_activity',until:null,revision:null}),roster])};
+}
+function q34AuthLogProject_(ctx,header,rows,now,page,truncated){
+ if(!ctx||!Array.isArray(ctx.roster)||!Array.isArray(header)||header.map(kpiHeaderKey_).join('|')!=='время|сотрудник|роль|событие'||!Array.isArray(rows)||rows.length>4000||!Number.isFinite(now)||!Number.isSafeInteger(page)||page<1||page>80)return null;
+ const month=t=>new Date(t+10800000).toISOString().slice(0,7);
+ if(ctx.period!=='2026-12'||month(now)!==ctx.period)return null;
+ const people=new Map(ctx.roster.map(u=>[u.name,u]));
+ if(people.size!==ctx.roster.length)return null;
+ const events=[];
+ let issues=false;
+ for(const r of rows){
+  if(!Array.isArray(r)||r.length!==4)continue;
+  const person=people.get(r[1]);if(!person)continue;
+  // Do not expose PIN setup/failure, device identifiers or unrecognized events.
+  if(r[2]!==person.role||!['вход','визит'].includes(r[3]))continue;
+  const t=r[0] instanceof Date?r[0].getTime():NaN;
+  if(!Number.isFinite(t)||t>now){issues=true;continue;}
+  if(month(t)!==ctx.period)continue;
+  events.push({at:new Date(t).toISOString(),name:person.name,role:person.role,event:r[3]==='вход'?'login':'visit'});
+ }
+ events.sort((a,b)=>b.at.localeCompare(a.at)||a.name.localeCompare(b.name)||a.event.localeCompare(b.event));
+ return {format:'q34-auth-activity-v1',period:ctx.period,scope:'current_team_only',historicalMembershipVerified:false,incomplete:true,sourceIssues:issues,sourceWindowTruncated:!!truncated,total:events.length,page,pages:Math.max(1,Math.ceil(events.length/50)),rows:events.slice((page-1)*50,page*50)};
+}
+function q34AuthLogRead_(ss,ctx,now,page){
+ const tabs=ss.getSheets().filter(sh=>norm_(sh.getName())===norm_(AUTHLOG_SHEET));
+ if(tabs.length!==1)return null;
+ const sh=tabs[0],n=sh.getLastRow();if(n<1||sh.getLastColumn()<4)return null;
+ const header=sh.getRange(1,1,1,4).getDisplayValues()[0],count=Math.min(4000,n-1),rows=count?sh.getRange(n-count+1,1,count,4).getValues():[];
+ const out=q34AuthLogProject_(ctx,header,rows,now,page,n-1>count);
+ if(!out)return null;
+ return {out,signature:JSON.stringify([sh.getSheetId(),n,header,rows])};
+}
+function q34AuthLogRoute_(req){
+ try{
+  if(req?.action!=='q34_auth_activity_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token','page'].includes(k))||req.page!==undefined&&(!Number.isSafeInteger(req.page)||req.page<1||req.page>80))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_AUTH_ACTIVITY_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),now=Date.now(),first=q34AuthLogScope_(ss,req.token);if(first.error)return {error:first.error};
+  const a=q34AuthLogRead_(ss,first,now,req.page??1);if(!a)return {error:'source_unavailable'};
+  const second=q34AuthLogScope_(ss,req.token);if(second.error)return {error:second.error};
+  if(second.signature!==first.signature)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34AuthLogRead_(ss,second,now,req.page??1);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34AuthLogScope_(ss,req.token);if(last.error)return {error:last.error};
+  if(last.signature!==first.signature)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  return {ok:true,...b.out};
+ }catch(e){return {error:'source_unavailable'};}
+}
+
 function authLogGet_(req) {
   const ss = ss_(), u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
