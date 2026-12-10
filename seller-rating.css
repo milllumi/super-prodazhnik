@@ -81,7 +81,7 @@ html[data-ios="cm"] #ratingCard{
 #ratingCard .rr-leaders{background:var(--rr-lead);border:1px solid var(--rr-line);border-top-width:3px}
 #ratingCard .rr-board-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
 #ratingCard .rr-board-head h3{font-size:18px;margin:0;line-height:1.2}
-#ratingCard .rr-board-head>span{font-size:11px;font-weight:730;padding:3px 6px;border-radius:5px;background:var(--track)}
+#ratingCard .rr-board-head>span{font-size:12px;font-weight:730;padding:3px 6px;border-radius:5px;background:var(--track)}
 #ratingCard .rr-leaders .rr-board-head{color:var(--rr-ink)}
 #ratingCard .rr-leaders .rr-board-head>span{background:var(--rr-chip)}
 #ratingCard .rr-board .rlist{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px}
@@ -100,10 +100,10 @@ html[data-ios="cm"] #ratingCard{
 #ratingCard .rr-rest li{border-bottom-color:var(--line)}
 #ratingCard .rr-board li.me{outline:2px solid var(--blue);outline-offset:-2px}
 #ratingCard .rr-board li.me:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
-#ratingCard .rr-you{display:inline-block;margin-inline-start:5px;padding:0 4px;border-radius:4px;color:var(--text);background:var(--track);font-size:11px;font-weight:800}
+#ratingCard .rr-you{display:inline-block;margin-inline-start:5px;padding:0 4px;border-radius:4px;color:var(--text);background:var(--track);font-size:12px;font-weight:800}
 #ratingCard .rr-awards{display:flex;flex-wrap:wrap;gap:3px}
 #ratingCard .rr-awards:empty{display:none}
-#ratingCard .rr-awards .lead{font-size:10px;margin:3px 0 0;padding:2px 6px;max-width:100%;white-space:normal}
+#ratingCard .rr-awards .lead{font-size:12px;margin:3px 0 0;padding:2px 6px;max-width:100%;white-space:normal}
 #ratingCard .rr-guide summary{display:list-item;padding-block:10px;min-height:44px;cursor:pointer;font-size:13px;font-weight:720}
 #ratingCard .rr-guide p,#ratingCard .rr-guide dd{font-size:12px;margin:0;color:var(--muted)}
 #ratingCard .rr-guide dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:6px;margin:8px 0 3px}
@@ -155,3 +155,5 @@ html[data-ios="cm"] #ratingCard :is(.rr-first,.rr-award,.rtop-l){outline:1px sol
 
 /* Keep the winner prominent in the original phone layout as well. */
 #ratingCard #ratingList>.rr-winner{margin-block:0 12px}
+
+#ratingCard :is(.rr-rank strong,.rr-board li .pl){font-variant-numeric:tabular-nums}

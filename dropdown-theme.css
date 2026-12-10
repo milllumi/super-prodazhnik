@@ -222,3 +222,10 @@ html[data-pre] #m-dayres .dy-controls > label > select:focus-visible {
 @media(max-width:360px){
   html[data-pre] #m-dayres .dm-toolbar > label > select{white-space:nowrap}
 }
+
+/* Native filters in report panes: stable height, keyboard ring, no horizontal overflow. */
+html[data-pre] #app [data-report-motion] select:not([multiple],[size]:not([size="1"]),[hidden]){max-inline-size:100%;min-inline-size:0}
+html[data-pre] #app [data-report-motion] select:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}
+@media(max-width:680px),(pointer:coarse){
+ html[data-pre] #app [data-report-motion] select:not([multiple],[size]:not([size="1"]),[hidden]){min-block-size:44px}
+}

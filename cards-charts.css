@@ -8,14 +8,14 @@
 :is(#m-cards,#m-reports) .cc-frame{position:relative;min-width:0}
 :is(#m-cards,#m-reports) svg.cc-plot{display:block;width:100%;height:240px;max-height:none!important;touch-action:pan-y;border-radius:4px;cursor:crosshair;font-family:var(--chart-font,inherit)}
 :is(#m-cards,#m-reports) .cc-plot:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}
-:is(#m-cards,#m-reports) .cc-tip{position:absolute;inset:0 auto auto 0;max-inline-size:min(calc(100% - 8px),13rem);z-index:1;pointer-events:none;display:flex;flex-direction:column;gap:3px;padding:6px 9px;white-space:nowrap;color:var(--cc-ink);background:var(--card);border:1px solid var(--cc-line);border-radius:var(--ct-chip-r,8px);box-shadow:0 2px 6px #0002;font-size:11px;line-height:1.15;font-variant-numeric:tabular-nums}
+:is(#m-cards,#m-reports) .cc-tip{position:absolute;inset:0 auto auto 0;max-inline-size:min(calc(100% - 8px),13rem);z-index:1;pointer-events:none;display:flex;flex-direction:column;gap:3px;padding:6px 9px;white-space:nowrap;color:var(--cc-ink);background:var(--card);border:1px solid var(--cc-line);border-radius:var(--ct-chip-r,8px);box-shadow:0 2px 6px #0002;font-size:12px;line-height:1.15;font-variant-numeric:tabular-nums}
 :is(#m-cards,#m-reports) .cc-tip[hidden]{display:none}
-:is(#m-cards,#m-reports) .cc-tip small{color:var(--cc-muted);font-size:10px}
+:is(#m-cards,#m-reports) .cc-tip small{color:var(--cc-muted);font-size:12px}
 :is(#m-cards,#m-reports) .cc-crosshair{stroke:var(--cc-muted);stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke;pointer-events:none}
 :is(#m-cards,#m-reports) .cc-crosshair-pinned{stroke:var(--cc-ink);stroke-dasharray:none}
 :is(#m-cards,#m-reports) .cc-grid{stroke:var(--cc-line);stroke-width:1;vector-effect:non-scaling-stroke}
 :is(#m-cards,#m-reports) .cc-zero{stroke:color-mix(in srgb,var(--cc-muted) 24%,var(--cc-line))}
-:is(#m-cards,#m-reports) .cc-axis{fill:var(--cc-muted);font-size:11px;font-variant-numeric:tabular-nums}
+:is(#m-cards,#m-reports) .cc-axis{fill:var(--cc-muted);font-size:12px;font-variant-numeric:tabular-nums}
 :is(#m-cards,#m-reports) .cc-axis-current{fill:var(--cc-ink);font-weight:760}
 :is(#m-cards,#m-reports) .cc-selected-band{fill:color-mix(in srgb,var(--cc-blue) 5%,transparent)}
 :is(#m-cards,#m-reports) .cc-bar{fill:var(--cc-subtle);stroke:none!important}
@@ -23,7 +23,7 @@
 :is(#m-cards,#m-reports) .cc-plan-line{fill:none;stroke:var(--cc-plan-color);stroke-width:1.8;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
 :is(#m-cards,#m-reports) .cc-trend-line{fill:none;stroke:var(--cc-trend-color);stroke-width:2.4;stroke-dasharray:7 5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 :is(#m-cards,#m-reports) .cc-plan-dot{fill:var(--cc-plan-color);stroke:none}
-:is(#m-cards,#m-reports) .cc-legend{display:flex;flex-wrap:wrap;gap:4px 11px;padding:1px 3px 2px;color:var(--cc-muted);font-size:11px;min-height:20px}
+:is(#m-cards,#m-reports) .cc-legend{display:flex;flex-wrap:wrap;gap:4px 11px;padding:1px 3px 2px;color:var(--cc-muted);font-size:12px;min-height:20px}
 :is(#m-cards,#m-reports) .cc-key::before{content:'';display:inline-block;width:10px;height:7px;margin:0 5px 1px 0;background:var(--cc-blue);border-radius:2px}
 :is(#m-cards,#m-reports) .cc-key-plan::before{height:0;border-top:2px dashed var(--cc-plan-color);background:none;vertical-align:2px}
 :is(#m-cards,#m-reports) .cc-key-trend::before{width:15px;height:2px;background:repeating-linear-gradient(90deg,var(--cc-trend-color) 0 4px,transparent 4px 7px);vertical-align:2px}
@@ -52,8 +52,8 @@
 /* The global export toolbar gives unknown icons a fixed square; Graph has a caption. */
 :is(#m-cards,#m-reports) .cc-card .xt .chart-copy-btn{width:auto;height:auto;min-width:max-content;padding-inline:7px;flex:none}
 
-:is(#m-cards,#m-reports) .cc-shop-caption{padding-block:0 4px;line-height:1.2;color:var(--cc-muted);font-size:11px}
+:is(#m-cards,#m-reports) .cc-shop-caption{padding-block:0 4px;line-height:1.2;color:var(--cc-muted);font-size:12px}
 :is(#m-cards,#m-reports) .cc-shops .rp-s{grid-template-columns:minmax(0,1fr) max-content;grid-template-rows:auto auto 4px}
 :is(#m-cards,#m-reports) .cc-shops .rp-s-ident{grid-row:1/3}
 :is(#m-cards,#m-reports) .cc-shops .rp-sb{grid-row:3}
-:is(#m-cards,#m-reports) .cc-shops .cc-shop-day{grid-column:2;grid-row:2;text-align:end;white-space:nowrap;color:var(--cc-muted);font-size:11px;line-height:1.15}
+:is(#m-cards,#m-reports) .cc-shops .cc-shop-day{grid-column:2;grid-row:2;text-align:end;white-space:nowrap;color:var(--cc-muted);font-size:12px;line-height:1.15}

@@ -122,5 +122,5 @@
 #m-analytics .an-kpi-table :is(td,th){padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
 #m-analytics .an-kpi-table td{text-align:right;font-variant-numeric:tabular-nums}
 #m-analytics .an-kpi-table th:first-child{text-align:left}
-#m-analytics .an-kpi-result[data-state=below]{color:color-mix(in srgb,var(--orange) 44%,var(--text))}
-#m-analytics .an-kpi-result[data-state=ready]{color:color-mix(in srgb,var(--green) 44%,var(--text))}
+#m-analytics .an-kpi-result[data-state=below]{color:var(--sp-status-watch,var(--text))}
+#m-analytics .an-kpi-result[data-state=ready]{color:var(--sp-status-good,var(--text))}

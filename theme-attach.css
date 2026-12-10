@@ -4,7 +4,7 @@ html[data-design="renewed"] .att-renewed :is(.att-metric,.att-card,.att-sidebar>
 html[data-design="renewed"] .att-title{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 html[data-design="renewed"] .att-title h1{font-size:clamp(28px,4vw,40px);font-weight:820;letter-spacing:-.043em;line-height:1.04;margin:2px 0}
 html[data-design="renewed"] .att-title p,html[data-design="renewed"] .att-snapshot{margin:0;color:var(--muted)}
-html[data-design="renewed"] .att-title .att-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:770;margin:0 0 6px}
+html[data-design="renewed"] .att-title .att-eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:770;margin:0 0 6px}
 html[data-design="renewed"] .att-title .att-subtitle{margin-top:5px;font-size:14px}
 html[data-design="renewed"] .att-snapshot{font-size:12px;line-height:1.45}
 
@@ -37,7 +37,7 @@ html[data-design="renewed"] .att-card[data-att-receipts] .at-ck{border:0;border-
 html[data-design="renewed"] .att-card[data-att-receipts] .at-ck summary{padding:8px 0;grid-template-columns:auto minmax(0,1fr) max-content;gap:7px}
 html[data-design="renewed"] .att-card[data-att-receipts] .at-ph{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:32px}
 html[data-design="renewed"] .att-card[data-att-receipts] .at-cm small{white-space:normal;overflow-wrap:anywhere}
-html[data-design="renewed"] .att-card[data-att-receipts] .at-cc{font-size:11px;color:var(--text);background:var(--track);border-radius:7px;padding:3px 6px;text-align:right;white-space:normal}
+html[data-design="renewed"] .att-card[data-att-receipts] .at-cc{font-size:12px;color:var(--text);background:var(--track);border-radius:7px;padding:3px 6px;text-align:right;white-space:normal}
 html[data-design="renewed"] .att-card[data-att-receipts] .at-ck.bad .at-cc{color:inherit}
 html[data-design="renewed"] .att-card[data-att-receipts] .at-ck.bad .at-cb2{background:var(--att-soft);color:var(--att-accent-ink)}
 html[data-design="renewed"] .att-card .att-receipt-tabs [data-atf][aria-pressed=true]{border:1px solid var(--att-accent-ink);box-shadow:none;background:var(--att-soft);color:var(--att-accent-ink)}
@@ -78,22 +78,22 @@ html[data-design="renewed"] .attach-seller-nav{display:none}
 @media(max-width:670px){
   html[data-design="renewed"] .att-renewed{gap:8px}
   html[data-design="renewed"] .att-title{align-items:flex-start;gap:6px}
-  html[data-design="renewed"] .att-title .att-eyebrow{font-size:9.5px;margin-bottom:3px}
+  html[data-design="renewed"] .att-title .att-eyebrow{font-size:12px;margin-bottom:3px}
   html[data-design="renewed"] .att-title .att-subtitle{display:none}
-  html[data-design="renewed"] .att-snapshot{font-size:11px}
+  html[data-design="renewed"] .att-snapshot{font-size:12px}
   html[data-design="renewed"] #app .att-metrics.card{gap:7px}
   html[data-design="renewed"] .att-metric{padding:9px!important}
   html[data-design="renewed"] .att-metric>div{min-height:28px;gap:4px}
   html[data-design="renewed"] .att-metric>div i{width:22px;height:22px;border-radius:5px}
   html[data-design="renewed"] .att-metric>div i svg{width:14px;height:14px}
-  html[data-design="renewed"] .att-metric h2{font-size:11.5px}
+  html[data-design="renewed"] .att-metric h2{font-size:12px}
   html[data-design="renewed"] .att-metric strong{font-size:34px;margin:4px 0}
   html[data-design="renewed"] .att-metric strong small{font-size:12px}
-  html[data-design="renewed"] .att-metric p{font-size:10.5px;line-height:1.3}
+  html[data-design="renewed"] .att-metric p{font-size:12px;line-height:1.3}
   html[data-design="renewed"] .att-next{padding:7px 8px}
   html[data-design="renewed"] .att-next b{font-size:12px}
-  html[data-design="renewed"] .att-next p{font-size:10px}
-  html[data-design="renewed"] :is(.att-control,.att-action){padding:5px 8px;min-height:40px;font-size:12px}
+  html[data-design="renewed"] .att-next p{font-size:12px}
+  html[data-design="renewed"] :is(.att-control,.att-action){padding:5px 8px;min-height:44px;font-size:12px}
   html[data-design="renewed"] .att-workspace{grid-template-columns:minmax(0,1fr);gap:8px}
   html[data-design="renewed"] :is(.att-card,.att-sidebar>.card,.att-extra>.card){padding:12px 10px}
   html[data-design="renewed"] .att-card[data-att-receipts] .at-ck summary{grid-template-columns:auto minmax(0,1fr);column-gap:5px;row-gap:2px}

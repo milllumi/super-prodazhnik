@@ -324,3 +324,8 @@ html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exit
 html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *,
 html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *::before,
 html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *::after{animation-play-state:paused!important}
+
+/* Report refresh stays local and compact; startup presentation remains unchanged. */
+[data-sl-progress]>.sl-report{border-radius:var(--ct-menu-r,12px);min-block-size:76px}
+[data-sl-progress] .sl-status{line-height:1.35}
+@media(prefers-reduced-motion:reduce){[data-sl-progress] .sl-prog i{opacity:.8}}

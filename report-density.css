@@ -20,7 +20,7 @@
 :is(#m-reports,#m-cards) .rp-dh{gap:4px 10px;margin-block:0 6px;min-width:0}
 :is(#m-reports,#m-cards) .rp-dh>div:first-child{min-width:0}
 :is(#m-reports,#m-cards) .rp-dh h2{margin:2px 0 0;overflow-wrap:anywhere}
-:is(#m-reports,#m-cards) .rp-dh .eyebrow{font-size:11px;line-height:1.25}
+:is(#m-reports,#m-cards) .rp-dh .eyebrow{font-size:12px;line-height:1.25}
 :is(#m-reports,#m-cards) :is(.rp-big,.rp-bigv,.rp-mv){font-size:clamp(20px,2.1vw,25px);line-height:1.15}
 :is(#m-reports,#m-cards) .rp-big small{font-size:12px;margin:2px 0 0}
 :is(#m-reports,#m-cards) .rp-c h3{margin-block-end:5px;line-height:1.2}
@@ -128,8 +128,7 @@
 #m-cards :is(.rp-cap,.rp-dh,.rp-dh h2,.rp-dh .eyebrow,.rp-dh .rp-big,.rp-dh .rp-big small,.rp-sn,.rp-sv,.rp-sx,.chart-last,.chart-last b,.rp-et,.rp-grid,.rp-leg,.rp-tg,.note-s){
   font-family:var(--cards-body-font)!important;
 }
-#m-cards .rd-with-toolbar{grid-template-columns:minmax(0,1fr) calc(3 * var(--rd-control) + 6px)}
-#m-cards .rd-with-toolbar.rp-emp{grid-template-columns:minmax(0,1fr) calc(2 * var(--rd-control) + 3px)}
+/* Header tracks are owned by card-layout.css. */
 #m-cards .rp-dh{display:grid;grid-template-columns:minmax(0,1fr) clamp(110px,16vw,150px);align-items:start}
 #m-cards .rp-dh>div:first-child{min-width:0;width:100%}
 #m-cards .rp-dh>.rp-big{min-width:0}
@@ -138,7 +137,7 @@
 }
 #m-cards .rp-dh h2{font-size:18px;line-height:1.24;font-weight:720}
 #m-cards .rp-dh .rp-big{font-size:23px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#m-cards .rp-dh .rp-big small{font-size:11px;line-height:1.28;white-space:normal}
+#m-cards .rp-dh .rp-big small{font-size:12px;line-height:1.28;white-space:normal}
 #m-cards :is(.rp-sn,.rp-sv,.rp-et th,.rp-et td,.rp-grid th,.rp-grid td){font-size:13px;line-height:1.25}
 #m-cards .rp-sv{font-variant-numeric:tabular-nums}
 /* The PNG tool is mounted just before each graph. Reserve the same row before mounting it. */
