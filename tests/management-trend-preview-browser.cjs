@@ -49,7 +49,7 @@ async function run(){
  assert.equal(await p.locator('.chart-key').count(),canPlan&&mode==='cumulative'?2:1);
  assert.equal(await p.locator('.chart-plot .estimate[data-index="2"]').count(),0);
  assert.equal(await p.locator('.chart-plot .estimate[data-index="9"]').count(),0);
- const b=await plot.locator('svg').boundingBox();assert.ok(b&&b.width>0);
+ await plot.scrollIntoViewIfNeeded();const b=await plot.locator('svg').boundingBox();assert.ok(b&&b.width>0);
  const at=i=>b.x+b.width*(20+600/31*(i+.5))/640,y=b.y+b.height/2;
  await p.mouse.move(at(0),y);assert.equal(await plot.getAttribute('data-selected'),'1');
  await p.mouse.click(at(2),y);assert.equal(await plot.getAttribute('data-locked'),'true');assert.equal(await plot.getAttribute('data-selected'),'3');
