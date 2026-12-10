@@ -23,4 +23,22 @@ c.q34ReceiptScope_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'
 c.q34ReceiptRead_=()=>({out:run(),signature:mode==='source'&&++reads===2?'changed':'source'});
 const req={action:'q34_receipt_analytics_get',token:'t'},route=(m='',r=req)=>{mode=m;auth=reads=0;return c.q34ReceiptRoute_(r);};
 eq(route().ok,true);eq(auth,3);eq(route('scope').error,'scope_changed');eq(route('source').error,'source_changed');eq(route('logout').error,'auth');eq(route('disable').error,'feature_disabled');receipt='1';eq(route('',{...req,owner:other.key}).error,'bad_filter');flag='0';eq(route().error,'feature_disabled');eq(auth,0);flag='1';receipt='0';eq(route().error,'feature_disabled');eq(auth,0);
+
+const crypto=require('node:crypto'),secret='fixture-secret-only-not-production-123456';
+c.Utilities={computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()]};
+const task=(f={},x=ctx,g=grid,p=1,r)=>c.q34ReceiptTasks_(x,g,f,'2026-12-10','Europe/Moscow',secret,p,r);
+const tasks=task();eq(tasks.total,8);eq(tasks.rows.length,8);eq(tasks.journalStatus,'unavailable');eq(tasks.reviewFilterAvailable,false);eq(tasks.rows.every(r=>r.phoneOnly&&r.reviewStatus==='unknown'&&r.violationConfirmed===false),true);
+eq(tasks.rows.filter(r=>r.type==='smart').length,4);eq(tasks.rows.filter(r=>r.type==='key').length,2);eq(tasks.rows.filter(r=>r.type==='mixed').length,1);eq(tasks.rows.filter(r=>r.type==='unknown').length,1);
+eq(new Set(tasks.rows.map(r=>r.ref)).size,8);eq(tasks.rows.every(r=>/^[a-f0-9]{64}$/.test(r.ref)&&/^[a-f0-9]{64}$/.test(r.revision)),true);eq(JSON.stringify(tasks).includes('secret-'),false);eq(JSON.stringify(tasks).includes(C.name),false);
+const detail=tasks.rows.find(r=>r.code==='02'&&r.employee===s2.name);eq(task({},ctx,grid,1,detail.ref).detail.ref,detail.ref);eq(task({},own,grid,1,detail.ref).error,'not_found');eq(task({codes:['01']},ctx,grid,1,detail.ref).error,'not_found');
+eq(task({},own).total,7);eq(task({},own).rows.every(r=>r.employee===seller.name),true);eq(task({device:'key'}).total,2);eq(task({week:'2026-12-07'}).total,1);eq(task({review:'pending'}).error,'bad_filter');eq(task({},ctx,grid,0).error,'bad_filter');eq(task({},ctx,grid,1,'raw-id').error,'bad_filter');eq(task({},ctx,grid,1,'0'.repeat(64)).error,'not_found');
+eq(c.q34ReceiptTasks_(ctx,grid,{},'2026-12-10','Europe/Moscow','short',1).error,'source_unavailable');
+const modified=[...grid];modified[modified.findIndex(r=>r[6]==='secret-2')]=phone('secret-2').map((x,i)=>i===10?6000:x);
+const before=tasks.rows.find(r=>r.ref===task({},ctx,[header,phone('secret-2')]).rows[0].ref),after=task({},ctx,modified).rows.find(r=>r.ref===before.ref);eq(after.ref,before.ref);eq(after.revision===before.revision,false);
+const large=[header,...Array.from({length:51},(_,i)=>phone('page-'+i))];eq(task({},ctx,large).pages,2);eq(task({},ctx,large).rows.length,50);eq(task({},ctx,large,2).rows.length,1);
+let taskFlag='1',refSecret=secret;flag='1';receipt='1';c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_GUEST_ENABLED'?flag:k==='Q34_RECEIPT_ENABLED'?receipt:k==='Q34_RECEIPT_TASKS_ENABLED'?taskFlag:k==='Q34_RECEIPT_REF_SECRET'?refSecret:null})};
+c.q34ReceiptTasksRead_=()=>({out:task(),signature:mode==='source'&&++reads===2?'changed':'source'});
+const treq={action:'q34_receipt_tasks_get',token:'t'},troute=(m='',r=treq)=>{mode=m;auth=reads=0;return c.q34ReceiptTasksRoute_(r);};
+eq(troute().ok,true);eq(auth,3);eq(troute('scope').error,'scope_changed');eq(troute('source').error,'source_changed');eq(troute('logout').error,'auth');eq(troute('disable').error,'feature_disabled');receipt='1';eq(troute('',{...treq,employee:s2.key}).error,'bad_filter');taskFlag='0';eq(troute().error,'feature_disabled');eq(auth,0);taskFlag='1';refSecret='';eq(troute().error,'source_unavailable');eq(auth,0);
+
 console.log('PASS '+n+' Q34 strict receipt analytics assertions');
