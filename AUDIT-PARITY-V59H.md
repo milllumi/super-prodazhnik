@@ -6,7 +6,7 @@ Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93
 |---|---|---|---|---|
 | main | СП ПТТ НОВИЧОК | personal | partial | Личные результаты: исторические поля, период/темп, новичок без подтверждённого источника. |
 | point | СП ПТТ НОВИЧОК | point | partial | Защищённый кандидат СП/ПТТ: пять направлений, факт по дням, график/экспорт. Исторический состав, нулевой план и newcomer scope открыты. |
-| attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | attachment, attachmentReview, attachmentHistory | partial | Собственные/разрешённые чеки, месяц/неделя, фильтры, смартфоны/акции, экспорт и подписанный разбор/история. Промо-источник, запись, полный legacy состав и newcomer scope открыты. |
+| attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | attachment, attachmentReview, attachmentHistory | partial | Собственные/разрешённые чеки, месяц/неделя, фильтры, смартфоны/акции, экспорт и подписанный разбор/история. Промо-источник, запись, полный legacy состав и newcomer scope открыты. См. AUDIT-ATTACHMENT-EVIDENCE-V59H.md. |
 | vmr | СП ПТТ НОВИЧОК РТТ УТТ ТМ | vmrOfficial, vmrManual, vmrAnalytics, vmrCoach, vmrInbox | partial | Фильтры и отработки, история и запись; ручные замеры исключены из бонуса. |
 | bonus | СП ПТТ НОВИЧОК | motivation | partial | Полный расчёт/защита/мультипликатор и рекомендации; подтверждение источников. |
 | rating | СП ПТТ НОВИЧОК | — | missing | Защищённые 7 номинаций, Top-5, первое место, аватары, расшифровка; pinned desktop. |

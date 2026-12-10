@@ -94,7 +94,7 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const ash={getName:()=> 'Q34 Журнал разбора чеков',getLastRow:()=>records.length,getLastColumn:()=>2,getMaxRows:()=>capacity,getSheetId:()=>77,
  getRange:(row,col,n,w)=>({getValues:()=>Array.from({length:n},(_,i)=>copy(records[row-1+i]??['',''])),getFormulas:()=>Array.from({length:n},(_,i)=>[formulaAt===row+i?'=1':'','']),setValues:v=>{appendWrites++;records[row-1]=copy(v[0]);}})};
 const abook={getSheets:()=>duplicateSheet?[ash,ash]:[ash]};
-actual.SpreadsheetApp={flush:()=>{if(flushMode==='throw')throw Error('uncertain');if(flushMode==='corrupt')records[records.length-1][1]='0'.repeat(64);}};
+actual.SpreadsheetApp={flush:()=>{if(flushMode==='throw')throw Error('uncertain');if(flushMode==='corrupt')records[records.length-1][1]='0'.repeat(64);if(flushMode==='remove_prior')records.splice(1,1);if(flushMode==='reorder')records.splice(1,2,records[2],records[1]);if(flushMode==='extra_blank')records.push(['','']);}};
 const state=()=>actual.q34ReceiptJournalRead_(abook,secret);
 const append=(e,sig=state()?.signature)=>actual.q34ReceiptAppend_(abook,secret,sig,e);
 eq(append(comment).ok,true);eq(appendWrites,1);eq(state().journal.size,1);
@@ -109,6 +109,15 @@ flushMode='throw';assert.throws(()=>append(event(keyTask)));n++;eq(appendWrites,
 flushMode='';eq(append(event(keyTask)).error,'conflict');eq(appendWrites,3);
 flushMode='corrupt';eq(append(event(keyTask,'decision')).error,'write_unconfirmed');eq(state(),null);eq(appendWrites,4);
 records=[jrHead.slice()];flushMode='';eq(append(event(t,'decision')).error,'conflict');eq(appendWrites,4);
+// A correctly signed new event does not prove that the entire journal was preserved.
+for(const mode of ['remove_prior','reorder','extra_blank']){
+ records=[jrHead.slice()];flushMode='';eq(append(comment).ok,true);
+ const previousWrites=appendWrites;flushMode=mode;const incoming=event(keyTask);
+ eq(append(incoming).error,'write_unconfirmed');eq(appendWrites,previousWrites+1);
+ const observed=state();eq(!!observed,true);eq(JSON.stringify(observed.journal.get(JSON.stringify([incoming[2],incoming[3]])).comment),JSON.stringify(incoming));
+ // No destructive rollback or automatic retry.
+}
+records=[jrHead.slice()];flushMode='';
 const two=tasks.rows.filter(r=>r.employee===seller.name&&r.ref!==t.ref).find(r=>r.type==='smart');
 const repeatedJournal=parse(comment,dec,event(two),event(two,'decision'));
 const repeatView=project(repeatedJournal);eq(repeatView.repeated.confirmed,2);eq(repeatView.repeated.minimum,2);eq(repeatView.repeated.employees.length,1);eq(repeatView.repeated.employees[0].count,2);eq(repeatView.repeated.employees[0].employee,seller.name);eq(repeatView.repeated.promotionSource,false);eq(repeatView.repeated.payrollConfirmed,false);

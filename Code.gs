@@ -3699,8 +3699,11 @@ function q34ReceiptAppend_(ss,secret,expected,event){
  const range=sh.getRange(n+1,1,1,2);
  if(range.getValues()[0].some(v=>v!=='')||range.getFormulas()[0].some(Boolean))return {error:'source_changed'};
  range.setValues([line]);SpreadsheetApp.flush();
+ // The appended event alone is insufficient: another writer could remove,
+ // reorder, or replace previously signed rows while the write is in flight.
+ const expectedAfter=q34ReceiptTaskHash_(secret,[sh.getSheetId(),[...prior,line]]);
  const after=q34ReceiptJournalRead_(ss,secret),saved=after?.journal.get(key)?.[event[1]];
- return saved&&JSON.stringify(saved)===JSON.stringify(event)?{ok:true}:{error:'write_unconfirmed'};
+ return after?.signature===expectedAfter&&saved&&JSON.stringify(saved)===JSON.stringify(event)?{ok:true}:{error:'write_unconfirmed'};
 }
 function q34ReceiptWriteRoute_(req){
  let lock=null,locked=false,attempted=false;
