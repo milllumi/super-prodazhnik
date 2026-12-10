@@ -36,7 +36,7 @@ function build(p,scope,core){
  for(const r of p.plan.slice(1)){const k=norm(r[4]);if(!scopeMap.has(k))continue;if(plans.has(k))return null;plans.set(k,r);}
  const calendar={goalsCumulative:Array(31).fill(null),conversionDaily:Array(31).fill(null)};
  for(const [rows,out,col,strict] of [[p.goals.slice(30,61),calendar.goalsCumulative,2,false],[p.conversion.slice(1),calendar.conversionDaily,1,true]]){
-  const seen=new Set();for(const r of rows){if(r.every(blank))continue;const d=dec(r[0]),v=opt(r[col],0,1);if(!d||seen.has(d)||v===undefined)return null;seen.add(d);out[d-1]=v;}
+  const seen=new Set();for(const r of rows){if(blank(r[0])&&blank(r[col]))continue;const d=dec(r[0]),v=opt(r[col],0,1);if(!d||seen.has(d)||v===undefined)return null;seen.add(d);out[d-1]=v;}
   if(strict&&(seen.size!==31||out.some(v=>v===null)))return null;
  }
  const sim=p.sim.map(r=>Array.from({length:2},(_,i)=>blank(r[i])?'':r[i]));
@@ -99,6 +99,7 @@ function test(core,projection){
  const sales=[sh,row('Телефоны и планшеты','Смартфон Демо',1,100),row('нет','Смартфон Демо',1,20),row('Аксессуары','Аксессуар Демо',1,10),row('Аксессуары','Аксессуар Демо',-1,-10),row('Услуги','Услуга Демо',1,7),row('Услуги','Услуга ЦУП',1,99),row('Сим-карты','SIM Демо',2,0),row('Сим-карты','SIM Исключение',1,0),row('Страхование и защита','Защита Демо',1,-5)];
  const p={period:scope.period,revisions:{main:'synthetic-main',mapping:'synthetic-map'},sales,sim:[['Исключение',''],['SIM Исключение',1]],goals,plan,pivot,conversion:[['Дата','%'],...Array.from({length:31},(_,i)=>[String(i+1).padStart(2,'0')+'.12.2026',1/31])]};
  pivot[4][3]=100;pivot[40][3]=0;
+ goals[60][3]='unrelated total'; // unrelated columns do not manufacture a calendar date
  const b=pair(p,clone(p),scope,core);ck(!!b,'paired build');
  const s=b.shops[0].directions;
  for(const [id,val,lines] of [['phones',120,2],['acc',0,2],['serv',7,1],['sim',2,1],['ins',-5,1]]){ck(s[id].raw[0]?.value===val&&s[id].raw[0]?.lines===lines,id+' actual aggregation');ck(s[id].raw.slice(1).every(v=>v===null),'unknown dates');}
@@ -116,7 +117,7 @@ function test(core,projection){
  ['duplicate goal',x=>x.goals[5][0]=x.goals[4][0]],['duplicate plan',x=>x.plan.push(x.plan[1])],['negative plan',x=>x.plan[1][8]=-1],
  ['foreign pivot',x=>x.pivot[3][3]='foreign'],['duplicate header',x=>x.pivot[3][4]=x.pivot[3][3]],['duplicate date',x=>x.pivot[5][2]='01.12.2026'],
  ['bad pivot',x=>x.pivot[4][3]='100'],['wrong pivot label',x=>x.pivot[0][2]='wrong'],['bad goals header',x=>x.goals[2][1]='wrong'],
- ['missing daily calendar',x=>x.conversion.pop()],['duplicate cumulative date',x=>x.goals[31][0]=x.goals[30][0]],['bad weight',x=>x.conversion[1][1]=2]
+ ['missing daily calendar',x=>x.conversion.pop()],['duplicate cumulative date',x=>x.goals[31][0]=x.goals[30][0]],['bad weight',x=>x.conversion[1][1]=2],['orphan calendar weight',x=>x.goals[60][2]=.5]
  ])ck(build(edit(mut),scope,core)===null,label);
  for(const mut of [x=>x.sales[1][6]='changed receipt',x=>x.revisions.mapping='changed',x=>x.plan[1][8]=101,x=>x.pivot[4][3]=101,x=>x.conversion[1][1]=.01])ck(pair(p,edit(mut),scope,core)===null,'pair source change');
  return n;
