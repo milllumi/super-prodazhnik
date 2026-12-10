@@ -156,6 +156,7 @@ function doPost(e) {
     else if (req.action === 'import_checks') out = importChecks_(req);
     else if (req.action === 'q34_vmr_get') out = q34VmrRoute_(req);
     else if (req.action === 'q34_vmr_manual_get') out = q34VmrManualRoute_(req);
+    else if (req.action === 'q34_vmr_manual_save') out = q34VmrManualSave_(req);
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
@@ -2552,7 +2553,7 @@ function q34VmrManualProject_(ctx,grid,mapping,hours,today){
    const score=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
    if(!result||!Number.isFinite(score)||score!==result.score)continue;
    // Do not return old comments, pictures, arbitrary scenario text, or storage IDs.
-   rows.push({source:'manual',date,shop:shop.name,code:shop.code,author:author.name,recipient:target?.name??null,score,answers:result.answers,mine,received:!!received,bonusEligible:false});
+   rows.push({source:'manual',date,shop:shop.name,code:shop.code,author:author.name,recipient:target?.name??null,score,answers:result.answers,mine,received:!!received,bonusEligible:false,...(mine&&meta.q34?.code===shop.code&&meta.q34?.owner===shop.owner&&Number.isSafeInteger(meta.q34.revision)&&meta.q34.revision>0?{revision:meta.q34.revision}:{})});
  }
  return {sourceStatus:'partial_observed',rows,incomplete:true,bonusEligible:false};
 }
@@ -2579,6 +2580,114 @@ function q34VmrManualRoute_(req){
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
    return {ok:true,format:'q34-vmr-manual-v1',period:first.period,...out,canSend:false};
  }catch(e){return {error:'source_unavailable'};}
+}
+// v58g3: scoped, versioned manual VMR write candidate. No production notifications.
+function q34VmrWriteTarget_(ctx,mapping,hours,req,today){
+ const fail=error=>({error});
+ if(!ctx?.user||ctx.user.manager!==true||!['ТМ','РТТ','УТТ'].includes(ctx.user.roleTitle)||ctx.period!=='2026-12')return fail('forbidden');
+ if(typeof req?.requestId!=='string'||!/^([a-f0-9]{32})$/.test(req.requestId)||!Number.isSafeInteger(req.revision)||req.revision<0)return fail('bad_request');
+ if(typeof req.code!=='string'||!req.code.trim()||typeof req.targetKey!=='string')return fail('bad_target');
+ if(typeof req.date!=='string'||!/^\d{2}\.\d{2}\.\d{4}$/.test(req.date)||q34VmrDate_(today)!==today)return fail('bad_date');
+ const date=q34VmrDate_(req.date);
+ if(!date||!date.startsWith('2026-12-')||date>today)return fail('bad_date');
+ const index=q34Territory_(mapping,ctx.access);
+ if(!index.valid)return fail('scope_unavailable');
+ const matches=ctx.shops.filter(s=>s.code===req.code&&s.owner===ctx.owner.key&&index.shops.some(v=>v.key===s.key&&v.code===s.code&&v.brand===s.brand&&v.owner===s.owner));
+ if(matches.length!==1)return fail('bad_target');
+ const shop=matches[0];
+ const target=ctx.access.filter(u=>u.key===req.targetKey&&norm_(u.name)===u.key);
+ let recipient=null;
+ if(req.targetKey){
+   if(target.length!==1||target[0].key===ctx.user.key)return fail('bad_target');
+   recipient=target[0];
+   const a=recipient.manager===true&&recipient.roleTitle==='ТМ'?{shops:index.shops.filter(s=>s.owner===recipient.key)}:q34PersonalScope_(recipient,ctx.access,index,mapping,hours);
+   if(!a?.shops.some(s=>s.code===shop.code&&s.key===shop.key&&s.owner===shop.owner))return fail('bad_target');
+ }else if(ctx.user.roleTitle==='ТМ')return fail('bad_target');
+ const result=q34VmrManualScore_(req.answers);
+ if(!result)return fail('bad_value');
+ const comment=typeof req.comment==='string'?req.comment.trim():'';
+ if(comment.length<3||comment.length>1000)return fail('bad_comment');
+ const scen=typeof req.scen==='string'?req.scen.trim():'',act=typeof req.act==='string'?req.act.trim():'';
+ if(scen.length>80||act.length>500)return fail('bad_request');
+ const img=req.img===undefined?'':req.img;
+ if(typeof img!=='string'||img&&(img.length>45000||!/^data:image\/(?:jpeg|png|webp);base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(img)||img.endsWith(',')))return fail('bad_image');
+ // Delivery is a separate future operation; intent is restricted to the verified recipient.
+ return {author:{key:ctx.user.key,name:ctx.user.name,role:ctx.user.roleTitle},shop:{key:shop.key,name:shop.name,code:shop.code,owner:shop.owner},recipient:recipient?{key:recipient.key,name:recipient.name}:null,date:req.date,score:result.score,answers:result.answers,comment,scen,act,img,requestId:req.requestId,revision:req.revision};
+}
+function q34VmrWriteHash_(target){
+ const {requestId,revision,...payload}=target;
+ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(payload)).map(b=>('0'+((b+256)%256).toString(16)).slice(-2)).join('');
+}
+function q34VmrWritePlan_(grid,target,when,newId){
+ const fail=error=>({error});
+ if(!target||target.error)return fail('bad_target');
+ if(!Array.isArray(grid)||!grid.every(Array.isArray)||grid[0]?.slice(0,11).map(kpiHeaderKey_).join('|')!==MANUAL_VMR_HEAD.map(kpiHeaderKey_).join('|'))return fail('schema_unavailable');
+ const hash=q34VmrWriteHash_(target),body=grid.slice(1),ids=new Set(),matches=[];
+ for(let i=0;i<body.length;i++){
+   const r=body[i],id=String(r[0]??'');
+   if(id){if(ids.has(id))return fail('state_invalid');ids.add(id);}
+   if(String(r[1])!==target.author.key)continue;
+   let m;try{m=JSON.parse(String(r[7]??''));}catch(e){return fail('state_invalid');}
+   if(!m||typeof m!=='object'||Array.isArray(m))return fail('state_invalid');
+   const tuple=String(r[5])===target.date&&norm_(r[4])===target.shop.key&&norm_(m.fio)===norm_(target.recipient?.name)&&String(m.targetKey??'')===(target.recipient?.key||'');
+   const receipts=m.q34?.receipts;
+   if(m.q34&&(!Array.isArray(receipts)||!Number.isSafeInteger(m.q34.revision)||m.q34.revision<1||receipts.length!==m.q34.revision||receipts.length>40||new Set(receipts.map(x=>x.id)).size!==receipts.length||receipts.some((x,j)=>!x||!/^([a-f0-9]{32})$/.test(x.id)||!/^([a-f0-9]{64})$/.test(x.hash)||x.revision!==j+1)))return fail('state_invalid');
+   const previous=Array.isArray(receipts)?receipts.find(x=>x.id===target.requestId):null;
+   if(previous)return tuple&&m.q34.code===target.shop.code&&m.q34.owner===target.shop.owner&&previous.hash===hash?{duplicate:true,revision:previous.revision}:fail('request_conflict');
+   if(manualVmrRequestIds_(r[7]).includes(target.requestId))return fail('request_conflict');
+   if(tuple)matches.push({row:i+2,r,m});
+   // Legacy target without stored key cannot be silently overwritten or duplicated.
+   else if(String(r[5])===target.date&&norm_(r[4])===target.shop.key&&norm_(m.fio)===norm_(target.recipient?.name))return fail('legacy_review_required');
+ }
+ if(matches.length>1)return fail('state_invalid');
+ const prev=matches[0],old=prev?.m.q34;
+ if(prev&&(!old||old.code!==target.shop.code||old.owner!==target.shop.owner||String(prev.r[2])!==target.author.name||String(prev.r[3])!==target.author.role))return fail('legacy_review_required');
+ if((old?.revision||0)!==target.revision)return fail('revision_conflict');
+ if((old?.revision||0)>=40)return fail('history_full');
+ const id=prev?String(prev.r[0]):newId;
+ if(!id||(!prev&&ids.has(id)))return fail('state_invalid');
+ const revision=target.revision+1;
+ const receipts=[...(old?.receipts||[]),{id:target.requestId,hash,revision}];
+ const meta={scen:target.scen,fio:target.recipient?.name||'',act:target.act,answers:target.answers,targetKey:target.recipient?.key||'',q34:{revision,code:target.shop.code,owner:target.shop.owner,receipts,notificationStatus:'pending_review'}};
+ const values=[id,target.author.key,target.author.name,target.author.role,target.shop.name,target.date,String(target.score),JSON.stringify(meta),target.comment,when,target.img].map(safeCell_);
+ return {row:prev?.row||grid.length+1,values,revision,duplicate:false};
+}
+function q34VmrWriteRead_(ss,ctx,req){
+ const book=SpreadsheetApp.openById(ctx.bookId),mapping=rutFreshGrid_(book,'Сопоставления',true),hours=q34TeamHoursRead_(book);
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
+ return q34VmrWriteTarget_(ctx,mapping,hours,req,today);
+}
+function q34VmrManualSave_(req){
+ const fail=error=>({error});
+ let lock=null,held=false,written=false;
+ try{
+   if(req?.action!=='q34_vmr_manual_save'||typeof req.token!=='string'||!req.token)return fail('auth');
+   const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_VMR_WRITE_ENABLED')==='1';
+   if(!enabled())return fail('feature_disabled');
+   const ss=ss_(),first=q34VmrScope_(ss,req.token);if(first.error)return fail(first.error);
+   const target=q34VmrWriteRead_(ss,first,req);if(target.error)return target;
+   lock=LockService.getScriptLock();if(!lock.tryLock(10000))return fail('busy');held=true;
+   const second=q34VmrScope_(ss,req.token);if(second.error)return fail(second.error);
+   if(!enabled())return fail('feature_disabled');
+   if(q34VmrFingerprint_(first)!==q34VmrFingerprint_(second)||JSON.stringify(target)!==JSON.stringify(q34VmrWriteRead_(ss,second,req)))return fail('scope_changed');
+   const sh=ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR);
+   if(!sh||sh.getLastRow()<1||sh.getLastRow()>6000||sh.getLastColumn()<11)return fail('schema_unavailable');
+   const read=()=>sh.getRange(1,1,sh.getLastRow(),11).getDisplayValues(),grid=read();
+   const plan=q34VmrWritePlan_(grid,target,Utilities.formatDate(new Date(),'Europe/Moscow','dd.MM.yyyy HH:mm'),Utilities.getUuid());
+   if(plan.error)return plan;
+   const last=q34VmrScope_(ss,req.token);if(last.error)return fail(last.error);
+   if(!enabled())return fail('feature_disabled');
+   if(q34VmrFingerprint_(second)!==q34VmrFingerprint_(last)||JSON.stringify(target)!==JSON.stringify(q34VmrWriteRead_(ss,last,req)))return fail('scope_changed');
+   if(JSON.stringify(grid)!==JSON.stringify(read()))return fail('source_changed');
+   if(!plan.duplicate){
+     written=true;
+     sh.getRange(plan.row,1,1,11).setNumberFormat('@').setValues([plan.values]);
+     SpreadsheetApp.flush();
+     cacheDrop_('manual:vmr');cacheDrop_('manual:vmr:snapshot');
+   }
+   return {ok:true,duplicate:plan.duplicate,revision:plan.revision,bonusEligible:false,notificationStatus:'pending_review'};
+ }catch(e){return fail(written?'write_status_unknown':'source_unavailable');}
+ finally{if(held)lock.releaseLock();}
 }
 function kpiShops_(ss, access) {
   if (AUTH_LIVE_ && AUTH_SHOPS_) return AUTH_SHOPS_;
