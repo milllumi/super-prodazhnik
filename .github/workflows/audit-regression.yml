@@ -58,3 +58,30 @@ jobs:
           path: audit-design-screenshots/
           if-no-files-found: warn
           retention-days: 7
+
+  role-design:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [sp, ptt, newcomer, rtt, utt, tm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Audit role page geometry and states
+        env:
+          DESIGN_ROLE: ${{ matrix.role }}
+        run: node tests/q34-role-design-browser.cjs
+      - name: Retain role visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: q34-role-design-${{ matrix.role }}
+          path: audit-role-design-screenshots/
+          if-no-files-found: warn
+          retention-days: 7
