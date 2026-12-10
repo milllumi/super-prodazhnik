@@ -15,3 +15,9 @@
 .design-nav-group{grid-column:1/-1}.design-section{min-width:0}.design-empty{padding:14px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--control)}
 @media(max-width:500px){.design-grid{grid-template-columns:1fr}.design-filter button{flex:1 1 100%}.design-item{padding:9px}.design-chart svg{height:150px}.design-actions button{flex-basis:40%}}
 @media(max-height:350px){.design-chart svg{height:125px}}
+
+/* Constrain intrinsic widths at every grid boundary; horizontal scrolling belongs to the table. */
+#design-content,.design-section,.design-intro,.design-kpi,.design-registry{grid-template-columns:minmax(0,1fr)}
+#design-content>*,.design-section>*,.design-registry,.design-registry>*,.design-grid>*{min-width:0;max-width:100%}
+.design-table{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.design-registry .design-empty{overflow-wrap:anywhere}
