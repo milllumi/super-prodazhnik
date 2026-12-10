@@ -46,6 +46,17 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+      - name: Run isolated analytics calculation and source-contract regressions
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for suite in management-analytics-b6a management-sim-tariffs-b6b management-sim-kpi-b6b management-staff-contribution-b6b management-staff-reconcile-b6b; do
+            echo "::group::$suite"
+            node "audit-spec/$suite.test.cjs" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.suite == 'management-cards-preview' && 45 || 20 }}
