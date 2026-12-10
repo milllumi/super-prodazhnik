@@ -1370,7 +1370,9 @@ function rutCalculatorGet_(req){
 }
 function rutCalculatorRoute_(req){
  // Opt-in only on the separate deployment. Default production is disabled.
- if(PropertiesService.getScriptProperties().getProperty('RUT_CALCULATOR_ENABLED')!=='1')return {error:'feature_disabled'};
+ const props=PropertiesService.getScriptProperties();
+ if(props.getProperty('RUT_CALCULATOR_ENABLED')!=='1')return {error:'feature_disabled'};
+ if(props.getProperty('Q34_GUEST_ENABLED')==='1')return q34RutCalculatorRoute_(req,props);
  if(req.action==='rut_calculator_get')return rutCalculatorGet_(req);
  if(req.action!=='rut_calculator_scenario'||typeof req.scope!=='string')return {error:'bad_request'};
  return rutCalculatorRequest_(req);
@@ -2117,6 +2119,70 @@ function q34PersonalRoute_(req){
    if(!detail)return {error:'source_unavailable'};
    return {...profile,format:'q34-motivation-v1',motivation:detail};
  }catch(e){return {error:'source_unavailable'};}
+}
+// v58e-c4: use the same calculator core on the new personal/territorial policy.
+function q34RutPortfolioMatch_(ctx,salons,date){
+ const a=ctx?.scope;
+ if(!a||a.user.manager!==true||!['РТТ','УТТ'].includes(a.user.roleTitle)||ctx.period!=='2026-12'||typeof date!=='string'||!date.endsWith('.12.2026')||kpiReportDate_([[date]])!==date||!Array.isArray(salons)||salons.length!==a.shops.length||new Set(salons.map(s=>s?.code)).size!==salons.length)return false;
+ return a.shops.every(s=>salons.filter(v=>v?.code===s.code&&v.name===s.name&&v.brand===s.brand&&v.date===date).length===1);
+}
+function q34RutSnapshot_(ss,ctx){
+ const fail=reason=>({error:reason,snapshotOnly:true});
+ const a=ctx?.scope;
+ if(!a||a.user.manager!==true||!['РТТ','УТТ'].includes(a.user.roleTitle))return fail('forbidden');
+ const book=SpreadsheetApp.openById(ctx.bookId);
+ const mapping=rutFreshGrid_(book,'Сопоставления',true);
+ const current=q34PersonalScope_(ctx.user,ctx.access,q34Territory_(mapping,ctx.access),mapping,null);
+ if(!current||q34PersonalFingerprint_({...ctx,scope:current})!==q34PersonalFingerprint_(ctx))return fail('scope_changed');
+ const plan=rutFreshGrid_(ss,'План'),eco=rutFreshGrid_(book,'Экономические KPI'),op=rutFreshGrid_(book,'Операторские таргеты');
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||Session.getScriptTimeZone(),'dd.MM.yyyy');
+ const calendar=kpiResultCalendar_(eco,op,true,true,readScheduleRaw_(ss).cal,today);
+ if(!calendar?.date||calendar.issues?.length||!calendar.date.endsWith('.12.2026'))return fail('source_unavailable');
+ const team={user:a.owner,access:ctx.access,index:{valid:true,shops:a.shops},period:ctx.period};
+ for(const [kind,grid] of [['eco',eco],['op',op]]){
+   const p=q34KpiProject_(team,kind,plan,grid,today);
+   if(p?.asOf!==calendar.date||!Array.isArray(p.shops)||p.shops.length!==a.shops.length||a.shops.some(s=>!p.shops.some(v=>v.code===s.code&&v.name===s.name&&v.brand===s.brand)))return fail('scope_unavailable');
+ }
+ const brands=new Set(a.shops.map(s=>s.brand)),primary={};
+ if(brands.has('т2'))primary.t2Mnp=rutReadPrimary_(book,'Т2','t2Mnp');
+ if(brands.has('блн'))primary.blnRevenue=rutReadPrimary_(book,'Билайн','blnRevenue');
+ const hours=q34TeamHoursRead_(book),ownHours=hours.length?[hours[0],...hours.slice(1).filter(r=>Array.isArray(r)&&norm_(r[1])===ctx.user.key)]:[];
+ const attachment=rutFreshGrid_(book,'Аттачмент');
+ const snapshot=rutAssignedPortfolio_(ctx.user,mapping,{plan,eco,op,calendar,primary,attachment,hoursGrid:ownHours,bookName:book.getName()});
+ if(snapshot?.valid!==true||!q34RutPortfolioMatch_(ctx,snapshot.salons,snapshot.date))return fail('scope_unavailable');
+ return snapshot;
+}
+function q34RutCalculatorRoute_(req,props){
+ const fail=error=>({error,snapshotOnly:true});
+ try{
+   if(typeof req?.token!=='string'||!req.token)return fail('auth');
+   if(!['rut_calculator_get','rut_calculator_scenario'].includes(req.action))return fail('bad_request');
+   if(req.action==='rut_calculator_scenario'&&typeof req.scope!=='string')return fail('bad_request');
+   const enabled=()=>props.getProperty('RUT_CALCULATOR_ENABLED')==='1'&&props.getProperty('Q34_GUEST_ENABLED')==='1';
+   if(!enabled())return fail('feature_disabled');
+   const ss=ss_(),first=q34PersonalContext_(ss,req.token);
+   if(first.error)return fail(first.error);
+   if(!first.user.manager||!['РТТ','УТТ'].includes(first.user.roleTitle))return fail('forbidden');
+   const snapshot=q34RutSnapshot_(ss,first);
+   if(snapshot?.error)return snapshot;
+   if(snapshot?.valid!==true||!q34RutPortfolioMatch_(first,snapshot.salons,snapshot.date))return fail('scope_unavailable');
+   const scope=rutCalculatorScope_(snapshot),scenario=req.action==='rut_calculator_scenario';
+   if(scenario&&req.scope!==scope)return fail('scope_changed');
+   const out=rutCalculatorScenario_(snapshot,scenario?req.scenario:{date:snapshot.date});
+   if(!out.valid)return {...out,scope};
+   const second=q34PersonalContext_(ss,req.token);
+   if(second.error)return fail(second.error);
+   if(!enabled())return fail('feature_disabled');
+   if(q34PersonalFingerprint_(first)!==q34PersonalFingerprint_(second)||!q34RutPortfolioMatch_(second,snapshot.salons,snapshot.date))return fail('scope_changed');
+   // A second scoped read prevents returning a scenario against changed KPI or worked-category inputs.
+   const again=q34RutSnapshot_(ss,second);
+   if(again?.error||JSON.stringify(again)!==JSON.stringify(snapshot))return fail('source_changed');
+   const third=q34PersonalContext_(ss,req.token);
+   if(third.error)return fail(third.error);
+   if(!enabled())return fail('feature_disabled');
+   if(q34PersonalFingerprint_(second)!==q34PersonalFingerprint_(third))return fail('scope_changed');
+   return {...out,scope,scopePolicy:'q34-personal-v1',...(scenario?{}:{adminSchema:rutAdmin_({grade:'Ф+',salons:snapshot.salons,manual:{}}).rows.map(r=>({id:r.id,label:r.label,salon:r.salon,allowed:r.allowed}))})};
+ }catch(e){return fail('source_unavailable');}
 }
 function kpiShops_(ss, access) {
   if (AUTH_LIVE_ && AUTH_SHOPS_) return AUTH_SHOPS_;
