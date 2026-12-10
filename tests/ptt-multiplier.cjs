@@ -1438,7 +1438,7 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  const run=m=>{mode=m;idReads=0;return ctx.spLive_(ss,user,cal,access)};
  const ok=run('');eq(ok.salon,'A');eq(ok.confirmedSubtotal,2000);eq(ok.earned,null);eq(ok.payrollConfirmed,false);
  eq(run('wrongMonth').observed.mnp,undefined);eq(run('changed').observed.mnp,undefined);eq(run('revoked'),null);
- eq(src.includes('spBonus: spLive_(ss,sess,sched.cal,access)'),true);
+ eq(src.includes('out.spBonus=spLive_(ss,user,readScheduleRaw_(ss).cal,access)'),true);
 }
 // Q33 DOV storage: versioned, atomic, scoped and role-gated.
 {
@@ -1497,5 +1497,47 @@ for(const [p,expected] of [[99.9999,-2.5],[100,0],[100.0001,0]]){
  for(let i=0;i<40;i++){const next=c.spDovChange_(state,scope,i,state.revision,'tm',at);eq(next.ok,true);state=next.state;}
  eq(c.spDovChange_(state,scope,41,state.revision,'tm',at).error,'history_limit');
  eq(c.spDovChange_(c.spDovState_(null,scope),scope,90,0,'я'.repeat(4000),at).error,'history_limit');
+}
+// Q33 v52: read through current DOV state, without exposing audit metadata to SP.
+{
+ const scope={period:'2026-12',bookId:'id',code:'001',salon:'A',salonKey:'a'},at='2026-12-10T00:00:00Z';
+ const data={period:scope.period,code:scope.code,salonKey:'a',work:{salon:'A',salonKey:'a',hours:100}};
+ const ctx=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function spDovKey_('),src.indexOf('function sellerData_(')),ctx);
+ const store=new Map();let enabled=true,writes=0,reads=0,mode='';
+ ctx.PropertiesService={getScriptProperties:()=>({getProperty:k=>{if(k==='SP_DOV_ENABLED')return enabled?'1':'0';reads++;return store.get(k)??null;},setProperty:(k,v)=>{writes++;store.set(k,v)}})};
+ const key=ctx.spDovKey_(scope);eq(key,'sp:dov:v1:id:2026-12:001');
+ eq(ctx.spDovKey_({...scope,code:'1'})===key,false);
+ const read=(d=data,id='id')=>ctx.spDovForBonus_(d,id);
+ eq(read().status,'missing');eq(read().value,null);
+ let state=ctx.spDovState_(null,scope);
+ for(const pct of [0,89.9999,90,100,null,92]){
+   state=ctx.spDovChange_(state,scope,pct,state.revision,'tm',at).state;store.set(key,JSON.stringify(state));
+   const out=read();eq(out.status,pct===null?'missing':'recorded');eq(out.value?.pct??null,pct);
+   eq(out.value?.actor,undefined);eq(out.value?.history,undefined);
+   const bonus=c.spBonus_({...data,dov:out.value});eq(bonus.rows[0].earned,pct===null?null:pct>=90?1000:0);
+ }
+ for(const change of [{code:'002'},{period:'2026-11'},{salonKey:'b'},{work:null},{work:{...data.work,salonKey:'b'}}]){
+   const out=read({...data,...change});eq(out.value,null);eq(c.spBonus_({...data,dov:out.value}).rows[0].earned,null);
+ }
+ eq(read(data,'other').value,null);
+ enabled=false;const before=reads;eq(read().status,'disabled');eq(reads,before);enabled=true;
+ store.set(key,'bad');eq(read().status,'state_invalid');store.set(key,JSON.stringify(state));
+ ctx.ss_=()=>({});let role='ТМ',manager=true,authCalls=0,scopeCalls=0;
+ ctx.sessionUser_=(_ss,_token,context)=>{authCalls++;if(mode==='revoked'&&authCalls>1)return null;const u={key:'tm',roleTitle:role,manager};context.access=[u];return u;};
+ ctx.spDovScope_=()=>{scopeCalls++;return mode==='changed'&&scopeCalls>1?{...scope,bookId:'other'}:scope;};
+ ctx.LockService={getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})};
+ const req={action:'sp_dov_history',token:'t',period:'2026-12',code:'001'};
+ const run=(m='')=>{mode=m;authCalls=scopeCalls=0;return ctx.spDovRoute_(req);};
+ const audit=run();eq(audit.ok,true);eq(audit.history.length,6);eq(audit.history[0].before,null);eq(audit.history[0].after,0);eq(audit.history.at(-1).after,92);eq(audit.history[0].actor,'tm');eq(audit.history[0].at,at);eq(audit.historyLimit,40);eq(audit.revision,6);eq(writes,0);
+ for(const r of ['СП','ПТТ','РТТ','УТТ','']){role=r;eq(run().error,'forbidden');}
+ role='ТМ';manager=false;eq(run().error,'forbidden');manager=true;
+ eq(run('revoked').error,'forbidden');eq(run('changed').error,'scope_changed');
+ enabled=false;eq(run().error,'feature_disabled');enabled=true;
+ eq(writes,0);
+ eq(src.includes("req.action === 'sp_dov_history'"),true);
+ const dataCode=src.slice(src.indexOf('function data_(req)'),src.indexOf('function installTrigger()'));
+ eq(dataCode.indexOf('delete out.spBonus;')>dataCode.indexOf('cached_(accessRevision'),true);
+ eq(dataCode.includes("if(user.roleTitle==='СП'&&!user.manager)out.spBonus=spLive_(ss,user,readScheduleRaw_(ss).cal,access)"),true);
+ eq(src.slice(src.indexOf('function sellerData_('),src.indexOf('function primarySalon_(')).includes('spBonus: spLive_'),false);
 }
 console.log('PASS '+n+' PTT and shared KPI assertions');
