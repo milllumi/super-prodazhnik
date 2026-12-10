@@ -1587,10 +1587,15 @@ const PTT_MULT_RULES_={
  insurance:[[100,5],[85,0],[70,-5],[0,-10]]
 };
 const PTT_FOCUS_={'Т2':['ШПД Т2','ЦС × Подп','MNP × ПА'],'МФ':['Абон','ФТП','MNP'],'БЛН':['Актив 1–15','Выручка 1М','MNP'],'МТС':['tNPS','ФТП 1 × ФТП 2','Абон × MNP']};
-function pttMetric_(plan,fact){return Number.isFinite(plan)&&plan>0&&Number.isFinite(fact)&&fact>=0?{plan,fact,pct:fact/plan*100}:null;}
+function pttMetric_(plan,fact){
+ if(!Number.isFinite(plan)||plan<0||!Number.isFinite(fact)||fact<0)return null;
+ const pct=plan===0?100:fact/plan*100;
+ return Number.isFinite(pct)?{plan,fact,pct}:null;
+}
 function pttProductMetric_(a,b){
  if(!a||!b||!Number.isFinite(a.pct)||!Number.isFinite(b.pct)||a.pct<0||b.pct<0)return null;
- return {plan:100,fact:a.pct*b.pct/100,pct:a.pct*b.pct/100,parts:[a,b]};
+ const pct=a.pct*b.pct/100;
+ return Number.isFinite(pct)?{plan:100,fact:pct,pct,parts:[a,b]}:null;
 }
 function pttMultiplier_(input,base){
  const labels={sim:'Личный план SIM',conversion:'Конверсия SIM салона',phones:'Телефоны, руб.',accserv:'Аксессуары + услуги, руб.',insurance:'Доля страхования'};
@@ -1600,7 +1605,7 @@ function pttMultiplier_(input,base){
    // Credit-share exception applies below 70%; a missing credit share makes the result uncertain.
    const creditUnknown=key==='phones'&&pct!==null&&pct<70&&typeof input.creditClosed!=='boolean';
    if(key==='phones'&&pct!==null&&pct<70){delta=input.creditClosed===true?-2.5:input.creditClosed===false?-5:null;}
-   const next=pct===null?null:scale.filter(x=>x[0]>pct&&x[1]>(delta??-Infinity)).at(-1)||null;
+   const next=pct===null||m.plan===0?null:scale.filter(x=>x[0]>pct&&x[1]>(delta??-Infinity)).at(-1)||null;
    return {key,label:labels[key],plan:m?.plan??null,fact:m?.fact??null,pct,delta,min:creditUnknown?-5:scale.at(-1)[1],max:creditUnknown?-2.5:scale[0][1],next:next?next[0]:null,gap:next&&Number.isFinite(m?.plan)?Math.max(0,m.plan*next[0]/100-m.fact):null,nextDelta:next&&delta!==null?next[1]-delta:null};
  });
  const names=PTT_FOCUS_[input.operator]||[],focus=names.map((label,j)=>({label,metric:input.focus?.[j]??null}));
@@ -1731,7 +1736,7 @@ function pttLive_(ss,sess,base,cal){
     record('accserv',acc&&serv?pttMetric_(acc.plan+serv.plan,acc.fact+serv.fact):null,'Аксессуары + услуги');
     record('insurance',kpiReadPair_(ec,er,'Страховки',['План доля, %'],['Факт Доля,%'],null,null,100),'Доля страхования');
     const credit=kpiReadPair_(ec,er,'Кредиты',['Доля План %'],['Дол Факт, %']);
-    if(credit)input.creditClosed=credit.fact>=credit.plan;else notes.push('Доля кредитов: план/факт не подтверждены');
+    if(credit)input.creditClosed=credit.fact>=credit.plan;else if(!input.phones||input.phones.pct<70)notes.push('Доля кредитов: план/факт не подтверждены');
   }else notes.push('Экономика: дата или точное сопоставление салона не подтверждены');
   if(dateOK(od)&&or){
     const pair=(g,p,f,brand,fg,scale)=>kpiReadPair_(oc,or,g,p,f,brand,fg,scale);
