@@ -60,6 +60,14 @@ function run(legacyWeeks){
  ck(m.risk.rows.find(x=>x.shop.code==='S0'&&x.metric==='phones').issues.includes('plan_unconfirmed'),'plan diagnostic');
  ck(m.risk.rows.every(x=>x.issues.includes('weight_missing')),'weight diagnostic');
  const zero=clone(f.snapshot);zero.calendar.goalsCumulative[9]=0;const z=analytics(zero,s,{...q,selection:'S0'});ck(z.pace.weightedReference===0&&z.pace.forecast===null&&z.risk.rows.every(x=>x.issues.includes('weight_zero')),'zero fraction not forecast');
+ const discrepancy=clone(f.snapshot),cell=discrepancy.shops[0].directions.phones;
+ cell.days[0].comparison='different';cell.days[2].comparison='pivot_only';
+ const r=analytics(discrepancy,s,{...q,selection:'S0'}).risk.rows.find(x=>x.metric==='phones');
+ ck(r.comparison.different===1&&r.comparison.pivot_only===1,'source discrepancy counts');
+ ck(r.issues.includes('source_disagreement')&&r.issues.includes('unpaired_source'),'source discrepancy diagnostic');
+ const restricted=analytics(missing,{...s,canPlan:false},q);
+ ck(restricted.risk.rows.every(x=>x.monthly===null&&x.planState===null&&!x.issues.some(k=>['plan_unconfirmed','zero_plan','weight_missing','weight_zero'].includes(k))),'plan diagnostic redacted');
+ ck(restricted.pace.daily.every(x=>x.calendarReference===null)&&restricted.pace.weeks.every(x=>x.periodReference===null&&x.endReference===null&&x.elapsedReference===null),'plan series redacted');
  return {assertions,cases};
 }
 module.exports={run};
