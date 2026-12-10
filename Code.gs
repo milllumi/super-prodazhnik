@@ -1680,7 +1680,31 @@ function kpiSalonRow_(rows,leaf,salon){
  rows.forEach(r=>r.forEach((v,i)=>{if(!kpiHeaderKey_(leaf[i])&&typeof v==='string'&&norm_(v)===key)found.push(r);}));
  return found.length===1?found[0]:null;
 }
+// Q31: one reconciled monthly fact-hours contract for seller salon and protection.
+function pttHoursSummary_(headers,rows,key){
+ if(!Array.isArray(headers)||!Array.isArray(rows)||!key||headers.slice(0,5).map(kpiHeaderKey_).join('|')!=='магазин|сотрудник|факт|магазин ут|итого')return null;
+ const own=rows.filter(r=>Array.isArray(r)&&norm_(r[1])===key);
+ if(!own.length)return null;
+ const sums=Object.create(null),names=Object.create(null),mapping=Object.create(null);
+ let hours=0;
+ for(const r of own){
+   const raw=norm_(r[0]),mapped=norm_(r[3]),fact=r[2];
+   if(!raw||!Number.isFinite(fact)||fact<0||!Number.isFinite(r[4])||r[4]<0)return null;
+   hours+=fact;if(!Number.isFinite(hours))return null;
+   if(fact===0)continue;
+   if(!mapped||/^(?:#|n\/a$|nan$|undefined$|null$|—$|-)$/.test(mapped)||mapped.startsWith('#'))return null;
+   if(mapping[raw]&&mapping[raw]!==mapped)return null;
+   mapping[raw]=mapped;
+   sums[mapped]=(sums[mapped]||0)+fact;names[mapped]=names[mapped]||String(r[3]).trim();
+ }
+ if(own.some(r=>Math.abs(r[4]-hours)>1e-8))return null;
+ const ranked=Object.keys(sums).sort((a,b)=>sums[b]-sums[a]);
+ if(!ranked.length||ranked.length>1&&Math.abs(sums[ranked[0]]-sums[ranked[1]])<=1e-8)return null;
+ const winner=ranked[0];
+ return {salon:names[winner],salonKey:winner,hours,salonHours:sums[winner],salonCount:ranked.length};
+}
 function kpiPttHours_(headers,rows,key){
+ if(Array.isArray(headers)&&headers.slice(0,5).map(kpiHeaderKey_).join('|')==='магазин|сотрудник|факт|магазин ут|итого')return pttHoursSummary_(headers,rows,key)?.salon??null;
  const store=kpiUniqueColumn_(headers,['Магазин']),fact=kpiUniqueColumn_(headers,['Факт']);
  if(store===null||fact===null)return null;
  // The sheet has several employee tables. Resolve the employee header only inside the fact-hours block.
@@ -1694,14 +1718,12 @@ function kpiPttHours_(headers,rows,key){
 // Only sales income enters the protection minimum and the PTT multiplier.
 function pttProtectedSales_(earned,headers,rows,key,salon,book){
  const missing={base:null,topUpIfEligible:null,note:'Для защиты бонуса не подтверждены исходные данные'};
- if(!Number.isFinite(earned)||!salon||headers.slice(0,5).map(kpiHeaderKey_).join('|')!=='магазин|сотрудник|факт|магазин ут|итого')return missing;
- const own=rows.filter(r=>norm_(r[1])===key);
- if(!own.length||own.some(r=>!norm_(r[0])||!Number.isFinite(r[2])||r[2]<0))return missing;
- const hours=own.reduce((sum,r)=>sum+r[2],0);
- if(own.some(r=>!Number.isFinite(r[4])||Math.abs(r[4]-hours)>1e-8))return missing;
- const matches=book.salons.filter(s=>s.key===norm_(salon));
- const grade=book.grade[key];
- if(matches.length!==1||!grade)return missing;
+ const summary=pttHoursSummary_(headers,rows,key);
+ if(!Number.isFinite(earned)||!summary||summary.salonKey!==norm_(salon)||!Array.isArray(book?.salons))return missing;
+ const hours=summary.hours;
+ const matches=book.salons.filter(s=>s.key===summary.salonKey);
+ const grade=book.grade?.[key];
+ if(matches.length!==1||!['A','B','C'].includes(grade))return missing;
  const rate=matches[0].rates[grade],topUp=bonusProtection_(earned,hours,rate,true);
  if(topUp===null)return missing;
  // No verified resignation source yet. A positive top-up is conditional.
@@ -1717,7 +1739,7 @@ function pttLive_(ss,sess,base,cal){
   const time=sheetByName_(ss,'Рабочее время сотрудников'),eco=sheetByName_(ss,'Экономика'),op=sheetByName_(ss,'Оператор');
   if(!time||!eco||!op)throw Error('missing source');
   const read=(sh,headerRow)=>{const width=sh.getLastColumn();return {headers:sh.getRange(1,1,headerRow,width).getDisplayValues(),rows:sh.getLastRow()>headerRow?sh.getRange(headerRow+1,1,sh.getLastRow()-headerRow,width).getValues():[]};};
-  const t=read(time,2),salon=kpiPttHours_(t.headers[1],t.rows,sess.key);
+  const t=read(time,2),work=pttHoursSummary_(t.headers[1],t.rows,sess.key),salon=work?.salon??null;
   if(!salon)return {...pttMultiplier_(input,protectedBase),notes:['Не определён салон: проверьте заголовки и факт часов'],salon:null};
   const protection=pttProtectedSales_(base,t.headers[1],t.rows,sess.key,salon,salaryBook_(ss,true));
   protectedBase=protection.base;
@@ -1758,7 +1780,7 @@ function pttLive_(ss,sess,base,cal){
     protection.baseIfEligible=base+protection.topUpIfEligible;
     protection.adjustedIfEligible=result.complete?protection.baseIfEligible*result.coefficient:null;
   }
-  return {...result,protection,salon,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
+  return {...result,protection,salon,work,operator:input.operator,asOf:ed,operatorAsOf:od,notes,provisional:true};
  }catch(e){return {...pttMultiplier_(input,protectedBase),notes:['Не удалось подтвердить источники данных мультипликатора']};}
 }
 
