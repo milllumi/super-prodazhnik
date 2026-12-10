@@ -1444,11 +1444,8 @@ function q34GrantKey_(bookId,target){
 function q34GrantRead_(props,bookId,target){
  const raw=props.getProperty(q34GrantKey_(bookId,target));
  if(!raw)return null;
- try{
-   const g=JSON.parse(raw);
-   if(!g||g.bookId!==bookId||g.target!==target||g.period!=='2026-12'||!Number.isSafeInteger(g.revision)||g.revision<1)return null;
-   return g;
- }catch(e){return null;}
+ const g=q34AdminState_(raw,bookId,target);
+ return g&&g.revision>0?g:null;
 }
 function q34FreshContext_(ss,token){
  const ctx={},user=sessionUser_(ss,token,ctx);
@@ -1549,7 +1546,13 @@ function q34AdminChange_(state,ctx,target,req,now){
  if(state.history.length>=40)return {error:'history_limit'};
  const revision=state.revision+1,record={owner,until,sections,shopKeys,revoked,revision,at:now,actor:owner,action};
  const next={bookId:ctx.bookId,period:ctx.period,target:target.target,owner,until,sections,shopKeys,revoked,revision,history:[...state.history,record]};
- if(encodeURIComponent(JSON.stringify(next)).replace(/%[0-9A-F]{2}/g,'x').length>7500)return {error:'history_limit'};
+ const bytes=x=>encodeURIComponent(JSON.stringify(x)).replace(/%[0-9A-F]{2}/g,'x').length;
+ if(bytes(next)>7500)return {error:'history_limit'};
+ // Reserve enough room for a later revocation.
+ if(action==='issue'){
+   const revoke={...record,revision:revision+1,at:Number.MAX_SAFE_INTEGER,revoked:true,action:'revoke'};
+   if(revision>=40||bytes({...next,revision:revision+1,revoked:true,history:[...next.history,revoke]})>7500)return {error:'history_limit'};
+ }
  return {ok:true,state:next};
 }
 function q34AdminResponse_(state,ctx,target,now){
