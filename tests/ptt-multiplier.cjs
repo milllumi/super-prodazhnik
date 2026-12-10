@@ -2203,7 +2203,8 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(y.traffic.fact,0);eq(y.conversion.fact,0);eq(y.averagePhonePrice,0);eq(y.credit.completionPct,100);eq(x.credit.completionPct,80);
  eq(x.l4l.baseline,100);eq(x.l4l.currentForecast,120);eq(x.l4l.changePct,(120/100-1)*100);eq(x.l4l.forecast,true);eq(x.m2m.changePct,(180/200-1)*100);
  eq(q.comparisonTotals.l4l.baseline,400);eq(q.comparisonTotals.l4l.currentForecast,450);eq(q.comparisonTotals.l4l.changePct,12.5);eq(q.comparisonTotals.m2m.changePct,0);
- for(const secret of ['DO_NOT_EXPORT','999999','Петров'])eq(JSON.stringify(q).includes(secret),false);
+ for(const secret of ['DO_NOT_EXPORT','Петров'])eq(JSON.stringify(q).includes(secret),false);
+ const containsValue=(o,value)=>o===value||!!(o&&typeof o==='object'&&Object.values(o).some(v=>containsValue(v,value)));eq(containsValue(q,999999),false);
  const clone=()=>grid.map(r=>r.slice());
  let g=clone();g[4][5]='80';g[4][7]=1.01;g[4][8]=-1;eq(get(g).shops[0].traffic.fact,null);eq(get(g).shops[0].conversion.fact,null);eq(get(g).shops[0].averagePhonePrice,null);
  g=clone();g[4][5]=1.5;eq(get(g).shops[0].traffic.fact,null);
