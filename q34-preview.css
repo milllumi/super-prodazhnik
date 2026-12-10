@@ -11,3 +11,6 @@
 
 /* Shared section switches: stable control slot distinct from report content. */
 .report-controls{background:var(--card);border:1px solid var(--line);border-radius:var(--control);padding:6px;max-width:100%}.report-controls button{flex:1 1 auto;text-align:center}.report-controls button[aria-pressed=true]{background:var(--track);border-color:var(--blue);font-weight:700}.report-body>.report-controls{justify-content:flex-start}.table td:first-child{font-weight:600}.table:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* Detail rows use the same report controls and content geometry. */
+.event-row,.avatar-row{border:1px solid var(--line);border-radius:var(--control);padding:12px;min-width:0;background:var(--bg)}.event-row{display:grid;gap:8px}.avatar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.avatar-row .name{flex:1;min-width:100px;overflow-wrap:anywhere}.avatar-row button{flex:0 1 auto;white-space:normal}.admin-avatar{width:80px;height:80px;font-size:24px}@media(max-width:500px){.avatar-row button{flex:1 1 100%}}
