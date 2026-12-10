@@ -87,9 +87,11 @@
         "ПТТ",
         "НОВИЧОК"
       ],
-      "reports": [],
-      "status": "server_candidate",
-      "gap": "q34_seller_rating_get: семь номинаций в подтверждённой территории СП/ПТТ; до 24 строк + собственное место, короткие имена. Клиент/аватары, tie-break и newcomer scope открыты."
+      "reports": [
+        "sellerRating"
+      ],
+      "status": "partial",
+      "gap": "СП/ПТТ: семь номинаций, Top-5/первое и своё место, закрепление ПК/мобильное меню, объяснение; фото коллег, legacy tie-break, newcomer scope и live source открыты."
     },
     {
       "id": "results",
@@ -530,6 +532,10 @@
       "РТТ",
       "УТТ",
       "ТМ"
+    ],
+    "sellerRating": [
+      "СП",
+      "ПТТ"
     ]
   },
   "crossCutting": [

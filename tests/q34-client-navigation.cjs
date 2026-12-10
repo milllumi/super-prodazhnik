@@ -11,7 +11,9 @@ function exercise(nav,check){
   check(ids.includes('tasks')===!base);check(ids.includes('rating')===(base&&!desktop));check(p.includes('rating')===(base&&desktop));
   check(ids.includes('links')===isTm);check(ids.includes('auth')===isTm);check(ids.includes('avatars')===isTm);check(ids.includes('tmrating')===isTm);
   check(nav.resolve(s,'news',desktop).state==='unavailable');check(nav.resolve(s,'notifications',desktop).state==='unavailable');
-  check(nav.resolve(s,'rating',desktop).state===(base?'unavailable':'forbidden'));
+  check(nav.resolve(s,'rating',desktop).state===(base?(title==='НОВИЧОК'?'unavailable':'read_candidate'):'forbidden'));
+  check(nav.canRead(s,'rating','q34_seller_rating_get',desktop)===(base&&title!=='НОВИЧОК'));
+  if(title==='НОВИЧОК')check(nav.resolve(s,'rating',desktop).reason==='newcomer_scope_pending');
   check(nav.canRead(s,'tmrating','q34_rating_get',desktop)===isTm);
   check(nav.canRead(s,'tasks','q34_receipt_tasks_get',desktop)===!base);
   check(nav.canRead(s,'avatar','q34_avatar_self_get',desktop));

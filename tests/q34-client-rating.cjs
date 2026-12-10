@@ -57,5 +57,10 @@ const {period,names,rating,missing,self,batch,roster,key}=exercise(R,b=>eq(b,tru
  calls.length=0;eq((await c.load('tmRating',period,{names:['Чужой']})).state,'invalid_request');eq(calls.length,0);
  queue.push({ok:true,allSessions:false});await c.logout();queue.push({...login,role:'seller',roleTitle:'СП'});await c.login(names[0],'1234');calls.length=0;
  eq((await c.load('tmRating',period)).state,'forbidden');eq((await c.load('avatarRoster',period)).state,'forbidden');eq(calls.length,0);queue.push(self);eq((await c.load('avatarSelf',period)).state,'ready');
+ const ownRank={ok:true,format:'q34-seller-rating-v1',period,asOf:rating.asOf,profile:{name:names[0],role:'СП',manager:false},scope:'own_verified_territory',kind:'turnover',provisional:true,payrollConfirmed:false,sourceStatus:'partial_observed',nominations:rating.nominations.map(x=>({id:x.id,tab:x.tab,icon:x.icon,title:x.title,unit:x.unit,sourceStatus:x.sourceStatus,leaderConfirmed:false,tieUnresolved:x.tieUnresolved,totalObserved:x.rows.length,shown:x.rows.length,ownObserved:true,rows:x.rows.map(y=>({name:y.name,me:y.name===names[0],place:y.place,score:y.score}))}))};
+ calls.length=0;queue.push(ownRank,self,ownRank);r=await c.load('sellerRating',period,{nomination:'sim'});eq(r.state,'partial');eq(r.data.selected,'sim');eq(r.data.nominations[0].rows[0].me,true);eq(r.data.nominations[0].rows[1].avatar,null);eq(calls.map(x=>x.action),['q34_seller_rating_get','q34_avatar_self_get','q34_seller_rating_get']);
+ calls.length=0;eq((await c.load('sellerRating',period,{names:['Чужой']})).state,'invalid_request');eq(calls.length,0);
+ queue.push(ownRank,self,{...ownRank,asOf:'09.12.2026'});eq((await c.load('sellerRating',period)).state,'conflict');
+ for(const roleTitle of ['СП','ПТТ','НОВИЧОК','ТМ','РТТ','УТТ']){const cat=C.catalog({state:'active',roleTitle,role:['ТМ','РТТ','УТТ'].includes(roleTitle)?'manager':'seller'},true);eq(cat.reports.some(x=>x.id==='sellerRating'),['СП','ПТТ'].includes(roleTitle));}
  console.log('PASS '+n+' Q34 client rating/avatar assertions');
 })().catch(e=>{console.error(e);process.exitCode=1;});
