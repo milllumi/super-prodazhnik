@@ -155,6 +155,7 @@ function doPost(e) {
     else if (req.action === 'grants_set') out = grantsSet_(req);
     else if (req.action === 'import_checks') out = importChecks_(req);
     else if (req.action === 'q34_vmr_get') out = q34VmrRoute_(req);
+    else if (req.action === 'q34_vmr_manual_get') out = q34VmrManualRoute_(req);
     else if (req.action === 'vmr_mine') out = vmrMine_(req);
     else if (req.action === 'vmr_manual_get') out = vmrManualGet_(req);
     else if (req.action === 'vmr_manual_save') out = vmrManualSave_(req);
@@ -2436,7 +2437,7 @@ function q34VmrFingerprint_(c){
  return JSON.stringify([c.bookId,c.period,c.user.key,c.user.name,c.user.roleTitle,c.user.manager,c.owner.key,c.shops.map(s=>[s.key,s.name,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
 }
 function q34VmrOfficial_(ctx,grid,today){
- if(!ctx?.user||!ctx.owner||!Array.isArray(ctx.shops)||!Array.isArray(ctx.access)||ctx.period!=='2026-12'||!/^2026-12-\d{2}$/.test(today)||vmrCoachCheckDate_(today)!==today)return null;
+ if(!ctx?.user||!ctx.owner||!Array.isArray(ctx.shops)||!Array.isArray(ctx.access)||ctx.period!=='2026-12'||!/^2026-12-\d{2}$/.test(today)||q34VmrDate_(today)!==today)return null;
  const h=q34VmrHeader_(grid);
  if(!h)return {sourceStatus:'unavailable',rows:[],incomplete:true};
  const rows=[],c=h.columns,allowed=new Map(ctx.shops.filter(s=>s.code).map(s=>[s.key,s]));
@@ -2446,7 +2447,7 @@ function q34VmrOfficial_(ctx,grid,today){
    const owners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===owner||(!owner.includes(' ')&&u.key.split(' ')[0]===owner)));
    const persons=ctx.access.filter(u=>u.key===key&&norm_(u.name)===key);
    if(owners.length!==1||owners[0].key!==ctx.owner.key||persons.length!==1)continue;
-   const date=vmrCoachCheckDate_(r[c.date]);
+   const date=q34VmrDate_(r[c.date]);
    if(!date||!date.startsWith('2026-12-')||date>today)continue;
    const raw=String(r[c.score]??'').trim().replace(/\s*%$/,'').replace(',','.');
    const score=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
@@ -2490,6 +2491,93 @@ function q34VmrRoute_(req){
    if(f!==q34VmrFingerprint_(last))return {error:'scope_changed'};
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
    return {ok:true,format:'q34-vmr-v1',period:first.period,...read.out,manualAvailable:false,coachingAvailable:false};
+ }catch(e){return {error:'source_unavailable'};}
+}
+// v58g2: strict calendar and read-only manual VMR, never a payroll input.
+function q34VmrDate_(value){
+ const v=String(value??'').trim();
+ const iso=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v),ru=/^(\d{1,2})\.(\d{2})\.(\d{4})(?: \d{2}:\d{2}(?::\d{2})?)?$/.exec(v);
+ if(!iso&&!ru)return '';
+ const [y,m,d]=iso?iso.slice(1).map(Number):[Number(ru[3]),Number(ru[2]),Number(ru[1])];
+ if(y<1900||y>2200)return '';
+ const dt=new Date(Date.UTC(y,m-1,d));
+ return dt.getUTCFullYear()===y&&dt.getUTCMonth()+1===m&&dt.getUTCDate()===d?dt.toISOString().slice(0,10):'';
+}
+function q34VmrManualScore_(answers){
+ if(!answers||typeof answers!=='object'||Array.isArray(answers))return null;
+ const clean={};let total=0,done=0;
+ for(const k of MANUAL_VMR_SCORED.concat(['4','6.3','10','12'])){
+   if(!Object.prototype.hasOwnProperty.call(answers,k))continue;
+   const value=answers[k];
+   if(value!==0&&value!==1&&value!==null)return null;
+   clean[k]=value;
+   if(MANUAL_VMR_SCORED.includes(k)&&value!==null){total++;done+=value;}
+ }
+ if(!total)return null;
+ return {answers:clean,score:Math.round((done/total*100+(clean['12']===1?7:0))*100)/100};
+}
+function q34VmrManualProject_(ctx,grid,mapping,hours,today){
+ const unavailable={sourceStatus:'unavailable',rows:[],incomplete:true,bonusEligible:false};
+ if(!ctx?.user||!ctx.owner||!Array.isArray(ctx.shops)||!Array.isArray(ctx.access)||ctx.period!=='2026-12'||q34VmrDate_(today)!==today||!today.startsWith('2026-12-'))return null;
+ if(!Array.isArray(grid)||!grid.every(Array.isArray)||!Array.isArray(grid[0])||grid[0].slice(0,11).map(kpiHeaderKey_).join('|')!==MANUAL_VMR_HEAD.map(kpiHeaderKey_).join('|'))return unavailable;
+ const index=q34Territory_(mapping,ctx.access);if(!index.valid)return unavailable;
+ const allowed=new Map(ctx.shops.filter(s=>s.code&&s.owner===ctx.owner.key&&index.shops.some(v=>v.key===s.key&&v.code===s.code&&v.owner===s.owner&&v.brand===s.brand)).map(s=>[s.key,s]));
+ const unique=key=>{const a=ctx.access.filter(u=>u.key===key&&norm_(u.name)===key);return a.length===1?a[0]:null;};
+ const scopes=new Map();
+ const scopeFor=u=>{
+   if(!u)return null;
+   if(!scopes.has(u.key)){
+     const a=u.manager===true&&u.roleTitle==='ТМ'?{shops:index.shops.filter(s=>s.owner===u.key)}:q34PersonalScope_(u,ctx.access,index,mapping,hours);
+     scopes.set(u.key,a);
+   }
+   return scopes.get(u.key);
+ };
+ const hasShop=(u,shop)=>scopeFor(u)?.shops.some(s=>s.key===shop.key&&s.code===shop.code&&s.owner===shop.owner)===true;
+ const body=grid.slice(1),ids=new Map(),rows=[];
+ for(const r of body){const id=String(r[0]??'').trim();if(id)ids.set(id,(ids.get(id)||0)+1);}
+ for(const r of body){
+   const id=String(r[0]??'').trim(),shop=allowed.get(norm_(r[4])),author=unique(String(r[1]??''));
+   if(!id||ids.get(id)!==1||!shop||!author||author.manager!==true||!['ТМ','РТТ','УТТ'].includes(author.roleTitle)||norm_(r[2])!==author.key||String(r[3])!==author.roleTitle||!hasShop(author,shop))continue;
+   const date=q34VmrDate_(r[5]);if(!date||!date.startsWith('2026-12-')||date>today)continue;
+   let meta;try{meta=JSON.parse(String(r[7]??''));}catch(e){continue;}
+   if(!meta||typeof meta!=='object'||Array.isArray(meta))continue;
+   const fio=norm_(meta.fio),targetKey=String(meta.targetKey??'');
+   const target=targetKey?unique(targetKey):fio?unique(fio):null;
+   if((targetKey||fio)&&(!target||fio!==target.key||!hasShop(target,shop)))continue;
+   if(author.roleTitle==='ТМ'&&!target)continue;
+   const mine=author.key===ctx.user.key,received=target?.key===ctx.user.key;
+   if(!ctx.user.manager&&!received)continue;
+   const result=q34VmrManualScore_(meta.answers||meta);
+   const raw=String(r[6]??'').trim().replace(/\s*%$/,'').replace(',','.');
+   const score=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw):NaN;
+   if(!result||!Number.isFinite(score)||score!==result.score)continue;
+   // Do not return old comments, pictures, arbitrary scenario text, or storage IDs.
+   rows.push({source:'manual',date,shop:shop.name,code:shop.code,author:author.name,recipient:target?.name??null,score,answers:result.answers,mine,received:!!received,bonusEligible:false});
+ }
+ return {sourceStatus:'partial_observed',rows,incomplete:true,bonusEligible:false};
+}
+function q34VmrManualRead_(ss,ctx){
+ const book=SpreadsheetApp.openById(ctx.bookId),mapping=rutFreshGrid_(book,'Сопоставления',true),hours=q34TeamHoursRead_(book);
+ const sh=ss.getSheetByName(CONFIG.SHEET_MANUAL_VMR),today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','yyyy-MM-dd');
+ const grid=sh&&sh.getLastRow()<=6000&&sh.getLastColumn()>=11?sh.getRange(1,1,sh.getLastRow(),11).getDisplayValues():[];
+ return q34VmrManualProject_(ctx,grid,mapping,hours,today);
+}
+function q34VmrManualRoute_(req){
+ try{
+   if(req?.action!=='q34_vmr_manual_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34VmrScope_(ss,req.token);if(first.error)return {error:first.error};
+   const f=q34VmrFingerprint_(first),out=q34VmrManualRead_(ss,first);
+   if(!out)return {error:'source_unavailable'};
+   const second=q34VmrScope_(ss,req.token);if(second.error)return {error:second.error};
+   if(f!==q34VmrFingerprint_(second))return {error:'scope_changed'};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(JSON.stringify(out)!==JSON.stringify(q34VmrManualRead_(ss,second)))return {error:'source_changed'};
+   const last=q34VmrScope_(ss,req.token);if(last.error)return {error:last.error};
+   if(f!==q34VmrFingerprint_(last))return {error:'scope_changed'};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   return {ok:true,format:'q34-vmr-manual-v1',period:first.period,...out,canSend:false};
  }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
