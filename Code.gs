@@ -133,6 +133,7 @@ function doPost(e) {
     else if (req.action === 'tm_report') out = tmReport_(req);
     else if (req.action === 'cards_get') out = cardsGet_(req);
     else if (req.action === 'recon_get') out = reconGet_(req);
+    else if (req.action === 'q34_pulse_get') out = q34PulseRoute_(req);
     else if (req.action === 'pulse_data') out = pulseData_(req);
     else if (req.action === 'maint') out = maintReq_(req);
     else if (req.action === 'news_list') out = newsList_(req);
@@ -2259,6 +2260,78 @@ function q34RutCalculatorRoute_(req,props){
    if(q34PersonalFingerprint_(second)!==q34PersonalFingerprint_(third))return fail('scope_changed');
    return {...out,scope,scopePolicy:'q34-personal-v1',...(scenario?{}:{adminSchema:rutAdmin_({grade:'Ф+',salons:snapshot.salons,manual:{}}).rows.map(r=>({id:r.id,label:r.label,salon:r.salon,allowed:r.allowed}))})};
  }catch(e){return fail('source_unavailable');}
+}
+// v58f1: Weekly Pulse read-only semantic contract. No raw grid or foreign totals.
+function q34PulsePeriod_(v){
+ const m=/^(\d{2})\.(\d{2})\.(\d{2}|\d{4})\s*[-–—]\s*(\d{2})\.(\d{2})\.(\d{2}|\d{4})$/.exec(String(v??'').trim());
+ if(!m)return null;
+ const date=(d,m,y)=>{const a=d+'.'+m+'.'+(y.length===2?'20':'')+y;return kpiReportDate_([[a]])===a?a:null;};
+ const start=date(m[1],m[2],m[3]),end=date(m[4],m[5],m[6]);
+ const stamp=d=>d.split('.').reverse().join('');
+ return start&&end&&stamp(start)<=stamp(end)?{start,end,label:start+' – '+end}:null;
+}
+function q34PulseInventory_(ctx,grid,today){
+ const a=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
+ if(!a||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12'||kpiReportDate_([[today]])!==today||!today.endsWith('.12.2026'))return null;
+ const unavailable={sourceStatus:'unavailable',periods:[],shops:[]};
+ if(!Array.isArray(grid)||!grid.every(Array.isArray))return unavailable;
+ const hits=grid.slice(0,10).map((r,i)=>({i,s:kpiUniqueColumn_(r,['Салоны/Неделя']),t:kpiUniqueColumn_(r,['ТМ'])})).filter(h=>h.s!==null&&h.t!==null);
+ if(hits.length!==1)return unavailable;
+ const h=hits[0],head=grid[h.i],stamp=d=>d.split('.').reverse().join('');
+ const columns=head.map((v,i)=>({i,p:q34PulsePeriod_(v)})).filter(c=>c.p&&stamp(c.p.start)<=stamp(today));
+ if(!columns.length||new Set(columns.map(c=>c.p.label)).size!==columns.length)return unavailable;
+ columns.sort((a,b)=>stamp(a.p.start).localeCompare(stamp(b.p.start))||stamp(a.p.end).localeCompare(stamp(b.p.end)));
+ for(let i=1;i<columns.length;i++)if(stamp(columns[i].p.start)<=stamp(columns[i-1].p.end))return unavailable;
+ const chosen=columns.slice(-4),rows=grid.slice(h.i+1);
+ const shops=a.shops.filter(s=>typeof s.code==='string'&&s.code.trim()).map(s=>{
+   const matches=rows.filter(r=>norm_(r[h.s])===s.key);
+   const row=matches.length===1?matches[0]:null,owner=row?norm_(row[h.t]):'';
+   const owners=ctx.access.filter(u=>u.manager===true&&u.roleTitle==='ТМ'&&(u.key===owner||(!owner.includes(' ')&&u.key.split(' ')[0]===owner)));
+   const valid=!!row&&!!owner&&owners.length===1&&owners[0].key===ctx.user.key;
+   const values=chosen.map(c=>{const v=valid?row[c.i]:null;return v===1||v==='1'?1:v===0||v==='0'?0:null;});
+   return {name:s.name,code:s.code,brand:s.brand,values,sourceStatus:valid?'observed':'unconfirmed'};
+ });
+ return {sourceStatus:shops.some(s=>s.values.some(v=>v!==null))?'partial_observed':'unavailable',periods:chosen.map(c=>c.p),shops};
+}
+function q34PulseProject_(ctx,plan,eco,inventory,today){
+ const a=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
+ if(!a||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12')return null;
+ const inv=q34PulseInventory_(ctx,inventory,today),kpi=q34KpiProject_(ctx,'eco',plan,eco,today);
+ if(!inv)return null;
+ return {ok:true,format:'q34-pulse-v1',period:ctx.period,inventory:inv,economics:kpi||{sourceStatus:'unavailable',shops:[]},manualSections:['sim_stock','cleaning','unregistered','topups','applications','combo'],incomplete:true,payrollConfirmed:false};
+}
+function q34PulseRead_(ss,ctx){
+ const book=SpreadsheetApp.openById(ctx.bookId),props=PropertiesService.getScriptProperties();
+ const id=props.getProperty('INV_SPREADSHEET_ID')||INV_SPREADSHEET_ID;
+ let inv=[];
+ try{
+   const sh=SpreadsheetApp.openById(id).getSheetByName('Лист1');
+   if(sh)inv=sh.getDataRange().getDisplayValues();
+ }catch(e){}
+ const today=Utilities.formatDate(new Date(),ss.getSpreadsheetTimeZone()||'Europe/Moscow','dd.MM.yyyy');
+ return {id,out:q34PulseProject_(ctx,rutFreshGrid_(ss,'План'),rutFreshGrid_(book,'Экономические KPI'),inv,today)};
+}
+function q34PulseRoute_(req){
+ try{
+   if(req?.action!=='q34_pulse_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const props=PropertiesService.getScriptProperties();
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   const ss=ss_(),first=q34FreshContext_(ss,req.token);
+   if(first.error)return {error:first.error};
+   if(first.user.roleTitle!=='ТМ'||first.user.manager!==true)return {error:'forbidden'};
+   const fingerprint=c=>{const a=q34UserScope_(c.index,c.access,c.user,null);return a&&c.user.roleTitle==='ТМ'&&c.user.manager===true?q34ScopeFingerprint_(c,{...a,section:'pulse',until:null,revision:null}):null;};
+   const f=fingerprint(first);if(!f)return {error:'forbidden'};
+   const read=q34PulseRead_(ss,first);if(!read.out)return {error:'source_unavailable'};
+   const second=q34FreshContext_(ss,req.token);if(second.error)return {error:second.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(f!==fingerprint(second))return {error:'scope_changed'};
+   const again=q34PulseRead_(ss,second);
+   if(JSON.stringify(read)!==JSON.stringify(again))return {error:'source_changed'};
+   const final=q34FreshContext_(ss,req.token);if(final.error)return {error:final.error};
+   if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
+   if(f!==fingerprint(final))return {error:'scope_changed'};
+   return read.out;
+ }catch(e){return {error:'source_unavailable'};}
 }
 function kpiShops_(ss, access) {
   if (AUTH_LIVE_ && AUTH_SHOPS_) return AUTH_SHOPS_;
