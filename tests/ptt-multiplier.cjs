@@ -1773,4 +1773,51 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(run({...req,kind:'op'},'op').shops[0].metrics.sim1.fact,20);
  eq(src.includes("req.action === 'q34_kpi_get'"),true);
 }
+// Q34 v58d: no employee or whole-person accrual crosses a territory boundary.
+{
+ const tm={key:'миллер иван',name:'Миллер Иван',roleTitle:'ТМ',manager:true},other={key:'петров петр',name:'Петров Петр',roleTitle:'ТМ',manager:true};
+ const person=(name,roleTitle='ПТТ')=>({key:name.toLowerCase(),name,roleTitle,manager:false});
+ const a=person('Сотрудник А'),b=person('Сотрудник Б','СП'),cross=person('Сотрудник В'),tie=person('Сотрудник Г'),foreign=person('Сотрудник Д'),dup=person('Сотрудник Е'),invalid=person('Сотрудник Ж'),manager={...person('Руководитель','РТТ'),manager:true};
+ const access=[tm,other,a,b,cross,tie,foreign,dup,dup,invalid,manager];
+ const mapping=[['Код ТТ','Салон','Салон','Бренд','РДО / ТМ / ВрИО ТМ / Партнер'],['001','A','A','Т2','Миллер'],['002','B','B','БЛН','Миллер'],['003','C','C','МТС','Петров']];
+ const index=c.q34Territory_(mapping,access),context={user:tm,access,index,bookId:'id',period:'2026-12'};
+ const hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['raw A',a.name,120,'A',180],['raw B',a.name,60,'B',180],['raw B',b.name,100,'B',100],['raw A',cross.name,120,'A',130],['raw C',cross.name,10,'C',130],['raw A',tie.name,20,'A',40],['raw B',tie.name,20,'B',40],['raw C',foreign.name,100,'C',100],['raw A',dup.name,100,'A',100],['raw A',invalid.name,10,'A',20],['raw A',manager.name,100,'A',100]];
+ const roster=c.q34TeamRoster_(context,hours);eq(roster.length,2);eq(roster[0].name,a.name);eq(roster[0].hours,180);eq(roster[0].mainHours,120);eq(roster[0].salon,'A');eq(roster[0].salonCount,2);eq(roster[0].code,'001');eq(roster[1].name,b.name);eq(roster[1].role,'СП');
+ eq(c.q34TeamRoster_({...context,user:other},hours).map(x=>x.name).join(','),foreign.name);
+ eq(c.q34TeamRoster_({...context,user:b},hours),null);eq(c.q34TeamRoster_({...context,period:'2026-11'},hours),null);
+ eq(c.q34TeamRoster_(context,[['wrong'],...hours.slice(1)]),null);
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ v.RAW_={SHEET:'Группа товаров',EXCL:'Сим исключения',TM:'Миллер'};v.dstr_=x=>typeof x==='string'?x.slice(0,10):'';v.lcase_=x=>String(x).toLowerCase();
+ let calls=0;v.saleFlags_=()=>({});v.rowBonus_=r=>{calls++;return r.k*.1;};
+ const h=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+ const row=(u,s='A',k=1000,d='09.12.2026',owner='Миллер')=>['Аксессуары','Тест','',owner,s,u.name,'1',d,'Наличные',1,k];
+ const sales=[h,row(a),row(a,'B',500),row(b,'B',0),row(foreign,'C',999999,'09.12.2026','Петров'),row(cross,'A',999999),row(a,'C',999999,'09.11.2026','Петров')];
+ const rates={fil:{[a.key]:1,[b.key]:1},grade:{a:'Стандарт',b:'Дота1'}};
+ const read=(g=sales,r=rates,ctx=context,rr=roster)=>v.q34TeamSales_(ctx,rr,g,'10.12.2026','Europe/Moscow',r,{});
+ const out=read();eq(out.length,2);eq(out[0].salesBonusEstimate,150);eq(out[1].salesBonusEstimate,0);eq(out[0].sourceStatus,'provisional');eq(out[0].payrollConfirmed,false);eq(calls,3);
+ eq(JSON.stringify(out).includes('999999'),false);eq(out[0].key,undefined);eq(out[0].salary,undefined);eq(out[0].protection,undefined);eq(out[0].groups,undefined);
+ for(const extra of [row(a,'C',100,'09.12.2026','Петров'),row(a,'A',100,'09.12.2026','Петров'),row(a,'A foreign'),row(a,'A',100,'11.12.2026'),row(a,'A',100,'bad'),row(a,'A','100'),row(a,'A',Infinity)]){
+   const x=read([...sales,extra]);eq(x[0].salesBonusEstimate,null);eq(x[0].sourceStatus,'unconfirmed');eq(x[1].salesBonusEstimate,0);
+ }
+ eq(read([h,row(b,'B')])[0].salesBonusEstimate,null);
+ eq(read(sales,null)[0].salesBonusEstimate,null);
+ eq(read(sales,{...rates,fil:{[a.key]:0}})[0].salesBonusEstimate,null);
+ eq(read(sales,{...rates,grade:{a:'Стандарт'}})[0].salesBonusEstimate,null);
+ eq(read([['wrong'],...sales.slice(1)]),null);
+ let mode='',auth=0,reads=0,hr=0,enabled=true,user=tm;
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>enabled?'1':'0'})};
+ v.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});v.Utilities={formatDate:()=> '10.12.2026'};
+ v.q34FreshContext_=()=>{auth++;return mode==='logout'&&auth>1?{error:'auth'}:{...context,user,bookId:mode==='changed'&&auth>1?'other':'id'};};
+ v.SpreadsheetApp={openById:()=>({})};
+ v.q34TeamHoursRead_=()=>{hr++;return mode==='transfer'&&hr>1?hours.filter(r=>r[1]!==a.name):hours;};
+ v.ratesBook_=()=>rates;
+ v.sheetByName_=(_ss,name)=>{const g=name==='Группа товаров'?sales:[['header','value']];return {getLastRow:()=>g.length,getRange:()=>({getValues:()=>{reads++;return g;}})};};
+ const req={action:'q34_team_get',token:'t'};
+ const run=(r=req,m='')=>{mode=m;auth=reads=hr=0;return v.q34TeamRoute_(r);};
+ enabled=false;eq(run().error,'feature_disabled');eq(reads,0);enabled=true;
+ user=b;eq(run().error,'forbidden');eq(reads,0);user=tm;
+ const data=run({...req,target:foreign.key,shopKeys:['c'],owner:other.key});eq(data.ok,true);eq(data.rows.length,2);eq(data.rows[0].salesBonusEstimate,150);eq(data.payrollConfirmed,false);eq(auth,2);eq(hr,2);
+ eq(run(req,'logout').error,'auth');eq(run(req,'changed').error,'scope_changed');eq(run(req,'transfer').error,'scope_changed');
+ eq(src.includes("req.action === 'q34_team_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
