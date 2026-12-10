@@ -3490,7 +3490,24 @@ function short_(full) { return String(full).trim().split(/\s+/).slice(0, 2).join
  * ===================================================================================================================== */
 const RAW_ = { SHEET: 'Группа товаров', TM: 'Миллер', EXCL: 'Сим исключения', RATES: 'Надстройка', TARIFFS: 'Разбивка по тарифам', GRAFIK: 'График' };
 const ROLES_SVOD_ = { 'сп': 1, 'птт': 1, 'утт': 1, 'ртт': 1, 'новичок': 1 };
-function bonusSeason_(date) { const m = /^\d{2}\.(\d{2})\.\d{4}$/.exec(String(date || '')); const month = m ? Number(m[1]) : 0; return month >= 1 && month <= 12 ? (month <= 6 ? 1.1 : 0.9) : null; }
+function bonusSeason_(date, config) {
+  const m = /^\d{2}\.(\d{2})\.\d{4}$/.exec(String(date || '')), month = m ? Number(m[1]) : 0;
+  if (month < 1 || month > 12) return null;
+  const rate = config && config.status === 'source' && config.months && config.months[month-1];
+  return Number.isFinite(rate) && rate > 0 ? rate : (month <= 6 ? 1.1 : 0.9);
+}
+// Q25: read the actual approved two-band source, not a forecast seasonality curve.
+// The approved historical rates are a provisional fallback; the audit exposes its reason.
+function bonusSeasonConfig_(value) {
+  const fallback = Array.from({length:12},(_,i)=>i<6?1.1:0.9);
+  const text = String(value == null ? '' : value).toLowerCase().replace(/ё/g,'е').replace(/[–—−]/g,'-').replace(/\s+/g,' ').trim();
+  if (!text) return {status:'missing',months:fallback};
+  const m = /^янв\s*-\s*июнь\s*=\s*(\d+(?:[.,]\d+)?)\s*июль\s*-\s*дек\s*=\s*(\d+(?:[.,]\d+)?)$/.exec(text);
+  if (!m) return {status:'invalid',months:fallback};
+  const a=Number(m[1].replace(',','.')), b=Number(m[2].replace(',','.'));
+  if (!Number.isFinite(a)||!Number.isFinite(b)||a<=0||b<=0) return {status:'invalid',months:fallback};
+  return {status:'source',months:Array.from({length:12},(_,i)=>i<6?a:b)};
+}
 const CARD_DEFS_ = [                                    // направления «Деталей продаж салоны» (основные пять + карточки)
   { key: 'phones', label: 'Телефоны',    unit: 'rub', main: true, idx: 4 },
   { key: 'acc',    label: 'Аксессуары',  unit: 'rub', main: true, idx: 7 },
@@ -3844,10 +3861,11 @@ function bonusProductRate_(r,f,T) {
 }
 function ratesBook_(ss) {
   return cached_('sales:rates', TTL_, function () {
-    const out = { rates: {}, grade: {}, tariffs: {}, fil: {}, products: bonusCatalogRead_() };
+    const out = { rates: {}, grade: {}, tariffs: {}, fil: {}, products: bonusCatalogRead_(), season: bonusSeasonConfig_('') };
     const rs = sheetByName_(ss, RAW_.RATES);
     if (rs) {
       const v = rs.getDataRange().getDisplayValues(), cats = [v[0][1], v[0][2], v[0][3]].map(function (x) { return String(x).trim(); });
+      if (lcase_(String(v[0][4]||'').trim()) === 'коэфф сезонности' && v[1] && lcase_(String(v[1][0]||'').trim()) === 'экономический блок') out.season = bonusSeasonConfig_(v[1][4]);
       const pr = function (s) { s = String(s || '').trim(); if (!s) return null; const n = num_(s); return n === null ? null : (/%/.test(s) ? n / 100 : n); };
       for (let r = 2; r < Math.min(v.length, 40); r++) {
         const k = lcase_(String(v[r][0]).trim()); if (!k || out.rates[k]) continue;
@@ -4005,7 +4023,7 @@ function bonusPayment_(payment){
 function bonusDecember_(d){return /^\d{2}\.12\.2026$/.test(String(d||''));}
 function rowBonus_(r, f, T) {
   const cat = catFor_(T, r.s), rt = function (lbl) { const o = T.rates[lcase_(lbl)]; const x = o && o[cat]; return x === null || x === undefined ? 0 : x; };
-  const g = r.g, season = bonusSeason_(r.d); let b = 0;
+  const g = r.g, season = bonusSeason_(r.d,T.season); let b = 0;
   if (season === null) throw new Error('Invalid bonus sale date');
   if (f.serv === 1) b += r.k * rt('Услуги | Настройки') * season;
   if (g === 'Страхование и защита') b += r.k * rt('Страхование остальное / КСЖ /') * season;
@@ -4070,7 +4088,7 @@ function bonusExtraRateAudit_(rates){
 function bonusAudit_(ss) {
   const data=salesRows_(ss),m=salesModel_(ss),T=ratesBook_(ss),audit={counts:{},items:Object.create(null),omittedLines:0};
   data.rows.forEach(r=>{const p=r.d.split('.');if(Number(p[1])+Number(p[2])*12!==m.month+m.year*12||T.fil[norm_(r.e)]!==1)return;const f=saleFlags_(r,data.excl);bonusAuditRow_(audit,r,f,T,rowBonus_(r,f,T));});
-  return {month:m.month,year:m.year,extraSimRates:m.year===2026&&m.month===12?bonusExtraRateAudit_(T.rates):[],catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
+  return {month:m.month,year:m.year,seasonConfig:T.season||bonusSeasonConfig_(''),extraSimRates:m.year===2026&&m.month===12?bonusExtraRateAudit_(T.rates):[],catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
 }
 function bonusAuditGet_(req) {
   const ss=ss_(),user=sessionUser_(ss,req.token);
