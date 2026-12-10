@@ -2236,6 +2236,116 @@ function q34SellerLegacyEvidence_(snapshot){
  rows.sort((a,b)=>(a.place===null?1e9:a.place)-(b.place===null?1e9:b.place)||(a.name<b.name?-1:1));
  return {basis:'legacy-full-dl-evidence-v1',period:snapshot.period,provisional:true,payrollConfirmed:false,rows};
 }
+// d8e: private offline adapter for two independently read, bounded source bundles.
+// The caller must establish full range coverage and trusted source identity; this
+// does NOT confer access, prove freshness, or constitute a transactional snapshot.
+function q34SellerLegacySourceModel_(b){
+ const roles=['СП','ПТТ','НОВИЧОК','РТТ','УТТ'],dirs=['smart','acc','serv','ins','sim'];
+ const blank=v=>v===''||v===null, empty=r=>r.every(blank);
+ const shape=(g,w)=>Array.isArray(g)&&g.length<=60000&&g.every(r=>Array.isArray(r)&&r.length===w&&r.every(v=>v===null||typeof v==='string'||Number.isFinite(v)));
+ const same=(a,x)=>JSON.stringify(a)===JSON.stringify(x);
+ const id=v=>typeof v==='string'&&v.trim()&&!v.trim().startsWith('#')&&norm_(v);
+ const display=(v,percent=false)=>{
+  if(typeof v!=='string')return null;
+  const s=v.trim().replace(/\s/g,'');
+  if(!/^[+-]?\d+(?:[,.]\d+)?%?$/.test(s)||(!percent&&s.endsWith('%')))return null;
+  const n=num_(s);return Number.isFinite(n)?(s.endsWith('%')?n/100:n):null;
+ };
+ const date=(v,encoding)=>{
+  if(encoding==='sheet-serial-v1'){
+   if(!Number.isFinite(v)||v<1||v>100000)return null;
+   const d=new Date(Date.UTC(1899,11,30)+Math.floor(v)*86400000);
+   return [pad2_(d.getUTCDate()),pad2_(d.getUTCMonth()+1),d.getUTCFullYear()].join('.');
+  }
+  if(encoding!=='legacy-display-date-v1'||typeof v!=='string'||!/^\d{1,2}\.\d{2}\.\d{4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?$/.test(v.trim()))return null;
+  const d=dstr_(v,'Europe/Moscow');return kpiReportDate_([[d]])===d?d:null;
+ };
+ const stamp=d=>{const [a,m,y]=d.split('.').map(Number);return y*10000+m*100+a;};
+ if(!b||b.schema!=='legacy-dl-source-v1'||b.period!=='2026-12'||b.tz!=='Europe/Moscow'||kpiReportDate_([[b.asOf]])!==b.asOf||!b.asOf.endsWith('.12.2026')||
+  !['sheet-serial-v1','legacy-display-date-v1'].includes(b.salesDateEncoding)||!Array.isArray(b.scopeSalons)||!b.scopeSalons.length||
+  !shape(b.access,2)||!shape(b.allocations,9)||!shape(b.shifts,3)||!shape(b.plans,14)||!shape(b.attachment,2)||!shape(b.sales,11)||!shape(b.sim,2)||!shape(b.localCredits,4)||!shape(b.credits,4))return null;
+ const planHead=['Регион','ТМ','Бренд','Зона','Салон','SIM-карты итого за вычетом некорр ПД','SIM-карты 1 декада','SIM-карты 2 декада','Телефоны','Аксесс','Защита экрана шт','Носим электроника руб','Услуги','Страховки'];
+ const salesHead=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+ const creditHead=['Наименование ТТ','Дата оформления','ФИО сотрудника полностью','суммаКДиз1с'];
+ if(!same(b.access[0],['Доступ','Сотрудник'])||!same(b.plans[0],planHead)||!same(b.attachment[0],['Сотрудник','Аттачмент'])||!same(b.sales[0],salesHead)||!same(b.credits[0],creditHead)||
+  !same(b.allocations[0],['','Сотрудник','Салон','Часы план','Смены план','Часы факт','Смены факт','Учитывается','Итог план по часам'])||!same(b.shifts[0],['Сотрудник','смен','Смены факт']))return null;
+ if(b.creditSource==='local-v1'){if(!same(b.localCredits,b.credits))return null;}
+ else if(b.creditSource==='linked-december-v1'){if(b.localCredits.length!==0)return null;}
+ else return null;
+ const exclusions=q34RatingExclusionsSchema_(b.sim,b.simSchema);if(!exclusions)return null;
+ const scope=new Map(),people=new Map(),allocations=[],plans=new Map(),shifts=new Map(),att=new Map(),creditCounts=new Map(),sales=new Map();
+ for(const n of b.scopeSalons){const k=id(n);if(!k||scope.has(k))return null;scope.set(k,n.trim());}
+ for(const r of b.access.slice(1)){
+  const role=String(r[0]??'').trim().toUpperCase();if(!roles.includes(role))continue;
+  const k=id(r[1]);if(!k||people.has(k))return null;
+  people.set(k,{name:r[1].trim(),role});
+ }
+ if(!people.size)return null;
+ const allocated=new Set();
+ for(const r of b.allocations.slice(1)){
+  if(empty(r))continue;
+  const role=String(r[0]??'').trim().toUpperCase();if(!roles.includes(role)){if(people.has(norm_(r[1])))return null;continue;}
+  const k=id(r[1]),s=id(r[2]),use=display(r[7]),weight=display(r[8]);
+  if(!k||!people.has(k)||people.get(k).role!==role||!s||!scope.has(s)||![0,1].includes(use))return null;
+  if(use===0)continue;
+  if(weight===null||weight<0)return null;if(weight===0)continue;
+  allocations.push({name:people.get(k).name,salon:scope.get(s),weight});allocated.add(k);
+ }
+ if(allocated.size!==people.size)return null;
+ for(const r of b.plans.slice(1)){
+  if(empty(r))continue;const s=id(r[4]),local=norm_(r[1])===norm_(RAW_.TM);
+  if(!s||!scope.has(s)){if(local&&[5,8,9,12,13].some(i=>display(r[i],true)>0))return null;continue;}
+  if(!local||plans.has(s))return null;
+  const p={smart:display(r[8],true),acc:display(r[9],true),serv:display(r[12],true),ins:display(r[13],true),sim:display(r[5],true)};
+  // A nonpositive plan could invoke the old "Цели" fallback; it is not evidence.
+  if(!dirs.every(k=>p[k]>0&&Number.isFinite(p[k])))return null;
+  plans.set(s,{name:scope.get(s),plan:p});
+ }
+ if(plans.size!==scope.size)return null;
+ for(const r of b.shifts.slice(1)){
+  const k=norm_(r[0]);if(!people.has(k))continue;
+  const p=display(r[1]),w=display(r[2]);if(p===null||w===null||p<0||w<0)return null;
+  const sum=shifts.get(k)||{shiftPlan:0,shiftWorked:0};sum.shiftPlan+=p;sum.shiftWorked+=w;
+  if(!Number.isFinite(sum.shiftPlan)||!Number.isFinite(sum.shiftWorked))return null;shifts.set(k,sum);
+ }
+ for(const r of b.attachment.slice(1)){
+  const k=norm_(r[0]);if(!people.has(k))continue;
+  const n=display(r[1]);if(n===null||att.has(k))return null;att.set(k,n);
+ }
+ if(shifts.size!==people.size||att.size!==people.size)return null;
+ for(const r of b.credits.slice(1)){
+  if(empty(r))continue;
+  const d=date(r[1],'legacy-display-date-v1'),k=id(r[2]);
+  if(!k||!d||!d.endsWith('.12.2026')||stamp(d)>stamp(b.asOf)||!Number.isFinite(r[3]))return null;
+  if(people.has(k)){if(!scope.has(norm_(r[0])))return null;creditCounts.set(k,(creditCounts.get(k)||0)+1);}
+ }
+ for(const r of b.sales.slice(1)){
+  if(empty(r))continue;
+  const d=date(r[7],b.salesDateEncoding);if(!d||stamp(d)>stamp(b.asOf))return null;
+  if(!d.endsWith('.12.2026'))continue;
+  const k=id(r[5]),s=id(r[4]),n=id(r[1]);
+  if(!k||!people.has(k)||!s||!scope.has(s)||!n||String(r[3]??'').trim()!==RAW_.TM||!Number.isFinite(r[9])||!Number.isFinite(r[10]))return null;
+  const sale={g:String(r[0]??'').trim(),n:r[1].trim(),tm:RAW_.TM},f=saleFlags_(sale,{}),v=sales.get(k)||{smart:0,acc:0,serv:0,ins:0,sim:0,screen:0};
+  if(isPhoneRow_(sale)&&f.tm)v.smart+=r[10];
+  if(sale.g==='Аксессуары'&&f.tm)v.acc+=r[10];
+  if(sale.g==='Услуги'&&f.serv)v.serv+=r[10];
+  if(sale.g==='Страхование и защита')v.ins+=r[10];
+  if(f.screen)v.screen+=r[9];
+  const flag=Object.prototype.hasOwnProperty.call(exclusions,lcase_(sale.n))?exclusions[lcase_(sale.n)]:0;
+  if(sale.g==='Сим-карты'&&(flag===0||flag===''))v.sim+=r[9];
+  if(!Object.values(v).every(Number.isFinite))return null;sales.set(k,v);
+ }
+ // No rows for a person is not an observed zero, even in a full grid.
+ if(sales.size!==people.size)return null;
+ const metrics=[...people].map(([k,p])=>({name:p.name,fact:sales.get(k),...shifts.get(k),attachment:att.get(k),creditCount:creditCounts.get(k)||0}));
+ return q34SellerLegacyEvidence_({period:b.period,roster:[...people.values()],allocations,salons:[...plans.values()],metrics});
+}
+function q34SellerLegacySourcePair_(first,second){
+ // Validate both before comparing, avoiding JSON's NaN/null or undefined/omitted coercions.
+ const a=q34SellerLegacySourceModel_(first),b=q34SellerLegacySourceModel_(second);
+ if(!a||!b||JSON.stringify(first)!==JSON.stringify(second)||JSON.stringify(a)!==JSON.stringify(b))return null;
+ return a;
+}
 // Existing A:B SIM exclusions, first row is a header. Do not equate missing or
 // conflicting exclusions with an empty list; fail closed for the SIM nomination.
 function q34RatingExclusions_(grid){

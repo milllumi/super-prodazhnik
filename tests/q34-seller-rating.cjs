@@ -252,6 +252,51 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
   const edit=(k,v)=>({...snapshot,[k]:v});
   for(const invalid of [edit('roster',snapshot.roster.slice(0,-1)),edit('metrics',snapshot.metrics.slice(0,-1)),edit('allocations',snapshot.allocations.filter(a=>a.name!==people[5][0])),edit('allocations',[...snapshot.allocations,{name:'Демо Чужой',salon:'Демо А',weight:1}]),edit('salons',[...snapshot.salons,snapshot.salons[0]]),edit('roster',[...snapshot.roster,snapshot.roster[0]]),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,creditCount:undefined})),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,attachment:null})),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,shiftWorked:-1})),edit('metrics',snapshot.metrics.map((m,i)=>i?m:{...m,fact:{...m.fact,sim:undefined}})),edit('salons',snapshot.salons.map((s,i)=>i?s:{...s,plan:{...s.plan,acc:undefined}}))])eq(c.q34SellerLegacyEvidence_(invalid),null);
  }
+
+ // d8e: actual source headers/column projections, both date encodings, full
+ // population and independent read equality. These are synthetic data only.
+ {
+  const people=[['Демо А Первый','СП'],['Демо Б Второй','ПТТ'],['Демо В Новый','НОВИЧОК'],['Демо Г Руководитель','РТТ']];
+  const creditHead=['Наименование ТТ','Дата оформления','ФИО сотрудника полностью','суммаКДиз1с'];
+  const planHead=['Регион','ТМ','Бренд','Зона','Салон','SIM-карты итого за вычетом некорр ПД','SIM-карты 1 декада','SIM-карты 2 декада','Телефоны','Аксесс','Защита экрана шт','Носим электроника руб','Услуги','Страховки'];
+  const b={schema:'legacy-dl-source-v1',period:'2026-12',asOf:'10.12.2026',tz:'Europe/Moscow',salesDateEncoding:'legacy-display-date-v1',simSchema:'legacy-exclusion-a1-v1',creditSource:'linked-december-v1',scopeSalons:['Демо'],
+   access:[['Доступ','Сотрудник'],...people.map(([n,r])=>[r,n])],
+   allocations:[['','Сотрудник','Салон','Часы план','Смены план','Часы факт','Смены факт','Учитывается','Итог план по часам'],...people.map(([n,r])=>[r,n,'Демо','100','20','50','10','1',r==='РТТ'?'30':'100'])],
+   shifts:[['Сотрудник','смен','Смены факт'],...people.map(([n])=>[n,'20','10'])],
+   plans:[planHead,['Демо регион','Миллер','БЛН','','Демо','330','','','330','33 000%','','','330','330']],
+   attachment:[['Сотрудник','Аттачмент'],...people.map(([n],i)=>[n,i===1?'1,25':'0'])],
+   localCredits:[],credits:[creditHead,['Демо','09.12.2026',people[0][0],10],['Демо другой','08.12.2026','Демо Другой Тест',50]],
+   sales:[head,...people.flatMap(([n],i)=>[row({name:n},'Телефоны и планшеты',100+i),row({name:n},'Аксессуары',10,1,'Защитная пленка'),row({name:n},'Сим-карты',0,2,'SIM обычная'),row({name:n},'Сим-карты',0,3,'SIM исключенная')])],
+   sim:[['Исключение',''],['SIM исключенная',1]]};
+  const clone=v=>JSON.parse(JSON.stringify(v)),before=JSON.stringify(b),out=c.q34SellerLegacySourcePair_(b,clone(b));
+  eq(!!out,true);eq(out.rows.length,4);eq(out.rows.find(r=>r.name===people[0][0]).plan.smart,100);
+  eq(out.rows.find(r=>r.name===people[0][0]).plan.acc,100);
+  eq(out.rows.find(r=>r.name===people[0][0]).fact.sim,2);
+  eq(out.rows.find(r=>r.name===people[0][0]).creditCount,1);
+  eq(out.rows.find(r=>r.name===people[1][0]).attachment,1.25);
+  eq(out.rows.find(r=>r.role==='РТТ').plan.smart,30);
+  eq(out.rows.find(r=>r.role==='РТТ').place,null);
+  eq(out.rows.find(r=>r.role==='НОВИЧОК').rated,true);
+  eq(JSON.stringify(b),before);
+  const serial=clone(b);serial.salesDateEncoding='sheet-serial-v1';for(const r of serial.sales.slice(1))r[7]=(Date.UTC(2026,11,9)-Date.UTC(1899,11,30))/86400000+0.5;
+  eq(c.q34SellerLegacySourcePair_(serial,clone(serial)),out);
+  const local=clone(b);local.creditSource='local-v1';local.localCredits=clone(local.credits);eq(c.q34SellerLegacySourcePair_(local,clone(local)),out);
+  const zeroCredit=clone(b);zeroCredit.credits=[creditHead];eq(c.q34SellerLegacySourcePair_(zeroCredit,clone(zeroCredit)).rows.every(r=>r.creditCount===0),true);
+  const mutate=(f)=>{const a=clone(b);f(a);return a;};
+  for(const f of [
+   a=>a.sales.pop(),a=>a.attachment[1][1]='1,26',a=>a.credits.pop(),a=>a.plans[1][9]='33001%',a=>a.scopeSalons.push('Чужой'),
+   a=>a.sales[1][10]=NaN,a=>a.sales[1][10]='100',a=>a.sales[1][7]='11.12.2026',a=>a.sales[1][7]='31.02.2026',
+   a=>a.sales[1][4]='Чужой',a=>a.sales[1][5]='Демо Чужой',a=>a.simSchema='unknown',a=>a.sim.push(['SIM исключенная',0]),
+   a=>a.credits[1][1]='01.11.2026',a=>a.localCredits.push(creditHead),a=>a.plans[1][9]='0',
+   a=>a.attachment[1][1]='',a=>a.attachment.push(a.attachment[1]),a=>a.shifts[1][2]='нет',
+   a=>a.allocations[1][8]='',a=>a.allocations[1][0]='ПТТ',a=>a.access.push(a.access[1]),
+   a=>a.sales=a.sales.filter((r,i)=>i===0||r[5]!==people[0][0])
+  ])eq(c.q34SellerLegacySourcePair_(b,mutate(f)),null);
+  for(const f of [a=>a.plans[1][9]='0',a=>a.attachment[1][1]='',a=>a.localCredits.push(creditHead),a=>a.sales[1][10]='100',a=>a.sales=a.sales.filter((r,i)=>i===0||r[5]!==people[0][0])]){
+   const invalid=mutate(f);eq(c.q34SellerLegacySourcePair_(invalid,clone(invalid)),null);
+  }
+  const peers=out.rows.filter(r=>['СП','ПТТ'].includes(r.role));eq(c.q34SellerLegacyCompatibility_(peers.map(r=>({...r.fact,name:r.name,all:r.fact.smart+r.fact.acc+r.fact.serv+r.fact.ins})),peers).nominations.length,7);
+ }
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);
  for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){
