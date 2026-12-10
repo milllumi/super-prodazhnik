@@ -18,17 +18,18 @@ function create(provider,engine,geometry,doc,deliver){
   const pages=v.rights.card?adapter.pageInfo(v.data,v.scope,v.query,section,v.rights):null;
   if(v.rights.card&&!pages)return null;
   const enabled=Object.fromEntries(kinds.map(k=>[k,v.rights[k]&&(k!=='chart'||['daily','barakat'].includes(section))]));
-  return {v,pages,enabled,asOf:p.sections[group].asOf,fingerprint:JSON.stringify(v)};
+  const chart=['daily','barakat'].includes(section)?combined.model(v.data,v.scope,v.query,section,'text',{chart:false,card:false,text:true,xlsx:false})?.m:null;
+  return {v,pages,enabled,chart,asOf:p.sections[group].asOf,fingerprint:JSON.stringify(v)};
  }
  function snapshot(){
   if(!current)return fail('unavailable');
-  return {state:'ready',section:current.section,asOf:current.asOf,page:current.page,pages:current.pages?{...current.pages}:null,enabled:{...current.enabled}};
+  return {state:'ready',section:current.section,asOf:current.asOf,page:current.page,pages:current.pages?{...current.pages}:null,enabled:{...current.enabled},interaction:current.interaction?{...current.interaction}:null};
  }
  function refresh(section){
   if(dead)return fail('stale');if(busy)return fail('busy');
   clear();if(!sections.includes(section))return fail('invalid_request');
   try{const g=provider.capture();if(!live(g))return fail('stale');const a=read(section);if(!a)return fail('unavailable');if(!live(g))return fail('stale');
-   current={section,guard:g,asOf:a.asOf,pages:a.pages,enabled:a.enabled,fingerprint:a.fingerprint,page:a.pages?0:null};return snapshot();
+   current={section,guard:g,asOf:a.asOf,pages:a.pages,enabled:a.enabled,fingerprint:a.fingerprint,page:a.pages?0:null,chart:a.chart,interaction:a.chart?{index:a.chart.defaultIndex,locked:false}:null};return snapshot();
   }catch(_){return fail('unavailable');}
  }
  function check(){
@@ -41,12 +42,17 @@ function create(provider,engine,geometry,doc,deliver){
   if(!current.pages||!Number.isSafeInteger(page)||page<0||page>=current.pages.total)return fail('invalid_request');
   if(current.page!==page){epoch++;current.page=page;}return snapshot();
  }
+ function select(index,locked){
+  if(busy)return fail('busy');const z=check();if(z.state!=='ready')return z;
+  if(!current.chart||!Number.isSafeInteger(index)||index<0||index>=current.chart.labels.length||typeof locked!=='boolean')return fail('invalid_request');
+  if(current.interaction.index!==index||current.interaction.locked!==locked){epoch++;current.interaction={index,locked};}return snapshot();
+ }
  function exportAction(kind){
   if(busy)return fail('busy');const z=check();if(z.state!=='ready')return z;if(!kinds.includes(kind))return fail('invalid_request');if(!current.enabled[kind])return fail('forbidden');
   const op=epoch,selected=current,guard=()=>op===epoch&&current===selected&&live(selected.guard);
   busy=true;
   try{
-   const a=z.a.v,value=adapter.exportFor(a.data,a.scope,a.query,selected.section,kind,a.rights,kind==='card'?selected.page:null,engine,geometry,doc);
+   const a=z.a.v,value=adapter.exportFor(a.data,a.scope,a.query,selected.section,kind,a.rights,kind==='card'?selected.page:null,engine,geometry,doc,selected.interaction);
    if(!guard()){clear();return fail('stale');}
    const fresh=check();if(fresh.state!=='ready'||!guard())return fail('source_changed');
    if(value?.state==='size_limit')return {state:'size_limit',format:kind,suggestion:value.suggestion};
@@ -60,6 +66,6 @@ function create(provider,engine,geometry,doc,deliver){
  }
  function cancel(){clear();return fail('stale');}
  function destroy(){clear();dead=true;}
- return Object.freeze({refresh,navigate,exportAction,snapshot,cancel,destroy});
+ return Object.freeze({refresh,navigate,select,exportAction,snapshot,cancel,destroy});
 }
 module.exports={create};
