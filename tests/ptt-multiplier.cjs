@@ -2464,4 +2464,40 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  eq(src.includes("if(strictVmr&&String(r[3])==='vmr')continue;"),true);
  for(const name of ['runManualVmrDigest_','vmrWatch_']){const i=src.indexOf('function '+name+'(');eq(src.slice(i,i+220).includes("getProperty('Q34_GUEST_ENABLED')==='1')return;"),true);}
 }
+// Q34 v58g6: official coverage is not filtered or mixed with manual reviews.
+{
+ const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
+ v.VMR_COACH_OFFICIAL_KEYS_=['1','2','3','5','5.1','6','6.2','6.3','7','11','12'];
+ const tm={key:'миллер иван',name:'Миллер Иван',roleTitle:'ТМ',manager:true},other={key:'петров иван',name:'Петров Иван',roleTitle:'ТМ',manager:true},seller={key:'продавец а',name:'Продавец А',roleTitle:'СП',manager:false};
+ const shops=['A','B','C','D'].map((name,i)=>({name,key:name.toLowerCase(),code:'00'+(i+1),owner:tm.key,brand:'т2'}));
+ const ctx={user:tm,owner:tm,access:[tm,other,seller],shops,period:'2026-12',bookId:'id'},today='2026-12-10';
+ const h=['ТТ','Фио сотрудника','Дата проверки','Оценка','ТМ','Сценарий','1. Приветствие'];
+ const row=(shop,date,score,owner='Миллер',fio=seller.name)=>[shop,fio,date,score,owner,'Продажа','1'];
+ const g=[h,row('A','01.12.2026',70),row('A','02.12.2026',90),row('B','03.12.2026',79.99),row('C','04.12.2026',0),row('E','05.12.2026',100,'Петров'),row('A','30.11.2026',0),row('A','11.12.2026',0)];
+ const coverage=(grid=g,cx=ctx,t=today)=>v.q34VmrCoverage_(cx,grid,t);
+ let q=coverage();eq(q.state,'provisional');eq(q.total,4);eq(q.measured,3);eq(q.passed,1);eq(q.ratio,.25);eq(q.lastCheck,'2026-12-04');eq(q.stores[0].average,80);eq(q.stores[1].passed,false);eq(q.stores[2].average,0);eq(q.stores[3].average,null);eq(q.stores[3].passed,false);eq(q.manualIncluded,false);eq(q.payrollConfirmed,false);
+ eq(coverage([h]).state,'no_checks');eq(coverage([h]).ratio,null);
+ eq(coverage([h,row('A','01.12.2026',0)]).ratio,0);
+ eq(coverage([h,row('A','01.12.2026',79.999)]).ratio,0);
+ eq(coverage([h,row('A','01.12.2026',80)]).ratio,.25);
+ eq(coverage([h,row('A','01.12.2026',80,'Миллер','Не в текущем штате')]).ratio,.25);
+ for(const bad of [row('A','01.12.2026',''),row('A','01.12.2026',101),row('A','bad',90),row('A','01.12.2026',90,'Петров'),row('A чужой','01.12.2026',90),g[1]]){const out=coverage([...g,bad]);eq(out.state,'identity_unconfirmed');eq(out.ratio,null);}
+ eq(coverage([['bad'],...g.slice(1)]).state,'unavailable');eq(coverage(g,{...ctx,shops:[...shops,{...shops[0]}]}).state,'unavailable');
+ eq(coverage(g,{...ctx,shops:[...shops,{...shops[0],code:null}]}).state,'unavailable');
+ eq(coverage(g,{...ctx,user:seller}),null);
+ const official={sourceStatus:'partial_observed',rows:[{source:'official',date:'2026-12-01',code:'001',shop:'A',name:seller.name,score:70,answers:{'1':0,'2':1}},{source:'official',date:'2026-12-02',code:'001',shop:'A',name:seller.name,score:90,answers:{'1':1}},{source:'official',date:'2026-12-03',code:'002',shop:'B',name:'Продавец Б',score:0,answers:{'1':0}},{source:'official',date:'2026-12-03',code:'005',shop:'E',name:'Чужой',score:100,answers:{'1':1}}]};
+ const manual={sourceStatus:'partial_observed',rows:[{source:'manual',date:'2026-12-02',code:'001',shop:'A',recipient:seller.name,score:107,answers:{'1':1,'12':1}},{source:'manual',date:'2026-12-04',code:'002',shop:'B',recipient:null,score:50,answers:{'1':null}}]};
+ const analytics=(filter={},cx=ctx)=>v.q34VmrAnalytics_(cx,official,manual,filter,today);
+ q=analytics();eq(q.total.count,5);eq(q.total.average,317/5);eq(q.official.count,3);eq(q.manual.count,2);eq(q.shops.length,4);eq(q.shops[3].average,null);eq(q.criteria['1'].count,4);eq(q.criteria['1'].rate,50);eq(q.criteria['2'].rate,100);eq(q.criteria['3'].rate,null);eq(q.days.length,4);
+ eq(analytics({source:'manual'}).total.count,2);eq(analytics({source:'official',quality:'pass'}).total.count,1);eq(analytics({codes:['001'],from:'2026-12-02',to:'2026-12-02'}).total.count,2);eq(analytics({person:seller.name}).total.count,3);eq(analytics({}, {...ctx,user:seller,shops:[shops[0]]}).total.count,3);
+ for(const bad of [{source:'bad'},{quality:'bad'},{codes:['005']},{codes:['001','001']},{codes:['1']},{from:'2026-12-11'},{from:'2026-12-05',to:'2026-12-04'},{person:'Чужой'},{tm:'other'},{codes:'001'},[]])eq(analytics(bad).error,'bad_filter');
+ let flag='1',auth=0,reads=0,mode='';
+ v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};v.ss_=()=>({});
+ v.q34VmrScope_=()=>{auth++;if(mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';return {...ctx,bookId:mode==='scope'&&auth===2?'changed':'id'};};
+ v.q34VmrAnalyticsRead_=(_ss,cx,f)=>({id:mode==='source'&&++reads===2?'changed':'source',out:{...analytics(f,cx),coverage:coverage()}});
+ const req={action:'q34_vmr_analytics_get',token:'t',filter:{source:'manual'}},run=(m='',r=req)=>{mode=m;auth=reads=0;return v.q34VmrAnalyticsRoute_(r);};
+ let result=run();eq(result.ok,true);eq(result.total.count,2);eq(result.coverage.ratio,.25);eq(result.coverage.manualIncluded,false);eq(auth,3);
+ eq(run('scope').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';
+ eq(src.includes("req.action === 'q34_vmr_analytics_get'"),true);
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
