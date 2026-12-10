@@ -50,14 +50,15 @@ function mount(root,v,rights,charts,callbacks){
  const valueText=i=>v.chart.series.map(s=>s.label+': '+fmt(s.values[i],v.unit)).join(' · ');
  summary.textContent='На дату источника '+v.asOf+': '+valueText(v.chart.defaultIndex)+(v.chart.series.some(s=>s.id==='plan')?' · Ориентир на конец месяца: '+fmt(v.chart.series.find(s=>s.id==='plan').values[30],v.unit):'');
  wrapper.append(heading,legend,plot,axis,detail,coverage,summary,controls,el('p','muted chart-hint','Курсор или стрелки — выбор даты. Нажатие — фиксация. Escape — снять фиксацию.'));
- if(!g.hasData)wrapper.append(el('p','muted','Нет наблюдаемых значений для графика.'));
+ if(v.chart.series.at(-1).values.every(x=>x===null))wrapper.append(el('p','muted','Нет наблюдаемых значений для графика.'));
  const scroll=el('div','table');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Данные по дням');
  const table=el('table'),thead=el('thead'),head=el('tr'),tbody=el('tbody'),rows=[];
- const plan=v.chart.series.some(s=>s.id==='plan');
- for(const h of ['Дата','Наблюдения','Накоплено','Покрытие дня','Покрытие накопления',...(plan?['Ориентир']:[])]){const th=el('th','',h);th.setAttribute('scope','col');head.append(th);}
+ const plan=v.planReferenceAllowed===true;
+ for(const h of ['Дата','Наблюдения','Накоплено','Покрытие дня','Покрытие накопления',...(plan?['Ориентир']:[]),'Статус']){const th=el('th','',h);th.setAttribute('scope','col');head.append(th);}
  thead.append(head);
  for(const p of v.points){const tr=el('tr'),th=el('th','',p.date);th.setAttribute('scope','row');tr.append(th);
   for(const x of [fmt(p.observedDaily,v.unit),fmt(p.observedCumulative,v.unit),p.historical?p.known+' / '+p.expected:'—',p.historical?p.cumulativeKnown+' / '+p.cumulativeExpected:'—',...(plan?[fmt(p.calendarTarget,v.unit)]:[])])tr.append(el('td','num',x));
+  tr.append(el('td','muted',!p.historical?'Будущая дата':p.known===0?'Нет наблюдений за день':p.unknown?'Неполные наблюдения':'Наблюдения · факт не подтверждён'));
   tbody.append(tr);rows.push(tr);
  }
  table.append(thead,tbody);scroll.append(table);
