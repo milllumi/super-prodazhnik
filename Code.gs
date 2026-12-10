@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -166,6 +166,7 @@ function doPost(e) {
     else if (req.action === 'q34_kpi_get') out = q34KpiRoute_(req);
     else if (req.action === 'q34_team_get') out = q34TeamRoute_(req);
     else if (req.action === 'q34_data_get' || req.action === 'q34_rating_get') out = q34DataRoute_(req);
+    else if (req.action === 'q34_seller_rating_get') out = q34SellerRatingRoute_(req);
     else if (req.action === 'q34_personal_get' || req.action === 'q34_motivation_get') out = q34PersonalRoute_(req);
     else if (req.action === 'q34_point_get') out = q34PointRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
@@ -2233,6 +2234,78 @@ function q34DataRoute_(req){
    return out;
  }catch(e){return {error:'source_unavailable'};}
 }
+
+// v59h2a4a: dedicated seller-facing ranking, no TM login or privilege grant.
+// Only a verified owner scope is passed to the existing internal calculation.
+function q34SellerRatingOwner_(ctx,index,hours,mapping){
+ const u=ctx?.scope?.user,o=ctx?.scope?.owner;
+ if(ctx?.period!=='2026-12'||!u||!o||u.manager!==false||u.reset===true||!['СП','ПТТ'].includes(u.roleTitle)||!Array.isArray(ctx.access)||ctx.user?.key!==u.key||ctx.user?.roleTitle!==u.roleTitle||ctx.user?.manager!==false||!Array.isArray(ctx.ownHours))return null;
+ const matches=ctx.access.filter(x=>x.key===o.key);
+ if(matches.length!==1||matches[0].manager!==true||matches[0].roleTitle!=='ТМ'||norm_(matches[0].name)!==matches[0].key)return null;
+ const fresh=q34PersonalScope_(u,ctx.access,index,mapping,hours);
+ if(!fresh||q34PersonalFingerprint_({...ctx,scope:fresh,ownHours:hours.slice(1).filter(r=>Array.isArray(r)&&norm_(r[1])===u.key)})!==q34PersonalFingerprint_(ctx))return null;
+ const owner={user:matches[0],access:ctx.access,index,period:ctx.period,bookId:ctx.bookId};
+ const scope=q34UserScope_(index,ctx.access,owner.user,null);
+ if(!scope||scope.owner!==o.key||scope.shops.some(s=>s.owner!==o.key||typeof s.code!=='string'||!s.code.trim())||new Set(scope.shops.map(s=>s.code)).size!==scope.shops.length)return null;
+ const roster=q34TeamRoster_(owner,hours);
+ if(!roster||!roster.some(x=>x.key===u.key&&x.name===u.name&&x.role===u.roleTitle))return null;
+ return {owner,scope,roster};
+}
+function q34SellerRatingProject_(ctx,rank,roster){
+ const u=ctx?.scope?.user;
+ if(!u||u.manager!==false||!['СП','ПТТ'].includes(u.roleTitle)||rank?.ok!==true||rank.format!=='q34-rating-v1'||rank.period!==ctx.period||rank.sourceStatus!=='partial_observed'||!Array.isArray(rank.nominations)||rank.nominations.length!==7||!Array.isArray(roster))return null;
+ const names=new Map(),shorts=new Set();
+ for(const x of roster){
+  if(typeof x.name!=='string'||!x.name.trim()||norm_(x.name)!==x.key||names.has(x.name))return null;
+  const label=short_(x.name),k=norm_(label);if(!k||shorts.has(k))return null;
+  shorts.add(k);names.set(x.name,{label,me:x.key===u.key});
+ }
+ if(![...names.values()].some(x=>x.me))return null;
+ const nominations=[];
+ for(const n of rank.nominations){
+  if(!Array.isArray(n.rows)||n.rows.length>roster.length||new Set(n.rows.map(r=>r.name)).size!==n.rows.length||n.rows.some(r=>!names.has(r.name)))return null;
+  const visible=n.rows.slice(0,24),own=n.rows.find(r=>names.get(r.name).me);
+  if(own&&!visible.includes(own))visible.push(own);
+  const rows=visible.map(r=>({name:names.get(r.name).label,me:names.get(r.name).me,score:r.score,place:r.place}));
+  nominations.push({id:n.id,tab:n.tab,icon:n.icon,title:n.title,unit:n.unit,sourceStatus:n.sourceStatus,leaderConfirmed:false,tieUnresolved:n.tieUnresolved,totalObserved:n.rows.length,shown:rows.length,ownObserved:!!own,rows});
+ }
+ return {ok:true,format:'q34-seller-rating-v1',period:ctx.period,asOf:rank.asOf,profile:{name:u.name,role:u.roleTitle,manager:false},scope:'own_verified_territory',kind:'turnover',provisional:true,payrollConfirmed:false,sourceStatus:'partial_observed',nominations};
+}
+function q34SellerRatingRead_(ss,ctx){
+ if(!ctx||ctx.error)return null;
+ const book=SpreadsheetApp.openById(ctx.bookId),mapping=rutFreshGrid_(book,'Сопоставления',true),index=q34Territory_(mapping,ctx.access),hours=q34TeamHoursRead_(book);
+ const scoped=q34SellerRatingOwner_(ctx,index,hours,mapping);if(!scoped)return null;
+ const sheets=ss.getSheets().filter(s=>norm_(s.getName())===norm_(RAW_.SHEET));
+ if(sheets.length!==1)return null;
+ const sh=sheets[0],n=sh.getLastRow(),tz=ss.getSpreadsheetTimeZone()||'Europe/Moscow';
+ if(n<1||n>60000||sh.getLastColumn()<11)return null;
+ const exclusions=ss.getSheets().filter(s=>norm_(s.getName())===norm_(RAW_.EXCL));
+ const excl=exclusions.length===1?q34RatingExclusionsRead_(ss):null,today=Utilities.formatDate(new Date(),tz,'dd.MM.yyyy'),grid=sh.getRange(1,1,n,11).getValues();
+ const rank=q34RatingProject_(scoped.owner,hours,grid,today,tz,excl);
+ const out=q34SellerRatingProject_(ctx,rank,scoped.roster);if(!out)return null;
+ // Compare the exact source inputs privately; none are returned to the seller.
+ const names=new Set(scoped.roster.map(x=>x.key)),visible=grid.slice(1).filter(r=>Array.isArray(r)&&names.has(norm_(r[5])));
+ return {out,signature:q34VmrCoachHash_([ctx.bookId,today,tz,sh.getSheetId(),exclusions.length===1?exclusions[0].getSheetId():null,grid[0],visible,hours,scoped.scope.shops,scoped.roster,excl])};
+}
+function q34SellerRatingRoute_(req){
+ try{
+  if(req?.action!=='q34_seller_rating_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_SELLER_RATING_ENABLED')==='1';
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34PersonalContext_(ss,req.token);if(first.error)return {error:first.error};
+  const allowed=c=>c?.user?.manager===false&&['СП','ПТТ'].includes(c.user.roleTitle)&&c.user.reset!==true;
+  if(!allowed(first))return {error:'forbidden'};
+  const f=q34PersonalFingerprint_(first),a=q34SellerRatingRead_(ss,first);if(!a)return {error:'source_unavailable'};
+  const second=q34PersonalContext_(ss,req.token);if(second.error)return {error:second.error};
+  if(!allowed(second)||q34PersonalFingerprint_(second)!==f)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34SellerRatingRead_(ss,second);if(JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34PersonalContext_(ss,req.token);if(last.error)return {error:last.error};
+  if(!allowed(last)||q34PersonalFingerprint_(last)!==f)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  return b.out;
+ }catch(e){return {error:'source_unavailable'};}
+}
+
 // v58e-c1: personal scope, independent of guest grants and legacy data.
 function q34PersonalScope_(user,access,index,mapping,hours){
  if(!user?.key||typeof user.name!=='string'||norm_(user.name)!==user.key||!Array.isArray(access)||index?.valid!==true)return null;

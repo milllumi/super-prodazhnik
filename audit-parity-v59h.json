@@ -88,8 +88,8 @@
         "НОВИЧОК"
       ],
       "reports": [],
-      "status": "missing",
-      "gap": "Защищённые 7 номинаций, Top-5, первое место, аватары, расшифровка; pinned desktop."
+      "status": "server_candidate",
+      "gap": "q34_seller_rating_get: семь номинаций в подтверждённой территории СП/ПТТ; до 24 строк + собственное место, короткие имена. Клиент/аватары, tie-break и newcomer scope открыты."
     },
     {
       "id": "results",

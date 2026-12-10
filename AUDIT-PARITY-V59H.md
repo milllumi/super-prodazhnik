@@ -1,6 +1,6 @@
 # v59h1 — матрица соответствия функциональности
 
-Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93562f63dd2eff5879985c866fafa9b21ed2990/index.html), [audit @ 73cab19](https://github.com/milllumi/super-prodazhnik/blob/73cab1955307b761ff78077a611130c5ddd0e11e/q34-client-coordinator.js). Сравнение исходников, не эксплуатационная приёмка. Main и audit index имеют разные blob SHA; эталон исторических функций — main. 30 разделов из текущей кандидатной навигации; 32 координаторных read-кандидата. Это не число всех исторических функций и не процент готовности. Статусы partial (18), missing (9), server_candidate (3); нет production-ready. Доступ меню не равен доступу отчёта. Не расширять права ради parity.
+Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93562f63dd2eff5879985c866fafa9b21ed2990/index.html), [audit @ 73cab19](https://github.com/milllumi/super-prodazhnik/blob/73cab1955307b761ff78077a611130c5ddd0e11e/q34-client-coordinator.js). Сравнение исходников, не эксплуатационная приёмка. Main и audit index имеют разные blob SHA; эталон исторических функций — main. 30 разделов из текущей кандидатной навигации; 32 координаторных read-кандидата. Это не число всех исторических функций и не процент готовности. Статусы partial (18), missing (8), server_candidate (4); нет production-ready. Доступ меню не равен доступу отчёта. Не расширять права ради parity.
 
 | Раздел | Меню для | Read-кандидаты | Статус | Незакрытый объём |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@ Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93
 | attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | attachment, attachmentReview, attachmentHistory | partial | Собственные/разрешённые чеки, месяц/неделя, фильтры, смартфоны/акции, экспорт и подписанный разбор/история. Промо-источник, запись, полный legacy состав и newcomer scope открыты. См. AUDIT-ATTACHMENT-EVIDENCE-V59H.md. |
 | vmr | СП ПТТ НОВИЧОК РТТ УТТ ТМ | vmrOfficial, vmrManual, vmrAnalytics, vmrCoach, vmrInbox | partial | Фильтры и отработки, история и запись; ручные замеры исключены из бонуса. |
 | bonus | СП ПТТ НОВИЧОК | motivation | partial | Полный расчёт/защита/мультипликатор и рекомендации; подтверждение источников. |
-| rating | СП ПТТ НОВИЧОК | — | missing | Защищённые 7 номинаций, Top-5, первое место, аватары, расшифровка; pinned desktop. |
+| rating | СП ПТТ НОВИЧОК | — | server_candidate | q34_seller_rating_get: семь номинаций в подтверждённой территории СП/ПТТ; до 24 строк + собственное место, короткие имена. Клиент/аватары, tie-break и newcomer scope открыты. |
 | results | РТТ УТТ ТМ | managerPersonal | partial | Месяц по салонам, выбор всех/одной точки, прогноз; ТМ отсутствует. |
 | dayres | РТТ УТТ ТМ | dayResults, dayPlan | partial | ТМ demo only; За месяц, полный отчёт, фильтр салона, scoped РТТ/УТТ. |
 | days | РТТ УТТ ТМ | — | missing | По дням: тренды, данные по всем точкам и направлениям. |

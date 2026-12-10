@@ -1,0 +1,28 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const c=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),c);
+let n=0;const eq=(a,b)=>{assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));n++;};
+const user=(name,roleTitle,manager=false)=>({name,key:c.norm_(name),roleTitle,manager,reset:false});
+const tm=user('Миллер Демо','ТМ',true),sp=user('Сотрудник Свой Тест','СП'),ptt=user('Сотрудник Другой Тест','ПТТ'),shop={key:'демо',name:'Демо',code:'001',brand:'блн',owner:tm.key};
+const roster=[sp,ptt].map(x=>({key:x.key,name:x.name,role:x.roleTitle}));
+const context=(u=sp)=>({user:u,access:[tm,sp,ptt],scope:{user:u,owner:tm,shops:[shop],work:{salon:shop.name,salonKey:shop.key,hours:10,salonHours:10,salonCount:1}},ownHours:[],period:'2026-12',bookId:'private-id'});
+const rank=(people=roster)=>({ok:true,format:'q34-rating-v1',period:'2026-12',asOf:'10.12.2026',sourceStatus:'partial_observed',nominations:c.q34RatingNominations_(people.map((p,i)=>({name:p.name,all:100-i,smart:10,acc:0,screen:2,serv:0,ins:0,sim:1})),true)});
+let out=c.q34SellerRatingProject_(context(),rank(),roster);
+eq(out.format,'q34-seller-rating-v1');eq(out.nominations.length,7);eq(out.nominations[0].rows[0],{name:'Сотрудник Свой',me:true,score:100,place:1});eq(out.nominations[1].tieUnresolved,true);eq(out.nominations[1].rows.map(x=>x.place),[1,1]);eq(out.nominations[2].rows,[]);eq(out.nominations[0].leaderConfirmed,false);eq(out.profile.name,sp.name);eq(JSON.stringify(out).includes(ptt.name),false);eq(JSON.stringify(out).includes('private-id'),false);eq(JSON.stringify(out).includes('001'),false);
+eq(c.q34SellerRatingProject_(context(),rank(),[sp]),null);
+const duplicate={...ptt,name:'Сотрудник Свой Другой',key:c.norm_('Сотрудник Свой Другой')};eq(c.q34SellerRatingProject_(context(),rank(),[sp,duplicate]),null);
+eq(c.q34SellerRatingProject_(context(tm),rank(),roster),null);
+const long=Array.from({length:26},(_,i)=>user('Демо '+String(i).padStart(2,'0')+' Тест','СП'));long.push(sp);out=c.q34SellerRatingProject_(context(),rank(long),long);eq(out.nominations[0].totalObserved,27);eq(out.nominations[0].shown,25);eq(out.nominations[0].rows.at(-1).me,true);eq(out.nominations[0].rows.at(-1).place,27);
+const index={valid:true,shops:[shop]},hours=[['магазин','сотрудник','факт','магазин ут','итого'],['Демо',sp.name,10,'Демо',10]];
+// Scope reader is independently tested with the real personal/team scope functions.
+const scoped=c.q34PersonalScope_(sp,[tm,sp,ptt],index,[],hours);
+const cx={...context(),scope:scoped,ownHours:hours.slice(1)};
+eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,tm.key);eq(c.q34SellerRatingOwner_(cx,{valid:true,shops:[{...shop,owner:'foreign'}]},hours,[]),null);eq(c.q34SellerRatingOwner_(cx,index,[hours[0],['Демо',sp.name,11,'Демо',11]],[]),null);
+let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp;
+c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
+c.q34PersonalContext_=(_ss,t)=>{auth++;if(t!=='token'||mode==='logout'&&auth===3)return {error:'auth'};if(mode==='disable'&&auth===3)flag='0';const x=context(actor);if(mode==='scope'&&auth===2)x.scope.shops=[{...shop,code:'999'}];return x;};
+c.q34SellerRatingRead_=(_ss,x)=>{reads++;return {out:c.q34SellerRatingProject_(x,rank(),roster),signature:mode==='source'&&reads===2?'changed':'same'};};
+const req={action:'q34_seller_rating_get',token:'token'},run=(m='',r=req)=>{mode=m;auth=reads=0;return c.q34SellerRatingRoute_(r);};
+eq(run().ok,true);eq(auth,3);eq(reads,2);eq(run('scope').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';eq(run('',{...req,owner:tm.key}).error,'bad_request');eq(auth,0);
+actor=tm;eq(run().error,'forbidden');eq(reads,0);actor=user('Демо Новичок','НОВИЧОК');eq(run().error,'forbidden');actor=ptt;eq(run().ok,true);actor=sp;flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';guest='0';eq(run().error,'feature_disabled');eq(c.q34SessionRouteAllowed_('q34_seller_rating_get'),true);
+console.log('PASS '+n+' Q34 seller rating assertions');
