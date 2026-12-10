@@ -24,4 +24,40 @@ const saved=secret;secret='';eq(route().error,'source_unavailable');eq(auth,0);s
 eq(src.includes("req.action === 'q34_avatar_self_get'"),true);
 for(const action of ['avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete','links_get','links_set','auth_log','tariffs_get','tariffs_set']){guest='0';eq(c.q34LegacyReportBlocked_(action),false);guest='1';eq(c.q34LegacyReportBlocked_(action),true);}
 eq(c.q34LegacyReportBlocked_('q34_avatar_self_get'),false);
+
+let admin='1',write='1',roster=[tm,sp,nov],store=new Map(),created=0,trashed=0,cleaned=0,locked=0,released=0,failPrivate=false,failWrite=false,cleanupOK=true;
+const props2={getProperty:k=>k==='Q34_GUEST_ENABLED'?guest:k==='Q34_SYSTEM_ENABLED'?flag:k==='Q34_AVATAR_ADMIN_ENABLED'?admin:k==='Q34_AVATAR_WRITE_ENABLED'?write:k==='avatar:v1:secret'?secret:store.get(k)??null,
+ setProperty:(k,v)=>{if(failWrite)throw Error('uncertain');store.set(k,v);},deleteProperty:k=>store.delete(k)};
+c.PropertiesService={getScriptProperties:()=>props2};
+c.readAccessRaw_=()=>roster;
+c.sessionUser_=(_ss,t,ctx)=>{auth++;if(t!==token||mode==='logout'&&auth===3)return null;ctx.access=roster;if(mode==='target'&&auth===3)roster=[tm,nov];if(mode==='disable'&&auth===3)write='0';return current;};
+c.avatarStatus_=(_p,k)=>{const ptr=props2.getProperty('avatar:v1:file:'+k);return {key:k,avatar:ptr?'fixture-photo':'',hasAvatar:!!ptr,missing:!ptr,unavailable:false};};
+c.avatarDecode_=v=>v==='valid'?[1,2,3]:null;
+c.Utilities.getUuid=()=> '12345678-1234-1234-1234-123456789abc';c.Utilities.newBlob=()=>({});
+c.DriveApp={createFile:()=>{created++;const id='private-fixture-'+created;return {getId:()=>id,setTrashed:()=>{trashed++;}};}};
+c.avatarPrivateFile_=()=>!failPrivate;c.avatarTrashManaged_=()=>{cleaned++;return cleanupOK;};
+c.LockService={getScriptLock:()=>({tryLock:()=>{locked++;return mode!=='busy'},releaseLock:()=>{released++;}})};
+current=tm;mode='';auth=0;flag=guest='1';const spKey=c.q34AvatarKeyRead_(secret,sp.key),tmKey=c.q34AvatarKeyRead_(secret,tm.key);
+eq(c.q34AvatarAdminRoster_({},secret).length,3);roster=[tm,sp,sp];eq(c.q34AvatarAdminRoster_({},secret),null);roster=[tm,sp,{...nov,reset:true}];eq(c.q34AvatarAdminRoster_({},secret).length,2);roster=[tm,sp,nov];
+const ar={action:'q34_avatar_admin_list',token};const aget={action:'q34_avatar_admin_get',token,key:spKey};
+const ad=(r=ar)=>{auth=0;mode='';return c.q34AvatarAdminRoute_(r);};
+eq(ad().ok,true);eq(ad().users.length,3);eq(ad().users.some(x=>x.account!==undefined),false);eq(ad(aget).key,spKey);eq(ad(aget).missing,true);current=sp;eq(ad().error,'forbidden');eq(ad(aget).error,'forbidden');current=tm;admin='0';eq(ad().error,'feature_disabled');admin='1';
+const set={action:'q34_avatar_set',token,avatar:'valid'},del={action:'q34_avatar_delete',token};
+const wr=(r=set,m='')=>{mode=m;auth=created=trashed=cleaned=locked=released=0;return c.q34AvatarWriteRoute_(r);};
+current=sp;let w=wr();eq(w.ok,true);eq(w.own,true);eq(w.key,spKey);eq(auth,3);eq(locked,1);eq(released,1);eq(created,1);eq(JSON.stringify(w).includes('private-fixture'),false);
+eq(wr({...set,key:tmKey}).error,'forbidden');eq(created,0);
+eq(wr({...set,avatar:'bad'}).error,'bad_image');eq(locked,0);
+eq(wr(set,'busy').error,'busy');eq(created,0);eq(released,0);
+eq(wr(set,'logout').error,'auth');eq(created,1);eq(trashed,1);eq(released,1);
+eq(wr(set,'disable').error,'feature_disabled');eq(trashed,1);write='1';
+failPrivate=true;eq(wr().error,'storage');eq(trashed,1);failPrivate=false;
+failWrite=true;eq(wr().error,'write_unconfirmed');eq(trashed,0);failWrite=false;
+eq(wr(del).ok,true);eq(store.has('avatar:v1:file:'+spKey),false);eq(cleaned,1);
+current=tm;eq(wr({...set,key:spKey}).own,false);eq(store.has('avatar:v1:file:'+spKey),true);
+cleanupOK=false;eq(wr({...del,key:spKey}).cleanupPending,true);cleanupOK=true;
+admin='0';eq(wr({...set,key:spKey}).error,'feature_disabled');eq(created,0);eq(wr().ok,true);admin='1';
+eq(wr({...set,key:spKey},'target').error,'scope_changed');eq(trashed,1);roster=[tm,sp,nov];
+write='0';eq(wr().error,'feature_disabled');eq(locked,0);write='1';
+eq(wr({...set,account:sp.key}).error,'bad_request');
+
 console.log('PASS '+n+' Q34 system authorization assertions');

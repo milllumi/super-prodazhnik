@@ -127,6 +127,8 @@ function doPost(e) {
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
     else if (req.action === 'q34_avatar_self_get') out = q34AvatarSelfRoute_(req);
+    else if (req.action === 'q34_avatar_admin_get' || req.action === 'q34_avatar_admin_list') out = q34AvatarAdminRoute_(req);
+    else if (req.action === 'q34_avatar_set' || req.action === 'q34_avatar_delete') out = q34AvatarWriteRoute_(req);
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
     else if (req.action === 'links_get') out = linksGet_(req);
     else if (req.action === 'tm_sheets') out = tmSheets_(req);
@@ -8721,6 +8723,106 @@ function q34AvatarSelfRoute_(req){
   if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
   return {ok:true,...a.out};
  }catch(e){return {error:'source_unavailable'};}
+}
+
+
+// v58h2b: TM administration of the approved global active roster, no guest grants.
+function q34AvatarAdminRoster_(ss,secret){
+ const access=readAccessRaw_(ss);
+ if(!Array.isArray(access)||access.length>2000)return null;
+ const rows=[],keys=new Set(),ids=new Set();
+ for(const u of access){
+  if(typeof u.key!=='string'||!u.key||norm_(u.name)!==u.key||keys.has(u.key))return null;
+  keys.add(u.key);
+  if(u.reset!==false)continue;
+  if(!(u.manager===true&&['ТМ','РТТ','УТТ'].includes(u.roleTitle)||u.manager===false&&['СП','ПТТ','НОВИЧОК'].includes(u.roleTitle)))return null;
+  const key=q34AvatarKeyRead_(secret,u.key);if(!key||ids.has(key))return null;
+  ids.add(key);rows.push({key,name:u.name,role:u.roleTitle,account:u.key,row:u.row});
+ }
+ return rows.sort((a,b)=>a.key.localeCompare(b.key));
+}
+function q34AvatarTargetRead_(ss,ctx,secret,key){
+ const own=q34AvatarKeyRead_(secret,ctx.user.key);
+ if(key===undefined||key===own)return {key:own,account:ctx.user.key,own:true,signature:q34SystemActorFingerprint_(ctx)};
+ if(ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true)return {error:'forbidden'};
+ if(!avatarValidKey_(key))return {error:'bad_request'};
+ const rows=q34AvatarAdminRoster_(ss,secret);if(!rows)return {error:'source_unavailable'};
+ const u=rows.find(x=>x.key===key);if(!u)return {error:'not_found'};
+ return {key,account:u.account,own:false,signature:JSON.stringify(u)};
+}
+function q34AvatarAdminRoute_(req){
+ try{
+  if(!['q34_avatar_admin_get','q34_avatar_admin_list'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  const list=req.action==='q34_avatar_admin_list';
+  if(Object.keys(req).some(k=>!['action','token',...(list?[]:['key'])].includes(k))||!list&&!avatarValidKey_(req.key))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_AVATAR_ADMIN_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const secret=props.getProperty(AVATAR_SECRET_PROP_);if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+  const valid=()=>enabled()&&props.getProperty(AVATAR_SECRET_PROP_)===secret,ss=ss_();
+  const first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};if(first.user.roleTitle!=='ТМ')return {error:'forbidden'};
+  const fp=q34SystemActorFingerprint_(first);
+  const read=ctx=>{
+   if(list){const rows=q34AvatarAdminRoster_(ss,secret);return rows?{rows,out:{format:'q34-avatar-admin-list-v1',users:rows.map(r=>({key:r.key,name:r.name,role:r.role}))}}:null;}
+   const target=q34AvatarTargetRead_(ss,ctx,secret,req.key);if(target.error)return target;
+   const pointer=props.getProperty(AVATAR_POINTER_PREFIX_+target.key),status=avatarStatus_(props,target.key);
+   if(props.getProperty(AVATAR_POINTER_PREFIX_+target.key)!==pointer||status.hasAvatar!==!!pointer)return null;
+   return {target,pointer,out:{format:'q34-avatar-admin-get-v1',key:target.key,avatar:status.avatar,hasAvatar:status.hasAvatar,missing:status.missing,unavailable:status.unavailable}};
+  };
+  const a=read(first);if(!a)return {error:'source_unavailable'};if(a.error)return {error:a.error};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  const b=read(second);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+  return {ok:true,...a.out};
+ }catch(e){return {error:'source_unavailable'};}
+}
+function q34AvatarWriteRoute_(req){
+ let lock=null,locked=false,created=null,committed=false,attempted=false;
+ try{
+  if(!['q34_avatar_set','q34_avatar_delete'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  const save=req.action==='q34_avatar_set';
+  if(Object.keys(req).some(k=>!['action','token','key',...(save?['avatar']:[])].includes(k))||req.key!==undefined&&!avatarValidKey_(req.key))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_AVATAR_WRITE_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const secret=props.getProperty(AVATAR_SECRET_PROP_);if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};
+  const target=q34AvatarTargetRead_(ss,first,secret,req.key);if(target.error)return {error:target.error};
+  const valid=()=>enabled()&&props.getProperty(AVATAR_SECRET_PROP_)===secret&&(target.own||props.getProperty('Q34_AVATAR_ADMIN_ENABLED')==='1');
+  if(!valid())return {error:'feature_disabled'};
+  const bytes=save?avatarDecode_(req.avatar):null;if(save&&!bytes)return {error:'bad_image'};
+  const fp=q34SystemActorFingerprint_(first),pointer=AVATAR_POINTER_PREFIX_+target.key;
+  const check=()=>{
+   const actor=q34SystemActor_(ss,req.token);if(actor.error)return actor;
+   if(q34SystemActorFingerprint_(actor)!==fp)return {error:'scope_changed'};if(!valid())return {error:'feature_disabled'};
+   const next=q34AvatarTargetRead_(ss,actor,secret,req.key);
+   if(next.error||JSON.stringify(next)!==JSON.stringify(target))return {error:'scope_changed'};
+   return {ok:true};
+  };
+  lock=LockService.getScriptLock();locked=lock.tryLock(7000);if(!locked)return {error:'busy'};
+  const second=check();if(second.error)return second;
+  const previous=props.getProperty(pointer);
+  if(save){
+   const filename=AVATAR_FILE_PREFIX_+target.key+'-'+Utilities.getUuid()+'.jpg';
+   created=DriveApp.createFile(Utilities.newBlob(bytes,'image/jpeg',filename));
+   if(!avatarPrivateFile_(created,target.key,true))return {error:'storage'};
+  }
+  const last=check();if(last.error)return last;
+  if(props.getProperty(pointer)!==previous)return {error:'source_changed'};
+  // Do not call legacy save/delete: they acquire the same ScriptLock again.
+  attempted=true;
+  if(save)props.setProperty(pointer,created.getId());else props.deleteProperty(pointer);
+  if(props.getProperty(pointer)!==(save?created.getId():null))return {error:'write_unconfirmed'};
+  committed=true;
+  const cleanup=previous&&(!save||previous!==created.getId())?!avatarTrashManaged_(previous,target.key):false;
+  return {ok:true,key:target.key,own:target.own,hasAvatar:save,cleanupPending:!!cleanup};
+ }catch(e){return {error:attempted?'write_unconfirmed':'storage'};}
+ finally{
+  // If pointer mutation has an unknown outcome, retain the private file rather
+  // than risk deleting the active photo. Reconciliation is a separate task.
+  if(created&&!committed&&!attempted)try{created.setTrashed(true);}catch(e){}
+  if(locked)try{lock.releaseLock();}catch(e){}
+ }
 }
 
 function avatarRequest_(req) {
