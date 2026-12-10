@@ -1,0 +1,43 @@
+'use strict';
+const assert=require('node:assert/strict'),O=require('../q34-client-operational.js'),C=require('../q34-client-contract.js'),S=require('../q34-client-session.js');
+let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
+const period='2026-12',shop={name:'Демо А',code:'001',brand:'блн'},e={period,role:'ТМ',actor:'Демо ТМ',salons:[shop]},hash='a'.repeat(64),person='Демо СП';
+const candidate={reviewRef:hash,source:'official',date:'2026-12-01',shop:shop.name,code:shop.code,person,score:79,criteria:['1']};
+const item={id:'demo',person,shop:shop.name,code:shop.code,criterion:'1',text:'Отработать критерий',source:'official',baseDate:'2026-12-01',score:79,since:'2026-12-02',status:'criterion_passed',next:{date:'2026-12-03',source:'manual',score:107,criterionAnswer:1}};
+const coaching={ok:true,format:'q34-vmr-coach-v1',period,candidates:[candidate],items:[item],truncated:false,incomplete:true,bonusEligible:false};
+const notice={id:hash,kind:'manual_received',day:'2026-12-02',at:'2026-12-02T10:00:00',revision:1,title:'Ручной замер ВМР',text:'Откройте анкету в разделе ВМР.',tab:'vmr',delivery:'in_app_only'};
+const inbox={ok:true,format:'q34-vmr-inbox-v1',period,items:[notice],truncated:false,incomplete:true,manualStatus:'partial_observed',coachingStatus:'unavailable',pushDelivered:false,bonusEligible:false};
+const dov={ok:true,period,code:shop.code,salon:shop.name,pct:0,revision:2,payrollConfirmed:false};
+const history={...dov,history:[{revision:2,before:100,after:0,actor:'демо тм',at:'2026-12-03T10:00:00.000Z'}],historyLimit:40};
+const rut={valid:true,date:'03.12.2026',snapshotOnly:true,provisional:true,payrollConfirmed:false,scenarioComplete:false,scenarioTotal:null,scopePolicy:'q34-personal-v1',salons:[{...shop,date:'03.12.2026'}],scope:JSON.stringify(['03.12.2026',[[shop.code,shop.name,shop.brand]]]),blocks:[['salary','Оклад','manual_scenario'],['sales','Личные продажи','manual_scenario'],['economic','Экономический блок','snapshot'],['administrative','Административный блок','manual'],['operator','Операторский блок','snapshot']].map(([id,label,source])=>({id,label,source,amount:null})),base:{grade:null,category:'standard',cap:9000,fixed:null,hours:null,normHours:null,salary:null,sales:null},totals:{scenarioTotal:null,provisional:true},adminSchema:[{id:'common:001:dov',label:'Чек-лист ДОВ',salon:shop.name,allowed:[0,2000]}]};
+(async()=>{
+ let r=O.coach(coaching,e);eq(r.state,'partial');eq(r.data.items[0].next.score,107);eq(r.data.canAssign,false);
+ for(const patch of [{code:'999'},{score:80},{reviewRef:'fake'},{criteria:['12']},{date:'2026-11-30'}])eq(O.coach({...coaching,candidates:[{...candidate,...patch}]},e).data,null);
+ for(const patch of [{criterion:'12'},{text:'x'},{status:'criterion_failed'},{next:{...item.next,date:item.since}},{next:{...item.next,score:108}},{person:''}])eq(O.coach({...coaching,items:[{...item,...patch}]},e).data,null);
+ eq(O.coach(coaching,{...e,role:'СП',actor:person}).data,null);eq(O.coach({...coaching,candidates:[]},{...e,role:'СП',actor:person}).state,'partial');
+ eq(O.coach({...coaching,candidates:[]},{...e,role:'СП',actor:'Другой'}).data,null);
+ eq(O.inbox(inbox,e).state,'partial');eq(O.inbox(inbox,e).data.pushDelivered,false);
+ for(const patch of [{id:'bad'},{delivery:'push'},{revision:41},{day:'2026-12-32'},{title:'fake'},{text:'secret'},{at:'2026-12-02T25:00:00'},{kind:'manual_alert'}])eq(O.inbox({...inbox,items:[{...notice,...patch}]},e).data,null);
+ eq(O.inbox({...inbox,pushDelivered:true},e).data,null);eq(O.inbox({...inbox,items:[notice,notice]},e).data,null);
+ eq(O.dov(dov,e,'001').data.pct,0);eq(O.dov({...dov,pct:null},e,'001').data.pct,null);eq(O.dov(history,e,'001',true).data.historyComplete,false);eq(O.dov(history,e,'001',true).data.canSave,false);
+ for(const patch of [{pct:101},{pct:'0'},{revision:41},{revision:0},{code:'999'},{salon:'Чужой'},{payrollConfirmed:true}])eq(O.dov({...dov,...patch},e,'001').data,null);
+ eq(O.dov(dov,{...e,role:'СП'},'001').state,'invalid_request');eq(O.dov({...history,history:[{...history.history[0],actor:'другой'}]},e,'001',true).data,null);
+ const local={...e,role:'РТТ'};eq(O.rut(rut,local).state,'partial');eq(O.rut(rut,local).data.canCalculateScenario,false);
+ for(const patch of [{scenarioTotal:100},{scenarioComplete:true},{scopePolicy:'legacy'},{scope:'bad'},{salons:[{...rut.salons[0],brand:'т2'}]},{blocks:rut.blocks.slice(1)},{adminSchema:[{...rut.adminSchema[0],id:'common:999:dov'}]},{date:'31.02.2026'}])eq(O.rut({...rut,...patch},local).data,null);
+ eq(O.rut(rut,e).state,'invalid_request');
+ eq(C.classify('rut_calculator_get',rut).state,'partial');eq(C.classify('sp_dov_get',dov,{period,code:'001'}).state,'partial');eq(C.classify('sp_dov_get',dov,{period,code:'999'}).data,null);
+ const token='12345678-1234-1234-1234-123456789abc',login={ok:true,token,role:'manager',roleTitle:'ТМ',expires:'2026-12-10T18:00:00.000Z'},tm={ok:true,format:'q34-data-v1',period,profile:{name:e.actor,role:'ТМ',manager:true},shops:[shop],incomplete:true,payrollConfirmed:false};
+ let queue=[],calls=[];
+ const s=S.create(async b=>{calls.push(b);return queue.shift();},{now:()=>Date.parse('2026-12-10T12:00:00Z'),purge:()=>{}}),reader=O.create(s,()=>{});
+ queue.push(login);await s.login(e.actor,'1234');calls.length=0;
+ for(const [kind,response,action] of [['coach',coaching,'q34_vmr_coach_get'],['inbox',inbox,'q34_vmr_inbox_get'],['dov',dov,'sp_dov_get'],['dovHistory',history,'sp_dov_history']]){
+  calls.length=0;queue.push(tm,response,tm);eq((await reader[kind](period,'001')).state,'partial');eq(calls.map(x=>x.action),['q34_data_get',action,'q34_data_get']);
+ }
+ calls.length=0;queue.push(tm);eq((await reader.dov(period,'999')).state,'invalid_request');eq(calls.length,1);
+ for(const a of ['sp_dov_save','q34_vmr_coach_assign','rut_calculator_scenario'])eq((await s.read(a,{})).state,'invalid_request');
+ eq((await s.read('sp_dov_get',{period,code:'001',pct:100})).state,'invalid_request');
+ queue.push({ok:true,allSessions:false});await s.logout();queue.push({...login,roleTitle:'РТТ'});await s.login(e.actor,'1234');
+ const personal={ok:true,format:'q34-personal-v1',period,profile:{name:e.actor,role:'РТТ',manager:true},shops:[shop],work:null,salesBonusEstimate:null,sourceStatus:'unconfirmed',incomplete:true,payrollConfirmed:false};
+ queue.push(personal,rut,personal);eq((await reader.rut(period)).state,'partial');
+ console.log('PASS '+n+' Q34 client development assertions');
+})().catch(e=>{console.error(e);process.exitCode=1;});

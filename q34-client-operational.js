@@ -163,6 +163,100 @@
   return partial({period:e.period,filter:f,total,official,manual,shops,days,criteria,officialStatus:raw.officialStatus,manualStatus:raw.manualStatus,incomplete:true,payrollConfirmed:false,bonusEligible:false});
  }catch(err){return fail('invalid_response');}
 }
+ function coach(raw,e){
+ const m=scopeIndex(e);if(!m)return fail('invalid_request');
+ const seller=['СП','ПТТ'].includes(e.role);
+ if(!base(raw,e,'q34-vmr-coach-v1')||raw.incomplete!==true||raw.bonusEligible!==false||typeof raw.truncated!=='boolean'||!Array.isArray(raw.candidates)||raw.candidates.length>20000||!Array.isArray(raw.items)||raw.items.length>100||seller&&raw.candidates.length||raw.truncated&&raw.items.length!==100)return fail('invalid_response');
+ const day=d=>iso(d)&&d.slice(0,7)===e.period;
+ const criteria=s=>s==='official'?officialKeys.filter(k=>k!=='6.3'&&k!=='12'):s==='manual'?scored:[];
+ const score=(n,s)=>nn(n)&&n<=(s==='manual'?107:100)&&['manual','official'].includes(s);
+ const row=r=>obj(r)&&m.get(r.code)?.name===r.shop&&str(r.person)&&(!seller||norm(r.person)===norm(e.actor))&&score(r.score,r.source)&&r.score<80;
+ const refs=new Set(),ids=new Set(),candidates=[],items=[];
+ for(const r of raw.candidates){
+  if(!row(r)||typeof r.reviewRef!=='string'||!/^[a-f0-9]{64}$/.test(r.reviewRef)||refs.has(r.reviewRef)||!day(r.date)||!Array.isArray(r.criteria)||!r.criteria.length||new Set(r.criteria).size!==r.criteria.length||r.criteria.some(k=>!criteria(r.source).includes(k)))return fail('invalid_response');
+  refs.add(r.reviewRef);candidates.push({reviewRef:r.reviewRef,source:r.source,date:r.date,shop:r.shop,code:r.code,person:r.person,score:r.score,criteria:r.criteria.slice()});
+ }
+ for(const r of raw.items){
+  if(!row(r)||!str(r.id)||ids.has(r.id)||!criteria(r.source).includes(r.criterion)||typeof r.text!=='string'||r.text.length<5||r.text.length>600||!day(r.baseDate)||!day(r.since)||r.since<r.baseDate)return fail('invalid_response');
+  let next=null;
+  if(r.status==='awaiting_review'){if(r.next!==null)return fail('invalid_response');}
+  else{
+   const n=r.next;if(!obj(n)||!day(n.date)||n.date<=r.since)return fail('invalid_response');
+   if(r.status==='ambiguous'){next={date:n.date};}
+   else{
+    const answer=n.criterionAnswer;
+    if(!score(n.score,n.source)||![0,1,null].includes(answer)||r.status!==(answer===1?'criterion_passed':answer===0?'criterion_failed':'criterion_unknown'))return fail('invalid_response');
+    next={date:n.date,source:n.source,score:n.score,criterionAnswer:answer};
+   }
+  }
+  ids.add(r.id);items.push({id:r.id,person:r.person,shop:r.shop,code:r.code,criterion:r.criterion,text:r.text,source:r.source,baseDate:r.baseDate,score:r.score,since:r.since,status:r.status,next});
+ }
+ return partial({period:e.period,candidates,items,truncated:raw.truncated,incomplete:true,bonusEligible:false,canAssign:false});
+}
+ function inbox(raw,e){
+ const m=scopeIndex(e);if(!m)return fail('invalid_request');
+ if(!base(raw,e,'q34-vmr-inbox-v1')||raw.incomplete!==true||raw.bonusEligible!==false||raw.pushDelivered!==false||!sourceStatus(raw.manualStatus)||!sourceStatus(raw.coachingStatus)||typeof raw.truncated!=='boolean'||!Array.isArray(raw.items)||raw.items.length>40||raw.truncated&&raw.items.length!==40)return fail('invalid_response');
+ const labels={manual_received:['Ручной замер ВМР','Откройте анкету в разделе ВМР.'],manual_alert:['Ручной замер ВМР: требуется разбор','Откройте раздел ВМР.'],coach_assigned:['Назначена отработка ВМР','Откройте раздел ВМР для просмотра задания.'],manual_digest:['Сводка ручных замеров ВМР',null]};
+ const seen=new Set(),items=[];
+ let prev=null;
+ for(const r of raw.items){
+  if(!obj(r)||!own(labels,r.kind)||typeof r.id!=='string'||!/^[a-f0-9]{64}$/.test(r.id)||seen.has(r.id)||!iso(r.day)||r.day.slice(0,7)!==e.period||typeof r.at!=='string'||r.at.slice(0,10)!==r.day||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(r.at)||r.tab!=='vmr'||r.delivery!=='in_app_only'||r.title!==labels[r.kind][0])return fail('invalid_response');
+  if(prev&&(r.at>prev.at||r.at===prev.at&&r.id<prev.id))return fail('invalid_response');
+  const digest=r.kind==='manual_digest',assigned=r.kind==='coach_assigned';
+  if(digest?(!['ТМ','РТТ','УТТ'].includes(e.role)||r.at!==r.day+'T23:59:59'||typeof r.text!=='string'||!/^Замеров за день: [1-9]\d*\. Откройте раздел ВМР\.$/.test(r.text)):r.text!==labels[r.kind][1])return fail('invalid_response');
+  if(r.kind==='manual_alert'&&!['РТТ','УТТ'].includes(e.role))return fail('invalid_response');
+  if(assigned&&r.at!==r.day+'T00:00:00')return fail('invalid_response');
+  if(digest||assigned?r.revision!==null:!count(r.revision)||r.revision<1||r.revision>40)return fail('invalid_response');
+  seen.add(r.id);prev=r;items.push({id:r.id,kind:r.kind,day:r.day,at:r.at,revision:r.revision,title:r.title,text:r.text,tab:'vmr',delivery:'in_app_only'});
+ }
+ return partial({period:e.period,items,truncated:raw.truncated,incomplete:true,manualStatus:raw.manualStatus,coachingStatus:raw.coachingStatus,pushDelivered:false,bonusEligible:false});
+}
+ function dov(raw,e,code,history=false){
+ const m=scopeIndex(e);if(!m||e.role!=='ТМ'||!m.has(code))return fail('invalid_request');
+ const pct=x=>x===null||nn(x)&&x<=100;
+ if(!obj(raw)||own(raw,'error')||raw.ok!==true||own(raw,'format')||raw.period!==e.period||raw.code!==code||raw.salon!==m.get(code).name||raw.payrollConfirmed!==false||!pct(raw.pct)||!count(raw.revision)||raw.revision>40||raw.revision===0&&raw.pct!==null)return fail('invalid_response');
+ const out={period:e.period,code,salon:raw.salon,pct:raw.pct,revision:raw.revision,payrollConfirmed:false,canSave:false};
+ if(history){
+  if(raw.historyLimit!==40||!Array.isArray(raw.history)||raw.history.length>raw.revision)return fail('invalid_response');
+  let prev=null;const rows=[];
+  for(const h of raw.history){
+   if(!obj(h)||!count(h.revision)||h.revision<1||h.revision>raw.revision||prev&&h.revision<=prev.revision||!pct(h.before)||!pct(h.after)||h.actor!==norm(e.actor)||typeof h.at!=='string'||!num(Date.parse(h.at))||prev&&h.revision===prev.revision+1&&h.before!==prev.after||h.revision===1&&h.before!==null)return fail('invalid_response');
+   rows.push({revision:h.revision,before:h.before,after:h.after,at:h.at});prev=h;
+  }
+  if(prev&&prev.revision===raw.revision&&prev.after!==raw.pct)return fail('invalid_response');
+  out.history=rows;out.historyLimit=40;out.historyComplete=rows.length===raw.revision;
+ }
+ return partial(out);
+}
+ function rut(raw,e){
+ const m=scopeIndex(e);if(!m||!['РТТ','УТТ'].includes(e.role)||m.size<1||m.size>3)return fail('invalid_request');
+ if(!obj(raw)||own(raw,'error')||raw.valid!==true||raw.snapshotOnly!==true||raw.provisional!==true||raw.payrollConfirmed!==false||raw.scopePolicy!=='q34-personal-v1'||raw.scenarioComplete!==false||raw.scenarioTotal!==null||!stamp(raw.date)||stamp(raw.date).slice(0,7)!==e.period||!Array.isArray(raw.salons)||raw.salons.length!==m.size||!Array.isArray(raw.blocks)||raw.blocks.length!==5||!obj(raw.base)||!obj(raw.totals)||raw.totals.scenarioTotal!==null||raw.totals.provisional!==true)return fail('invalid_response');
+ const seen=new Set(),salons=[];
+ for(const s of raw.salons){if(!match(m,s,true)||seen.has(s.code)||s.date!==raw.date)return fail('invalid_response');seen.add(s.code);salons.push({...m.get(s.code),date:s.date});}
+ // The server scope is a JSON string containing date and exact salon identities, not an authorization token.
+ let scope;
+ try{scope=JSON.parse(raw.scope);}catch(err){return fail('invalid_response');}
+ if(!Array.isArray(scope)||scope.length!==2||scope[0]!==raw.date||!Array.isArray(scope[1])||scope[1].length!==m.size)return fail('invalid_response');
+ const scopeCodes=new Set();
+ for(const x of scope[1]){if(!Array.isArray(x)||x.length!==3||!m.has(x[0])||scopeCodes.has(x[0])||m.get(x[0]).name!==x[1]||m.get(x[0]).brand!==x[2])return fail('invalid_response');scopeCodes.add(x[0]);}
+ const spec={salary:['Оклад','manual_scenario'],sales:['Личные продажи','manual_scenario'],economic:['Экономический блок','snapshot'],administrative:['Административный блок','manual'],operator:['Операторский блок','snapshot']},blocks=[];
+ for(const [id,[label,source]] of Object.entries(spec)){
+  const hits=raw.blocks.filter(b=>b?.id===id);if(hits.length!==1)return fail('invalid_response');
+  const b=hits[0];if(b.label!==label||b.source!==source||!cell(b.amount)||(['salary','sales','economic','administrative'].includes(id)&&b.amount!==null))return fail('invalid_response');
+  blocks.push({id,label,source,amount:b.amount});
+ }
+ // Initial snapshot has no user-entered grade, hours, sales or administrative amounts.
+ const b=raw.base;
+ if(['grade','fixed','hours','normHours','salary','sales'].some(k=>b[k]!==null)||![null,'standard','dota1','dota2'].includes(b.category)||![null,9000,12000,15000].includes(b.cap)||b.cap!==({standard:9000,dota1:12000,dota2:15000}[b.category]??null))return fail('invalid_response');
+ if(!Array.isArray(raw.adminSchema)||raw.adminSchema.length>40)return fail('invalid_response');
+ const adminSchema=[],ids=new Set();
+ for(const a of raw.adminSchema){
+  if(!obj(a)||!str(a.id)||ids.has(a.id)||!str(a.label)||!salons.some(s=>s.name===a.salon)||!Array.isArray(a.allowed)||a.allowed.length!==2||!a.allowed.every(num)||a.allowed[0]>=a.allowed[1])return fail('invalid_response');
+  const s=salons.find(x=>x.name===a.salon),prefixes=['common:'+encodeURIComponent(s.code)+':','salon:'+encodeURIComponent(s.code)+':'+s.brand+':'];
+  if(!prefixes.some(x=>a.id.startsWith(x)))return fail('invalid_response');ids.add(a.id);adminSchema.push({id:a.id,label:a.label,salon:a.salon,allowed:a.allowed.slice()});
+ }
+ return partial({period:e.period,date:raw.date,salons,blocks,base:{grade:null,category:b.category,cap:b.cap,hours:null,normHours:null,salary:null,sales:null},adminSchema,scenarioComplete:false,scenarioTotal:null,payrollConfirmed:false,provisional:true,snapshotOnly:true,detailsPending:true,canCalculateScenario:false});
+}
  const good=r=>r&&['ready','partial'].includes(r.state)&&r.data;
  const safe=r=>fail(['signed_out','scope_changed','forbidden','unavailable','conflict','invalid_request','invalid_response','stale','cleanup_failed','unknown_write'].includes(r?.state)?r.state:'invalid_response');
  const signature=e=>JSON.stringify([e.period,e.role,norm(e.actor),e.salons.map(x=>[x.code,x.name,x.brand]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)]);
@@ -174,10 +268,10 @@
    try{const c=clearView();if(c===false||c&&typeof c.then==='function')return fail('cleanup_failed');}catch(e){return fail('cleanup_failed');}
    const status=session.status(),role=status.roleTitle,tm=role==='ТМ';
    if(status.state!=='active')return fail('signed_out');
-   if(!roles.includes(role)||status.role!==(['СП','ПТТ'].includes(role)?'seller':'manager')||['team','pulse'].includes(kind)&&!tm)return fail('forbidden');
+   if(!roles.includes(role)||status.role!==(['СП','ПТТ'].includes(role)?'seller':'manager')||['team','pulse','dov','dovhistory'].includes(kind)&&!tm||kind==='rut'&&!['РТТ','УТТ'].includes(role))return fail('forbidden');
    if(!periodOK(period))return fail('invalid_request');
    const guard=session.capture(),live=()=>id===serial&&guard();
-   const action={team:'q34_team_get',pulse:'q34_pulse_get',official:'q34_vmr_get',manual:'q34_vmr_manual_get',analytics:'q34_vmr_analytics_get'}[kind],scopeAction=tm?'q34_data_get':'q34_personal_get';
+   const action={team:'q34_team_get',pulse:'q34_pulse_get',official:'q34_vmr_get',manual:'q34_vmr_manual_get',analytics:'q34_vmr_analytics_get',coach:'q34_vmr_coach_get',inbox:'q34_vmr_inbox_get',dov:'sp_dov_get',dovhistory:'sp_dov_history',rut:'rut_calculator_get'}[kind],scopeAction=tm?'q34_data_get':'q34_personal_get';
    async function read(a,params={}){
     if(!live())return fail('stale');
     let r;try{r=await session.read(a,params,'q34-operational-reader');}catch(e){return fail(live()?'unavailable':'stale');}
@@ -195,14 +289,15 @@
    }
    const before=scope(await read(scopeAction));if(!good(before))return before;
    const validated=kind==='analytics'?cleanFilter(filter,before.data):{};if(!validated)return fail('invalid_request');
-   const raw=await read(action,kind==='analytics'?{filter:validated}:{});if(!good(raw))return raw;
+   const isDov=['dov','dovhistory'].includes(kind);if(isDov&&!before.data.salons.some(s=>s.code===filter))return fail('invalid_request');
+   const raw=await read(action,kind==='analytics'?{filter:validated}:isDov?{period,code:filter}:{});if(!good(raw))return raw;
    const after=scope(await read(scopeAction));if(!good(after))return after;
    if(!live())return fail('stale');
    if(signature(before.data)!==signature(after.data))return fail(session.discardScope()?'scope_changed':'cleanup_failed');
-   const result=kind==='team'?team(raw.data,before.data):kind==='pulse'?pulse(raw.data,before.data):kind==='analytics'?analytics(raw.data,before.data,validated):vmr(raw.data,before.data,kind);
+   const result=kind==='team'?team(raw.data,before.data):kind==='pulse'?pulse(raw.data,before.data):kind==='analytics'?analytics(raw.data,before.data,validated):kind==='coach'?coach(raw.data,before.data):kind==='inbox'?inbox(raw.data,before.data):isDov?dov(raw.data,before.data,filter,kind==='dovhistory'):kind==='rut'?rut(raw.data,before.data):vmr(raw.data,before.data,kind);
    return live()?result:fail('stale');
   }
-  return Object.freeze({team:p=>load(p,'team'),pulse:p=>load(p,'pulse'),official:p=>load(p,'official'),manual:p=>load(p,'manual'),analytics:(p,f={})=>load(p,'analytics',f),cancel:()=>{serial++;}});
+  return Object.freeze({team:p=>load(p,'team'),pulse:p=>load(p,'pulse'),official:p=>load(p,'official'),manual:p=>load(p,'manual'),analytics:(p,f={})=>load(p,'analytics',f),coach:p=>load(p,'coach'),inbox:p=>load(p,'inbox'),dov:(p,c)=>load(p,'dov',c),dovHistory:(p,c)=>load(p,'dovhistory',c),rut:p=>load(p,'rut'),cancel:()=>{serial++;}});
  }
- return Object.freeze({team,pulse,vmr,analytics,create});
+ return Object.freeze({team,pulse,vmr,analytics,coach,inbox,dov,rut,create});
 });
