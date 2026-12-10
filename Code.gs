@@ -4015,10 +4015,30 @@ function bonusAuditRow_(audit,r,f,T,bonus) {
     item.lines++;item.sales+=Number(r.k)||0;item.appliedBonus+=bonus;
   });
 }
+// December 2026. A confirmed salon limit outcome selects the per-SIM rate.
+function bonusExtraRate_(role,exceeded){
+ if(typeof exceeded!=='boolean')return null;
+ if(role==='РТТ'||role==='УТТ')return exceeded?-70:-20;
+ if(role==='СП'||role==='ПТТ')return exceeded?-80:-40;
+ return null;
+}
+function bonusExtraRateAudit_(rates){
+ const rows=[];
+ for(const exceeded of [false,true]){
+   const label=exceeded?'Экстра-Sim (при превышении лимита)':'Экстра-Sim';
+   const table=rates[lcase_(label)]||{};
+   for(const category of ['Стандарт','Дота1','Дота2']){
+     const expected=bonusExtraRate_('ПТТ',exceeded),actual=table[category];
+     rows.push({label,category,expected,actual:Number.isFinite(actual)?actual:null,
+       matches:Number.isFinite(actual)?actual===expected:null});
+   }
+ }
+ return rows;
+}
 function bonusAudit_(ss) {
   const data=salesRows_(ss),m=salesModel_(ss),T=ratesBook_(ss),audit={counts:{},items:Object.create(null),omittedLines:0};
   data.rows.forEach(r=>{const p=r.d.split('.');if(Number(p[1])+Number(p[2])*12!==m.month+m.year*12||T.fil[norm_(r.e)]!==1)return;const f=saleFlags_(r,data.excl);bonusAuditRow_(audit,r,f,T,rowBonus_(r,f,T));});
-  return {month:m.month,year:m.year,catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
+  return {month:m.month,year:m.year,extraSimRates:m.year===2026&&m.month===12?bonusExtraRateAudit_(T.rates):[],catalog:T.products&&T.products.active,counts:audit.counts,omittedLines:audit.omittedLines,items:Object.values(audit.items).sort((a,b)=>Math.abs(b.sales)-Math.abs(a.sales))};
 }
 function bonusAuditGet_(req) {
   const ss=ss_(),user=sessionUser_(ss,req.token);
