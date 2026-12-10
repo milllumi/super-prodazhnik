@@ -1714,7 +1714,7 @@ function pttLive_(ss,sess,base,cal){
   const read=(sh,headerRow)=>{const width=sh.getLastColumn();return {headers:sh.getRange(1,1,headerRow,width).getDisplayValues(),rows:sh.getLastRow()>headerRow?sh.getRange(headerRow+1,1,sh.getLastRow()-headerRow,width).getValues():[]};};
   const t=read(time,2),salon=kpiPttHours_(t.headers[1],t.rows,sess.key);
   if(!salon)return {...pttMultiplier_(input,protectedBase),notes:['Не определён салон: проверьте заголовки и факт часов'],salon:null};
-  const protection=pttProtectedSales_(base,t.headers[1],t.rows,sess.key,salon,salaryBook_(ss));
+  const protection=pttProtectedSales_(base,t.headers[1],t.rows,sess.key,salon,salaryBook_(ss,true));
   protectedBase=protection.base;
   if(protection.note)notes.push(protection.note);
   input.operator=/блн|билайн/i.test(salon)?'БЛН':/мтс/i.test(salon)?'МТС':/т2|теле2/i.test(salon)?'Т2':/мф|мегафон/i.test(salon)?'МФ':'';
@@ -1791,7 +1791,7 @@ function sellerData_(ss, sess, access) {
   // «Отработано смен» везде одно и то же число — по графику (смены до сегодняшнего дня); если графика нет — по дням с доходом
   const shifts = (mySched && mySched.done > 0) ? mySched.done : (worked.filter(function (d) { return d.v > 0; }).length || worked.length);
   return {
-    role: 'seller', name: me.name, month: income.month || '', updated: new Date().toISOString(), lastCheck: lastCheck_(ss), grade: (function () { try { return salaryBook_(ss).grade[meKey] || ''; } catch (e) { return ''; } })(),
+    role: 'seller', name: me.name, month: income.month || '', updated: new Date().toISOString(), lastCheck: lastCheck_(ss), grade: (function () { try { return salaryBook_(ss,income.month==='Декабрь 2026').grade[meKey] || ''; } catch (e) { return ''; } })(),
     place: rating.filter(function (r) { return r.me; })[0].place, total: rating.length,
     tt: me.tt || (kpiShops_(ss, access)[meKey] || []).join(' · '), hours: me.hours, metrics: me.metrics, quality: me.quality, score: Math.round(me.score),
     schedule: mySched ? { planned: mySched.planned, done: mySched.done, left: mySched.left } : null, cal: sched.cal,
@@ -4406,8 +4406,42 @@ function importChecks_(req) {
    Прогноз бонуса = бонус на сегодня ÷ отработанные часы × плановые часы. Оклад = факт часов × ставка города («Надстройка», G:H).
    Защита бонуса: бонус ÷ факт часов < ставки грейда сотрудника по салону («Надстройка», K:M по грейду из O:R) → бонус доводится до ставки × часы. */
 // «Надстройка»: ставка города и ставки грейдов по салону (G:M), грейд сотрудника (O:R)
-function salaryBook_(ss) {
-  return cached_('sal:book', TTL_, function () {
+// Q24: the monthly KPI report owns seller ABC grades.
+function sellerGradeMap_(headers,rows){
+ const employee=kpiUniqueColumn_(headers,['Сотрудник']),role=kpiUniqueColumn_(headers,['Должность']),grade=kpiUniqueColumn_(headers,['Грейд']);
+ const out=Object.create(null);
+ if([employee,role,grade].includes(null))return out;
+ for(const row of rows){
+   const key=norm_(row[employee]);
+   if(!key)continue;
+   const cell=String(row[grade]??'').trim().toUpperCase();
+   const normalized=cell.replace(/[АВС]/g,c=>({'А':'A','В':'B','С':'C'})[c]);
+   const value=norm_(row[role])!=='продавец'?null:
+     (!normalized||normalized==='НЕ ОПРЕДЕЛЕН'||normalized==='НЕ ОПРЕДЕЛЁН')?'C':/^[ABC]$/.test(normalized)?normalized:null;
+   out[key]=Object.prototype.hasOwnProperty.call(out,key)&&out[key]!==value?null:value;
+ }
+ return out;
+}
+function decemberSellerGrades_(ss){
+ try{
+   const id=kpiSpreadsheetIdRaw_(ss);
+   if(!id)return {};
+   return cached_('seller:grades:2026-12:'+id,TTL_,function(){
+     const book=SpreadsheetApp.openById(id);
+     if(!/^kpi осс декабрь (?:20)?26(?:\s*\([^)]*\))?$/i.test(book.getName().trim()))return {};
+     const sheet=sheetByName_(book,'Показатели сотрудников');
+     if(!sheet||sheet.getLastRow()<3)return {};
+     const headers=sheet.getRange(2,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+     const indices=['Сотрудник','Должность','Грейд'].map(label=>kpiUniqueColumn_(headers,[label]));
+     if(indices.includes(null))return {};
+     const left=Math.min(...indices),width=Math.max(...indices)-left+1;
+     const rows=sheet.getRange(3,left+1,sheet.getLastRow()-2,width).getDisplayValues();
+     return sellerGradeMap_(headers.slice(left,left+width),rows);
+   });
+ }catch(e){return {};}
+}
+function salaryBook_(ss,december=false) {
+  const salary=cached_('sal:book', TTL_, function () {
     const out = { salons: [], grade: {} }, rs = sheetByName_(ss, RAW_.RATES); if (!rs) return out;
     const v = rs.getDataRange().getDisplayValues();
     for (let r = 1; r < v.length; r++) {
@@ -4418,6 +4452,7 @@ function salaryBook_(ss) {
     }
     return out;
   });
+  return december?{...salary,grade:decemberSellerGrades_(ss)}:salary;
 }
 function salonRate_(book, salon) {
   const k = norm_(salon); if (!k) return null;
@@ -4434,7 +4469,7 @@ function bonusProtection_(earned,hours,rate,eligible){
  return Math.max(0,Math.min(hours,180)*rate-earned);
 }
 function dlBonusCompute_(ss) {
-    const rows = dlModel_(ss).rows, inc = incomeModel_(ss), gset = {}, out = [], wkOf = {}, weeks = [], book = salaryBook_(ss);
+    const rows = dlModel_(ss).rows, inc = incomeModel_(ss), gset = {}, out = [], wkOf = {}, weeks = [], book = salaryBook_(ss,inc.month==='Декабрь 2026');
     const MON = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
     rows.forEach(function (r) {
       if (!r.rated) return;                                                   // РТТ / УТТ / ТМ в бонус сотрудников не входят
@@ -4455,18 +4490,18 @@ function dlBonusCompute_(ss) {
       const wkg = {};
       Object.keys(b.gd || {}).forEach(function (gn) { const a = weeks.map(function () { return 0; }); b.days.forEach(function (x) { const dv = b.gd[gn][Number(x.d.slice(0, 2))]; if (dv) a[wkOf[x.d]] += dv; }); wkg[gn] = a; });
       // оклад = факт часов × ставка города; защита бонуса: бонус на час < ставки грейда (по салону) → бонус доводится до ставки × часы
-      const sal = salonRate_(book, r.tt), gr = book.grade[r.k] || 'C', rate = sal && gr ? sal.rates[gr] : null, city = sal ? sal.city : null;
+      const sal = salonRate_(book, r.tt), gr = book.grade[r.k] || (inc.month==='Декабрь 2026'?null:'C'), rate = sal && gr ? sal.rates[gr] : null, city = sal ? sal.city : null;
       const wH = worked || 0, pH = r.planH || 0, perH = wH > 0 ? b.gtotal / wH : null;
       // The report is provisional: employee dismissal status and multiplier are not yet verified.
       const dec=inc.month==='Декабрь 2026';
-      const protNow=dec?(bonusProtection_(b.gtotal,wH,rate,true)??0):(rate!=null&&perH!==null&&perH<rate?Math.max(0,rate*wH-b.gtotal):0);
-      const protFc=dec?(bonusProtection_(fc,pH,rate,true)??0):(rate!=null&&fc!==null&&pH>0?Math.max(0,rate*pH-fc):0);
+      const protNow=dec?bonusProtection_(b.gtotal,wH,rate,true):(rate!=null&&perH!==null&&perH<rate?Math.max(0,rate*wH-b.gtotal):0);
+      const protFc=dec?bonusProtection_(fc,pH,rate,true):(rate!=null&&fc!==null&&pH>0?Math.max(0,rate*pH-fc):0);
       const prot=protNow>0;
       const salary = city === null ? null : city * wH, salaryFc = city === null ? null : city * pH;
-      const fcProt = fc === null ? null : fc + protFc;
+      const fcProt = fc === null || protFc === null ? null : fc + protFc;
       out.push({ name: r.name, role: r.role, tt: salonShort_(r.tt), ttFull: r.tt, planH: pH, workH: wH, factGraph: r.factH || 0, groups: g, total: b.gtotal, fc: fc, wk: wk, wkg: wkg,
         grade: gr, protectionProvisional: dec, city: city, rate: rate === undefined ? null : rate, salary: salary, salaryFc: salaryFc, perH: perH, prot: prot, protNow: protNow, protFc: protFc,
-        totalProt: b.gtotal + protNow, fcProt: fcProt, zp: fcProt === null || salaryFc === null ? null : salaryFc + fcProt, zpNow: salary === null ? null : salary + b.gtotal + protNow });
+        totalProt: protNow === null ? null : b.gtotal + protNow, fcProt: fcProt, zp: fcProt === null || salaryFc === null ? null : salaryFc + fcProt, zpNow: salary === null || protNow === null ? null : salary + b.gtotal + protNow });
     });
     out.forEach(function (o) { while (o.wk.length < weeks.length) o.wk.push(0); Object.keys(o.wkg).forEach(function (gn) { while (o.wkg[gn].length < weeks.length) o.wkg[gn].push(0); }); });
     weeks.sort(function (a, b) { return a.key - b.key; });
