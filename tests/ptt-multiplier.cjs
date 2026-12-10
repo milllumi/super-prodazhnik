@@ -1245,4 +1245,23 @@ try{
  eq(q.adjusted,null);eq(q.protection.baseIfEligible,25200);eq(Math.round(q.protection.adjustedIfEligible),27720);
  eq(live('ПТТ',26000).base,26000);eq(live('СП',20000),null);
 }
+// Q42: seasonality belongs to the individual economic product payment only.
+{
+ const ctx=vm.createContext({...c,lcase_:v=>v.toLowerCase(),catFor_:()=> 'Стандарт'});
+ const fn=name=>{const a=src.indexOf('function '+name+'(');return src.slice(a,src.indexOf('\n}',a)+2);};
+ vm.runInContext(src.split('\n').find(line=>line.startsWith('function bonusSeason_(')),ctx);
+ vm.runInContext(src.split('\n').find(line=>line.startsWith('const GOLD_ = '))+fn('rowBonus_')+fn('bonusProtection_'),ctx);
+ const gold=vm.runInContext('GOLD_',ctx);
+ const rates={};
+ for(const [label,rate] of [['Услуги | Настройки',0.1],['Страхование остальное / КСЖ /',0.1],['Тариф',100],[gold,60],['Абонемент',40],['Экстра-Sim',-40]])rates[label.toLowerCase()]={'Стандарт':rate};
+ const table={rates,tariffs:{sim:{grp:'Тариф'},gold:{grp:gold,abon:'Абонемент'},extra:{grp:'Экстра-Sim'}}};
+ for(const [d,season] of [['30.06.2026',1.1],['01.07.2026',0.9],['09.12.2026',0.9]]){
+   const pay=(g,n,excl=0)=>ctx.rowBonus_({d,g,n,k:1000,s:'A'},{excl,serv:Number(g==='Услуги')},table);
+   const services=pay('Услуги','Настройка'),sim=pay('Сим-карты','sim');
+   eq(services,100*season);eq(pay('Страхование и защита','Защита'),100*season);
+   eq(sim,100);eq(pay('Сим-карты','gold'),100);eq(pay('Сим-карты','extra'),-40);
+   eq(pay('Сим-карты','sim',1),0);eq(pay('Финансовые продукты','Кредит'),3);
+   eq(ctx.bonusProtection_(services+sim,2,140,true),280-(services+sim));
+ }
+}
 console.log('PASS '+n+' PTT and shared KPI assertions');
