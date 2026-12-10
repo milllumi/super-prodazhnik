@@ -38,7 +38,7 @@ function project(snapshot,scope,request){
  // Daily target is not an adaptive daily plan. Do not invent it by subtraction.
  if(scope.canPlan&&request.mode==='cumulative')series.unshift({id:'plan',label:'Календарный ориентир (не подтверждённый план)',style:'line',values:points.map(p=>p.calendarTarget)});
  const subject=request.selection===null?'Все доступные салоны':selected[0].shop.name;
- return {format:'management-trend-audit-v1',period:snapshot.period,asOf:snapshot.asOf,role:scope.role,selection:request.selection,metric:k,mode:request.mode,unit,
+ return {format:'management-trend-audit-v1',period:snapshot.period,asOf:snapshot.asOf,role:scope.role,selection:request.selection,metric:k,mode:request.mode,unit,planReferenceAllowed:scope.canPlan,
  auditOnly:true,servingReady:false,sourceComplete:false,productionReady:false,payrollConfirmed:false,
  notice:'Аудит данных · наблюдения не являются подтверждённым фактом · полнота не подтверждена',
  filters:[{code:null,label:'Все доступные салоны'},...scope.shops.map(r=>({code:r.code,label:r.name}))],
