@@ -1,11 +1,11 @@
 # v59h1 — матрица соответствия функциональности
 
-Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93562f63dd2eff5879985c866fafa9b21ed2990/index.html), [audit @ 73cab19](https://github.com/milllumi/super-prodazhnik/blob/73cab1955307b761ff78077a611130c5ddd0e11e/q34-client-coordinator.js). Сравнение исходников, не эксплуатационная приёмка. Main и audit index имеют разные blob SHA; эталон исторических функций — main. 30 разделов из текущей кандидатной навигации; 28 координаторных read-кандидатов. Это не число всех исторических функций и не процент готовности. Статусы partial (16), missing (11), server_candidate (3); нет production-ready. Доступ меню не равен доступу отчёта. Не расширять права ради parity.
+Baseline: [main @ b93562f](https://github.com/milllumi/super-prodazhnik/blob/b93562f63dd2eff5879985c866fafa9b21ed2990/index.html), [audit @ 73cab19](https://github.com/milllumi/super-prodazhnik/blob/73cab1955307b761ff78077a611130c5ddd0e11e/q34-client-coordinator.js). Сравнение исходников, не эксплуатационная приёмка. Main и audit index имеют разные blob SHA; эталон исторических функций — main. 30 разделов из текущей кандидатной навигации; 28 координаторных read-кандидатов. Это не число всех исторических функций и не процент готовности. Статусы partial (16), missing (10), server_candidate (4); нет production-ready. Доступ меню не равен доступу отчёта. Не расширять права ради parity.
 
 | Раздел | Меню для | Read-кандидаты | Статус | Незакрытый объём |
 |---|---|---|---|---|
 | main | СП ПТТ НОВИЧОК | personal | partial | Личные результаты: исторические поля, период/темп, новичок без подтверждённого источника. |
-| point | СП ПТТ НОВИЧОК | — | missing | Мой салон: закрепление и scoped итог, не глобальный отчёт. |
+| point | СП ПТТ НОВИЧОК | — | server_candidate | q34_point_get: защищённое чтение основной точки СП/ПТТ; typed client/preview, исторические поля и newcomer scope открыты. |
 | attach | СП ПТТ НОВИЧОК РТТ УТТ ТМ | — | missing | Полный attachment; недельный/месячный срез, фильтры, смартфоны отдельно от кнопочных. |
 | vmr | СП ПТТ НОВИЧОК РТТ УТТ ТМ | vmrOfficial, vmrManual, vmrAnalytics, vmrCoach, vmrInbox | partial | Фильтры и отработки, история и запись; ручные замеры исключены из бонуса. |
 | bonus | СП ПТТ НОВИЧОК | motivation | partial | Полный расчёт/защита/мультипликатор и рекомендации; подтверждение источников. |

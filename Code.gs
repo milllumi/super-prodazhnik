@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -167,6 +167,7 @@ function doPost(e) {
     else if (req.action === 'q34_team_get') out = q34TeamRoute_(req);
     else if (req.action === 'q34_data_get' || req.action === 'q34_rating_get') out = q34DataRoute_(req);
     else if (req.action === 'q34_personal_get' || req.action === 'q34_motivation_get') out = q34PersonalRoute_(req);
+    else if (req.action === 'q34_point_get') out = q34PointRoute_(req);
     else if (['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req.action)) out = q34AdminRoute_(req);
     else if (req.action === 'dl_bonus') out = dlBonusGet_(req);
     else if (req.action === 'grants_set') out = grantsSet_(req);
@@ -2543,6 +2544,54 @@ function q34PersonalRoute_(req){
    return {...profile,format:'q34-motivation-v1',motivation:detail};
  }catch(e){return {error:'source_unavailable'};}
 }
+
+// v59h2a1: own main salon only; independent read-only candidate, OFF by default.
+function q34PointShop_(ctx){
+ const a=ctx?.scope,u=a?.user,w=a?.work;
+ if(ctx?.period!=='2026-12'||!u||u.manager!==false||!['СП','ПТТ'].includes(u.roleTitle)||u.reset===true||!w||!Number.isFinite(w.hours)||!Number.isFinite(w.salonHours)||w.salonHours<=0||w.hours<w.salonHours||!Array.isArray(a.shops)||w.salonCount!==a.shops.length||norm_(w.salon)!==w.salonKey)return null;
+ const matches=a.shops.filter(s=>s.key===w.salonKey&&norm_(s.name)===s.key&&typeof s.code==='string'&&s.code.trim()&&typeof s.brand==='string'&&s.brand.trim());
+ return matches.length===1?matches[0]:null;
+}
+function q34PointProject_(ctx,model){
+ const shop=q34PointShop_(ctx);
+ if(!shop||model?.status!=='ok'||model.format!=='inputs-v1'||model.period!=='12.2026'||!Number.isInteger(model.day)||model.day<1||model.day>31||dailySheetDate_(model.asOf)?.day!==model.day||dailySheetDate_(model.asOf)?.key!==model.period||!Array.isArray(model.shops)||model.shops.length!==1)return null;
+ const r=model.shops[0];if(norm_(r?.name)!==shop.key||norm_(r?.label)!==shop.key)return null;
+ const directions=[];
+ for(const id of ['phones','acc','serv','sim','ins']){
+  const v=r.directions?.[id],valid=Array.isArray(v)&&v.length===4&&Number.isFinite(v[0])&&v[0]>0&&Array.isArray(v[2])&&v[2].length===model.day;
+  const actual=valid?v[2].map(x=>Number.isFinite(x)?x:null):Array(model.day).fill(null),observedDays=actual.filter(x=>x!==null).length;
+  const sum=actual.reduce((n,x)=>n+(x??0),0),observedSubtotal=observedDays&&Number.isFinite(sum)?sum:null;
+  const complete=observedDays===model.day&&observedSubtotal!==null,plan=valid?v[0]:null,fact=complete?observedSubtotal:null,pct=fact!==null&&plan!==null&&Number.isFinite(fact/plan*100)?fact/plan*100:null;
+  directions.push({id,unit:id==='sim'?'count':'rub',plan,fact,pct,observedSubtotal,observedDays,actual,complete});
+ }
+ return {ok:true,format:'q34-point-v1',period:ctx.period,asOf:model.asOf,day:model.day,profile:{name:ctx.scope.user.name,role:ctx.scope.user.roleTitle,manager:false},shop:{name:shop.name,code:shop.code,brand:shop.brand},directions,sourceStatus:directions.every(x=>x.complete&&x.plan!==null)?'observed':'partial',provisional:true,payrollConfirmed:false};
+}
+function q34PointRead_(ss,ctx){
+ const shop=q34PointShop_(ctx);if(!shop)return null;
+ const names=['Цели','общий свод','Детали продаж салоны'],all=ss.getSheets(),sheets=[];
+ for(const name of names){const hits=all.filter(s=>norm_(s.getName())===norm_(name));if(hits.length!==1)return null;sheets.push(hits[0]);}
+ if(new Set(sheets.map(s=>s.getSheetId())).size!==3)return null;
+ const model=q34DailyRead_(ss,{shops:[shop]}),out=q34PointProject_(ctx,model);if(!out)return null;
+ return {out,sheetIds:sheets.map(s=>s.getSheetId())};
+}
+function q34PointRoute_(req){
+ try{
+  if(req?.action!=='q34_point_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_POINT_ENABLED')==='1';
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34PersonalContext_(ss,req.token);if(first.error)return {error:first.error};
+  if(!q34PointShop_(first))return {error:'forbidden'};
+  const f=q34PersonalFingerprint_(first),a=q34PointRead_(ss,first);if(!a)return {error:'source_unavailable'};
+  const second=q34PersonalContext_(ss,req.token);if(second.error)return {error:second.error};
+  if(!q34PointShop_(second)||q34PersonalFingerprint_(second)!==f)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34PointRead_(ss,second);if(JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34PersonalContext_(ss,req.token);if(last.error)return {error:last.error};
+  if(!q34PointShop_(last)||q34PersonalFingerprint_(last)!==f)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  return b.out;
+ }catch(e){return {error:'source_unavailable'};}
+}
+
 // v58e-c4: use the same calculator core on the new personal/territorial policy.
 function q34RutPortfolioMatch_(ctx,salons,date){
  const a=ctx?.scope;

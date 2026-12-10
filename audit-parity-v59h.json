@@ -24,8 +24,8 @@
         "НОВИЧОК"
       ],
       "reports": [],
-      "status": "missing",
-      "gap": "Мой салон: закрепление и scoped итог, не глобальный отчёт."
+      "status": "server_candidate",
+      "gap": "q34_point_get: защищённое чтение основной точки СП/ПТТ; typed client/preview, исторические поля и newcomer scope остаются открыты."
     },
     {
       "id": "attach",

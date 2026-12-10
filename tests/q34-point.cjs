@@ -1,0 +1,24 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),c=vm.createContext({});vm.runInContext(src,c);
+let n=0;const eq=(a,b)=>{assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));n++;};
+const shop={name:'Демо А',key:c.norm_('Демо А'),code:'001',brand:'блн'},other={name:'Демо Б',key:c.norm_('Демо Б'),code:'002',brand:'т2'},user={name:'Демо СП',key:c.norm_('Демо СП'),roleTitle:'СП',manager:false,reset:false};
+const context=(role='СП')=>({period:'2026-12',bookId:'private-source-id',scope:{user:{...user,roleTitle:role},owner:{key:'private-owner'},shops:[shop,other],work:{salon:shop.name,salonKey:shop.key,hours:100,salonHours:70,salonCount:2}},ownHours:[[70,30]]});
+const model=()=>({status:'ok',format:'inputs-v1',period:'12.2026',asOf:'03.12.2026',day:3,shops:[{name:shop.name,label:shop.name,directions:{phones:[100,1,[0,20,-5],null],acc:[50,1,[0,null,5],0],sim:[10,1,[0,0,0],null],ins:[25,1,[1,2,3],0]}}]});
+let a=c.q34PointProject_(context(),model());eq(a.format,'q34-point-v1');eq(a.shop,{name:shop.name,code:shop.code,brand:shop.brand});eq(a.directions.length,5);eq(a.sourceStatus,'partial');eq(a.directions[0].fact,15);eq(a.directions[0].pct,15);eq(a.directions[1].fact,null);eq(a.directions[1].observedSubtotal,5);eq(a.directions[1].observedDays,2);eq(a.directions[2].actual,[null,null,null]);eq(a.directions[2].plan,null);eq(a.directions[3].fact,0);eq(a.directions[3].pct,0);eq(a.directions[3].unit,'count');eq(a.payrollConfirmed,false);eq(JSON.stringify(a).includes('private'),false);eq(JSON.stringify(a).includes(other.name),false);
+eq(c.q34PointProject_(context('ПТТ'),model()).profile.role,'ПТТ');
+for(const role of ['НОВИЧОК','ТМ','РТТ','УТТ'])eq(c.q34PointProject_(context(role),model()),null);
+for(const patch of [{period:'11.2026'},{day:4},{asOf:'31.02.2026'},{shops:[]},{shops:[model().shops[0],model().shops[0]]},{shops:[{...model().shops[0],name:other.name}]}])eq(c.q34PointProject_(context(),{...model(),...patch}),null);
+for(const patch of [{salonKey:other.key},{hours:50},{salonCount:1},{salonHours:0}]){const x=context();Object.assign(x.scope.work,patch);eq(c.q34PointShop_(x),null);}
+const x=context();x.scope.shops.push(shop);x.scope.work.salonCount=3;eq(c.q34PointShop_(x),null);
+let flag='1',guest='1',mode='',auth=0,reads=0,role='СП',sheetCount=3;
+const sheets=['Цели','общий свод','Детали продаж салоны'].map((name,i)=>({getName:()=>name,getSheetId:()=>i+1}));
+c.ss_=()=>({getSheets:()=>sheetCount===3?sheets:[...sheets,sheets[0]]});
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_POINT_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
+c.q34PersonalContext_=(_ss,t)=>{auth++;if(t!=='token'||mode==='logout'&&auth===3)return {error:'auth'};const x=context(role);if(mode==='scope'&&auth===2)x.scope.shops[0]={...shop,code:'003'};if(mode==='disable'&&auth===3)flag='0';return x;};
+c.q34DailyRead_=(_ss,scope)=>{reads++;eq(scope.shops.length,1);eq(scope.shops[0].key,shop.key);const m=model();if(mode==='source'&&reads===2)m.shops[0].directions.phones[2][1]=21;return m;};
+const req={action:'q34_point_get',token:'token'},run=(m='',r=req)=>{mode=m;auth=reads=0;return c.q34PointRoute_(r);};
+eq(run().ok,true);eq(auth,3);eq(reads,2);eq(run('scope').error,'scope_changed');eq(run('source').error,'source_changed');eq(run('logout').error,'auth');eq(run('disable').error,'feature_disabled');flag='1';eq(run('',{...req,code:other.code}).error,'bad_request');eq(auth,0);
+role='ТМ';eq(run().error,'forbidden');eq(reads,0);role='НОВИЧОК';eq(run().error,'forbidden');role='ПТТ';eq(run().ok,true);role='СП';flag='0';eq(run().error,'feature_disabled');eq(auth,0);flag='1';guest='0';eq(run().error,'feature_disabled');guest='1';sheetCount=4;eq(run().error,'source_unavailable');eq(reads,0);
+eq(c.q34SessionRouteAllowed_('q34_point_get'),true);
+console.log('PASS '+n+' Q34 own salon assertions');

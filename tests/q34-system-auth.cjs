@@ -211,7 +211,7 @@ const dispatchSource=src.slice(src.indexOf('function doPost('),src.indexOf('func
 const found=new Set([...dispatchSource.matchAll(/req\.action\s*===\s*'([^']+)'/g)].map(m=>m[1]));
 for(const match of dispatchSource.matchAll(/\[([^\]]+)\]\.includes\(req\.action\)/g))for(const m of match[1].matchAll(/'([^']+)'/g))found.add(m[1]);
 const strictActions=JSON.parse(src.match(/function q34SessionRouteAllowed_\(action\)\{\s*return (\[[^\n]+\])\.includes\(action\);/)[1]);
-eq(strictActions.length,45);eq(new Set(strictActions).size,strictActions.length);
+eq(strictActions.length,46);eq(new Set(strictActions).size,strictActions.length);
 for(const action of strictActions){eq(found.has(action),true);eq(gateVM.q34SessionRouteAllowed_(action),true);}
 for(const action of found)if(!strictActions.includes(action))eq(gateVM.q34SessionRouteAllowed_(action),false);
 eq(gateVM.q34SessionRouteAllowed_('q34_future_route'),false);
