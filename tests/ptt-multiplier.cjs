@@ -1831,10 +1831,11 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
  const hours=[['Магазин','Сотрудник','Факт','Магазин УТ','Итого'],['raw A',a.name,100,'A',150],['raw B',a.name,50,'B',150],['raw B',b.name,100,'B',100],['raw C',foreign.name,100,'C',100],['raw A',cross.name,100,'A',110],['raw C',cross.name,10,'C',110],['raw D',missing.name,100,'D',100],['raw A',unknown.name,100,'A',100],['raw A',dup.name,100,'A',100]];
  const v=vm.createContext({...c});vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('function kpiShops_(')),v);
  v.RAW_={SHEET:'Группа товаров',TM:'Миллер'};v.dstr_=x=>typeof x==='string'?x.slice(0,10):'';
- v.isPhoneRow_=r=>r.g==='Телефоны и планшеты';v.saleFlags_=r=>({tm:r.tm==='Миллер',serv:r.g==='Услуги'&&r.n!=='ЦУП'});
+ vm.runInContext(src.slice(src.indexOf('function isPhoneRow_('),src.indexOf('function hourOf_(')),v);
+ v.words_=s=>String(s||'').split(' ').filter(Boolean);v.lcase_=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
  const h=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
  const row=(u,s='A',k=1000,d='09.12.2026',owner='Миллер',g='Аксессуары',n='Тест')=>[g,n,'',owner,s,u.name,'SECRET_CHECK',d,'Наличные',1,k];
- const sales=[h,row(a),row(a,'B',200,'09.12.2026','Миллер','Телефоны и планшеты'),row(a,'A',300,'09.12.2026','Миллер','Услуги'),row(a,'A',400,'09.12.2026','Миллер','Страхование и защита'),row(a,'A',999999,'09.12.2026','Миллер','Сим-карты'),row(a,'A',999999,'09.12.2026','Миллер','Услуги','ЦУП'),row(b,'B',0),row(foreign,'C',999999,'09.12.2026','Петров'),row(cross,'A',999999),row(missing,'D',999999),row(dup,'A',999999),row(a,'C',999999,'09.11.2026','Петров')];
+ const sales=[h,row(a),row(a,'B',200,'09.12.2026','Миллер','Телефоны и планшеты'),row(a,'A',300,'09.12.2026','Миллер','Услуги'),row(a,'A',400,'09.12.2026','Миллер','Страхование и защита'),row(a,'A',999999,'09.12.2026','Миллер','Сим-карты'),row(a,'A',999999,'09.12.2026','Миллер','Услуги','Услуга ЦУП'),row(b,'B',0),row(foreign,'C',999999,'09.12.2026','Петров'),row(cross,'A',999999),row(missing,'D',999999),row(dup,'A',999999),row(a,'C',999999,'09.11.2026','Петров')];
  const profile=v.q34DataProject_(context);eq(profile.ok,true);eq(profile.format,'q34-data-v1');eq(profile.profile.name,tm.name);eq(profile.shops.map(x=>x.code).join(','),'001,002');eq(profile.incomplete,true);eq(profile.payrollConfirmed,false);
  eq(v.q34DataProject_({...context,user:other}).shops[0].name,'C');
  const spCtx={...context,user:b,work:{salon:'B',salonKey:'b',hours:100}};
@@ -1850,6 +1851,10 @@ vm.runInContext(src.slice(src.indexOf('function q34Territory_('),src.indexOf('fu
   const x=run([...sales,extra]);eq(x.rows.length,1);eq(x.rows[0].name,b.name);eq(x.rows[0].turnover,0);
  }
  eq(run([h]).rows.length,0);eq(run([h]).sourceStatus,'unavailable');eq(run([['wrong']]),null);eq(run(sales,context,[['wrong']]),null);eq(run(sales,context,hours,'10.11.2026'),null);
+ eq(run([...sales,row(a,'A',100,'09.12.2026','Миллер','','Телефон')]).rows[0].turnover,2000);
+ eq(run([...sales,row(a,'A',100,'09.12.2026','Миллер','нет','Смартфон тест')]).rows[0].turnover,2000);
+ eq(run([...sales,row(a,'A',100,'09.12.2026','Миллер','нет','Чехол тест')]).rows[0].turnover,1900);
+ eq(run([...sales,row(a,'A',-100)]).rows[0].turnover,1800);
  const tied=run([...sales,row(b,'B',1900)]);eq(tied.rows[0].place,1);eq(tied.rows[1].place,1);
  let flag='1',auth=0,hr=0,reads=0,mode='',user=tm;
  v.PropertiesService={getScriptProperties:()=>({getProperty:()=>flag})};
