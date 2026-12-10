@@ -15,7 +15,7 @@
  row('attach','Аттачмент','Рабочие разделы',all,['q34_receipt_analytics_get','q34_receipt_tasks_get','q34_receipt_history_get']),
  row('vmr','ВМР','Рабочие разделы',all,['q34_vmr_get']),
  row('bonus','Мой бонус','Мои показатели',sellers,['q34_motivation_get']),
- row('rating','Рейтинг','Мои показатели',sellers,['q34_seller_rating_get'],'seller_rating_pending'),
+ row('rating','Рейтинг','Мои показатели',sellers,['q34_seller_rating_get','q34_seller_rating_photos_get'],'seller_rating_pending'),
  row('results','Месяц','Рабочие разделы',managers),
  row('dayres','Итоги дня','Рабочие разделы',managers),
  row('days','По дням','Рабочие разделы',managers),

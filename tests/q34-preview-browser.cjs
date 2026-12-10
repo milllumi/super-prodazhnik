@@ -16,11 +16,11 @@ try{for(const width of [320,390,900,1440])for(const theme of ['classic','pixel',
  if(width<=900)await p.locator('[data-section=rating]').click();
  const sellerPanel=p.locator(width>=901?'#pinned-rating .seller-rating':'#content .seller-rating');await sellerPanel.waitFor();const nomination=sellerPanel.getByLabel('Номинация рейтинга продавцов');
  assert.equal(await nomination.locator('option').count(),7);assert.equal(await sellerPanel.locator('.rating-row.first').count(),1);assert.equal(await sellerPanel.locator('.rating-row.top5').count(),4);assert.equal(await sellerPanel.locator('.own-rating').count(),1);
- assert.equal(await sellerPanel.locator('.rating-row .avatar').count(),7);assert.equal(await sellerPanel.locator('.rating-row img').count(),0);
+ assert.equal(await sellerPanel.locator('.rating-row .avatar').count(),7);assert.equal(await sellerPanel.locator('.rating-row img').count(),1);await sellerPanel.locator('.rating-row img').evaluate(img=>img.decode());assert.equal(await sellerPanel.locator('.rating-row img').evaluate(img=>img.naturalWidth),32);
  assert.ok(await sellerPanel.locator('.rating-row').evaluateAll(rows=>rows.every(r=>r.querySelector('.avatar').getBoundingClientRect().right<=r.querySelector('.name').getBoundingClientRect().left+1)));
- for(const id of ['all','smart','acc','screen','serv','ins','sim']){await nomination.selectOption(id);assert.ok((await sellerPanel.locator('.rating-basis').textContent()).length>12);}
+ for(const id of ['all','smart','acc','screen','serv','ins','sim']){await nomination.selectOption(id);await p.waitForFunction(id=>document.querySelector('.seller-rating')?.dataset.nomination===id,id);assert.ok((await sellerPanel.locator('.rating-basis').textContent()).length>12);assert.equal(await sellerPanel.locator('.rating-row img').count(),1);}
  assert.match(await sellerPanel.locator('.rating-score').first().textContent(),/70 шт\./);
- if(width>=901)assert.equal(await p.getByRole('heading',{name:'Результаты',exact:true}).count(),1);
+ if(width>=901){assert.equal(await p.getByRole('heading',{name:'Результаты',exact:true}).count(),1);assert.equal(await p.locator('#content').getByText('0 ₽',{exact:true}).count()>0,true);}
  if(width>=901){const geometry=await sellerPanel.locator('.rating-list').evaluate(list=>{const box=list.getBoundingClientRect(),rail=list.closest('.rail').getBoundingClientRect(),last=list.querySelectorAll('.rating-row')[4].getBoundingClientRect();return {firstFiveFit:last.bottom<=box.bottom+1&&last.bottom<=rail.bottom+1};});assert.ok(geometry.firstFiveFit,JSON.stringify(geometry));}
  if(width===900){assert.ok(await p.locator('.seller-rating-card').evaluate(e=>e.getBoundingClientRect().width<=641));}
  await p.screenshot({path:path.join(shot,'seller-rating.png'),animations:'disabled'});

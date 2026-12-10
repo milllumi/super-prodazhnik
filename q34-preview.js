@@ -45,10 +45,13 @@ async function transport(b){
  if(b.action==='q34_avatar_self_get'){const hasAvatar=role==='НОВИЧОК';return {ok:true,format:'q34-avatar-self-v1',key,avatar:hasAvatar?demoAvatarJpeg:'',hasAvatar,missing:!hasAvatar,unavailable:false};}
  if(b.action==='q34_notification_get')return {ok:true,format:'q34-notification-v1',profile:profile(),asOf:at,items:[{id:'rel-demo',at,kind:'release',title:'Тестовый релиз',text:'Новый интерфейс в изолированном режиме.',tab:'news',delivery:'in_app_only'}],truncated:false,sourceStatus:'partial_observed',readTrackingAvailable:false,unread:null,deliveryConfirmed:false};
  if(b.action==='q34_personal_get'&&role!=='НОВИЧОК'&&role!=='ТМ')return personal();
- if(b.action==='q34_seller_rating_get'&&['СП','ПТТ'].includes(role)){
+ if(['q34_seller_rating_get','q34_seller_rating_photos_get'].includes(b.action)&&['СП','ПТТ'].includes(role)){
   const labels=['Участник 1','Участник 2',profile().name,'Участник 3','Участник 4','Участник 5','Участник 6'];
   const rows=labels.map((name,i)=>({name,me:name===profile().name,place:i+1,score:700-i*100}));
-  return {ok:true,format:'q34-seller-rating-v1',period,asOf:'10.12.2026',profile:profile(),scope:'own_verified_territory',kind:'turnover',provisional:true,payrollConfirmed:false,sourceStatus:'partial_observed',nominations:ratingSpecs.map(([id,tab,icon,title,unit])=>({id,tab,icon,title,unit,sourceStatus:'partial_observed',leaderConfirmed:false,tieUnresolved:false,totalObserved:rows.length,shown:rows.length,ownObserved:true,rows:rows.map(r=>({...r,score:unit==='count'?r.score/10:r.score}))}))};
+  const ranking={ok:true,format:'q34-seller-rating-v1',period,asOf:'10.12.2026',profile:profile(),scope:'own_verified_territory',kind:'turnover',provisional:true,payrollConfirmed:false,sourceStatus:'partial_observed',nominations:ratingSpecs.map(([id,tab,icon,title,unit])=>({id,tab,icon,title,unit,sourceStatus:'partial_observed',leaderConfirmed:false,tieUnresolved:false,totalObserved:rows.length,shown:rows.length,ownObserved:true,rows:rows.map(r=>({...r,score:unit==='count'?r.score/10:r.score}))}))};
+  if(b.action==='q34_seller_rating_get')return ranking;
+  const n=ranking.nominations.find(x=>x.id===b.nomination);if(!n||Object.keys(b).some(k=>!['action','token','nomination'].includes(k)))return {error:'bad_request'};
+  return {ok:true,format:'q34-seller-rating-photos-v1',period,nomination:b.nomination,ranking,provisional:true,avatars:n.rows.filter(x=>!x.me).map((r,i)=>({name:r.name,avatar:i===0?demoAvatarJpeg:'',state:i===0?'ready':i===1?'unavailable':'missing'}))};
  }
  if(b.action==='q34_point_get'&&['СП','ПТТ'].includes(role))return {ok:true,format:'q34-point-v1',period,asOf:'03.12.2026',day:3,profile:profile(),shop,directions:directions.map((id,i)=>{const actual=[[0,20,-5],[0,null,5],[null,null,null],[0,0,0],[1,2,3]][i],plan=[100,50,null,10,25][i],observedDays=actual.filter(x=>x!==null).length,observedSubtotal=observedDays?actual.reduce((n,x)=>n+(x??0),0):null,complete=observedDays===3,fact=complete?observedSubtotal:null;return {id,unit:id==='sim'?'count':'rub',plan,actual,observedDays,observedSubtotal,complete,fact,pct:fact===null?null:fact/plan*100};}),sourceStatus:'partial',provisional:true,payrollConfirmed:false};
  if(['РТТ','УТТ'].includes(role)&&b.action==='rut_calculator_get')return structuredClone(Q34PreviewRut.initial);
@@ -159,7 +162,7 @@ function detailButton(c,label,fn){const controls=el('div','report-controls');con
 function sellerRatingView(c,d){
  const view=el('section','seller-rating stack'),select=el('select','rating-nomination'),body=el('div','seller-rating-body stack');select.setAttribute('aria-label','Номинация рейтинга продавцов');
  for(const n of d.nominations){const o=el('option','',n.icon+' '+n.tab);o.value=n.id;select.append(o);}
- select.value=sellerNomination;
+ select.value=d.selected??sellerNomination;
  const paint=()=>{const n=d.nominations.find(x=>x.id===select.value);if(!n)return;
  sellerNomination=n.id;body.replaceChildren(el('h3','rating-title',n.icon+' '+n.title),el('p','muted rating-basis',n.basis),el('p','muted','Показано '+n.shown+' из '+n.totalObserved+' наблюдаемых участников.'));
  if(n.tieUnresolved)body.append(el('p','muted','Равные результаты: победитель не подтверждён.'));
@@ -172,9 +175,16 @@ function sellerRatingView(c,d){
  const label=el('span','name',r.name);if(r.me)label.append(el('small','rating-me','Вы'));
  line.append(el('span','num rating-place',r.place),a,label,el('span','num rating-score',format(r.score,n.unit==='rub'?'₽':'шт.')));list.append(line);}
  body.append(list);if(!n.ownObserved)body.append(el('p','muted','Ваш результат пока не подтверждён.'));
- body.append(el('p','muted','На '+d.asOf+' · предварительный рейтинг. Фото коллег пока недоступны; показаны инициалы.'));
+ body.append(el('p','muted','На '+d.asOf+' · предварительный рейтинг. Если фото нет или оно недоступно, показаны инициалы.'));view.dataset.nomination=n.id;view.setAttribute('aria-busy','false');
  };
- select.addEventListener('change',paint);view.append(select,body);c.append(view);paint();
+ let serial=0;
+ const refresh=async()=>{const selected=select.value,epoch=seq,id=++serial;sellerNomination=selected;delete view.dataset.nomination;view.setAttribute('aria-busy','true');body.replaceChildren(el('p','muted','Обновляем рейтинг…'));select.disabled=true;
+  let r;try{r=await controller.load('sellerRating',period,{nomination:selected});}catch(e){r={state:'unavailable'};}
+  if(epoch!==seq||id!==serial||!view.isConnected)return;
+  select.disabled=false;
+  if(r?.state==='partial'&&r.data?.selected===selected){d=r.data;paint();}else{view.setAttribute('aria-busy','false');body.replaceChildren(el('p','muted','Рейтинг не подтверждён. Обновите данные.'),button('Повторить',refresh));}
+ };
+ select.addEventListener('change',refresh);view.append(select,body);c.append(view);paint();
 }
 function render(c,id,d){if(id==='personal'||id==='managerPersonal'){c.append(el('p','muted',d.profile.name+' · '+d.profile.role));metrics(c,[['Часы',d.work?.hours,'ч'],['Часы в основном салоне',d.work?.mainHours,'ч'],['Предварительный бонус',d.salesBonusEstimate,'₽']]);table(c,['Салон','Код','Оператор'],d.shops.map(s=>[s.name,s.code,s.brand]));}
  else if(id==='point'){
@@ -239,7 +249,7 @@ function render(c,id,d){if(id==='personal'||id==='managerPersonal'){c.append(el(
  else if(id==='avatarSelf'){if(d.hasAvatar===true&&!d.unavailable&&Q34ClientRating.jpeg(d.avatar)){const a=el('div','self-avatar'),im=el('img');im.alt='Мой аватар (демо)';im.src='data:image/jpeg;base64,'+d.avatar;a.append(im);c.append(a,el('p','muted','Аватар доступен. Изменение фотографии не подключено.'));}else c.append(logo(),el('p','muted',d.unavailable?'Аватар недоступен. Изменение фотографии не подключено.':'Аватар отсутствует. Изменение фотографии не подключено.'));}
 }
 async function open(section,params={},variant){if(screen!=='workspace')return;if(section==='rating'&&desktop()){section='main';params={};variant=undefined;}const id=++seq;controller.cancel();busy(false);current={section,params,variant};const content=shell(section),model=controller.menu(desktop()),item=[...model.menu,...model.pinned].find(x=>x.id===section),c=card(item?.label??'Раздел');content.append(c);const modes=variants[section]??[],report=modes.some(x=>x[0]===variant)||detailVariants[section]===variant&&typeof variant==='string'?variant:sectionReports[section];if(modes.length&&model.reports.some(r=>r.id===report)){const tools=el('div','report-controls');for(const [v,label] of modes){if(!model.reports.some(r=>r.id===v))continue;const b=button(label,()=>open(section,section==='attach'?{receiptOptions:{filter:params.receiptOptions?.filter??{}}}:variantParams(v),v));b.setAttribute('aria-pressed',String(v===report));tools.append(b);}content.prepend(tools);}const hasReport=!!report&&model.reports.some(r=>r.id===report),hasDock=model.pinned.length>0&&model.reports.some(r=>r.id==='sellerRating');if(!hasReport)c.append(el('p','muted','Раздел ожидает интеграции. Данные не подставляются.'));if(!hasReport&&!hasDock)return;
- busy(true,'report','Загрузка отчёта',item?.label??'Подготавливаем данные');let r,pinned;try{await paintLoading();if(id!==seq)return;if(hasReport)r=await controller.load(report,period,params);if(id!==seq)return;if(hasDock)pinned=await controller.load('sellerRating',period,{nomination:sellerNomination});}catch(e){r=r??{state:'unavailable'};}finally{if(id===seq)busy(false);}if(id!==seq)return;
+ busy(true,'report','Загрузка отчёта',item?.label??'Подготавливаем данные');let r,pinned;try{await paintLoading();if(id!==seq)return;if(hasReport)r=await controller.load(report,period,report==='sellerRating'?{nomination:sellerNomination}:params);if(id!==seq)return;if(hasDock)pinned=await controller.load('sellerRating',period,{nomination:sellerNomination});}catch(e){r=r??{state:'unavailable'};}finally{if(id===seq)busy(false);}if(id!==seq)return;
  if(hasDock){const dock=content.parentElement.querySelector('#pinned-rating');dock.replaceChildren(el('h2','','Рейтинг'));if(pinned?.state==='partial'&&pinned.data)sellerRatingView(dock,pinned.data);else dock.append(el('p','muted','Рейтинг временно недоступен.'),button('Обновить рейтинг',()=>open(section,params,variant)));}
  if(!hasReport)return;
  if(!r||!['ready','partial'].includes(r.state)||!r.data){c.append(el('p','muted','Данные недоступны в тестовой оболочке.'),button('Обновить',()=>open(section,params,variant)));return;}c.append(el('p','muted',r.state==='partial'?'Предварительные или неполные данные · декабрь 2026':'Демонстрационные данные · декабрь 2026'));render(c,report,r.data);if(Q34PreviewReportExport.supported(report)){const m=Q34PreviewReportExport.project(report,r.data);if(m)Q34PreviewExport.mount(c,()=>m,Q34PreviewCharts.geometry,{tableOnly:true,label:report==='pulse'?'Экспорт всего Weekly Pulse':report==='point'?'Экспорт всего отчёта «Мой салон»':'Экспорт отчёта'});}focus(c);}
