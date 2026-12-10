@@ -117,4 +117,20 @@ eq(project(parse(comment,dec)).repeated.employees.length,0);eq(project(old).repe
 const narrowed=c.q34ReceiptTasks_(ctx,grid,{codes:[two.code]},'2026-12-10','Europe/Moscow',secret,1,undefined,repeatedJournal);
 eq(narrowed.repeated.confirmed,two.code===t.code?2:1);
 
+
+const view=(j,kind,ref,x=ctx,g=grid,f={},page=1)=>c.q34ReceiptTasks_(x,g,f,'2026-12-10','Europe/Moscow',secret,page,ref,j,undefined,kind);
+const history=parse(comment,dec,event(t,'comment',{3:'a'.repeat(64),10:'2026-12-09T09:00:00.000Z'}));
+let h=view(history,'history',t.ref);eq(h.total,2);eq(h.rows[0].current,true);eq(h.rows[1].current,false);eq(h.rows[0].decision.result,'violation');eq(h.rows[1].decision,null);eq(h.legacyHistoryIncluded,false);eq(h.deliveryConfirmed,false);
+eq(view(history,'history',t.ref,own).total,2);eq(view(history,'history',t.ref,{...ctx,user:s2}).error,'not_found');eq(view(history,'history',t.ref,ctx,grid,{codes:['02']}).error,'not_found');eq(view(history,'history',t.ref,ctx,[header]).error,'not_found');eq(view(history,'history',undefined).error,'bad_filter');eq(view(history,'history','0'.repeat(64)).error,'not_found');eq(view(undefined,'history',t.ref).error,'source_unavailable');
+eq(view(pending,'inbox').total,1);eq(view(pending,'inbox').rows[0].kind,'review_requested');eq(view(pending,'inbox').rows[0].employee,seller.name);eq(view(pending,'inbox').rows[0].comment,undefined);eq(view(pending,'inbox',undefined,own).total,0);
+eq(view(decided,'inbox').total,0);eq(view(decided,'inbox',undefined,own).total,1);eq(view(decided,'inbox',undefined,own).rows[0].result,'violation');eq(view(decided,'inbox',undefined,{...ctx,user:s2}).total,0);eq(view(decided,'inbox',undefined,{...ctx,user:rtt}).total,0);
+eq(view(old,'inbox').total,0);eq(view(history,'inbox',undefined,own).total,1);eq(view(history,'inbox',t.ref).error,'bad_filter');eq(view(parse(plan().event),'inbox').total,0);eq(view(pending,'inbox').readTrackingAvailable,false);eq(JSON.stringify(view(pending,'inbox')).includes('secret-'),false);
+eq(view(parse(event(t,'comment',{3:'a'.repeat(64),5:'wrong'})),'history',t.ref).error,'source_unavailable');
+let hFlag='1',jFlag='1',hAuth=0,hReads=0,hMode='';
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_RECEIPT_REF_SECRET'?secret:k==='Q34_RECEIPT_HISTORY_ENABLED'?hFlag:k==='Q34_RECEIPT_JOURNAL_ENABLED'?jFlag:'1'})};
+c.q34ReceiptScope_=()=>{hAuth++;if(hMode==='logout'&&hAuth===3)return {error:'auth'};if(hMode==='disable'&&hAuth===3)hFlag='0';return {...ctx,bookId:hMode==='scope'&&hAuth===2?'changed':'id'};};
+c.q34ReceiptTasksRead_=()=>({out:view(history,'history',t.ref),signature:hMode==='source'&&++hReads===2?'changed':'source'});
+const hr={action:'q34_receipt_history_get',token:'t',ref:t.ref},runH=(m='',r=hr)=>{hMode=m;hAuth=hReads=0;return c.q34ReceiptTasksRoute_(r);};
+eq(runH().ok,true);eq(hAuth,3);eq(runH('scope').error,'scope_changed');eq(runH('source').error,'source_changed');eq(runH('logout').error,'auth');eq(runH('disable').error,'feature_disabled');hFlag='1';eq(runH('',{...hr,review:'all'}).error,'bad_filter');eq(runH('',{action:'q34_receipt_history_get',token:'t'}).error,'bad_filter');eq(runH('',{...hr,action:'q34_receipt_inbox_get'}).error,'bad_filter');jFlag='0';eq(runH().error,'feature_disabled');eq(hAuth,0);jFlag='1';hFlag='0';eq(runH().error,'feature_disabled');eq(hAuth,0);
+
 console.log('PASS '+n+' Q34 strict receipt analytics assertions');

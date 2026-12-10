@@ -166,7 +166,7 @@ function doPost(e) {
     else if (req.action === 'vmr_coach_get') out = vmrCoachGet_(req);
     else if (req.action === 'vmr_coach_assign') out = vmrCoachAssign_(req);
     else if (req.action === 'q34_receipt_analytics_get') out = q34ReceiptRoute_(req);
-    else if (req.action === 'q34_receipt_tasks_get') out = q34ReceiptTasksRoute_(req);
+    else if (req.action === 'q34_receipt_tasks_get' || req.action === 'q34_receipt_history_get' || req.action === 'q34_receipt_inbox_get') out = q34ReceiptTasksRoute_(req);
     else if (req.action === 'q34_receipt_comment_save' || req.action === 'q34_receipt_decision_save') out = q34ReceiptWriteRoute_(req);
     else if (req.action === 'attach') out = attachReport_(req);
     else if (req.action === 'attach_tasks') out = attTaskReport_(req);
@@ -3120,7 +3120,38 @@ function q34ReceiptJournalRead_(ss,secret){
  return {journal,signature:q34ReceiptTaskHash_(secret,[sh.getSheetId(),grid])};
 }
 
-function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref,journal,reviewFilter){
+
+// v58h1g: derived internal inbox and historical revisions, never a delivery claim.
+function q34ReceiptHistoryView_(ctx,rows,journal,view,page,ref){
+ if(!(journal instanceof Map)||!['history','inbox'].includes(view))return {error:'source_unavailable'};
+ if(view==='history'&&ref===undefined||view==='inbox'&&ref!==undefined)return {error:'bad_filter'};
+ const allowed=new Map(rows.map(r=>[r.ref,r]));
+ if(view==='history'&&!allowed.has(ref))return {error:'not_found'};
+ const events=[];
+ for(const entry of journal.values()){
+  const c=entry.comment,d=entry.decision,t=allowed.get(c[2]);
+  if(!t||view==='history'&&t.ref!==ref)continue;
+  if(c[4]!==ctx.owner.key||c[5]!==t.code||c[6]!==ctx.period||c[7]!==norm_(t.employee))return {error:'source_unavailable'};
+  const current=c[3]===t.revision;
+  if(view==='history'){
+   events.push({ref:t.ref,revision:c[3],current,comment:{reason:c[11],reasonLabel:Q34_RECEIPT_REASONS_[c[11]],text:c[12],role:c[9],at:c[10]},decision:d?{result:d[13],evidence:d[14],at:d[10]}:null});
+   continue;
+  }
+  if(!current)continue;
+  // Only the owning TM receives another actor's pending comment. Only the
+  // employee receives the final decision for their own receipt. No broadcast.
+  if(ctx.user.roleTitle==='ТМ'&&ctx.user.key===ctx.owner.key&&!d&&c[8]!==ctx.user.key){
+   events.push({id:t.ref+':'+t.revision+':comment',kind:'review_requested',ref:t.ref,revision:t.revision,code:t.code,shop:t.shop,employee:t.employee,at:c[10]});
+  }else if(ctx.user.manager===false&&ctx.user.key===c[7]&&d){
+   events.push({id:t.ref+':'+t.revision+':decision',kind:'review_decided',ref:t.ref,revision:t.revision,code:t.code,shop:t.shop,result:d[13],at:d[10]});
+  }
+ }
+ const stamp=x=>view==='history'?(x.decision?.at??x.comment.at):x.at;
+ events.sort((a,b)=>stamp(b).localeCompare(stamp(a))||a.ref.localeCompare(b.ref)||a.revision.localeCompare(b.revision));
+ return {format:view==='history'?'q34-receipt-history-v1':'q34-receipt-inbox-v1',period:ctx.period,incomplete:true,sourceStatus:'current_scope_only',legacyHistoryIncluded:false,deliveryConfirmed:false,readTrackingAvailable:false,total:events.length,page,pages:Math.max(1,Math.ceil(events.length/50)),rows:events.slice((page-1)*50,page*50)};
+}
+
+function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref,journal,reviewFilter,view){
  if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
  if(!Number.isSafeInteger(page)||page<1||page>1200||ref!==undefined&&(typeof ref!=='string'||!/^[a-f0-9]{64}$/.test(ref)))return {error:'bad_filter'};
  if(reviewFilter!==undefined&&(!['all','review','no_current_comment','closed','violation','stale'].includes(reviewFilter)||!(journal instanceof Map)))return {error:'bad_filter'};
@@ -3138,6 +3169,7 @@ function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref,journal,revie
  if(new Set(tasks.map(r=>r.ref)).size!==tasks.length)return {error:'source_unavailable'};
  const reviewed=journal instanceof Map?tasks.map(t=>q34ReceiptReview_(t,ctx,journal)):tasks;
  if(reviewed.some(t=>!t))return {error:'source_unavailable'};
+ if(view!==undefined){if(reviewFilter!==undefined)return {error:'bad_filter'};return q34ReceiptHistoryView_(ctx,reviewed,journal,view,page,ref);}
  const selected=reviewFilter&&reviewFilter!=='all'?reviewed.filter(t=>t.reviewStatus===reviewFilter):reviewed;
  const detail=ref===undefined?null:selected.find(r=>r.ref===ref);
  if(ref!==undefined&&!detail)return {error:'not_found'};
@@ -3150,19 +3182,23 @@ function q34ReceiptTasksRead_(ss,ctx,req,secret,journalEnabled){
  const today=Utilities.formatDate(new Date(),tz,'yyyy-MM-dd'),grid=sh.getRange(1,1,n,11).getValues();
  const state=journalEnabled?q34ReceiptJournalRead_(ss,secret):null;
  if(journalEnabled&&!state)return null;
- const out=q34ReceiptTasks_(ctx,grid,req.filter,today,tz,secret,req.page??1,req.ref,state?.journal,req.review);
+ const view=req.action==='q34_receipt_history_get'?'history':req.action==='q34_receipt_inbox_get'?'inbox':undefined;
+ const out=q34ReceiptTasks_(ctx,grid,req.filter,today,tz,secret,req.page??1,req.ref,state?.journal,req.review,view);
  const keys=new Set(ctx.shops.map(s=>s.key)),visible=grid.slice(1).filter(r=>keys.has(norm_(r[4])));
  return {out,journalSignature:state?.signature??null,signature:q34ReceiptTaskHash_(secret,[today,tz,sh.getSheetId(),grid[0],visible,state?.signature??null])};
 }
 function q34ReceiptTasksRoute_(req){
  try{
-  if(req?.action!=='q34_receipt_tasks_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
-  if(Object.keys(req).some(k=>!['action','token','filter','page','ref','review'].includes(k)))return {error:'bad_filter'};
+  if(!['q34_receipt_tasks_get','q34_receipt_history_get','q34_receipt_inbox_get'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  const extra=req.action!=='q34_receipt_tasks_get';
+  if(Object.keys(req).some(k=>!['action','token','filter','page','ref',...(!extra?['review']:[])].includes(k))||req.action==='q34_receipt_history_get'&&req.ref===undefined||req.action==='q34_receipt_inbox_get'&&req.ref!==undefined)return {error:'bad_filter'};
   const props=PropertiesService.getScriptProperties(),enabled=()=>props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_RECEIPT_ENABLED')==='1'&&props.getProperty('Q34_RECEIPT_TASKS_ENABLED')==='1';
   if(!enabled())return {error:'feature_disabled'};
   const secret=props.getProperty('Q34_RECEIPT_REF_SECRET');if(typeof secret!=='string'||secret.length<32)return {error:'source_unavailable'};
   const journalEnabled=props.getProperty('Q34_RECEIPT_JOURNAL_ENABLED')==='1';
-  const validConfig=()=>enabled()&&props.getProperty('Q34_RECEIPT_REF_SECRET')===secret&&(props.getProperty('Q34_RECEIPT_JOURNAL_ENABLED')==='1')===journalEnabled;
+  const extraEnabled=()=>!extra||journalEnabled&&props.getProperty('Q34_RECEIPT_HISTORY_ENABLED')==='1';
+  if(!extraEnabled())return {error:'feature_disabled'};
+  const validConfig=()=>enabled()&&extraEnabled()&&props.getProperty('Q34_RECEIPT_REF_SECRET')===secret&&(props.getProperty('Q34_RECEIPT_JOURNAL_ENABLED')==='1')===journalEnabled;
   const ss=ss_(),first=q34ReceiptScope_(ss,req.token);if(first.error)return {error:first.error};
   const fingerprint=c=>JSON.stringify([q34VmrFingerprint_(c),c.managers]),f=fingerprint(first),read=q34ReceiptTasksRead_(ss,first,req,secret,journalEnabled);
   if(!read?.out)return {error:'source_unavailable'};if(read.out.error)return read.out;

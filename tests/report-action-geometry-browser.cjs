@@ -35,7 +35,12 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
     const panel=p.locator(stage==='forecast'?'#anRisk':'#m-'+stage);
     if(!(await panel.isVisible()))continue;
     if(stage==='dl'){
-     await panel.locator('[data-dlv=bonus]').click();await panel.locator('.dl-prot').waitFor();
+     const bonusTab=panel.locator('[data-dlv=bonus]');
+     try{await bonusTab.click();}catch(e){
+      try{console.error('GEOMETRY CLICK DIAGNOSTIC',JSON.stringify({width,scheme,preset,stage,detail:await bonusTab.evaluate(b=>{const r=b.getBoundingClientRect(),cs=getComputedStyle(b),x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return {rect:[r.x,r.y,r.width,r.height],viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],display:cs.display,visibility:cs.visibility,pointerEvents:cs.pointerEvents,position:cs.position,disabled:b.disabled,hit:hit?{tag:hit.tagName,id:hit.id,cls:String(hit.className).slice(0,200)}:null,animations:b.getAnimations().map(a=>a.playState),gate:document.getElementById('newsGate')?.getClientRects().length??0};})}));}catch(diag){console.error('GEOMETRY DIAGNOSTIC UNAVAILABLE',String(diag));}
+      throw e;
+     }
+     await panel.locator('.dl-prot').waitFor();
     }
     await p.waitForTimeout(120);
     const result=await panel.evaluate((el,{mobile})=>{
