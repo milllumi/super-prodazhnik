@@ -12,6 +12,10 @@ const project=r=>P.point(r,period,role,actor,expected);
  for(const patch of [{period:'2026-11'},{asOf:'31.02.2026'},{day:4},{sourceStatus:'observed'},{payrollConfirmed:true},{provisional:false},{shop:{...shop,code:1}},{directions:raw.directions.slice(1)},{directions:[raw.directions[0],...raw.directions.slice(0,4)]}])eq(project({...raw,...patch}).data,null);
  for(const patch of [{actual:[0,20,'-5']},{plan:0},{fact:0},{observedDays:2},{observedSubtotal:0},{pct:100},{complete:false},{unit:'count'}])eq(project({...raw,directions:[{...raw.directions[0],...patch},...raw.directions.slice(1)]}).data,null);
  eq(project({...raw,shop:other}).state,'scope_changed');eq(project({...raw,profile:{...raw.profile,name:'Другой'}}).state,'scope_changed');
+ const E=require('../q34-preview-report-export.js'),X=require('../q34-preview-export.js'),G=require('../q34-preview-charts.js'),C=require('../q34-client-coordinator.js');
+ const full=E.project('point',p.data);eq(full.table.rows.length,45);ok(full.table.rows.some(r=>r[2]==='Факт'&&r[3]===null));ok(full.table.rows.some(r=>r[2]==='03.12'&&r[3]===-5));ok(X.text(full).includes('Наблюдаемая сумма'));ok(!X.text(full).includes(other.name));
+ const daily={section:'dayres',pointView:true,period,asOf:raw.asOf,day:3,shops:[{...shop,directions:Object.fromEntries(p.data.directions.map(r=>[r.id,{actual:r.actual}]))}],missing:[]};const graph=G.daily(daily,shop.code,'phones'),exp=X.model(daily,graph,'phones',0,0);eq(graph.series[0].values,[0,20,-5]);ok(exp.title.includes('Мой салон'));eq(exp.table.rows[0],[shop.name,0,0,null,0,1]);
+ for(const roleTitle of ['НОВИЧОК','ТМ','РТТ','УТТ','СП','ПТТ']){const cat=C.catalog({state:'active',roleTitle,role:['ТМ','РТТ','УТТ'].includes(roleTitle)?'manager':'seller'});eq(cat.reports.some(r=>r.id==='point'),['СП','ПТТ'].includes(roleTitle));}
  let queue=[],calls=[],purges=[];
  const s=S.create(async b=>{calls.push(b);if(!queue.length)throw Error('unexpected');return queue.shift();},{now:()=>Date.parse('2026-12-10T12:00:00Z'),purge:r=>{purges.push(r);return true;}});
  const reader=P.create(s,()=>true);
