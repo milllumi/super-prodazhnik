@@ -29,6 +29,12 @@ const {period,shop,e,a,t,tasks,h,inbox,ref}=exercise(R,b=>eq(b,true));
  const c=C.create(async b=>{calls.push(b);return queue.shift();},{now:()=>Date.parse('2026-12-10T12:00:00Z'),purge:()=>{},clearView:()=>{}});
  queue.push(login);await c.login(e.actor,'1234');calls.length=0;
  queue.push(scope,a,scope);eq((await c.load('receiptAnalytics',period)).state,'partial');
+ const f={week:'2026-11-30',codes:[shop.code]},filtered={...a,filter:f};
+ queue.push(scope,filtered,scope);const att=await c.load('attachment',period,{receiptOptions:{filter:f}});eq(att.state,'partial');eq(att.report,'attachment');eq(att.data.filter,f);
+ const E=require('../q34-preview-report-export.js'),X=require('../q34-preview-export.js'),ex=E.project('attachment',att.data);
+ eq(ex.table.rows.length,33);eq(ex.table.rows.filter(r=>r[2]==='Применено акций').every(r=>r[3]===null),true);eq(ex.table.rows.filter(r=>r[2]==='Пропущено акций').every(r=>r[3]===null),true);eq(ex.table.rows.some(r=>r[0]==='Кнопочные телефоны · акции'&&r[2]==='Аттачмент'),false);eq(ex.context.includes('Неделя с 2026-11-30'),true);eq(X.text(ex).includes('Нет данных'),true);
+ const manager={key:'демо ртт',name:'Демо РТТ',role:'РТТ',codes:[shop.code]},mf={manager:manager.key};
+ queue.push(scope,{...a,filter:mf,managers:[manager]},scope);eq((await c.load('attachment',period,{receiptOptions:{filter:mf}})).data.managers,[manager]);
  queue.push(scope,a,tasks,a,scope);eq((await c.load('receiptTasks',period)).data.rows[0].reviewStatus,'review');
  const detail={...tasks,detail:t};delete detail.rows;
  queue.push(scope,a,detail,h,detail,a,scope);eq((await c.load('receiptHistory',period,{receiptOptions:{ref}})).data.rows[0].current,true);
@@ -37,5 +43,14 @@ const {period,shop,e,a,t,tasks,h,inbox,ref}=exercise(R,b=>eq(b,true));
  calls.length=0;eq((await c.load('receiptTasks',period,{action:'q34_receipt_decision_save'})).state,'invalid_request');eq(calls.length,0);
  queue.push({ok:true,allSessions:false});await c.logout();queue.push({...login,role:'seller',roleTitle:'СП'});await c.login('Демо СП','1234');calls.length=0;
  eq((await c.load('receiptTasks',period)).state,'forbidden');eq((await c.load('receiptAnalytics',period)).state,'forbidden');eq(calls.length,0);
+ const personal=title=>({ok:true,format:'q34-personal-v1',period,profile:{name:'Демо '+title,role:title,manager:false},shops:[shop],work:{hours:100,mainHours:100,mainSalon:shop.name,salonCount:1},salesBonusEstimate:null,sourceStatus:'unconfirmed',incomplete:true,payrollConfirmed:false});
+ for(const title of ['СП','ПТТ']){
+  if(title==='ПТТ'){queue.push({ok:true,allSessions:false});await c.logout();queue.push({...login,role:'seller',roleTitle:title});await c.login('Демо '+title,'1234');}
+  const p=personal(title);calls.length=0;queue.push(p,a,p);eq((await c.load('attachment',period)).state,'partial');eq(calls.map(x=>x.action),['q34_personal_get','q34_receipt_analytics_get','q34_personal_get']);
+  calls.length=0;queue.push(p);eq((await c.load('attachment',period,{receiptOptions:{filter:{codes:['999']}}})).state,'invalid_request');eq(calls.map(x=>x.action),['q34_personal_get']);
+  calls.length=0;queue.push(p);eq((await c.load('attachment',period,{receiptOptions:{filter:mf}})).state,'invalid_request');eq(calls.map(x=>x.action),['q34_personal_get']);
+ }
+ for(const title of ['СП','ПТТ','НОВИЧОК','ТМ','РТТ','УТТ']){const cat=C.catalog({state:'active',roleTitle:title,role:['ТМ','РТТ','УТТ'].includes(title)?'manager':'seller'});eq(cat.reports.some(r=>r.id==='attachment'),title!=='НОВИЧОК');}
+
  console.log('PASS '+n+' Q34 client receipt assertions');
 })().catch(e=>{console.error(e);process.exitCode=1;});
