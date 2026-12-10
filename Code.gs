@@ -3141,7 +3141,8 @@ function q34ReceiptTasks_(ctx,grid,filter,today,tz,secret,page,ref,journal,revie
  const selected=reviewFilter&&reviewFilter!=='all'?reviewed.filter(t=>t.reviewStatus===reviewFilter):reviewed;
  const detail=ref===undefined?null:selected.find(r=>r.ref===ref);
  if(ref!==undefined&&!detail)return {error:'not_found'};
- return {format:'q34-receipt-tasks-v1',period:ctx.period,incomplete:true,sourceStatus:result.sourceStatus,sourceIssues:result.sourceIssues,journalStatus:journal instanceof Map?'current_signed_only':'unavailable',reviewFilterAvailable:journal instanceof Map,legacyHistoryIncluded:false,total:selected.length,page,pages:Math.max(1,Math.ceil(selected.length/50)),...(ref===undefined?{rows:selected.slice((page-1)*50,page*50)}:{detail})};
+ const repeated=journal instanceof Map&&ctx.user.manager===true?q34ReceiptRepeated_(reviewed):null;
+ return {repeated,format:'q34-receipt-tasks-v1',period:ctx.period,incomplete:true,sourceStatus:result.sourceStatus,sourceIssues:result.sourceIssues,journalStatus:journal instanceof Map?'current_signed_only':'unavailable',reviewFilterAvailable:journal instanceof Map,legacyHistoryIncluded:false,total:selected.length,page,pages:Math.max(1,Math.ceil(selected.length/50)),...(ref===undefined?{rows:selected.slice((page-1)*50,page*50)}:{detail})};
 }
 function q34ReceiptTasksRead_(ss,ctx,req,secret,journalEnabled){
  const sheets=ss.getSheets().filter(x=>norm_(x.getName())===norm_(RAW_.SHEET));if(sheets.length!==1)return null;
@@ -3151,7 +3152,7 @@ function q34ReceiptTasksRead_(ss,ctx,req,secret,journalEnabled){
  if(journalEnabled&&!state)return null;
  const out=q34ReceiptTasks_(ctx,grid,req.filter,today,tz,secret,req.page??1,req.ref,state?.journal,req.review);
  const keys=new Set(ctx.shops.map(s=>s.key)),visible=grid.slice(1).filter(r=>keys.has(norm_(r[4])));
- return {out,signature:q34ReceiptTaskHash_(secret,[today,tz,sh.getSheetId(),grid[0],visible,state?.signature??null])};
+ return {out,journalSignature:state?.signature??null,signature:q34ReceiptTaskHash_(secret,[today,tz,sh.getSheetId(),grid[0],visible,state?.signature??null])};
 }
 function q34ReceiptTasksRoute_(req){
  try{
@@ -3176,6 +3177,20 @@ function q34ReceiptTasksRoute_(req){
 
 
 // v58h1e: write candidate; separate flag and existing signed journal only.
+
+// v58h1f: explicit TM decisions only, current receipt revisions, scoped to selected source filters.
+function q34ReceiptRepeated_(rows){
+ const people=new Map(),refs=new Set();
+ for(const r of rows){
+  if(r.reviewStatus!=='violation'||r.violationConfirmed!==true||r.review?.decision!=='violation'||refs.has(r.ref))continue;
+  const key=norm_(r.employee);if(!key)continue;
+  refs.add(r.ref);
+  if(!people.has(key))people.set(key,{employee:r.employee,count:0,shops:new Set(),latest:null});
+  const p=people.get(key);p.count++;p.shops.add(r.code);if(!p.latest||r.date>p.latest)p.latest=r.date;
+ }
+ return {basis:'current_signed_decisions',promotionSource:false,payrollConfirmed:false,minimum:2,confirmed:refs.size,employees:[...people.values()].filter(p=>p.count>=2).map(p=>({employee:p.employee,count:p.count,codes:[...p.shops].sort(),latest:p.latest})).sort((a,b)=>b.count-a.count||a.employee.localeCompare(b.employee))};
+}
+
 function q34ReceiptWriteInput_(req){
  const kind=req?.action==='q34_receipt_comment_save'?'comment':req?.action==='q34_receipt_decision_save'?'decision':null;
  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -3208,6 +3223,7 @@ function q34ReceiptWriteSnapshot_(ss,ctx,input,secret){
  const data=q34ReceiptTasksRead_(ss,ctx,{ref:input.ref},secret,true);
  if(!data?.out)return {error:'source_unavailable'};if(data.out.error)return {error:data.out.error};
  const state=q34ReceiptJournalRead_(ss,secret);if(!state)return {error:'source_unavailable'};
+ if(data.journalSignature!==state.signature)return {error:'source_changed'};
  // Ensure the journal behind the projection still matches the independently read state.
  const task=data.out.detail,review=q34ReceiptReview_(task,ctx,state.journal);
  if(!review||JSON.stringify(review)!==JSON.stringify(task))return {error:'source_changed'};
@@ -3219,6 +3235,9 @@ function q34ReceiptAppend_(ss,secret,expected,event){
  const sh=sheets[0],state=q34ReceiptJournalRead_(ss,secret),n=sh.getLastRow();
  if(!state||state.signature!==expected||n<1||n>=60001||sh.getLastColumn()!==2)return {error:'source_changed'};
  const line=[JSON.stringify(event),q34ReceiptTaskHash_(secret,event)];
+ const prior=sh.getRange(1,1,n,2).getValues();
+ if(q34ReceiptTaskHash_(secret,[sh.getSheetId(),prior])!==expected)return {error:'source_changed'};
+ if(!q34ReceiptJournalParse_([...prior,line],secret))return {error:'conflict'};
  // JSON begins with '[' and the signature is hexadecimal; neither is a formula.
  const key=JSON.stringify([event[2],event[3]]);
  if(n>=sh.getMaxRows())return {error:'journal_capacity'};

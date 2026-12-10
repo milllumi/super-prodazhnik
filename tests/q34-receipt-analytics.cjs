@@ -85,4 +85,36 @@ for(const [m,e] of [['scope','scope_changed'],['source','source_changed'],['jour
 wflag='1';eq(wr('flush').error,'write_unconfirmed');eq(wWrites,1);eq(wRelease,1);wflag='0';eq(wr().error,'feature_disabled');eq(wLocks,0);wflag='1';
 wJournal=parse(plan().event);eq(wr().repeat,true);eq(wWrites,0);eq(wr('',{...creq,comment:'Другой текст'}).error,'conflict');eq(wWrites,0);eq(wr('',dreq).ok,true);eq(wWrites,1);wTask={...t,revision:'0'.repeat(64)};eq(wr().error,'revision_changed');eq(wWrites,0);
 
+
+// Exercise the actual append implementation in a deterministic in-memory sheet, not merely a route stub.
+const actual=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),actual);
+actual.Utilities={computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()]};
+let records=[jrHead.slice()],capacity=10,appendWrites=0,flushMode='',formulaAt=0,duplicateSheet=false;
+const copy=v=>JSON.parse(JSON.stringify(v));
+const ash={getName:()=> 'Q34 Журнал разбора чеков',getLastRow:()=>records.length,getLastColumn:()=>2,getMaxRows:()=>capacity,getSheetId:()=>77,
+ getRange:(row,col,n,w)=>({getValues:()=>Array.from({length:n},(_,i)=>copy(records[row-1+i]??['',''])),getFormulas:()=>Array.from({length:n},(_,i)=>[formulaAt===row+i?'=1':'','']),setValues:v=>{appendWrites++;records[row-1]=copy(v[0]);}})};
+const abook={getSheets:()=>duplicateSheet?[ash,ash]:[ash]};
+actual.SpreadsheetApp={flush:()=>{if(flushMode==='throw')throw Error('uncertain');if(flushMode==='corrupt')records[records.length-1][1]='0'.repeat(64);}};
+const state=()=>actual.q34ReceiptJournalRead_(abook,secret);
+const append=(e,sig=state()?.signature)=>actual.q34ReceiptAppend_(abook,secret,sig,e);
+eq(append(comment).ok,true);eq(appendWrites,1);eq(state().journal.size,1);
+eq(append(comment).error,'conflict');eq(appendWrites,1);
+const dec=event(t,'decision');eq(append(dec).ok,true);eq(appendWrites,2);
+eq(append(dec).error,'conflict');eq(appendWrites,2);
+eq(append(event(keyTask),'wrong').error,'source_changed');eq(appendWrites,2);
+capacity=records.length;eq(append(event(keyTask)).error,'journal_capacity');eq(appendWrites,2);capacity=10;
+formulaAt=records.length+1;eq(append(event(keyTask)).error,'source_changed');eq(appendWrites,2);formulaAt=0;
+duplicateSheet=true;eq(append(event(keyTask)).error,'source_unavailable');duplicateSheet=false;
+flushMode='throw';assert.throws(()=>append(event(keyTask)));n++;eq(appendWrites,3);eq(state().journal.size,2);
+flushMode='';eq(append(event(keyTask)).error,'conflict');eq(appendWrites,3);
+flushMode='corrupt';eq(append(event(keyTask,'decision')).error,'write_unconfirmed');eq(state(),null);eq(appendWrites,4);
+records=[jrHead.slice()];flushMode='';eq(append(event(t,'decision')).error,'conflict');eq(appendWrites,4);
+const two=tasks.rows.filter(r=>r.employee===seller.name&&r.ref!==t.ref).find(r=>r.type==='smart');
+const repeatedJournal=parse(comment,dec,event(two),event(two,'decision'));
+const repeatView=project(repeatedJournal);eq(repeatView.repeated.confirmed,2);eq(repeatView.repeated.minimum,2);eq(repeatView.repeated.employees.length,1);eq(repeatView.repeated.employees[0].count,2);eq(repeatView.repeated.employees[0].employee,seller.name);eq(repeatView.repeated.promotionSource,false);eq(repeatView.repeated.payrollConfirmed,false);
+eq(project(repeatedJournal,'review').repeated.confirmed,2);eq(project(repeatedJournal,undefined,undefined,own).repeated,null);eq(project(undefined).repeated,null);
+eq(project(parse(comment,dec)).repeated.employees.length,0);eq(project(old).repeated.confirmed,0);
+const narrowed=c.q34ReceiptTasks_(ctx,grid,{codes:[two.code]},'2026-12-10','Europe/Moscow',secret,1,undefined,repeatedJournal);
+eq(narrowed.repeated.confirmed,two.code===t.code?2:1);
+
 console.log('PASS '+n+' Q34 strict receipt analytics assertions');
