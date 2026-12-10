@@ -2157,6 +2157,11 @@ function q34RatingExclusionsRead_(ss){
    return q34RatingExclusions_(sh.getRange(1,1,sh.getLastRow(),2).getValues());
  }catch(e){return null;}
 }
+function q34RatingExclusionsSchema_(grid,schema){
+ if(schema==='named-columns-v1')return q34RatingExclusions_(grid);
+ if(schema!=='legacy-exclusion-a1-v1'||!Array.isArray(grid)||grid.length<1||grid.length>60000||!Array.isArray(grid[0])||grid[0].length!==2||grid[0][0]!=='Исключение'||grid[0][1]!=='')return null;
+ return q34RatingExclusions_([['Номенклатура','Исключение'],...grid.slice(1)]);
+}
 function q34RatingProject_(ctx,hours,grid,today,tz,excl){
  const scope=q34UserScope_(ctx?.index,ctx?.access,ctx?.user,null);
  if(!scope||ctx.user.roleTitle!=='ТМ'||ctx.user.manager!==true||ctx.period!=='2026-12')return null;

@@ -94,6 +94,21 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  eq(c.q34RatingExclusions_([['Исключение',''],...registry]),null);
  eq(c.q34RatingExclusions_([['Номенклатура','Исключение'],...registry,['Демо SIM 1',0]]),null);
  eq(c.q34RatingExclusions_([['Номенклатура','Исключение'],...registry,['Демо SIM 1','1']])['демо sim 1'],1);
+ const liveShape=[['Исключение',''],...registry];
+ const before=JSON.stringify(liveShape),adapt=(g=liveShape,s='legacy-exclusion-a1-v1')=>c.q34RatingExclusionsSchema_(g,s);
+ eq(Object.keys(adapt()).length,37);
+ eq(JSON.stringify(liveShape),before);
+ eq(c.q34RatingExclusions_(liveShape),null);
+ eq(adapt(liveShape,'named-columns-v1'),null);
+ eq(adapt([['Номенклатура','Исключение'],...registry],'named-columns-v1'),c.q34RatingExclusions_([['Номенклатура','Исключение'],...registry]));
+ eq(adapt(liveShape,'unknown'),null);
+ eq(c.q34RatingExclusionsSchema_(liveShape,undefined),null);
+ for(const header of [['исключение',''],['Исключение',' '],['Исключение',null],['Исключение'],['Исключение','','']])eq(adapt([header,...registry]),null);
+ for(const tail of [['Демо SIM 1',0],['Демо SIM 1',''],['',1],['Другой',2],['Другой',NaN],['#REF!',1],['Новая',1,'лишнее']])eq(adapt([...liveShape,tail]),null);
+ eq(adapt([['Исключение',''],['Товар 0',0],['Товар пусто','']]),{'товар 0':0,'товар пусто':''});
+ eq(adapt([['Исключение',''],['__proto__',1]])['__proto__'],1);
+ eq(adapt([Object.freeze(['Исключение','']),Object.freeze(['Демо SIM',1])]),{'демо sim':1});
+ eq(adapt([['Исключение',''],...Array.from({length:60000},()=>['',''])]),null);
  const novice=user('Участник Новый Тест','НОВИЧОК'),manager=user('Руководитель Тестовый Тест','РТТ',true);
  const schedule=Array.from({length:5},()=>[]);
  for(const [u,weight] of [[sp,100],[novice,100],[manager,30]]){
@@ -120,6 +135,22 @@ eq(!!scoped,true);eq(c.q34SellerRatingOwner_(cx,index,hours,[])?.owner.user.key,
  eq(c.q34TeamRoster_(cc,actualHours).map(r=>r.key),[sp.key]);
  eq(c.q34TeamRoster_(cc,[hh[0],['Чужая точка',sp.name,10,'Чужая точка',10]]),[]);
  eq(c.q34TeamRoster_(cc,[hh[0],[shop.name,sp.name,10,shop.name,12],['Чужая точка',sp.name,2,'Чужая точка',12]]),[]);
+ const people=Array.from({length:18},(_,i)=>user('Кандидат '+String(i).padStart(2,'0')+' Тест',i===17?'СП':'ПТТ'));
+ const completeHours=[hh[0],...people.flatMap((u,i)=>i===0?[['Другая точка',u.name,10,'Другая точка',10]]:i===1?[[shop.name,u.name,10,shop.name,15],['Другая точка',u.name,5,'Другая точка',15]]:[[shop.name,u.name,10,shop.name,10]])];
+ const candidateContext={...owner,access:[tm,...people]},structural=c.q34TeamRoster_(candidateContext,completeHours);
+ eq(structural.length,16);
+ eq(structural.map(r=>r.key).includes(people[0].key),false);
+ eq(structural.map(r=>r.key).includes(people[1].key),false);
+ eq(structural.some(r=>r.key===people[17].key),true);
+ eq(people.every(u=>c.pttHoursSummary_(hh[0],completeHours.slice(1),u.key)!==null),true);
+ const multiSchedule=Array.from({length:5},()=>[]);
+ for(let salon=1;salon<=11;salon++)for(const r of schedule.slice(5)){
+  const copy=r.slice();copy[81]='Салон '+salon;multiSchedule.push(copy);
+ }
+ scheduleContext.sheetByName_=(_ss,name)=>name==='График'?{getLastRow:()=>multiSchedule.length,getLastColumn:()=>88,getRange:()=>({getDisplayValues:()=>multiSchedule.map(r=>r.map(String))})}:null;
+ scheduleContext.dlMonthPlanFor_=(_ss,salon)=>{const amount=230*Number(salon.split(' ')[1]);return {sim:amount,phones:amount,acc:amount,serv:amount,ins:amount};};
+ const multi=scheduleContext.dlModel_({}).rows;
+ for(const dir of ['sim','phones','acc','serv','ins'])eq(Math.abs(multi.reduce((sum,r)=>sum+r.plan[dir],0)-230*66)<1e-8,true);
 }
 let flag='1',guest='1',auth=0,reads=0,mode='',actor=sp;
 c.ss_=()=>({});c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_SELLER_RATING_ENABLED'?flag:k==='Q34_GUEST_ENABLED'?guest:null})};
