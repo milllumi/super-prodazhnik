@@ -111,17 +111,22 @@ function cached_(key, ttl, fn) {
 
 // v58b: legacy report quarantine when the new guest policy is enabled.
 function q34LegacyReportBlocked_(action){
- if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign','attach','attach_tasks','receipt_dashboard','receipt_quality','att_comment','att_confirm','avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete','links_get','links_set','auth_log','tariffs_get','tariffs_set'].includes(action))return false;
+ if(!['tm_sheets','tm_report','daily_sheet_plan','cards_get','dl_bonus','pulse_data','bonus_audit_get','grants_get','grants_set','data','data_warning','vmr_mine','vmr_manual_get','vmr_manual_save','vmr_coach_get','vmr_coach_assign','attach','attach_tasks','receipt_dashboard','receipt_quality','att_comment','att_confirm','avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete','links_get','links_set','auth_log','tariffs_get','tariffs_set','recon_get','maint','news_list','news_add','news_read','news_file','news_moderate','notif_list','import_checks'].includes(action))return false;
  return PropertiesService.getScriptProperties().getProperty('Q34_GUEST_ENABLED')==='1';
+}
+// v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
+function q34SessionRouteAllowed_(action){
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
   try {
     const req = JSON.parse((e.parameter && e.parameter.payload) || e.postData.contents);   // payload — отправка формой (автовыгрузка из DataLens)
-    FRESH_ = !!req.fresh && !/^avatar_/.test(req.action); MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
-    if (FRESH_ && !freshAllowed_(req.action)) { FRESH_ = false; softDrop_(req); }   // не чаще раза в 3 минуты на всех: одновременные полные пересчёты упираются в лимит 6 минут
+    const strictSession=q34SessionMode_();
+    FRESH_ = !strictSession && !!req.fresh && !/^avatar_/.test(req.action); MEM_ = {}; AUTH_LIVE_ = false; AUTH_SHOPS_ = null;
+    if (FRESH_ && !q34LegacyReportBlocked_(req.action) && !freshAllowed_(req.action)) { FRESH_ = false; softDrop_(req); }   // не чаще раза в 3 минуты на всех: одновременные полные пересчёты упираются в лимит 6 минут
     if (q34LegacyReportBlocked_(req.action)) out = {error:'territory_route_pending'};
-    else if (q34SessionMode_() && ['start','setpin','login','data','avatar_self','avatar_admin','avatar_admin_get','avatar_list','avatar_set','avatar_delete'].includes(req.action)) out = {error:'session_route_pending'};
+    else if (strictSession && !q34SessionRouteAllowed_(req.action)) out = {error:'session_route_pending'};
     else if (req.action === 'q34_session_login') out = q34SessionLogin_(req);
     else if (req.action === 'q34_session_logout' || req.action === 'q34_session_revoke_all') out = q34SessionEnd_(req);
     else if (req.action === 'start') out = start_(req);

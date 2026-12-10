@@ -187,4 +187,33 @@ sessionBusy=true;eq(login().error,'busy');sessionBusy=false;
 eq(sc.q34SessionLogin_({...loginReq,role:'ТМ'}).error,'bad_request');eq(sc.q34SessionEnd_({action:'q34_session_revoke_all',token:tok1,target:'другой'}).error,'bad_request');
 eq(sc.q34SessionFailureState_('broken',Date.now()),null);eq(sc.q34SessionFailureState_(JSON.stringify({count:1,until:Date.now()-1}),Date.now()).count,0);
 
+
+// Execute actual dispatch against harmless stubs. No production writes.
+const gateVM=vm.createContext({});vm.runInContext(src,gateVM);
+let gateGuest='1',gateSession='1',gateCalls=0,gateFresh=0;
+gateVM.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_GUEST_ENABLED'?gateGuest:k==='Q34_SESSION_ENABLED'?gateSession:null})};
+gateVM.ContentService={MimeType:{JSON:'json'},createTextOutput:t=>({setMimeType:()=>JSON.parse(t)})};
+gateVM.freshAllowed_=()=>{gateFresh++;return true;};
+const oldActions={recon_get:'reconGet_',maint:'maintReq_',news_list:'newsList_',news_add:'newsAdd_',news_read:'newsRead_',news_file:'newsFileGet_',news_moderate:'newsModerate_',notif_list:'notifList_',import_checks:'importChecks_'};
+for(const name of Object.values(oldActions))gateVM[name]=()=>{gateCalls++;return {legacy:true};};
+gateVM.q34SessionLogin_=()=>{gateCalls++;return {candidate:true};};
+gateVM.start_=()=>{gateCalls++;return {legacy:true};};
+const post=(action,extra={})=>{gateCalls=gateFresh=0;return gateVM.doPost({postData:{contents:JSON.stringify({action,...extra})}});};
+for(const action of Object.keys(oldActions)){
+ gateGuest='1';gateSession='1';eq(post(action,{fresh:true}).error,'territory_route_pending');eq(gateCalls,0);eq(gateFresh,0);
+ gateGuest='0';eq(post(action,{fresh:true}).error,'session_route_pending');eq(gateCalls,0);eq(gateFresh,0);
+ gateSession='0';eq(post(action).legacy,true);eq(gateCalls,1);
+ gateGuest='1';eq(post(action,{fresh:true}).error,'territory_route_pending');eq(gateCalls,0);eq(gateFresh,0);
+}
+gateGuest='1';gateSession='1';eq(post('q34_session_login',{fresh:true}).candidate,true);eq(gateCalls,1);eq(gateFresh,0);eq(post('start',{fresh:true}).error,'session_route_pending');eq(gateCalls,0);eq(post('q34_unknown').error,'session_route_pending');
+gateSession='0';eq(post('start').legacy,true);eq(post('q34_unknown').error,'bad_request');
+const dispatchSource=src.slice(src.indexOf('function doPost('),src.indexOf('function doGet('));
+const found=new Set([...dispatchSource.matchAll(/req\.action\s*===\s*'([^']+)'/g)].map(m=>m[1]));
+for(const match of dispatchSource.matchAll(/\[([^\]]+)\]\.includes\(req\.action\)/g))for(const m of match[1].matchAll(/'([^']+)'/g))found.add(m[1]);
+const strictActions=JSON.parse(src.match(/function q34SessionRouteAllowed_\(action\)\{\s*return (\[[^\n]+\])\.includes\(action\);/)[1]);
+eq(strictActions.length,42);eq(new Set(strictActions).size,strictActions.length);
+for(const action of strictActions){eq(found.has(action),true);eq(gateVM.q34SessionRouteAllowed_(action),true);}
+for(const action of found)if(!strictActions.includes(action))eq(gateVM.q34SessionRouteAllowed_(action),false);
+eq(gateVM.q34SessionRouteAllowed_('q34_future_route'),false);
+
 console.log('PASS '+n+' Q34 system authorization assertions');
