@@ -5,7 +5,7 @@ const eq=(a,b)=>{assert.deepEqual(a,b);n++;};
 const token='12345678-1234-1234-1234-123456789abc',other='abcdefab-1234-1234-1234-123456789abc';
 const act='q34_data_get',good={ok:true,format:'q34-data-v1',profile:{name:'Тест'},incomplete:true};
 (async()=>{
- eq(Object.keys(C.routes).length,23);
+ eq(Object.keys(C.routes).length,24);
  const server=fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8');
  for(const [a,f] of Object.entries(C.routes)){eq(server.includes("'"+a+"'"),true);eq(server.includes("'"+f+"'"),true);eq(C.classify(a,{ok:true,format:f}).state,'ready');eq(C.classify(a,{ok:true,format:'wrong'}).state,'invalid_response');}
  eq(C.numberCell(0),{state:'value',value:0});eq(C.numberCell(-12.5),{state:'value',value:-12.5});

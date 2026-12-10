@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_personal_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -134,6 +134,7 @@ function doPost(e) {
     else if (req.action === 'login') out = login_(req);
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
+    else if (req.action === 'q34_news_get') out = q34NewsRoute_(req);
     else if (req.action === 'q34_avatar_self_get') out = q34AvatarSelfRoute_(req);
     else if (req.action === 'q34_avatar_rating_get') out = q34RatingAvatarRoute_(req);
     else if (req.action === 'q34_avatar_admin_get' || req.action === 'q34_avatar_admin_list') out = q34AvatarAdminRoute_(req);
@@ -494,6 +495,73 @@ function newsGateView_(v,reads,u,tm,now) {
     items.push({id:id,date:r[1],author:short_(r[2]),role:r[3],title:r[4],text:r[5],status:status,mine:mine,files:files,read:false,must:true});
   }
   return {gateOnly:true,items:items,published:published,pending:pending};
+}
+// v59f1: protected, fresh, read-only news candidate. No legacy sheet creation or broadcast.
+function q34NewsDate_(s){
+ if(typeof s!=='string'||!/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/.test(s))return null;
+ const [d,m,y,h,min]=s.split(/[. :]/),iso=y+'-'+m+'-'+d+'T'+h+':'+min+':00+03:00',t=Date.parse(iso);
+ if(!Number.isFinite(t))return null;
+ const expected=y+'-'+m+'-'+d+'T'+h+':'+min+':00.000Z';
+ return new Date(t+10800000).toISOString()===expected?t:null;
+}
+function q34NewsProject_(news,reads,u,now){
+ const str=(s,a,b)=>typeof s==='string'&&s.length>=a&&s.length<=b&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(s);
+ const idOK=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]{1,120}$/.test(s);
+ if(!u||!str(u.name,1,160)||norm_(u.name)!==u.key||!['ТМ','РТТ','УТТ','СП','ПТТ','НОВИЧОК'].includes(u.roleTitle)||!Number.isFinite(now)||!Array.isArray(news)||!Array.isArray(reads)||news.length>10001||reads.length>60001||JSON.stringify(news[0])!==JSON.stringify(NEWS_HEAD)||JSON.stringify(reads[0])!==JSON.stringify(['ID новости','Ключ','ФИО','Роль','Прочитано']))return null;
+ const own=new Set(),ids=new Set(),items=[];
+ for(const r of reads.slice(1)){
+  if(!Array.isArray(r)||r.length!==5)return null;
+  if(r.every(v=>v===''))continue;
+  if(r[1]!==u.key)continue;
+  const t=q34NewsDate_(r[4]);
+  if(!idOK(r[0])||norm_(r[2])!==u.key||!['ТМ','РТТ','УТТ','СП','ПТТ','НОВИЧОК'].includes(r[3])||t===null||t>now||own.has(r[0]))return null;
+  own.add(r[0]);
+ }
+ let visible=0,pending=0;
+ for(let i=news.length-1;i>=1;i--){
+  const r=news[i];if(!Array.isArray(r)||r.length!==9)return null;
+  if(r.every(v=>v===''))continue;
+  if(!idOK(r[0])||ids.has(r[0]))return null;ids.add(r[0]);
+  const status=norm_(r[6]),mine=norm_(r[2])===u.key;
+  if(!['опубликовано','на модерации','отклонено'].includes(status))return null;
+  if(status!=='опубликовано'&&u.roleTitle!=='ТМ'&&!mine)continue;
+  if(visible>=120)continue;
+  visible++;
+  if(status!=='опубликовано'){if(u.roleTitle==='ТМ'&&status==='на модерации')pending++;continue;}
+  const t=q34NewsDate_(r[1]);
+  if(t===null||t>now||!str(r[2],1,160)||!str(r[3],1,80)||!str(r[4],1,200)||!str(r[5],1,5000))return null;
+  let attachmentCount=0;
+  if(r[8]!==''){
+   let files;try{files=JSON.parse(r[8]);}catch(e){return null;}
+   if(!Array.isArray(files)||files.length>3)return null;
+   attachmentCount=files.length;
+  }
+  items.push({id:r[0],date:r[1],author:short_(r[2]),role:r[3],title:r[4],text:r[5],read:own.has(r[0]),must:t>=now-14*86400000,attachmentCount});
+ }
+ return {format:'q34-news-v1',profile:{name:u.name,role:u.roleTitle,manager:u.manager},asOf:new Date(now).toISOString(),items,mandatory:items.filter(x=>x.must&&!x.read).map(x=>x.id),unread:items.filter(x=>!x.read).length,moderationPending:u.roleTitle==='ТМ'?pending:null,readTrackingAvailable:true,canMarkRead:false,attachmentsAvailable:false,canModerate:false,canPublish:false,deliveryConfirmed:false};
+}
+function q34NewsRead_(ss,u,now){
+ const sh=ss.getSheetByName(CONFIG.SHEET_NEWS),rs=ss.getSheetByName(CONFIG.SHEET_NEWS_READ);
+ if(!sh||!rs||sh.getLastRow()<1||sh.getLastRow()>10001||rs.getLastRow()<1||rs.getLastRow()>60001||sh.getLastColumn()<9||rs.getLastColumn()<5)return null;
+ const news=sh.getRange(1,1,sh.getLastRow(),9).getDisplayValues(),reads=rs.getRange(1,1,rs.getLastRow(),5).getDisplayValues();
+ const out=q34NewsProject_(news,reads,u,now);
+ return out?{out,news,own:reads.slice(1).filter(r=>r[1]===u.key)}:null;
+}
+function q34NewsRoute_(req){
+ try{
+  if(req?.action!=='q34_news_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_NEWS_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),now=Date.now(),first=q34SystemActor_(ss,req.token);if(first.error)return {error:first.error};
+  const fp=q34SystemActorFingerprint_(first),a=q34NewsRead_(ss,first.user,now);if(!a)return {error:'source_unavailable'};
+  const second=q34SystemActor_(ss,req.token);if(second.error)return {error:second.error};
+  if(q34SystemActorFingerprint_(second)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  const b=q34NewsRead_(ss,second.user,now);if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'source_changed'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return {error:last.error};
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};if(!enabled())return {error:'feature_disabled'};
+  return {ok:true,...b.out};
+ }catch(e){return {error:'source_unavailable'};}
 }
 function newsList_(req) {
   const ss = ss_();

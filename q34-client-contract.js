@@ -12,7 +12,7 @@
   q34_vmr_get:'q34-vmr-v1',q34_vmr_manual_get:'q34-vmr-manual-v1',q34_vmr_coach_get:'q34-vmr-coach-v1',q34_vmr_inbox_get:'q34-vmr-inbox-v1',q34_vmr_analytics_get:'q34-vmr-analytics-v1',
   q34_receipt_analytics_get:'q34-receipt-analytics-v1',q34_receipt_tasks_get:'q34-receipt-tasks-v1',q34_receipt_history_get:'q34-receipt-history-v1',q34_receipt_inbox_get:'q34-receipt-inbox-v1',
   q34_avatar_self_get:'q34-avatar-self-v1',q34_avatar_rating_get:'q34-avatar-rating-v1',q34_avatar_admin_get:'q34-avatar-admin-get-v1',q34_avatar_admin_list:'q34-avatar-admin-list-v1',
-  q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
+  q34_news_get:'q34-news-v1',q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
  });
  const sectionRoutes=Object.freeze({q34_scope_get:'scope',q34_daily_get:'daily'});
  const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history'});
@@ -24,7 +24,7 @@
   q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
   q34_receipt_analytics_get:['filter'],q34_receipt_tasks_get:['filter','page','ref','review'],q34_receipt_history_get:['filter','page','ref'],q34_receipt_inbox_get:['filter','page'],
   q34_avatar_self_get:[],q34_avatar_rating_get:['names'],q34_avatar_admin_get:['key'],q34_avatar_admin_list:[],
-  q34_source_registry_get:[],q34_auth_activity_get:['page'],q34_tariff_catalog_get:['page','revision']
+  q34_news_get:[],q34_source_registry_get:[],q34_auth_activity_get:['page'],q34_tariff_catalog_get:['page','revision']
  });
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
