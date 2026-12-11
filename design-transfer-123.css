@@ -171,3 +171,112 @@
   }
   html[data-entry] #login .login-card{flex-shrink:0;min-block-size:0}
 }
+
+/* ROADMAP 10: keep native controls and semantic surfaces consistent with the
+   actual palette. Comic uses a night-print treatment; bright award panels
+   remain deliberate paper inserts with their own dark ink. */
+html[data-pre=classic]{--sp-theme-control-radius:12px}
+html[data-pre=pixel]{--sp-theme-control-radius:20px}
+html[data-pre=style]{--sp-theme-control-radius:10px}
+html[data-pre=comic]{--sp-theme-control-radius:5px}
+#wrap #app{--sp-ui-control:var(--ct-action-r,var(--sp-theme-control-radius,12px))}
+html[data-pre=style] #msheet .ms-b h3{color:var(--ct-focus,var(--accent))}
+html[data-pre=pixel] #msheet .ms-t.on{color:var(--ct-selected-ink);background:var(--ct-selected)}
+
+html[data-pre=comic][data-theme=dark]{
+ color-scheme:dark;
+ --bg:#17151e;--card:#24212d;--text:#f7f1e7;--muted:#c3b9cb;
+ --line:#a9a0b7;--track:#353040;--blur:#17151e;
+ --g-bg:#24212d;--g-bg2:#302a3a;--g-bd:#a9a0b7;
+ --cm-outline:#b9afc5;--cm-night-panel:#302a3a;
+ --ct-neutral-ink:var(--text);--ct-neutral-stroke:var(--cm-outline);
+ --ct-menu-surface:var(--card);--ct-focus:#b9d4ff;
+}
+html[data-pre=comic][data-theme=dark] body{
+ color:var(--text);background-color:var(--bg);
+ background-image:radial-gradient(circle,#d46d8e26 1.5px,transparent 2.1px),radial-gradient(circle,#7099ed26 1.4px,transparent 1.9px);
+}
+html[data-pre=comic][data-theme=dark] :is(#app .top,#app .tabbar,#app .mnav,#app .card:not(.hero),#msheet .ms-p,#notifPanel,#themePanel){
+ background-color:var(--card)!important;color:var(--text);
+ border-color:var(--cm-outline);
+}
+html[data-pre=comic][data-theme=dark] #app .brand .wm{text-shadow:2px 2px 0 #000}
+html[data-pre=comic][data-theme=dark] #app :is(.note-s,.cap,small):not(.hero *,.rr-winner *,.rr-leaders *){color:var(--muted)}
+html[data-pre=comic][data-theme=dark] #app :is(.m,.vm-k,.dr-t,.rc-kp>div,.atq-k>div,.bnc,.dlc,.kpi:not(.main)){
+ background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic][data-theme=dark] #app :is(.tbl,.mtable) tbody tr:nth-child(even):not(.tot)>:is(td,th){
+ background:var(--cm-night-panel);color:var(--text);
+}
+html[data-pre=comic][data-theme=dark] #app :is(.tbl,.mtable) tr.tot>:is(td,th){color:var(--cm-ink)}
+html[data-pre=comic][data-theme=dark] #app :is(.an-svg,.rp-svg) text,html[data-pre=comic][data-theme=dark] #app .rp-ax{fill:var(--text)}
+html[data-pre=comic][data-theme=dark] #app :is(.an-svg,.rp-svg,.vm-svg,.dl-svg,.chart-svg) :is(rect,path.area,circle){stroke:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] #app :is(.an-svg line[stroke-dasharray],.rp-svg line){stroke:var(--cm-outline)!important}
+html[data-pre=comic][data-theme=dark] :is(#app,#themePanel,#profileAvatarDialog,#notifPanel,#msheet) :is(.icon-btn,.btn.ghost,.chipb,select,input,textarea,.vm-sel,.dd-btn):not([aria-pressed=true],[aria-current],.on){
+ background-color:var(--card);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic][data-theme=dark] #msheet .ms-t:not(.on){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] #msheet .ms-b h3{color:#ff9d9f}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i:not(.new){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i:not(.new) small,html[data-pre=comic][data-theme=dark] #notifPanel .th-h small{color:var(--muted)}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i.new{color:var(--cm-ink)}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i em{color:#ff9d9f}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i.new em{color:#a52029}
+html[data-pre=comic][data-theme=dark] #ratingCard :is(.rr-winner,.rr-leaders,.rtop){--rr-note:#594c40;--muted:#594c40}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-leaders .rating-avatar{color:var(--cm-ink)}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-rest .rating-avatar{color:var(--text)}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-rest li .rating-display{color:var(--text)}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-guide{color:var(--text)}
+html[data-pre=comic][data-theme=dark] :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres){
+ --rb-line:var(--cm-outline);--rb-focus:#b9d4ff;--rb-selected-ink:var(--cm-ink)
+}
+@media(prefers-color-scheme:dark){
+
+html[data-pre=comic]:not([data-theme=light]){
+ color-scheme:dark;
+ --bg:#17151e;--card:#24212d;--text:#f7f1e7;--muted:#c3b9cb;
+ --line:#a9a0b7;--track:#353040;--blur:#17151e;
+ --g-bg:#24212d;--g-bg2:#302a3a;--g-bd:#a9a0b7;
+ --cm-outline:#b9afc5;--cm-night-panel:#302a3a;
+ --ct-neutral-ink:var(--text);--ct-neutral-stroke:var(--cm-outline);
+ --ct-menu-surface:var(--card);--ct-focus:#b9d4ff;
+}
+html[data-pre=comic]:not([data-theme=light]) body{
+ color:var(--text);background-color:var(--bg);
+ background-image:radial-gradient(circle,#d46d8e26 1.5px,transparent 2.1px),radial-gradient(circle,#7099ed26 1.4px,transparent 1.9px);
+}
+html[data-pre=comic]:not([data-theme=light]) :is(#app .top,#app .tabbar,#app .mnav,#app .card:not(.hero),#msheet .ms-p,#notifPanel,#themePanel){
+ background-color:var(--card)!important;color:var(--text);
+ border-color:var(--cm-outline);
+}
+html[data-pre=comic]:not([data-theme=light]) #app .brand .wm{text-shadow:2px 2px 0 #000}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.note-s,.cap,small):not(.hero *,.rr-winner *,.rr-leaders *){color:var(--muted)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.m,.vm-k,.dr-t,.rc-kp>div,.atq-k>div,.bnc,.dlc,.kpi:not(.main)){
+ background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.tbl,.mtable) tbody tr:nth-child(even):not(.tot)>:is(td,th){
+ background:var(--cm-night-panel);color:var(--text);
+}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.tbl,.mtable) tr.tot>:is(td,th){color:var(--cm-ink)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.an-svg,.rp-svg) text,html[data-pre=comic]:not([data-theme=light]) #app .rp-ax{fill:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.an-svg,.rp-svg,.vm-svg,.dl-svg,.chart-svg) :is(rect,path.area,circle){stroke:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.an-svg line[stroke-dasharray],.rp-svg line){stroke:var(--cm-outline)!important}
+html[data-pre=comic]:not([data-theme=light]) :is(#app,#themePanel,#profileAvatarDialog,#notifPanel,#msheet) :is(.icon-btn,.btn.ghost,.chipb,select,input,textarea,.vm-sel,.dd-btn):not([aria-pressed=true],[aria-current],.on){
+ background-color:var(--card);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic]:not([data-theme=light]) #msheet .ms-t:not(.on){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) #msheet .ms-b h3{color:#ff9d9f}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i:not(.new){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i:not(.new) small,html[data-pre=comic]:not([data-theme=light]) #notifPanel .th-h small{color:var(--muted)}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i.new{color:var(--cm-ink)}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i em{color:#ff9d9f}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i.new em{color:#a52029}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard :is(.rr-winner,.rr-leaders,.rtop){--rr-note:#594c40;--muted:#594c40}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-leaders .rating-avatar{color:var(--cm-ink)}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-rest .rating-avatar{color:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-rest li .rating-display{color:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-guide{color:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres){
+ --rb-line:var(--cm-outline);--rb-focus:#b9d4ff;--rb-selected-ink:var(--cm-ink)
+}
+}
