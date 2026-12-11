@@ -10,14 +10,14 @@ const deferred = () => {
   return {promise, resolve, reject};
 };
 function fixture() {
-  const nodes = new Map(), storage = new Map([['login', 'test-tm']]);
+  const nodes = new Map(), storage = new Map([['login', 'test-tm'], ['token', 'fixture-token']]);
   const node = id => {
     if (!nodes.has(id)) nodes.set(id, {innerHTML: '', textContent: '', disabled: false, value: '', querySelectorAll: () => []});
     return nodes.get(id);
   };
   const calls = [];
   const c = {
-    DATA: {roleTitle: 'ТМ', canLinks: true}, DEMO: false,
+    DATA: {roleTitle: 'ТМ', canLinks: true}, DEMO: false, LAST: 0,
     document: {getElementById: node},
     store: {get: key => storage.get(key), set: (key, value) => storage.set(key, value)},
     api: req => { const task = deferred(); calls.push({req, ...task}); return task.promise; },
@@ -60,12 +60,19 @@ async function main() {
   });
   await test('A later request wins over an older rejected request', async () => {
     for (const [loader, id] of [['loadPivot', 'm-pivot'], ['loadTariffs', 'm-tariffs']]) {
-      const f = fixture(), first = f.c[loader](), second = f.c[loader]();
+      const f = fixture(), first = f.c[loader](), second = f.c[loader](true);
       f.calls[1].resolve({error: 'auth'}); await second;
       const latest = f.node(id).innerHTML;
       f.calls[0].reject(new Error('offline')); await first;
       assert.equal(f.node(id).innerHTML, latest);
     }
+  });
+  await test('Tariffs deduplicate repeated opens while loading', async () => {
+    const f = fixture(), first = f.c.loadTariffs();
+    await f.c.loadTariffs();
+    assert.equal(f.calls.length, 1);
+    f.calls[0].resolve({error: 'auth'}); await first;
+    assert.match(f.node('m-tariffs').innerHTML, /Сессия истекла/);
   });
   await test('A pending response cannot refill panels after logout reset', async () => {
     for (const [loader, id] of [['loadPivot', 'm-pivot'], ['loadTariffs', 'm-tariffs']]) {
