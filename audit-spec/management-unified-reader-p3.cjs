@@ -90,6 +90,10 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
  }
  async function open(id,period="2026-12"){
   const seq=switchView();if(!core.cancel())return deny();
+  if(id==="month"){
+   if(!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="results"))return deny();
+   return require('./management-month-provider-p3.cjs').create(session,()=>current(seq),period);
+  }
   if(id==="reconciliation"){
    if(!current(seq)||period!=="2026-12"||!["РТТ","УТТ"].includes(session.status().roleTitle)||!core.menu().menu.some(x=>x.id==="recon"))return deny();
    const v=await LocalRecon.open(session,options,()=>current(seq),period);
