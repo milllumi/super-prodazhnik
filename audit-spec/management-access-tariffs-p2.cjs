@@ -69,4 +69,4 @@ function mount(root,kind,providers){
  root.addEventListener("change",change);root.addEventListener("click",click);
  return {load,cancel,checkSession:()=>live()||cancel(),destroy(){cancel();root.removeEventListener("change",change);root.removeEventListener("click",click)}};
 }
-module.exports={mount,validate};
+module.exports={mount,validate,scopeOK};
