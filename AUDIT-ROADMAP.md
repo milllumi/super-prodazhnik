@@ -68,3 +68,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **P3-d (11.12.2026):** shared read-only coordinator/session bridge, 108/108 limited integration and 26/26 direct bridge checks; exact code loaded with disclosed stubs/clone substitute, full native CI pending. 78.50%, 17 open; P3-e native and remaining domains, real auth/source/write and P1/P2/P4/P5 still open. No publication.
 
 **P3-e (11.12.2026):** authenticated TM territory cross-check and cross-domain role suite, 124/124 limited hub and 241/241 all-reader core assertions; native full core+unified CI pending. 78.50%, 17 open; P3-f remaining trusted identity/partition and report integration, actual source/auth/write and P1/P2/P4/P5 still open. No publication.
+
+**P3-f (11.12.2026):** authenticated grant read and observed team identity, TM bonus as seventh hub section, 73 new assertions; 157/157 limited unified, 59/59 hub, 32/32 grant contract, 241/241 core regression. No actual source/authorization/partition/historical or native full acceptance. 78.50%, 17 open; P3-g combined report shell and source boundary, P1/P2/P4/P5 remain. No publication.
