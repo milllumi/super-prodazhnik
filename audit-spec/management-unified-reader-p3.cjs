@@ -51,7 +51,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
     const norm=s=>typeof s==="string"?s.toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim():"";
     const rows=team.data.rows,stamp=JSON.stringify(rows.map(z=>[norm(z.name),z.name,z.role,z.code]).sort((a,b)=>a[0].localeCompare(b[0])));
     const seller=(name,role)=>rows.some(z=>z.name===name&&z.role===role);
-    const validTargets=c.access===null||c.access.targets.every(z=>z.key===norm(z.label)&&seller(z.label,"СП")&&z.salons.length===list.length&&new Set(z.salons.map(q=>q.code)).size===list.length&&z.salons.every(q=>q.key===norm(q.name)));
+    const validTargets=c.access===null||c.actor===norm(c.actor)&&c.access.targets.every(z=>z.key===norm(z.label)&&seller(z.label,"СП")&&z.salons.length===list.length&&new Set(z.salons.map(q=>q.code)).size===list.length&&z.salons.every(q=>q.key===norm(q.name)));
     const validPeople=c.system===null||Array.isArray(c.system?.people)&&c.system.people.every(z=>z?.role==="ТМ"?session.matchesActor(z.name):["СП","ПТТ"].includes(z?.role)?seller(z.name,z.role):["РТТ","УТТ"].includes(z?.role));
     if(membership!==null&&membership!==stamp||!validTargets||!validPeople){session.discardScope();return deny()}
     membership=stamp;
