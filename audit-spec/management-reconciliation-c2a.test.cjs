@@ -313,6 +313,24 @@ async function sourceAdapterRegression(adapter,server,auth,client,code){
    return [k,{book:books[binding.metrics[k].slot],period:p,asOf,throughDay,revision:binding.metrics[k].revision,status,rows,aggregate:named?{state:"verified",period:p,asOf,revision:binding.metrics[k].revision,coveredCodes:mode==="partial"?["X"]:resolved.scope.own.slice(),values:Array.from({length:scalar?1:day},(_,j)=>j>=throughDay&&!scalar?null:scalar?10:5)}:null}];
   }));
   const r=adapter.adapt(snapshot,config,binding,ev);cases++;ok(r,"adapted source");
+  const monthNames=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"],title=p=>"KPI ОСС "+monthNames[Number(p.slice(5))-1]+" "+p.slice(0,4)+" (рабочая)";
+  const links={current:books.KPI,previous:"H".repeat(30)},metadata={current:{id:books.KPI,title:title(period)},previous:{id:links.previous,title:"KPI ОСС февраль 2026 (рабочая)"}};
+  const guarded=(l=links,m=metadata,ex=excluded,rr=raw)=>adapter.adaptPeriodBound(snapshot,rr,ex,binding,ev,l,m);
+  eq(guarded(),r,"period bound preserves current packet");
+  eq(guarded(links,{...metadata,previous:null}),r,"missing historical book does not block current");
+  eq(guarded(links,{...metadata,current:{id:books.KPI,title:"KPI ОСС февраль 2026 (рабочая)"}}),null,"wrong month current");
+  eq(guarded(links,{...metadata,current:{...metadata.current,id:books.DATA}}),null,"foreign metadata");
+  eq(guarded({...links,current:books.DATA},{...metadata,current:{...metadata.current,id:books.DATA}}),null,"link registry mismatch");
+  eq(guarded({...links,previous:links.current},{...metadata,previous:metadata.current}),null,"ambiguous same workbook");
+  eq(guarded(links,metadata,[...excluded,books.DATA]),null,"excluded book");
+  eq(guarded(links,metadata,excluded,JSON.stringify({...reg,environment:"production"})),null,"production registry");
+  eq(guarded(links,{...metadata,current:null}),null,"missing current metadata");
+  const periodResponse=await server.read({selection:"all"},{now:()=>1000,current:()=>true,readContext:async()=>copy(context),readSource:async s=>adapter.adaptPeriodBound(s,raw,excluded,binding,ev,links,metadata)});
+  eq(periodResponse.state,"ready","period-guarded server integration");
+  eq(periodResponse.bundle.projections.length,1+codes.length,"period-guarded projection scope");
+  const deniedPeriodResponse=await server.read({selection:"all"},{now:()=>1000,current:()=>true,readContext:async()=>copy(context),readSource:async s=>adapter.adaptPeriodBound(s,raw,excluded,binding,ev,links,{...metadata,current:null})});
+  eq(deniedPeriodResponse,{error:"source_unavailable"},"missing period evidence fail closed");
+
   eq(r.packet.sourceComplete,false,"never confirmed");eq(Object.hasOwn(r.packet,"conversion"),canPlan,"plan only when authorized");
   for(const k of names){const actual=k==="planConv"?r.packet.conversion:r.packet.series[k],src=ev[k];eq(actual.rows.map(x=>x.code),codes,"exact scope");
    for(const row of actual.rows){const origin=src.rows.find(x=>x.code===row.code);for(let i=0;i<row.values.length;i++){const expected=src.status==="dated"&&origin?.identity==="exact"&&(k==="planConv"||i<src.throughDay)?origin.values[i]:null;eq(row.values[i],expected,"withhold unproven cells");if(expected===null)unknownCells++}}
