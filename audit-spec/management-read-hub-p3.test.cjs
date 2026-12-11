@@ -52,6 +52,11 @@ async function runTests(createHub,access,system,summary,journal,provider){
  await b.load({tab:"operator"});eq(pairedReads,2,"stable bonus packet");
  packet.officialVmr.manualIncluded=true;await reject(()=>b.load(),"manual cannot enter bonus");h.cancel();ck(!b.capture()(),"cancel bonus");}
  {cases++;const f=fixture();await reject(()=>hub(f).open("tmBonus"),"missing entitlement");eq(f.trace.length,0,"no report read")}
+ // Scope objects must not lose hidden fields when copied; equivalent object order is harmless.
+ {cases++;const f=fixture(),h=hub(f),v=await h.open("summary"),base=f.host.readContext;f.host.readContext=async()=>{const x=await base();Object.defineProperty(x.summary,"hidden",{value:"private"});return x};await reject(()=>v.load(),"hidden scope rejected");eq(f.trace.length,0,"no report after hidden scope");ck(!v.capture()(),"hidden scope invalidates")}
+ {cases++;const f=fixture(),h=hub(f),v=await h.open("summary"),base=f.host.readContext;f.host.readContext=async()=>{const x=await base();x.summary[Symbol("hidden")]=1;return x};await reject(()=>v.load(),"symbol scope rejected");eq(f.trace.length,0,"no report after symbol scope");ck(!v.capture()(),"symbol scope invalidates")}
+ {cases++;const f=fixture(),h=hub(f),v=await h.open("summary"),base=f.host.readContext;const reverse=x=>Array.isArray(x)?x.map(reverse):x&&typeof x==="object"?Object.fromEntries(Object.entries(x).reverse().map(([k,y])=>[k,reverse(y)])):x;f.host.readContext=async()=>reverse(await base());const x=await v.load();eq(x.selection,"all","equivalent scope key order");}
+ {cases++;const f=fixture(),v=await hub(f).open("summary"),base=f.host.readReport;let n=0;f.host.readReport=async k=>{const x=await base(k);return ++n===2?Object.fromEntries(Object.entries(x).reverse()):x};const x=await v.load();eq(x.selection,"all","equivalent packet key order");eq(n,2,"both raw packets read")}
  return {checks,cases};
 }
 const run=()=>runTests(create);
