@@ -280,3 +280,49 @@ html[data-pre=comic]:not([data-theme=light]) :is(#m-dl,#m-cards,#m-analytics,#m-
  --rb-line:var(--cm-outline);--rb-focus:#b9d4ff;--rb-selected-ink:var(--cm-ink)
 }
 }
+
+/* ROADMAP 11–12: adapt to the actual report area, not the browser width.
+   Desktop side rails can leave less space than a phone landscape viewport. */
+#wrap #app .salon2{container:sp-salon / inline-size}
+#wrap #app .salon2-intro>div{min-inline-size:0}
+#wrap #app .salon2-intro h1{overflow-wrap:anywhere}
+#wrap #app .salon2-table{min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#wrap #app .salon2-table td{white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+#wrap #app .salon2-needs button>span:first-child{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app .salon2-needs .salon2-cue{flex:none}
+@container sp-salon (max-width:740px){
+ #wrap #app .salon2-grid:not([hidden]){grid-template-columns:minmax(0,1fr);gap:7px}
+ #wrap #app .salon2 .salon2-needs{grid-area:1/1}
+ #wrap #app .salon2 .salon2-report{grid-area:2/1}
+}
+@container sp-salon (max-width:360px){
+ #wrap #app .salon2-intro{flex-wrap:wrap;align-items:start}
+ #wrap #app .salon2-intro>div:last-child{text-align:start}
+}
+#wrap #app .home-focus .home-row-value em{display:block;white-space:normal;overflow-wrap:anywhere}
+@container (max-width:390px){
+ #wrap #app .home-focus .home-row:has(>.home-action){
+   display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px 8px
+ }
+ #wrap #app .home-focus .home-row>.home-action{grid-column:1/-1;justify-self:start}
+ #wrap #app .home-focus .home-row-value{max-inline-size:130px}
+}
+#wrap #app #m-analytics .an4{container:sp-analytics / inline-size}
+@container sp-analytics (max-width:850px){
+ #wrap #app #m-analytics .an4-grid{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #m-analytics .an4-aside{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+}
+@container sp-analytics (max-width:440px){
+ #wrap #app #m-analytics .an4-headline:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+ #wrap #app #m-analytics .an4-headline dd{font-size:clamp(16px,5cqi,23px)}
+ #wrap #app #m-analytics .an4-tabs{flex-wrap:wrap}
+}
+#wrap #app #m-analytics .ar-data td{overflow-wrap:normal;word-break:normal}
+#wrap #app #m-analytics .ar-data td>.num{white-space:nowrap}
+#wrap #app #m-analytics .ar-result{white-space:normal}
+#wrap #app #m-pulse .wp-c{min-inline-size:0;max-inline-size:100%}
+#wrap #app #m-pulse :is(.wp-pre,.wp-act,.wp-b){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#wrap #app #m-pulse :is(.wp-pre,.wp-act,.wp-b) button{min-block-size:44px;max-inline-size:100%;white-space:normal}
+#wrap #app #m-pulse .wp-i{min-block-size:44px;align-items:center}
+#wrap #app #m-pulse .wp-i>span{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #m-pulse :is(summary,button,input):focus-visible{outline:2px solid var(--sp-ui-focus);outline-offset:2px}
