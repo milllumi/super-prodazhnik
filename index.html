@@ -4681,7 +4681,7 @@ window.TMBonus={
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=design123-1">
 <link rel="stylesheet" href="card-layout.css?v=design123-2">
-<link rel="stylesheet" href="design-transfer-123.css?v=design123-9">
+<link rel="stylesheet" href="design-transfer-123.css?v=design123-10">
 <script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -8044,7 +8044,12 @@ function dayComboDraw(d){
   const token=store.get('token'), who=store.get('login');
   const current=()=>DATA===d && store.get('token')===token && store.get('login')===who && !$('#app').hidden;
   const redraw=(focus,action)=>{
-    if(!current())return; action();dayComboDraw(d);
+    if(!current())return;
+    const previous=focus==='#dySalon'?el.querySelector('.dm-scroll'):null;
+    const left=previous?.scrollLeft;
+    action();dayComboDraw(d);
+    const next=el.querySelector('.dm-scroll');
+    if(next&&left!=null)next.scrollLeft=left;
     el.querySelector(focus)?.focus({preventScroll:true});
   };
   el.querySelectorAll('[data-dtop]').forEach(b=>b.onclick=()=>redraw('[data-dtop="'+b.dataset.dtop+'"]',()=>{const v=b.dataset.dtop;DAYTOP=v==='plan'?'plan':'sum';DAYMODE=v==='month'?'month':'day';DYP.under=false;DYP.full=false;}));
