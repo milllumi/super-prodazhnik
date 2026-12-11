@@ -1,6 +1,6 @@
 'use strict';
 // Isolated controller: synchronous current() and delivery guard are injected; no actual network or browser delivery in this module.
-const client=require('./management-reconciliation-client-c2c.cjs'),view=require('./management-reconciliation-view-c2c.cjs'),adapter=require('./management-reconciliation-export-c2c.cjs');
+const client=require('./management-reconciliation-client-c2c.cjs'),view=require('./management-reconciliation-view-c2c.cjs'),adapter=require('./management-reconciliation-combined-export-c2c.cjs');
 function makeHost(client,view,adapter){
  const exact=(o,k)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===k.length&&k.every(x=>Object.prototype.hasOwnProperty.call(o,x));
  function copy(x,depth=0,seen=new Set()){
