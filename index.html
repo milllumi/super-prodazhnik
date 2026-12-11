@@ -5231,6 +5231,8 @@ sellerDesktop.addEventListener('change',()=>{
 function reportWait(key,text){
   return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
+// Only the latest navigation may scroll the active desktop rail.
+let railScrollFrame=null;
 function setTab(t){
   const legacyRisk=t==='forecast'||t==='analytics-risk';
   const openRisk=legacyRisk&&ROLE==='manager';
@@ -5250,25 +5252,35 @@ function setTab(t){
   ATTACH_PAGE=nextAttachPage;
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
-  WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
+  if(WRAP.dataset.tab!==t)WRAP.dataset.tab=t;
+  updLine(); try{ mnavSync(virt); }catch(e){}
   syncDesignShell(t);
   const sectionName=$('#vmrCrumb b');if(sectionName)sectionName.textContent=t==='dayres'?'Итоги дня':'ВМР';
 
   $('#tabseg').querySelectorAll('button').forEach(x=>{
     const active=x.dataset.tab===virt;
     x.classList.toggle('on',active);
-    if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');
+    if(active){if(x.getAttribute('aria-current')!=='page')x.setAttribute('aria-current','page');}
+    else if(x.hasAttribute('aria-current'))x.removeAttribute('aria-current');
   });
   const activeRail=ROLE==='manager'?$('#tabnav'):$('#sellerRail');
-  requestAnimationFrame(()=>{
+  if(railScrollFrame!==null)cancelAnimationFrame(railScrollFrame);
+  railScrollFrame=requestAnimationFrame(()=>{
+    railScrollFrame=null;
+    if(!activeRail?.isConnected||!activeRail.clientHeight)return;
     const row=activeRail.querySelector('.rail-row[aria-current="page"]');
-    if(!row||!activeRail.clientHeight)return;
+    if(!row)return;
     const target=row.getBoundingClientRect(),railBox=activeRail.getBoundingClientRect();
     const top=railBox.top+8,bottom=railBox.bottom-8;
     if(target.top<top)activeRail.scrollTop+=target.top-top;
     else if(target.bottom>bottom)activeRail.scrollTop+=target.bottom-bottom;
   });
-  document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
+  // Setting an already equal boolean attribute still notifies observers.
+  // Change only the outgoing/incoming panes, not all inactive reports.
+  document.querySelectorAll('.pane').forEach(p=>{
+    const hidden=p.dataset.pane!==t;
+    if(p.hidden!==hidden)p.hidden=hidden;
+  });
   {
     if (t==='bonus') ensureCalc();
     if (t==='tmbonus') ensureTmb();
