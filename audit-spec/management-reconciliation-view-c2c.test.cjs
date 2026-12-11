@@ -73,6 +73,7 @@ function run(view,client,adapter,fixture){
      for(const z of g.series){eq(z.points.map(x=>x?.value??null),z.values,"exact points");ck(z.points.filter(Boolean).every(x=>Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.y>=g.top-1e-8&&x.y<=g.bottom+1e-8),"point bounds");ck(z.paths.every(x=>!/NaN|Infinity/.test(x)),"finite path");eq(z.rects.length,["stack","bar"].includes(z.style)?z.values.filter(x=>x!==null).length:0,"bars preserve gaps");}
      const plot=all(root).find(x=>x.attrs.role==="slider"&&x.attrs["aria-label"].includes(panel==="main"?"конверсия":"оператора"));
      ck(!!plot,"slider");eq(plot.dataset.selected,String(cutoff),"default day");
+     const svg=plot.children.find(x=>x.tag==="svg");eq(svg.attrs.viewBox,"0 0 640 240","axis footer reserve");ck(all(svg).filter(x=>Object.hasOwn(x.attrs,"data-recon-date")).every(x=>x.attrs.y==="232"),"date baseline reserved");
      const recent=find("data-recon-recent",panel),factKeys=panel==="main"?["sim1c","traffic","conversion"]:["active","inactive","operatorTotal","simOp","sim1c"];
      const expectedIndex=m.labels.findLastIndex((_,i)=>m.detail.some(z=>factKeys.includes(z.key)&&Number.isFinite(z.values[i])));
      ck(!!recent,"recent separate");

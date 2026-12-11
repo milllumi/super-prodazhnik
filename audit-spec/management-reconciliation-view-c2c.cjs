@@ -35,7 +35,7 @@ function makeView(client,adapter){
     for(const row of t.rows){const r=el("tr");row.forEach((x,i)=>{const c=exactNumber(el(i===0?"th":"td",typeof x==="number"?"num":x===null?"muted":"",kind==="alert-summary"&&i===0?alertStatuses[x]||fmt(x):fmt(x)),x);if(i===0)c.setAttribute("scope","row");r.append(c)});body.append(r)}a.append(h,body);wrap.append(a);return wrap;}
    function chart(card,panel){
     const m=chartModel(v,panel),g=geometry(m);if(!g){card.append(el("p","muted","Нет дат для графика"));return null}
-    const box=el("div","rp-chart chart"),legend=el("div","rp-cl rc-legend"),plot=el("div","rc-plot chart-plot"),svg=sv("svg",{viewBox:"0 0 640 224",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true"}),detail=el("output","chart-detail"),axis=el("div","chart-axis");
+    const box=el("div","rp-chart chart"),legend=el("div","rp-cl rc-legend"),plot=el("div","rc-plot chart-plot"),svg=sv("svg",{viewBox:"0 0 640 240",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true"}),detail=el("output","chart-detail"),axis=el("div","chart-axis");
     const color=Object.fromEntries(g.series.map(s=>[s.key,"var(--recon-"+s.key+")"]));
     for(const s of g.series){const item=el("span");const sw=el("i","rc-key");sw.setAttribute("data-series",s.key);item.append(sw,el("span","",s.label));legend.append(item)}
     const recent=recentObservation(m,panel),recentBox=el("section","rc-recent");
@@ -51,7 +51,7 @@ function makeView(client,adapter){
     const notes=annotations(m,g);
     for(let i=0;i<5;i++){const y=g.top+(g.bottom-g.top)*i/4;svg.append(sv("line",{x1:g.left,x2:g.right,y1:y,y2:y,class:"chart-grid"}))}
     for(const a of notes.ticks){const t=sv("text",{x:a.axis==="count"?g.left-5:g.right+5,y:a.y+4,"text-anchor":a.axis==="count"?"end":"start",fill:"currentColor","font-size":"12","data-recon-tick":a.axis});t.textContent=a.label;svg.append(t)}
-    for(const a of notes.dates){const t=sv("text",{x:a.x,y:220,"text-anchor":"middle",fill:"currentColor","font-size":"13","data-recon-date":a.index});t.textContent=a.label;svg.append(t)}
+    for(const a of notes.dates){const t=sv("text",{x:a.x,y:232,"text-anchor":"middle",fill:"currentColor","font-size":"13","data-recon-date":a.index});t.textContent=a.label;svg.append(t)}
     const highlight=sv("rect",{x:g.left,y:g.top,width:g.step,height:g.bottom-g.top,class:"chart-highlight"});svg.append(highlight);
     for(const s of g.series){for(const r of s.rects)svg.append(sv("rect",{x:r.x,y:r.y,width:r.width,height:r.height===0?2:r.height,fill:color[s.key],"data-index":r.index,"data-series":s.key}));for(const path of s.paths)svg.append(sv("path",{d:path,fill:"none",stroke:color[s.key],"stroke-width":2,"stroke-dasharray":s.style==="dashed"?"4 4":"none"}));if(!["bar","stack"].includes(s.style))for(const p of s.points.filter(Boolean))svg.append(sv("circle",{cx:p.x,cy:p.y,r:3,fill:color[s.key],"data-index":p.index,"data-series":s.key}))}
     for(const a of notes.values){const t=sv("text",{x:a.x,y:a.y,"text-anchor":"middle",fill:color[a.key],"font-size":"12",class:"rc-value-label","data-recon-value":a.key,"data-index":a.index});t.textContent=a.label;const title=sv("title",{});title.textContent="Исходное значение: "+String(a.value);t.append(title);svg.append(t)}

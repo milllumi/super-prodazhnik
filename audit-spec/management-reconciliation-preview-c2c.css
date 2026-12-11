@@ -14,7 +14,7 @@
 [data-reconciliation-audit] .rp-cl>span{display:flex;align-items:center;gap:6px;min-width:0}
 [data-reconciliation-audit] .rc-key{display:inline-block;width:16px;height:4px;border-radius:4px;flex:none}
 [data-reconciliation-audit] .chart{display:grid;gap:8px}
-[data-reconciliation-audit] .chart-plot svg{width:100%;height:auto;aspect-ratio:640/224;overflow:hidden}
+[data-reconciliation-audit] .chart-plot svg{width:100%;height:auto;aspect-ratio:640/240;overflow:hidden}
 [data-reconciliation-audit] .chart-detail{overflow-wrap:anywhere}
 [data-reconciliation-audit] .rc-table{overflow-x:auto;overscroll-behavior-x:contain;max-width:100%;min-width:0;border:1px solid var(--line);border-radius:var(--control)}
 [data-reconciliation-audit] .rc-table table{min-width:360px;font-size:12px}
