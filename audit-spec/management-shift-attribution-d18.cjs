@@ -20,7 +20,7 @@ function diagnose(scope,packet,request){
   const monthEnd=new Date(Date.parse(scope.period+"-01T00:00:00Z")+32*86400000);monthEnd.setUTCDate(0);const dim=monthEnd.getUTCDate();
   if(!dense(packet.shifts)||packet.shifts.length>310000||!dense(packet.primaryHours)||packet.primaryHours.length>20000||!dense(packet.observations)||packet.observations.length>200000)return null;
   const selected=new Set(request.selection==="all"?scope.own:[request.selection]);
-  const seenShift=new Set(),seenHour=new Set(),seenObs=new Set(),shiftBy=new Map(),hours=new Map(),local=new Map(),allocated=new Map(),unresolved=new Map(),stateCounts=new Map(),stateValues=new Map(),directionCounts=new Map();
+  const seenShift=new Set(),seenHour=new Set(),seenObs=new Set(),lineIdentity=new Map(),shiftBy=new Map(),hours=new Map(),local=new Map(),allocated=new Map(),unresolved=new Map(),stateCounts=new Map(),stateValues=new Map(),directionCounts=new Map();
   // Exact integer accumulators, including signed returns; fail closed if final output cannot be represented.
   const add=(m,k,v)=>m.set(k,(m.get(k)??0n)+BigInt(v));
   const val=(m,k)=>{if(!m.has(k))return null;const n=m.get(k);if(n>BigInt(Number.MAX_SAFE_INTEGER)||n<BigInt(-Number.MAX_SAFE_INTEGER))throw Error("overflow");return Number(n)};
@@ -41,6 +41,7 @@ function diagnose(scope,packet,request){
   for(const r of packet.observations){
    if(!exact(r,["lineId","employee","shop","day","metric","value"])||!id(r.lineId)||!(r.employee===null||staff.has(r.employee))||!owned.has(r.shop)||!count(r.day)||r.day<1||r.day>packet.receiptCutoff||!dirs.includes(r.metric)||!Number.isSafeInteger(r.value))return null;
    const k=key(r.lineId,r.metric);if(seenObs.has(k))return null;seenObs.add(k);
+   const identity=key(r.employee,r.shop,r.day);if(lineIdentity.has(r.lineId)&&lineIdentity.get(r.lineId)!==identity)return null;lineIdentity.set(r.lineId,identity);
    if(!selected.has(r.shop))continue;
    let state,dest=null;
    if(r.employee===null)state="missing_identity";
