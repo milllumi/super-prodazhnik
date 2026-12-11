@@ -183,3 +183,6 @@
 
 ## P3-h / P1-h — 11.12.2026
 - New paired real source proof: main 15:56:29.433Z, KPI 15:29:34.305Z; 11/11 unique RDO names and 11/11 labelled operator code crosswalk via я ЛИСТ, 0/11 direct territorial code match or POS_ID match. BЛН four forecast columns day 6, no independently verified month/year. Fixed actual raw precision header defect in audit Code.gs 8828244: 0/44 → 44/44 raw values, no unintended cell changes, 11/11 new fixture assertions saved 1110b37. Full CI not verified. Index 78.50 → 78.50, 92/109, 17 open, 1/8 gates. Next verify exact operator-territorial bridge, period, HB++, local reconciliation; no live writes/publish.
+
+## P3-i / P1-i — 11.12.2026
+- Full mapping A:AJ negative bridge check, 11/11 unique name matches but 0/11 operator code/POS_ID match. HB++ candidate located in Операторские таргеты GO (11/11 numeric forecast), primary BO2 day 2; overall header day 10 not proof, no actual period/identity or bonus approval. Local reconciliation for RTT/UTT own-only isolated candidate with existing paired source boundary; nearby/plan withheld pending actual rights, no live change. 52/52 local, 26/26 direct bridge, 241/241 core regression; native integrated scenarios added, CI 48824585158 queued. Index 78.50 → 78.50, 92/109, 17 open, 1/8 gates. Next prioritize remaining source decisions and aggregate remediation, no publication.
