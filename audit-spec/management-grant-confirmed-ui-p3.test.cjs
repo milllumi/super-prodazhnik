@@ -23,6 +23,7 @@ async function run(){
     else{eq(f.lease,null,'verified lane released');ck(f.root.innerHTML.includes('подтверждена контрольным чтением'),'verified UI');await f.click('revoke');await f.click('confirm');eq(f.writes,2,'revoke through same UI');eq(f.record.grant.revoked,true,'revoked');}}}
   f.m.destroy();eq(Object.keys(f.events),[],'listeners removed');
  }
+ {cases++;const f=fixture('normal');ck(await f.m.load(),'old editor loaded');f.m.destroy();f.root.innerHTML='next view';ck(!f.m.checkSession(),'old editor dead');eq(f.root.innerHTML,'next view','old cleanup must not erase new view');}
  return {checks,cases};
 }
 if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
