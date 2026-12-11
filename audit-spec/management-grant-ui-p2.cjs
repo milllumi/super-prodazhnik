@@ -1,6 +1,6 @@
 'use strict';
-const {create}=require('./management-grant-write-p2.cjs'),{validate}=require('./management-access-tariffs-p2.cjs');
-function mount(root,providers,create,validate){
+const {create}=require('./management-grant-write-p2.cjs'),{validate,scopeOK}=require('./management-access-tariffs-p2.cjs');
+function mount(root,providers,create,validate,scopeOK){
  const clone=x=>JSON.parse(JSON.stringify(x)),sig=s=>JSON.stringify([s.role,s.canSystem,s.period,s.actor,s.targets]),esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),labels={dayres:"Итоги дня",dayplan:"План день"};
  let guard=null,busy=false,closed=false,locked=false,scope=null,record=null,index=0,draft=null,status="",days="",sections=[],shops=[],writer=null,reviewBase=null;
  const live=()=>{try{return !closed&&typeof guard==="function"&&guard()===true}catch{return false}};
@@ -29,9 +29,9 @@ function mount(root,providers,create,validate){
  }
  async function refresh(next){
   if(!live())return clear();
-  const a=clone(await providers.readScope());if(!live()||!Array.isArray(a?.targets)||!a.targets[next]||scope&&(sig(scope)!==sig(a)||a.now<scope.now))return clear();
+  const a=clone(await providers.readScope());if(!live()||!scopeOK(a)||!a.targets[next]||scope&&(sig(scope)!==sig(a)||a.now<scope.now))return clear();
   const target=a.targets[next].key,x=clone(await providers.read({action:"q34_grant_get",target}));if(!live())return clear();
-  const b=clone(await providers.readScope());if(!live()||sig(a)!==sig(b)||b.now<a.now||!validate("access",b,x,target))return clear();
+  const b=clone(await providers.readScope());if(!live()||!scopeOK(b)||sig(a)!==sig(b)||b.now<a.now||!validate("access",b,x,target))return clear();
   scope=b;record=x;index=next;return true;
  }
  async function load(next=0){
@@ -88,4 +88,4 @@ function mount(root,providers,create,validate){
  root.addEventListener("change",change);root.addEventListener("click",click);
  return {load,checkSession:()=>live()||clear(),destroy(){clear();root.removeEventListener("change",change);root.removeEventListener("click",click)}};
 }
-module.exports={mount:(root,providers)=>mount(root,providers,create,validate)};
+module.exports={mount:(root,providers)=>mount(root,providers,create,validate,scopeOK)};
