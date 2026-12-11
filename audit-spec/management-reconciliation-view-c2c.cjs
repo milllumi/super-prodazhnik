@@ -20,7 +20,7 @@ function makeView(client,adapter){
    let dead=false,busy=false;const controls=[],states={},page=el("section","recon-view stack reconciliation-audit");page.setAttribute("data-reconciliation-audit","");
    const live=()=>{try{return !dead&&!busy&&callbacks.checkCurrent()===true}catch{return false}};
    const button=(p,label,attr,value,fn,off=()=>false)=>{const a=el("button","",label);a.type="button";a.setAttribute(attr,value);a.addEventListener("click",()=>{if(live()&&!off())fn()});p.append(a);controls.push({a,off});return a};
-   const head=el("header","rc-head"),intro=el("div");intro.append(el("h1","","Сопоставления 1С и рег."),el("p","muted",v.notice),el("p","muted","Период: "+v.period));head.append(intro);
+   const head=el("header","rc-head"),intro=el("div");intro.append(el("h1","","Сопоставления 1С и рег."),el("p","muted",v.notice),el("p","muted","Период: "+v.period));if(typeof callbacks.sourceNotice==='string'&&callbacks.sourceNotice.length<=1000)intro.append(el("p","muted",callbacks.sourceNotice));head.append(intro);
    const label=el("label","rc-salon","Салон"),sel=el("select");sel.setAttribute("aria-label","Салон");sel.setAttribute("data-recon-salon","");
    for(const [group,title] of [["own","Закреплённые салоны"],["near","Смежные салоны · тот же адрес, другой бренд"]]){
     const options=v.filters.filter(f=>f.group===group);if(!options.length)continue;const og=el("optgroup");og.setAttribute("label",title);
