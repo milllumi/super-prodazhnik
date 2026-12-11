@@ -91,6 +91,11 @@ try {
     const pt2=await tooltip.boundingBox();
     assert.ok(Math.abs(pt2.y-pt1.y)>20,'tooltip follows cursor Y even on same date');
     assert.equal(await guide.getAttribute('x1'),x,'crosshair snaps to date');
+    // Reverse the pointer movement on the same date; the tip must not get stuck at a side-flip boundary.
+    await p.mouse.move(screen[0],screen[1]);
+    const ptBack=await tooltip.boundingBox();
+    assert.ok(Math.abs(ptBack.y-pt1.y)<=2,'tooltip position is reversible for the same pointer coordinates');
+    await p.mouse.move(screen[0],screen[1]-45);
     assert.equal(await plot.getAttribute('data-cc-date'),'26.12','hover does not change export context');
     assert.equal(await a.locator('[data-cc-shop-date]').innerText(),'26.12','hover does not change salon context');
     const frame=await a.locator('.cc-frame').boundingBox();

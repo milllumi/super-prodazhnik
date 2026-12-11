@@ -156,7 +156,10 @@
     const preferRight=cx+gap+w<=frame.clientWidth-pad;
     const preferBelow=cy+gap+h<=frame.clientHeight-pad;
     tip.style.left=clamp(preferRight?cx+gap:cx-gap-w,frame.clientWidth-w)+'px';
-    tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    // A hovering tooltip is horizontally offset and follows pointer Y continuously.
+    // Do not flip above/below at the fit boundary: that can cancel a vertical movement.
+    // Pinned and keyboard-triggered tips keep their data-point placement.
+    tip.style.top=clamp(event?cy-gap-h:(preferBelow?cy+gap:cy-gap-h),frame.clientHeight-h)+'px';
   }
   function hideTip(s){
     s.host.querySelector('[data-cc-tooltip]').hidden=true;

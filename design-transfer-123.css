@@ -9,7 +9,8 @@
 #wrap #app [data-report-motion] :is(div.tbl,.tma-tablewrap,.rc-table){max-inline-size:100%;min-inline-size:0;overscroll-behavior-x:contain}
 #wrap #app [data-report-motion] :is(.tma-tablewrap,.rc-table,.rp-gridw){overflow-x:auto}
 #wrap #app [data-report-motion] :is(button,select,input):focus-visible,#wrap #app :is(#mnav button,#msheet button):focus-visible{outline:2px solid var(--sp-ui-focus);outline-offset:2px}
-#wrap #app [data-report-motion] .card.empty{border:1px dashed var(--line);border-radius:var(--sp-ui-control);padding:14px;background:var(--card);color:var(--sp-ui-muted);overflow-wrap:anywhere;line-height:1.45}
+/* Keep the compact Cards empty-state contract owned by cards-compact.css. */
+#wrap #app [data-report-motion] .card.empty:not(#m-cards > .card.empty){border:1px dashed var(--line);border-radius:var(--sp-ui-control);padding:14px;background:var(--card);color:var(--sp-ui-muted);overflow-wrap:anywhere;line-height:1.45}
 #wrap #app [data-report-motion] .card.empty>button{min-block-size:44px;white-space:normal;margin-block-start:6px}
 #wrap #app [data-report-motion] .an4-cardhead>div{min-inline-size:0}
 #wrap #app [data-report-motion] :is(.an4-cardhead,.dm-toolbar,.dy-controls) :is(select,button){min-block-size:44px}
@@ -26,7 +27,7 @@
  #wrap #app [data-report-motion] .an4-cardhead{gap:8px;flex-wrap:wrap}
  #wrap #app [data-report-motion] :is(.an4-filter,.an4-weekfilter){min-inline-size:0;max-inline-size:100%}
  #wrap #app [data-report-motion] :is(.an4-filter,.an4-weekfilter) select{min-block-size:44px;font-size:13px}
- #wrap #app [data-report-motion] .card.empty{padding:10px}
+ #wrap #app [data-report-motion] .card.empty:not(#m-cards > .card.empty){padding:10px}
  #wrap #app [data-report-motion] .card.empty>button{max-inline-size:100%}
 }
 @media(max-height:350px) and (min-width:500px) and (max-width:900px){
