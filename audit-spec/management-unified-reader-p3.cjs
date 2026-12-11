@@ -4,9 +4,12 @@ const Coordinator=require('../q34-client-coordinator.js'),Hub=require('./managem
 function createUnified(transport,options,Coordinator,Hub,Reports,Operational,LocalRecon){
  const deny=()=>{throw Error("isolated_scope_denied")};
  if(options?.isolatedReadBridge!==true||typeof transport!=="function"||!["purge","clearView","readContext","readReport"].every(k=>typeof options[k]==="function"))throw TypeError("explicit isolated host required");
- let session=null,hub=null,sessionGuard=null,serial=0;
+ const grantEnabled=options.isolatedGrantWrite===true;
+ if(grantEnabled&&(typeof options.grantStore?.compareAndSwap!=='function'||typeof options.grantNonce!=='function'))throw TypeError('Explicit isolated grant store required');
+ const grantStore=grantEnabled?options.grantStore:null,grantNonce=grantEnabled?options.grantNonce.bind(options):null;
+ let session=null,hub=null,sessionGuard=null,serial=0,grantDispatch=null;
  const invalidate=()=>{serial++;hub?.close();hub=null;sessionGuard=null};
- const core=Coordinator.create(transport,{now:options.now,clearView:options.clearView,purge:reason=>{invalidate();return options.purge(reason)},isolatedReadBridge:true,bindIsolatedReadBridge:s=>{session=s}});
+ const core=Coordinator.create(transport,{now:options.now,clearView:options.clearView,purge:reason=>{invalidate();return options.purge(reason)},isolatedReadBridge:true,bindIsolatedReadBridge:s=>{session=s},...(grantEnabled?{isolatedGrantWrite:true,bindIsolatedGrantDispatch:d=>{grantDispatch=d}}:{})});
  const sections={auth:"auth",links:"links",access:"access",tariffs:"tariffs",summary:"pivot",discrepancy:"receiptquality",tmBonus:"tmbonus",reports:"reports"};
  const active=()=>session.status().state==="active";
  function switchView(){serial++;hub?.cancel();return serial}
@@ -90,6 +93,15 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
  }
  async function open(id,period="2026-12"){
   const seq=switchView();if(!core.cancel())return deny();
+  if(id==="accessWrite"){
+   if(!grantEnabled||!grantDispatch||!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="access"))return deny();
+   const v=await getHub().open("access"),live=()=>current(seq)&&v.capture()();
+   if(!live())return deny();
+   const p=require('./management-provider-p3.cjs').create({isolatedWriteTest:true,capture:()=>live,readScope:v.readScope,read:v.read,write:async req=>{if(!live())return deny();return grantDispatch(req)},nonce:grantNonce,store:grantStore});
+   const writer=require('./management-grant-write-p2.cjs').create(p);
+   // No raw write, token, reservation or storage capability leaves the trusted assembly.
+   return Object.freeze({capture:()=>live,prepare:writer.prepare,commit:writer.commit,state:writer.state,cancel:writer.cancel});
+  }
   if(id==="selectedReports"){
    if(!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="reports"))return deny();
    return require('./management-selected-provider-p3.cjs').create(session,()=>current(seq),period);
