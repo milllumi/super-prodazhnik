@@ -236,3 +236,60 @@ function authorityRegression(auth,reconcile,client){
  return {checks,cases,denials,views};
 }
 console.log("independent authority boundary",authorityRegression(require('./management-reconciliation-authority-d12.cjs'),require('./management-reconciliation-refs-c2a.cjs').reconcile,require('./management-reconciliation-client-c2c.cjs')));
+
+ // Paired source reads and independently renewed context. No network or real session.
+async function guardedSourceRegression(server,client){
+ let checks=0,cases=0,denials=0,views=0,reads=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m),copy=x=>JSON.parse(JSON.stringify(x));
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const [period,day] of [["2026-12",31],["2027-02",28],["2028-02",29],["2027-04",30]])for(const nearEnabled of role==="TM"?[false]:[false,true]){
+  const own=[{code:"X",label:"Test X",brand:"B1",owner:role==="TM"?"A":"TM1"},{code:"Y",label:"Test Y",brand:"B2",owner:role==="TM"?"A":"TM1"}],near=nearEnabled?[{code:"N",label:"Test N",brand:"B3",parent:"X",relation:"same-address-other-brand",allowed:true}]:[];
+  const session={actor:"A",role,active:true,revision:"S",expiresAt:2000},assignment={actor:"A",role,revision:"R",book:"private-book",period,shops:own},rights={actor:"A",role,sessionRevision:"S",assignmentRevision:"R",book:"private-book",period,expiresAt:2000,canPlan,actions:{chart:true,card:true,text:true,xlsx:true},near},calendar={book:"private-book",period,asOf:period+"-"+day,cutoff:day};
+  const context={session,assignment,rights,calendar,sourceRevision:"private-snapshot"},codes=[...own.map(s=>s.code),...near.map(s=>s.code)];
+  const series=(scalar=false)=>({period,asOf:calendar.asOf,throughDay:day,revision:"private-metric-revision",status:"dated",rows:codes.map((code,j)=>({code,identity:"exact",values:Array(scalar?1:day).fill(scalar?10:j+1)}))});
+  const fields=["sim1c","traffic","simOp","inactive","active",...(canPlan?["plan"]:[])],packet={period,cutoff:day,sourceComplete:false,series:Object.fromEntries(fields.map(k=>[k,series()])),...(canPlan?{conversion:series(true)}:{})};
+  const unknown=()=>({state:"unverified",period:null,asOf:null,revision:null,coveredCodes:null,values:null});
+  const source={book:calendar.book,revision:context.sourceRevision,packet,aggregates:role==="TM"?Object.fromEntries(["traffic",...(canPlan?["plan","planConv"]:[])].map(k=>[k,unknown()])):null};
+  function factory(mode="none"){
+   let c=0,s=0,clock=1000,alive=true;const original=JSON.stringify([context,source]);
+   return {counts:()=>[c,s],untouched:()=>JSON.stringify([context,source])===original,providers:{
+    now:()=>clock,current:()=>alive,
+    async readContext(){c++;reads++;const a=copy(context);
+     if(mode==="revoked"&&c===2)a.session.active=false;
+     if(mode==="expired"&&c===3)clock=2000;
+     if(mode==="assignment"&&c===2){a.assignment.revision="changed";a.rights.assignmentRevision="changed"}
+     if(mode==="assignmentSameRevision"&&c===3)a.assignment.shops[0].owner="changed";
+     if(mode==="plan"&&c===3)a.rights.canPlan=!canPlan;
+     if(mode==="action"&&c===3)a.rights.actions.text=false;
+     if(mode==="period"&&c===2){a.calendar.period="2029-01";a.calendar.asOf="2029-01-31";a.assignment.period=a.rights.period=a.calendar.period}
+     if(mode==="sourceRevision"&&c===3)a.sourceRevision="changed";
+     if(mode==="sessionRevision"&&c===3){a.session.revision="new";a.rights.sessionRevision="new"}
+     if(mode==="contextError"&&c===2)throw Error("private diagnostic");
+     if(mode==="contextCancel"&&c===3)alive=false;
+     if(mode==="nearRevoked"&&c===3)a.rights.near=[];
+     if(mode==="reordered"&&c>1)return Object.fromEntries(Object.entries(a).reverse());
+     return a;
+    },
+    async readSource(snap){s++;reads++;eq(snap.book,calendar.book,"trusted book");eq(snap.revision,context.sourceRevision,"trusted snapshot revision");eq(snap.scope.own,["X","Y"],"source scoped");eq(snap.scope.canPlan,canPlan,"source plan rights");snap.scope.own.push("injected");const a=copy(source);
+     if(mode==="badBook"&&s===1)a.book="foreign";
+     if(mode==="revision"&&s===2)a.revision="changed";
+     if(mode==="value"&&s===2)a.packet.series.sim1c.rows[0].values[0]=99;
+     if(mode==="foreign" )a.packet.series.sim1c.rows.push({code:"foreign",identity:"exact",values:Array(day).fill(1)});
+     if(mode==="sourceError"&&s===2)throw Error("private diagnostic");
+     if(mode==="sourceCancel"&&s===1)alive=false;
+     if(mode==="getter"){Object.defineProperty(a.packet,"period",{enumerable:true,get(){throw Error("getter executed")}})}
+     if(mode==="reordered"&&s===2)return Object.fromEntries(Object.entries(a).reverse());
+     return a;
+    }
+   }}
+  }
+  for(const selection of ["all",...codes])for(const mode of ["none","reordered"]){const f=factory(mode);const r=await server.read({selection},f.providers);cases++;
+   eq(r.state,"ready","positive "+mode);eq(f.counts(),[3,2],"paired context/source");ok(f.untouched(),"original unchanged");eq(r.selection,selection,"selection");
+   const v=client.view(r.bundle,r.scope,selection);ok(v,"valid projected view");views++;eq(v.days.length,day,"days");eq(v.ownTotals.sim1c.days[0].observedSubtotal,3,"own sum");eq(Object.hasOwn(v.series,"plan"),canPlan,"plan");
+   const txt=JSON.stringify(r);for(const secret of ["private-book","private-snapshot","private-metric-revision","sessionRevision","assignmentRevision","expiresAt"])eq(txt.includes(secret),false,"no private metadata");
+  }
+  const events=[["revoked","scope_changed"],["expired","scope_changed"],["assignment","scope_changed"],["assignmentSameRevision","scope_changed"],["plan","scope_changed"],["action","scope_changed"],["period","scope_changed"],["sourceRevision","scope_changed"],["sessionRevision","scope_changed"],["contextError","source_unavailable"],["contextCancel","scope_changed"],["badBook","source_unavailable"],["revision","source_changed"],["value","source_changed"],["foreign","source_unavailable"],["sourceError","source_unavailable"],["sourceCancel","scope_changed"],["getter","source_unavailable"],...(nearEnabled?[["nearRevoked","scope_changed"]]:[])];
+  for(const [mode,error] of events){const f=factory(mode);const r=await server.read({selection:"all"},f.providers);cases++;denials++;eq(r,{error},"fail closed "+mode);ok(f.untouched(),"original unchanged on denial")}
+  for(const req of [{selection:"foreign"},{selection:"all",role:"TM"},{selection:"all",period:"2029-01"},null]){const f=factory();const r=await server.read(req,f.providers);cases++;denials++;eq(r,{error:req?.selection==="foreign"?"forbidden":"invalid_request"},"request rejection");eq(f.counts()[1],0,"no data read")}
+ }
+ return {checks,cases,denials,views,reads};
+}
+guardedSourceRegression(require('./management-reconciliation-server-d13.cjs'),require('./management-reconciliation-client-c2c.cjs')).then(x=>console.log("guarded server source lifecycle",x)).catch(e=>{console.error(e);process.exitCode=1;});
