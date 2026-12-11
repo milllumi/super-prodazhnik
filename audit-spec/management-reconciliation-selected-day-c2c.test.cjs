@@ -194,6 +194,12 @@ function checkExtremeGeometryAndRights(chart,adapter,client,fixture){
   for(const p of f.bundle.projections)for(const panel of ["main","operator","alert"]){
    const page=["chart","card"].includes(kind)?0:null;
    eq(adapter.exportFor(f.bundle,f.e,p.selection,panel,kind,page,null,null,null),null,"denied export");denials++;
+   const engine={workbook:()=>new Uint8Array([1,2]),image:()=>({width:1000,height:500})},geometry=()=>({}),doc={createElement(){const c={measureText:s=>({width:String(s).length*8}),fillRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},bezierCurveTo(){},stroke(){},setLineDash(){},arc(){},fill(){}};return {width:0,height:0,getContext:()=>c}}};
+   const allowed={...f.e,actions:{chart:true,card:true,text:true,xlsx:true}};
+   const positive=adapter.exportFor(f.bundle,allowed,p.selection,panel,kind,page,engine,geometry,doc);
+   if(panel==="alert"&&kind==="chart")eq(positive,null,"alert chart forbidden");else if(kind==="text")ok(typeof positive==="string"&&positive.length>0,"positive text control");else eq(positive?.state,"ready","positive export control");
+   eq(adapter.exportFor(f.bundle,f.e,p.selection,panel,kind,page,engine,geometry,doc),null,"denied with working engine");denials++;
+
    eq(client.view(f.bundle,f.e,"foreign"),null,"foreign selection");denials++;
   }
  }
