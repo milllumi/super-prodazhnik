@@ -22,6 +22,12 @@ async function runTests(createProvider,writer,scopeOK,validate){
  }
  {cases++;const f=fixture(),a=writer(createProvider(f.host,scopeOK,validate)),b=writer(createProvider(f.host,scopeOK,validate)),[x,y]=await Promise.all([a.prepare(f.input),b.prepare(f.input)]);const r=await Promise.all([a.commit(x.token,true),b.commit(y.token,true)]);eq(r.filter(v=>v.status==="verified").length,1,"one winner");eq(f.writes,1,"atomic claim")}
  {cases++;const f=fixture(),p=createProvider(f.host,scopeOK,validate);for(const r of [{action:"q34_grant_get",target:"foreign"},{action:"q34_grant_get",target:f.input.target,token:"forged"},{action:"legacy"},{action:"q34_tariff_catalog_get",page:0}]){let denied=false;try{await p.read(r)}catch{denied=true}ck(denied,"reject route")}eq(f.reads,0,"no transport");let denied=false;try{await p.write({action:"q34_grant_revoke",target:f.input.target,revision:1})}catch{denied=true}ck(denied,"write without reservation");eq(f.writes,0,"no dispatch")}
+ {cases++;const f=fixture(),tariff={ok:true,format:"q34-tariff-catalog-v1",period:null,effectiveDateVerified:false,payrollConfirmed:false,writeAllowed:false,sourceStatus:"observed_configuration",categories:["Стандарт","Дота1","Дота2"],rateGroups:[],seasonSource:{raw:"",applied:false,scope:"economic_only"},total:0,issues:0,page:1,pages:1,rows:[],revision:"a".repeat(64)};let sent=[];const p=createProvider({...f.host,read:async r=>{sent.push(copy(r));return copy(tariff)}},scopeOK,validate);
+ eq(await p.read({action:"q34_tariff_catalog_get",page:1}),tariff,"valid tariff");
+ eq(await p.read({action:"q34_tariff_catalog_get",page:1,revision:tariff.revision}),tariff,"pinned tariff");
+ let denied=false;try{await p.read({action:"q34_tariff_catalog_get",page:1,revision:"b".repeat(64)})}catch{denied=true}ck(denied,"reject changed revision");eq(sent.length,3,"three scoped reads");
+ let deniedWrite=false;try{await p.write({action:"q34_tariff_catalog_set",page:1})}catch{deniedWrite=true}ck(deniedWrite,"no tariff write");eq(f.writes,0,"no mutation");
+ }
  return {checks,cases};
 }
 const run=()=>runTests(create,writer);
