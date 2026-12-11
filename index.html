@@ -4675,7 +4675,7 @@ window.TMBonus={
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=design123-2">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=design123-8"></script>
+<script src="site-loader.js?v=design123-9"></script>
 <link rel="stylesheet" href="cards-compact.css?v=design123-1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
@@ -4907,6 +4907,7 @@ function showLogin(msg){
   tmMobileHistory_=null;
   vmrReadReset();
   globalThis.SiteBootLoader?.finish();
+  globalThis.SiteBootLoader?.resetReports?.();
   msClose(true);shellClosePopovers();
   const who=$('#thWho');if(who)who.textContent='';
   document.querySelectorAll('.nt-toast,.n-lb').forEach(el=>el.remove());
@@ -5363,6 +5364,7 @@ function paint(d){
   const accessChanged=!!DATA&&reportDataScope(DATA)!==reportDataScope(d);
   if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
+    globalThis.SiteBootLoader?.resetReports?.();
     vmrReadReset();
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;

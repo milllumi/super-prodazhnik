@@ -99,26 +99,40 @@
     const pre=reportPreset();
     return `<div class="${dark(root.dataset.theme)?'sl-dark':''}" data-sl-report="${key}"${refresh?' data-sl-progress':''}><div class="sl-surface sl-report sl-${pre}" role="status">${art(key,text,refresh)}</div></div>`;
   }
-  const inFlight=new WeakMap();
+  const inFlight=new WeakMap(), reportTracks=new Set();
+  function endTrack(entry){
+    const {target,panel,busy}=entry;
+    entry.observer?.disconnect();
+    reportTracks.delete(entry);
+    panel.remove();
+    if(inFlight.get(target)!==entry)return;
+    inFlight.delete(target);
+    if(busy===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',busy);
+  }
+  function resetReports(){
+    for(const entry of reportTracks)endTrack(entry);
+  }
   function track(target,key,text){
     if(!target)return ()=>{};
     const previous=inFlight.get(target);
     const busy=previous?previous.busy:target.getAttribute('aria-busy');
-    previous?.panel.remove();
+    if(previous)endTrack(previous);
     const parser=document.createElement('template');
     parser.innerHTML=notice(key,text);
     const panel=parser.content.firstElementChild;
     target.prepend(panel);
-    const entry={panel,busy};
+    const entry={target,panel,busy,observer:null};
     target.setAttribute('aria-busy','true');
-    inFlight.set(target,entry);
-    // Requests can overlap: settling A must not clear B's indicator or busy state.
-    return ()=>{
-      panel.remove();
-      if(inFlight.get(target)!==entry)return;
-      inFlight.delete(target);
-      if(busy===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',busy);
-    };
+    inFlight.set(target,entry);reportTracks.add(entry);
+    // A redraw can replace the progress panel before the request settles.
+    // Release only this visual indicator, without cancelling the request.
+    if(typeof MutationObserver==='function'){
+      entry.observer=new MutationObserver(()=>{
+        if(panel.parentNode!==target)endTrack(entry);
+      });
+      entry.observer.observe(target,{childList:true});
+    }
+    return ()=>endTrack(entry);
   }
   const reportPreset=()=>({px:'pixel',bk:'style',cm:'comic'})[document.documentElement.dataset.ios]||'classic';
   function syncReports(){
@@ -250,7 +264,7 @@
   motionVisibility();
   document.addEventListener('keydown',e=>{if(active&&e.key==='Escape')finish();});
   addEventListener('storage',e=>{if(active&&(e.key===null||e.key==='token'||e.key==='login'))finish();});
-  addEventListener('pagehide',finish);
+  addEventListener('pagehide',()=>{finish();resetReports();});
   addEventListener('resize',()=>{if(active&&(active.phase==='entering'||active.phase==='exiting'))measureCover();});
-  root.SiteBootLoader={begin,finish,greet,revealed,preview,preferences,wait,notice,track,syncReports,setBootStatus};
+  root.SiteBootLoader={begin,finish,greet,revealed,preview,preferences,wait,notice,track,resetReports,syncReports,setBootStatus};
 })(globalThis);
