@@ -1937,6 +1937,8 @@ function q34AdminResponse_(state,ctx,target,now){
 function q34AdminRoute_(req){
  try{
    if(!['q34_grant_get','q34_grant_issue','q34_grant_revoke'].includes(req?.action)||typeof req.token!=='string'||!req.token)return {error:'auth'};
+   const keys=req.action==='q34_grant_issue'?['action','token','target','revision','until','sections','shopKeys']:req.action==='q34_grant_revoke'?['action','token','target','revision']:['action','token','target'];
+   if(Object.keys(req).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(req,k)))return {error:'bad_request'};
    const props=PropertiesService.getScriptProperties();
    if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
    const ss=ss_(),first=q34FreshContext_(ss,req.token);
@@ -1950,7 +1952,7 @@ function q34AdminRoute_(req){
      if(second.error||second.user.key!==first.user.key||second.user.roleTitle!=='ТМ'||second.user.manager!==true||second.bookId!==first.bookId||second.period!==first.period)return {error:'scope_changed'};
      if(props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'feature_disabled'};
      const b=q34AdminTarget_(ss,second,req.target);
-     const fp=x=>JSON.stringify([x.target,x.work.salonKey,x.scope.owner,x.scope.shops.map(s=>[s.key,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
+     const fp=x=>JSON.stringify([x.target,x.work.salonKey,x.scope.owner,x.scope.shops.map(s=>[s.key,s.name,s.code,s.brand]).sort((a,b)=>a[0].localeCompare(b[0]))]);
      if(!b||fp(a)!==fp(b))return {error:'scope_changed'};
      const key=q34GrantKey_(second.bookId,b.target),state=q34AdminState_(props.getProperty(key),second.bookId,b.target);
      if(!state)return {error:'state_invalid'};
@@ -1958,8 +1960,19 @@ function q34AdminRoute_(req){
      if(req.action==='q34_grant_get')return q34AdminResponse_(state,second,b,now);
      const result=q34AdminChange_(state,second,b,req,now);
      if(!result.ok)return result;
-     if(!result.unchanged)props.setProperty(key,JSON.stringify(result.state));
-     return q34AdminResponse_(result.state,second,b,now);
+     // A write acknowledgment is based on persisted state, not the in-memory proposal.
+     const encoded=JSON.stringify(result.state);
+     if(!result.unchanged)props.setProperty(key,encoded);
+     const persisted=props.getProperty(key);
+     if(persisted!==encoded)return {error:'source_unavailable'};
+     const saved=q34AdminState_(persisted,second.bookId,b.target);
+     if(!saved)return {error:'source_unavailable'};
+     // Any failure after dispatch is deliberately an unknown outcome, not a pre-write rejection.
+     const final=q34FreshContext_(ss,req.token);
+     if(final.error||final.user.key!==second.user.key||final.user.roleTitle!=='ТМ'||final.user.manager!==true||final.bookId!==second.bookId||final.period!==second.period||props.getProperty('Q34_GUEST_ENABLED')!=='1')return {error:'source_unavailable'};
+     const target=q34AdminTarget_(ss,final,req.target);
+     if(!target||fp(b)!==fp(target)||props.getProperty(key)!==persisted)return {error:'source_unavailable'};
+     return q34AdminResponse_(saved,final,target,Date.now());
    }finally{lock.releaseLock();}
  }catch(e){return {error:'source_unavailable'};}
 }
