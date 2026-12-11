@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_manager_roster_get","q34_discrepancy_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_manager_roster_get","q34_discrepancy_get","q34_management_month_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -161,6 +161,7 @@ function doPost(e) {
     else if (req.action === 'q34_auth_activity_get') out = q34AuthLogRoute_(req);
     else if (req.action === 'q34_manager_roster_get') out = q34ManagerRosterRoute_(req);
     else if (req.action === 'q34_discrepancy_get') out = q34DiscrepancyRoute_(req);
+    else if (req.action === 'q34_management_month_get') out = q34ManagementMonthRoute_(req);
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
@@ -10676,6 +10677,31 @@ function month(snapshot,scope,filter=null){
 }
 
  return month(snapshot,scope,null);
+}
+
+// Private TM monthly audit route, disabled unless explicitly enabled in isolated environment.
+function q34ManagementMonthRoute_(req){
+ try{
+  if(req?.action!=='q34_management_month_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>q34SessionMode_()&&props.getProperty('Q34_GUEST_ENABLED')==='1'&&props.getProperty('Q34_MANAGEMENT_MONTH_ENABLED')==='1';
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return first;
+  if(first.user.manager!==true||first.user.roleTitle!=='ТМ')return {error:'forbidden'};
+  // Preserve the existing six-source pair, three revision/scope reads, and numerical projection.
+  const fp=q34SystemActorFingerprint_(first);
+  const context=()=>{if(!enabled())return null;const c=q34ManagementContext_(ss,req.token);return c?.scope?.role==='ТМ'&&c.scope.actor===first.user.key&&c.scope.owner===first.user.key?c:null;};
+  const report=q34ManagementOrchestrate_(context,c=>q34ManagementPacket_(ss,c),q34ManagementBuildPair_,(a,b,before,after,last)=>{
+   const snapshot=q34ManagementProject_(a,b,before,after,last);
+   return snapshot?q34ManagementMonthProject_(snapshot,{period:before.period,role:before.role,shops:before.shops}):null;
+  });
+  if(!enabled())return {error:'feature_disabled'};
+  const last=q34SystemActor_(ss,req.token);if(last.error)return last;
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};
+  if(!report||report.error)return report||{error:'source_unavailable'};
+  if(report.format!=='management-month-audit-v1'||report.role!=='ТМ'||report.period!=='2026-12'||report.sourceComplete!==false||report.productionReady!==false||report.servingReady!==false||report.payrollConfirmed!==false)return {error:'source_unavailable'};
+  return {ok:true,actor:last.user.name,report};
+ }catch(e){return {error:'source_unavailable'};}
 }
 function q34ManagementMonthAuditRead_(ss,token){
  if(typeof token!=='string'||!token)return {error:'auth'};
