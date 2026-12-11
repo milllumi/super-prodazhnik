@@ -4,7 +4,8 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'), code=fs.readFil
 const range=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const c=vm.createContext({fmt:(x,n=0)=>Number(x).toFixed(n),window:{innerWidth:390},MN_RU:[]});
 const threshold=html.match(/const REV_LOW = \d+;/)[0];
-vm.runInContext(threshold+range('const vmrHasScore =','const vmrTT =')+
+const helpers=html.match(/^const esc = .*$/m)[0]+'\n'+html.match(/^const tipA = .*$/m)[0]+'\n';
+vm.runInContext(helpers+threshold+range('const vmrHasScore =','const vmrTT =')+
   range('let vmrChartSerial =','function vmrDonut'),c);
 const classify=(p)=>{c.p=p;return vm.runInContext('vmrLevel(p)',c);};
 assert.equal(classify(79.99),'low');

@@ -215,7 +215,8 @@ test('VMR SVG instances have distinct gradient IDs and matching references', () 
   const c = {window: {innerWidth: 1000}, REV_LOW: 80, fmt: value => value, MN_RU: []};
   vm.createContext(c);
   const quality = frontend.slice(frontend.indexOf('const vmrHasScore ='),frontend.indexOf('const vmrTT ='));
-  vm.runInContext(quality+'let vmrChartSerial = 0;\n' + frontFunction('vmrLine'), c);
+  const helpers=frontend.match(/^const esc = .*$/m)[0]+'\n'+frontend.match(/^const tipA = .*$/m)[0]+'\n';
+  vm.runInContext(helpers+quality+'let vmrChartSerial = 0;\n' + frontFunction('vmrLine'), c);
   const points = [{m: 1, avg: 80, n: 1}, {m: 2, avg: 90, n: 2}];
   const first = c.vmrLine(points), second = c.vmrLine(points);
   const id = svg => svg.match(/linearGradient id="([^"]+)"/)[1];
