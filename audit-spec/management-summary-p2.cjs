@@ -43,4 +43,4 @@ function build(scope,packet,selection="all"){
   return {format:"management-summary-audit-v1",period:scope.period,cutoff:scope.cutoff,selection,horizon:packet.horizon,cumulative:packet.cumulative,rows:selected.map(s=>({code:s.code,label:s.label,directions:make([s])})),scopeTotal:make(scope.shops),auditOnly:true,sourceComplete:false,servingReady:false,productionReady:false,payrollConfirmed:false};
  }catch{return null}
 }
-module.exports={build};
+module.exports={build,scopeOK};
