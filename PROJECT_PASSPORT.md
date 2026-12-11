@@ -26,3 +26,5 @@ P3-p3: server grant persisted readback and renewed authority, code/test/CI check
 P3-p4: isolated same-session grant bridge, code/test/CI checkpoint 4bb2cc16, 110/110 targeted assertions in 25 cases; CI 48855162477 queued. Default read-only, real grant/browser/physical CAS not accepted. 78.50%, 17 open; P3-p5 isolated UI and physical composition/authorized reconciliation.
 
 P3-p5: mounted same-session grant editor and native SQLite composition, code/test/CI checkpoint 8382ab08, 384/384 saved diagnostic assertions, native SQLite syntax only, CI 48856313222 queued. 78.50%, 17 open. Next P3-p6 authorized reconciliation/history and actual staging acceptance.
+
+P3-p6: own-only authenticated local reconciliation server/client source path, SIM 1C matched observations only; traffic/operator/date/identity blockers remain, no plan/near/export. Code/test/CI checkpoint c719d265, 115/115 saved diagnostics, CI 48858645427 queued. 78.50%, 17 open. Next P3-p7 traffic/operator and historical parity.
