@@ -25,6 +25,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:false})).status,'confirmation_required');
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true})).status,'verified');eq((await call('access_read')).revision,1);
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true})).status,'confirmation_required');
+ const cancelled=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}});eq((await call('access_cancel')).status,'cancelled');eq((await call('access_commit',{confirmation:cancelled.confirmation,confirm:true})).status,'confirmation_required');eq((await call('access_read')).revision,1);
  const revoke=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}});
  eq((await call('access_commit',{confirmation:revoke.confirmation,confirm:true})).status,'verified');eq((await call('access_read')).grant.revoked,true);
  await post({action:'logout',token:tm.token});await post({action:'logout',token:tm2.token});

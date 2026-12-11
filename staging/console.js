@@ -1,9 +1,9 @@
 'use strict';
-(()=>{const $=id=>document.getElementById(id);let token=null,serial=0,role=null,expiry=null,accessView=null,draft=null;
+(()=>{const $=id=>document.getElementById(id);let token=null,serial=0,role=null,expiry=null,accessView=null,draft=null,accessBusy=false;
 const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);return n};
 function clear(){ $('report').replaceChildren();$('reportSalon').replaceChildren(new Option('Все закреплённые','all'));$('reportSalon').disabled=true; }
-function accessControls(){const permitted=!!token&&role==='ТМ',ready=permitted&&!!accessView&&!draft;$('accessRead').disabled=!permitted;$('accessSection').disabled=!ready;$('accessShop').disabled=!ready;$('accessIssue').disabled=!ready;$('accessRevoke').disabled=!ready||!accessView?.grant||accessView.grant.revoked;$('accessConfirm').disabled=!permitted||!draft;$('accessCancel').disabled=!permitted||!draft;}
-function clearAccess(){accessView=null;draft=null;$('accessData').replaceChildren();$('accessShop').replaceChildren();$('accessSummary').textContent='';accessControls()}
+function accessControls(){const permitted=!!token&&role==='ТМ',ready=permitted&&!accessBusy&&!!accessView&&!draft;$('accessRead').disabled=!permitted||accessBusy;$('accessSection').disabled=!ready;$('accessShop').disabled=!ready;$('accessIssue').disabled=!ready;$('accessRevoke').disabled=!ready||!accessView?.grant||accessView.grant.revoked;$('accessConfirm').disabled=!permitted||accessBusy||!draft;$('accessCancel').disabled=!permitted||accessBusy||!draft;}
+function clearAccess(){accessView=null;draft=null;accessBusy=false;$('accessData').replaceChildren();$('accessShop').replaceChildren();$('accessSummary').textContent='';accessControls()}
 function controls(){ $('reportLoad').disabled=!token||!['РТТ','УТТ'].includes(role);accessControls(); }
 async function post(payload){const r=await fetch('/api/staging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});return {r,v:await r.json()}}
 function reset(){clearTimeout(expiry);expiry=null;token=null;role=null;clear();clearAccess();controls()}
@@ -20,7 +20,7 @@ async function load(selection='all'){
  if(!token||!['РТТ','УТТ'].includes(role))return;const seq=++serial,current=token;clear();$('report').append(el('p','Загружаем…'));
  try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clear();$('status').textContent='Отчёт недоступен';return}render(v.report);$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){clear();$('status').textContent='Отчёт недоступен'}}
 }
-async function request(action){const seq=++serial,prior=token;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();$('status').textContent='Проверяем…';
+async function request(action){if(action==='session'&&accessBusy)return;const seq=++serial,prior=token;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();$('status').textContent='Проверяем…';
  try{
  if(action==='login'&&prior){try{await post({action:'logout',token:prior})}catch{}if(seq!==serial)return;}
  const {r,v}=await post(payload);if(seq!==serial){if(action==='login'&&r.ok&&typeof v.token==='string')void post({action:'logout',token:v.token}).catch(()=>{});return;}
@@ -37,13 +37,15 @@ function showAccess(v){
  $('accessShop').replaceChildren(...v.availableSalons.map(z=>new Option(z.name,z.key)),new Option('Все тестовые салоны','all'));$('accessShop').value=v.availableSalons[0]?.key??'';$('accessSummary').textContent='';accessControls();
 }
 async function accessAction(action,extra={}){
- if(!token||role!=='ТМ')return;
+ if(!token||role!=='ТМ'||accessBusy)return;
  const seq=++serial,current=token;
  // Clear stale contents during reads and require new readback after every mutation.
  if(action==='access_read'||action==='access_commit'){clearAccess();$('accessData').append(el('p','Проверяем…'))}
- else {draft=null;accessControls();$('accessSummary').textContent='Проверяем…'}
+ else {draft=null;$('accessSummary').textContent='Проверяем…'}
+ accessBusy=true;accessControls();
  try{
  const {r,v}=await post({action,token:current,...extra});if(seq!==serial||current!==token)return;
+ accessBusy=false;
  if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearAccess();$('status').textContent='Тестовый доступ недоступен';return}
  if(action==='access_read'){showAccess(v.data);return}
  if(action==='access_prepare'&&v.data?.status==='confirmation_required'&&typeof v.data.confirmation==='string'&&/^[a-f0-9]{32}$/.test(v.data.confirmation)&&v.data.summary){
