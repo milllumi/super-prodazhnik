@@ -1,0 +1,9 @@
+{
+  "sourceCommit": "b93562f63dd2eff5879985c866fafa9b21ed2990",
+  "expected": {
+    "release": "receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2-analytics1-notice1",
+    "build": "journal-warm-2026-12-07-v1"
+  },
+  "stagingCache": "staging-integration-20261212-3-menu-focus2",
+  "historicalCacheMarker": "receipt-quality-2026-12-06-1"
+}

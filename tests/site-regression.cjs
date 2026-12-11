@@ -19,8 +19,15 @@ for (const [name, expected] of Object.entries(baseline.functions)) {
   assert.ok(match, `Missing calculation function: ${name}`);
   assert.equal(hash(match[0]), expected, `Calculation changed: ${name}`);
 }
+// External src-only tags can be inserted before the inline calculators. Keep the
+// historical index relative to nonempty inline bodies; fail if markers are ambiguous.
+const inlineScripts=scripts.filter(source=>source.trim().length>0);
 for (const part of baseline.calculationSegments) {
-  const source=scripts[part.index];
+  const hasMarkers=source=>part.exactFunction?new RegExp(`^function ${part.exactFunction}\\([^]*?^\\}`,'m').test(source):source.includes(part.start)&&source.indexOf(part.end,source.indexOf(part.start)+part.start.length)>source.indexOf(part.start);
+  const candidates=inlineScripts.filter(hasMarkers);
+  assert.equal(candidates.length,1,'Calculator source markers must identify exactly one body');
+  const source=inlineScripts[part.index];
+  assert.equal(source,candidates[0],'Historical inline calculator order changed');
   if(part.exactFunction){
     const match=source.match(new RegExp(`^function ${part.exactFunction}\\([^]*?^\\}`,'m'));
     assert.ok(match);assert.equal(hash(match[0]),part.hash,'Calculator arithmetic changed');
