@@ -162,3 +162,6 @@
 
 ## P3-a — 11.12.2026
 - Scoped host-side system adapter, grant writer/UI journal integration and atomic persistent-lane contract added; exact saved-code targeted 411/411 in 65 scenarios (73 new provider checks, 338 previous regressions). Test-only shared memory store; physical durable storage, trusted authorization bootstrap, real data/transport, all 30 domains, recovery and native acceptance remain open. CI [{"id":48811042538,"status":"queued","conclusion":null}]. Index 78.50 → 78.50, 92/109, 17 open, gates 1/8. Next P3-b isolated persistent server/reconciliation harness and remaining read domains; P1/P2 unresolved unchanged. No main/source/production/deploy changes.
+
+## P3-b — 11.12.2026
+- Physical Node-only isolated SQLite store and provider bridge added, 58/58 native assertions across 8 scenarios with exact GitHub blob matching (36 store, 22 integration); 8 competing processes: 1 winner, 7 denied; lock survives process exit and reopened instance. Prior 411 synthetic assertions not repeated. Test-only offline recovery proof callback, no actual independent evidence/auth/recovery policy; local filesystem not production. CI additive d473c1b [{"id":48812355835,"status":"queued","conclusion":null}]. Index 78.50 → 78.50, 92/109, 17 open, 1/8 gates. Next P3-c typed read domains and coordinator, P1/P2 open unchanged. No main/source/site/deploy changes.
