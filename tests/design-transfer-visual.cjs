@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const {chromium}=require('playwright');
+const {createEvidence}=require('../.github/scripts/design-qa-visual-evidence.cjs');
 const root=path.resolve(__dirname,'..'), output=path.join(root,'audit-transfer-visual');
 const role=process.env.DESIGN_ROLE,scheme=process.env.DESIGN_SCHEME;
 assert.ok(['seller','manager','tm'].includes(role));assert.ok(['light','dark'].includes(scheme));
@@ -12,10 +13,12 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
  }catch{res.statusCode=404;res.end();}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({args:['--no-sandbox']});
+ const evidence=createEvidence(root,output,role,scheme,browser);
  let failures=0,opened=0;
  try{
  for(const [width,height] of [[320,900],[390,900],[568,320],[900,900],[1440,900]])for(const preset of ['classic','pixel','style','comic']){
   const name=[role,scheme,width,height,preset].join('-'),errors=[],touch=width<=900;
+  const session=evidence.start(name);
   const c=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,colorScheme:scheme,reducedMotion:'reduce',serviceWorkers:'block'});
   try{
    await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
@@ -23,7 +26,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    const p=await c.newPage();p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));
    await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
    await p.locator('#login').waitFor();
-   await p.screenshot({path:path.join(output,name+'-login.png')});
+   await evidence.capture(p,session,'login');
    await p.locator('#btnIntranet').click();await p.locator('[data-demo="'+role+'"]').click();
    await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
    if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
@@ -289,6 +292,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.equal(dots.idle,true,'reduced-motion background has no recurring frame');
    }
    const routes=await p.evaluate(()=>tabsFor(ROLE,DATA).map(x=>x[0]).filter(id=>!(ROLE==='seller'&&sellerDesktop.matches&&id==='rating')));
+   session.routes=routes.slice();
    assert.ok(routes.length>=5,'role menu unexpectedly empty');
    for(const route of routes){
     try{
@@ -360,7 +364,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
        });
        if(summary){assert.equal(summary.length,9);assert.ok(summary.every(x=>x.inside&&x.readable),JSON.stringify(summary));}
      }
-     await p.screenshot({path:path.join(output,name+'-'+route+'.png')});
+     await evidence.capture(p,session,route);
      opened++;
      const geom=await p.evaluate(()=>({w:document.documentElement.scrollWidth,inner:innerWidth,main:document.querySelector('#workMain').getBoundingClientRect().width,active:[...document.querySelectorAll('#mnav [aria-current=page],#tabnav [aria-current=page],#attachSellerNav [aria-current=page]')].filter(el=>el.getClientRects().length).length}));
      assert.ok(geom.w<=geom.inner+1&&geom.main>0&&geom.active>=1,JSON.stringify(geom));
@@ -382,7 +386,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
          return {present:true,values:nodes.length,valid};
        });
        assert.ok(riskValues.present&&riskValues.valid,JSON.stringify(riskValues));
-       await p.screenshot({path:path.join(output,name+'-analytics-risk.png')});
+       await evidence.capture(p,session,'analytics-risk');
        console.log('RISK',name,JSON.stringify(riskValues));
        await p.locator('#an4-tab-pace').click();
        assert.equal(await p.locator('#an4-tab-pace').getAttribute('aria-selected'),'true');
@@ -431,14 +435,19 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
        else await card.locator('[data-rt="all"]').click();
        console.log('RATING matrix',name,'7 nominations; rank, avatar placement, font stability and desktop explanation');
      }
+     session.completed.push(route);
     }catch(e){failures++;console.error('FAIL route',name,route,e.message);}
    }
    assert.deepEqual(errors,[],'uncaught browser errors');
+   session.passed=session.completed.length===routes.length;
    console.log('CASE',name,'routes',routes.length);
   }catch(e){failures++;console.error('FAIL session',name,e.message);}
   finally{await c.close();}
  }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
+ const evidenceErrors=await evidence.finish();
+ failures+=evidenceErrors.length;
+ for(const error of evidenceErrors)console.error('FAIL visual evidence',error);
  console.log('VISUAL opened='+opened+' failures='+failures);
  await fs.writeFile(path.join(output,'summary.json'),JSON.stringify({role,scheme,opened,failures},null,2));
  assert.equal(failures,0);
