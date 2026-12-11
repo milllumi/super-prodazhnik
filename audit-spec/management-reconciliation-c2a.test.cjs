@@ -58,6 +58,28 @@ function testProject(project) {
   const z=clone(base.packet);z.series.sim1c.rows[0].values[0]=-2;
   eq(project(base.scope,z).ownTotals.sim1c.days[0].observedSubtotal,-2);
   eq(project(base.scope,base.packet,"C").ownTotals,project(base.scope,base.packet,"all").ownTotals);
+
+  // Conversion parity diagnostic: weighted by observed positive traffic, never by shop count.
+  const weighted=clone(base.packet);
+  weighted.conversion.rows[0].values[0]=10;
+  weighted.conversion.rows[1].values[0]=20;
+  weighted.conversion.rows[2].values[0]=90;
+  weighted.series.traffic.rows[0].values=Array(10).fill(10);
+  weighted.series.traffic.rows[1].values=Array(10).fill(30);
+  weighted.series.traffic.rows[2].values=Array(10).fill(500);
+  eq(project(base.scope,weighted).ownTotals.planConv,{sourceStatus:"dated",observedWeightedReference:17.5,eligible:2,unknown:0,confirmed:null});
+  eq(project(base.scope,weighted,"C").selectedTotals.planConv.observedWeightedReference,90);
+  eq(project(base.scope,weighted,"C").ownTotals.planConv.observedWeightedReference,17.5);
+  weighted.series.traffic.rows[0].values.fill(null);
+  eq(project(base.scope,weighted).ownTotals.planConv,{sourceStatus:"dated",observedWeightedReference:20,eligible:1,unknown:1,confirmed:null});
+  weighted.series.traffic.rows[1].values.fill(0);
+  eq(project(base.scope,weighted).ownTotals.planConv,{sourceStatus:"dated",observedWeightedReference:null,eligible:0,unknown:2,confirmed:null});
+  weighted.conversion.status="stale";weighted.conversion.period="2026-10";weighted.conversion.throughDay=0;
+  weighted.conversion.rows.forEach(r=>r.values.fill(null));
+  eq(project(base.scope,weighted).ownTotals.planConv,{sourceStatus:"stale",observedWeightedReference:null,eligible:0,unknown:2,confirmed:null});
+  weighted.conversion.rows[0].values[0]=0;
+  rejects(()=>project(base.scope,weighted));
+  mutate("packet",p=>{delete p.series.traffic.rows;p.series.traffic["rows|status"]=[];delete p.series.traffic.status;});
   return n;
 }
 console.log('PASS '+testProject(projectReconciliation)+' assertions');
