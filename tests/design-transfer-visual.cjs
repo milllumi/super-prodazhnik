@@ -132,6 +132,51 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.equal(dropdowns.length,2);
      assert.ok(dropdowns.every(x=>x.count===3&&x.listFits&&x.rows.every(r=>r.label&&r.row&&r.meta)),JSON.stringify(dropdowns));
    }
+   // Exercise the real appearance and avatar controls without changing the saved
+   // theme, choosing a photo, writing avatar data or invoking system permissions.
+   await p.locator('#btnTheme').click();
+   const appearance=p.locator('#themePanel');
+   await appearance.waitFor({state:'visible'});
+   await appearance.evaluate(el=>Promise.all(el.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished.catch(()=>{}))));
+   const longLabel='СверхдлинныйИдентификаторСотрудникаБезПробелов1234567890123456789012345678901234567890';
+   const appearanceGeometry=await appearance.evaluate((el,longLabel)=>{
+     const who=el.querySelector('#thWho'),old=who.textContent,scroll=el.scrollTop;
+     const fit=e=>e.scrollWidth<=e.clientWidth+1;
+     const results=[];
+     try{
+       for(const name of [old,longLabel]){
+         who.textContent=name;el.scrollTop=0;
+         const h=el.querySelector('.th-h').getBoundingClientRect(),x=el.querySelector('#thX').getBoundingClientRect(),n=who.getBoundingClientRect();
+         const header=fit(who)&&x.left>=h.left-1&&x.right<=h.right+1&&n.right<=x.left+1&&x.width>=44&&x.height>=44;
+         const tiles=[...el.querySelectorAll('.th-pre2 button:not([hidden])')].filter(e=>e.getClientRects().length).every(e=>fit(e)&&e.getBoundingClientRect().height>=44);
+         el.scrollTop=el.scrollHeight;
+         const f=el.querySelector('.th-f').getBoundingClientRect(),p=el.getBoundingClientRect();
+         results.push({header,tiles,panel:fit(el),footer:f.bottom<=p.bottom+1&&f.top>=p.top-1&&p.bottom<=innerHeight+1&&p.top>=-1});
+       }
+       return results;
+     }finally{who.textContent=old;el.scrollTop=scroll;}
+   },longLabel);
+   assert.equal(appearanceGeometry.length,2);
+   assert.ok(appearanceGeometry.every(g=>g.header&&g.tiles&&g.panel&&g.footer),JSON.stringify(appearanceGeometry));
+   await appearance.locator('#avatarOpen').click();
+   const avatar=p.locator('#profileAvatarDialog');
+   await avatar.waitFor({state:'visible'});
+   const avatarGeometry=await avatar.evaluate((el,longLabel)=>{
+     const help=el.querySelector('[data-av-help]'),old=help.textContent,scroll=el.scrollTop,results=[];
+     try{
+       for(const text of [old,longLabel]){
+         help.textContent=text;el.scrollTop=0;
+         const h=el.querySelector('header').getBoundingClientRect(),x=el.querySelector('[data-av-close]').getBoundingClientRect(),n=help.getBoundingClientRect();
+         results.push({header:x.left>=h.left-1&&x.right<=h.right+1&&n.right<=x.left+1&&help.scrollWidth<=help.clientWidth+1,panel:el.scrollWidth<=el.clientWidth+1});
+       }
+       return results;
+     }finally{help.textContent=old;el.scrollTop=scroll;}
+   },longLabel);
+   assert.equal(avatarGeometry.length,2);
+   assert.ok(avatarGeometry.every(g=>g.header&&g.panel),JSON.stringify(avatarGeometry));
+   await avatar.locator('[data-av-close]').click();
+   await avatar.waitFor({state:'hidden'});
+   assert.equal(await appearance.isVisible(),false);
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});

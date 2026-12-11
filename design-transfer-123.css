@@ -548,3 +548,16 @@ html[data-pre=comic] #notifPanel .nt-gr button:focus-visible{outline:2px solid v
 html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt){min-inline-size:0;max-inline-size:100%;white-space:normal;height:auto}
 html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt)>span{min-inline-size:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-overflow:clip;overflow:visible}
 html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Theme and avatar headers: allow long identity text to wrap without stealing
+   the close control's track; the panel itself remains the scrolling owner. */
+#themePanel .th-h>div,#profileAvatarDialog header>div{min-inline-size:0;overflow-wrap:anywhere}
+#themePanel #thX{--rb-managed-min:44px;inline-size:44px;block-size:44px;flex:0 0 44px}
+#themePanel .th-pre2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#themePanel .th-pre2 button{min-inline-size:0;max-inline-size:100%}
+#themePanel .th-pre2 button b,#themePanel .th-layout-add>span{min-inline-size:0;overflow-wrap:anywhere}
+#themePanel .th-scheme label{min-inline-size:0;overflow-wrap:anywhere}
+#themePanel .th-scheme select{min-inline-size:0;max-inline-size:100%}
+#themePanel{overscroll-behavior:contain}
+@media(max-height:500px){#themePanel{max-block-size:calc(100dvh - 80px - env(safe-area-inset-top))}}
+@media(max-height:500px) and (max-width:640px){#themePanel{max-block-size:calc(100dvh - 16px - env(safe-area-inset-top))}}
