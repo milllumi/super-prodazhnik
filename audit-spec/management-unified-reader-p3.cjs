@@ -20,7 +20,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
  };
  function getHub(){
   if(hub&&sessionGuard?.())return hub;
-  hub?.close();sessionGuard=session.capture();const guard=sessionGuard;let territory=null,membership=null;
+  hub?.close();sessionGuard=session.capture();const guard=sessionGuard;let territory=null,membership=null,managerMembership=null;
   hub=Hub.create({isolatedWriteTest:true,capture:()=>guard,readContext:async()=>{
    if(!guard()||session.status().roleTitle!=="ТМ")return deny();
    const seq=serial,c=await options.readContext();
@@ -53,7 +53,18 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
     const rows=team.data.rows,stamp=JSON.stringify(rows.map(z=>[norm(z.name),z.name,z.role,z.code]).sort((a,b)=>a[0].localeCompare(b[0])));
     const seller=(name,role)=>rows.some(z=>z.name===name&&z.role===role);
     const validTargets=c.access===null||c.actor===norm(c.actor)&&c.access.targets.every(z=>z.key===norm(z.label)&&seller(z.label,"СП")&&z.salons.length===list.length&&new Set(z.salons.map(q=>q.code)).size===list.length&&z.salons.every(q=>q.key===norm(q.name)));
-    const validPeople=c.system===null||Array.isArray(c.system?.people)&&c.system.people.every(z=>z?.role==="ТМ"?session.matchesActor(z.name):["СП","ПТТ"].includes(z?.role)?seller(z.name,z.role):["РТТ","УТТ"].includes(z?.role));
+    let verifiedManagers=[];
+    if(c.system!==null&&Array.isArray(c.system?.people)&&c.system.people.some(z=>["РТТ","УТТ"].includes(z?.role))){
+     const m=await session.readSystem("q34_manager_roster_get",{});
+     if(!guard()||seq!==serial)return deny();
+     if(!m||m.state!=="ready"||!m.data)return deny();
+     if(m.data.period!==c.period||!session.matchesActor(m.data.actor)){session.discardScope();return deny()}
+     verifiedManagers=m.data.people;
+     const mark=JSON.stringify(verifiedManagers.map(z=>[z.name,z.role]).sort((a,b)=>a[0].localeCompare(b[0])));
+     if(managerMembership!==null&&managerMembership!==mark){session.discardScope();return deny()}
+     managerMembership=mark;
+    }
+    const validPeople=c.system===null||Array.isArray(c.system?.people)&&c.system.people.every(z=>z?.role==="ТМ"?session.matchesActor(z.name):["СП","ПТТ"].includes(z?.role)?seller(z.name,z.role):verifiedManagers.some(m=>m.name===z?.name&&m.role===z?.role));
     if(membership!==null&&membership!==stamp||!validTargets||!validPeople){session.discardScope();return deny()}
     membership=stamp;
    }
