@@ -76,12 +76,27 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    assert.equal(await p.locator('#ratingCard').isVisible(),false);
    await p.evaluate(()=>location.hash='section=rating');await ensure('main');
    if(width===1440){
+    await p.locator('#ratingCard #rrType').selectOption('smart');
+    await p.locator('#ratingCard #rrType').focus();
     await p.setViewportSize({width:390,height:860});
     await p.locator('#mnav [data-mt=rating][aria-current=page]').waitFor();
+    assert.equal(await p.locator('#ratingCard [data-rt=smart]').getAttribute('aria-pressed'),'true');
+    assert.ok(await p.evaluate(()=>document.activeElement?.matches('#ratingCard #rrType,#ratingCard [data-rt=smart]')),'focused nomination survives the breakpoint');
     assert.ok(await p.locator('#content #ratingCard').isVisible());
     assert.equal(await p.locator('#rrBasis').count(),0);
     await p.setViewportSize({width:1440,height:860});await ensure('main');
     assert.ok(await p.locator('#sellerRail #rrBasis').isVisible());
+    assert.equal(await p.locator('#rrType').inputValue(),'smart');
+    assert.ok(await p.locator('#rrType').evaluate(el=>el===document.activeElement));
+    await p.evaluate(()=>{store.set(themeKey(),JSON.stringify({pre:'classic',scheme:'light',layout:true}));themeLoad();});
+    await p.locator('#ratingCard .rr-guide summary').click();
+    assert.ok(await p.locator('#ratingCard .rr-guide').evaluate(el=>el.open));
+    await p.setViewportSize({width:390,height:860});
+    await p.locator('#content #ratingCard .rr-guide').waitFor();
+    assert.ok(await p.locator('#ratingCard .rr-guide').evaluate(el=>el.open));
+    assert.ok(await p.locator('#ratingCard .rr-guide summary').evaluate(el=>el===document.activeElement));
+    await p.setViewportSize({width:1440,height:860});await ensure('main');
+    assert.ok(await p.locator('#ratingCard .rr-guide').evaluate(el=>el.open));
    }
   }else{
    const rating=p.locator('#mnav [data-mt=rating]');

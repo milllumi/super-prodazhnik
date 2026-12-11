@@ -5219,15 +5219,31 @@ addEventListener('hashchange',()=>{
 });
 sellerDesktop.addEventListener('change',()=>{
   if(ROLE!=='seller'||!DATA||$('#app').hidden)return;
+  const card=$('#ratingCard'), active=document.activeElement;
+  const guide=card.querySelector('.rr-guide');
+  const guideOpen=!!guide?.open;
+  const focused=card.contains(active)?(
+    active.matches('#rrType,[data-rt]')?'filter':
+    active.matches('.rr-guide summary')?'guide':
+    active.matches('[data-rating-own]')?'own-button':
+    active.matches('#ratingOwnRow')?'own-row':'heading'
+  ):null;
   const t=WRAP.dataset.tab;
   const isRatingRoute=t==='rating'||(t==='main'&&sellerSectionInUrl()==='rating');
   if(isRatingRoute)setTab(sellerDesktop.matches?'main':'rating');
   else syncDesignShell(t);
-  const card=$('#ratingCard');
   if(Boolean(card.querySelector('.rr-title'))!==ratingShowcase()||
       Boolean(card.querySelector('#rrBasis'))!==sellerDesktop.matches){
     card.innerHTML=ratingHTML(DATA);
+    const nextGuide=card.querySelector('.rr-guide');if(nextGuide)nextGuide.open=guideOpen;
     globalThis.ThemeAvatars?.refresh(card,true);
+  }
+  if(focused&&document.activeElement!==active&&!shellModalState&&!document.querySelector('dialog[open]')){
+    const target=focused==='filter'?(card.querySelector('#rrType')||card.querySelector('[data-rt][aria-pressed=true]')):
+      focused==='guide'?card.querySelector('.rr-guide summary'):
+      focused==='own-button'?card.querySelector('[data-rating-own]'):
+      focused==='own-row'?card.querySelector('#ratingOwnRow'):null;
+    if(!shellFocus(target)&&!shellFocus(card.querySelector('h2'),true))shellFocusPage();
   }
 });
 function reportWait(key,text){
@@ -11772,6 +11788,7 @@ const MN_SHORT = {access:'Доступы', results:'Месяц', dayres:'Ито�
 const mnIco = id => (id=String(id).replace(/^g_/,'')) && `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MN_ICO[id]||MN_ICO.main}</svg>`;
 function mnavBuild(T, role){
   const nav = $('#mnav'); if (!nav) return;
+  const focusedRoute=nav.contains(document.activeElement)?document.activeElement.closest('[data-mt]')?.dataset.mt:null;
   const wasOpen=MN_OPEN;if(wasOpen)msClose(true);
   MN_ALL = T.map(x=>({id:x[0], t:x[1]}));
   if(renewedDesign()&&role==='manager') MN_ALL.push({id:'__tasks',t:'Задания'});
@@ -11785,6 +11802,10 @@ function mnavBuild(T, role){
   nav.querySelectorAll('.mn-i').forEach(b=>b.onclick = () => { if (b.dataset.mt==='__more'){ MN_OPEN ? msClose() : msOpen(); return; } mnGo(b.dataset.mt); });
   mnavSync(WRAP.dataset.tab);
   if(wasOpen&&!shellFocus(nav.querySelector('[data-mt="__more"]')))shellFocusPage();
+  else if(!wasOpen&&focusedRoute){
+    const same=[...nav.querySelectorAll('[data-mt]')].find(el=>el.dataset.mt===focusedRoute);
+    if(!shellFocus(same)&&!shellFocus(nav.querySelector('[aria-current=page]')))shellFocusPage();
+  }
   tasksRefresh();
 }
 function tmMobileRouteAllowed_(route){
@@ -11822,7 +11843,12 @@ function mnGo(id,fromSheet=false){ try{ if (navigator.vibrate) navigator.vibrate
 }
 function mnavSync(t){
   const nav = $('#mnav'); if (!nav) return;
-  nav.querySelectorAll('.mn-i').forEach(b=>{ const on = b.dataset.mt==='__more' ? (MN_PRIM.indexOf(t)<0 && MN_ALL.some(x=>x.id===t)) : b.dataset.mt===t; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  nav.querySelectorAll('.mn-i').forEach(b=>{
+    const on=b.dataset.mt==='__more'?(MN_PRIM.indexOf(t)<0&&MN_ALL.some(x=>x.id===t)):b.dataset.mt===t;
+    if(b.classList.contains('on')!==on)b.classList.toggle('on',on);
+    if(on){if(b.getAttribute('aria-current')!=='page')b.setAttribute('aria-current','page');}
+    else if(b.hasAttribute('aria-current'))b.removeAttribute('aria-current');
+  });
   if(matchMedia('(max-height:350px) and (min-width:500px) and (max-width:900px)').matches){const active=nav.querySelector('[aria-current=page]');if(active&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-active.offsetWidth)/2;}
 }
 function msOpen(){
@@ -11842,11 +11868,24 @@ function msOpen(){
   const mb = $('#mnav [data-mt="__more"]'); if (mb) mb.setAttribute('aria-expanded','true');
   sh.querySelector('.ms-bg').onclick = sh.querySelector('[data-ms-close]').onclick = () => msClose();
   sh.querySelectorAll('.ms-t').forEach(b=>b.onclick = () => mnGo(b.dataset.mt,true));
-  const p = sh.querySelector('.ms-p'), h = sh.querySelector('.ms-h'); let y0 = null, dy = 0;
-  h.onpointerdown = e => { if(e.target.closest('button'))return; y0 = e.clientY; dy = 0; p.style.transition = 'none'; try{ h.setPointerCapture(e.pointerId); }catch(_){} };
-  h.onpointermove = e => { if (y0==null) return; dy = Math.max(0, e.clientY-y0); p.style.transform = `translateY(${dy}px)`; };
-  const up = () => { if (y0==null) return; y0 = null; p.style.transition = ''; p.style.transform = ''; if (dy>80) msClose(); };
-  h.onpointerup = up; h.onpointercancel = up;
+  const p = sh.querySelector('.ms-p'), h = sh.querySelector('.ms-h'); let pointer = null, y0 = 0, dy = 0;
+  h.onpointerdown = e => {
+    if(pointer!==null||e.isPrimary===false||e.button!==0||e.target.closest('button'))return;
+    pointer=e.pointerId;y0=e.clientY;dy=0;p.style.transition='none';
+    try{h.setPointerCapture(pointer);}catch(_){}
+  };
+  h.onpointermove = e => {
+    if(pointer===null||e.pointerId!==pointer)return;
+    dy=Math.max(0,e.clientY-y0);p.style.transform=`translateY(${dy}px)`;
+  };
+  const endDrag=(e,commit)=>{
+    if(pointer===null||e.pointerId!==pointer)return;
+    const dismiss=commit&&dy>80;
+    pointer=null;dy=0;p.style.transition='';p.style.transform='';
+    if(dismiss)msClose();
+  };
+  h.onpointerup=e=>endDrag(e,true);
+  h.onpointercancel=h.onlostpointercapture=e=>endDrag(e,false);
   shellModalActivate(p,sh,()=>msClose());
   shellFocus(sh.querySelector('.ms-t.on')||sh.querySelector('.ms-t'))||shellFocus(p,true);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(MN_OPEN&&p.isConnected)sh.classList.add('open');}));
