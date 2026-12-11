@@ -177,6 +177,40 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    await avatar.locator('[data-av-close]').click();
    await avatar.waitFor({state:'hidden'});
    assert.equal(await appearance.isVisible(),false);
+   // UI-only modal fixtures: full loaded CSS cascade, no actual task or VMR writes.
+   if(role==='tm'){
+     const modalLayout=await p.evaluate(()=>{
+       const results=[];
+       if(document.querySelector('#tasksModal'))throw new Error('Tasks panel unexpectedly present before fixture');
+       const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+       for(const name of ['Казань — центр','СверхдлинныйИдентификаторПодразделенияБезПробелов1234567890123456789012345678901234567890']){
+         for(const family of ['tasks','manual','detail']){
+           const tasks=family==='tasks', prefix=tasks?'tk':'vm',host=document.createElement('div');
+           host.id=tasks?'tasksModal':'vmrFixture';
+           host.className=prefix+'-modal';
+           host.style.cssText='visibility:hidden;pointer-events:none;animation:none';
+           const close='<button type="button" class="icon-btn" '+(tasks?'id="tkX"':'')+' aria-label="Закрыть">×</button>';
+           const header=tasks?
+             '<div class="tk-h"><div><small>Работа по салонам</small><h2>Задания</h2><small>'+name+'</small></div>'+close+'</div><div class="tk-tabs">'+['Ручные замеры','Комментарии','На разбор','Анкеты на модерацию'].map(t=>'<button type="button" class="tk-tab">'+t+'<span>1234</span></button>').join('')+'</div>':
+             '<div class="vm-mh"><i>95%</i><div><b>'+(family==='manual'?'Ручной замер ВМР':name)+'</b><small>'+name+'</small><small>11.12.2026 · чек-лист</small></div>'+(family==='detail'?'<span style="display:flex;gap:8px;align-items:center"><button type="button" class="btn" id="mvmCopy">📋 Копировать</button>'+close+'</span>':close)+'</div>';
+           host.innerHTML='<div class="'+prefix+'-mc">'+header+'<div class="'+(tasks?'tk-b':'vm-mb')+'">'+('<p>Проверка содержимого отчёта</p>').repeat(22)+'<textarea class="mvm-ta"></textarea><div class="mvm-foot"><button type="button" class="btn" data-fixture-end>Последний элемент</button></div></div></div>';
+           document.body.append(host);
+           try{
+             const card=host.querySelector('.'+prefix+'-mc'),head=host.querySelector(tasks?'.tk-h':'.vm-mh'),button=head.querySelector('.icon-btn'),label=head.querySelector('div'),end=host.querySelector('[data-fixture-end]');
+             const rect=e=>e.getBoundingClientRect(),c=rect(card),a=rect(button),l=rect(label),h=rect(head),screen={left:0,top:0,right:innerWidth,bottom:innerHeight};
+             const result={family,name,viewport:inside(c,screen),header:label.scrollWidth<=label.clientWidth+1&&inside(a,h)&&inside(l,h),target:a.width>=44&&a.height>=44,card:card.scrollWidth<=card.clientWidth+1};
+             card.scrollTop=card.scrollHeight;
+             const body=end.closest(tasks?'.tk-b':'.vm-mb');body.scrollTop=body.scrollHeight;
+             result.end=inside(rect(end),rect(card))&&inside(rect(end),screen);
+             results.push(result);
+           }finally{host.remove();}
+         }
+       }
+       return results;
+     });
+     assert.equal(modalLayout.length,6);
+     assert.ok(modalLayout.every(g=>g.viewport&&g.header&&g.target&&g.card&&g.end),JSON.stringify(modalLayout));
+   }
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});

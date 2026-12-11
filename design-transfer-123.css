@@ -561,3 +561,11 @@ html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-vari
 #themePanel{overscroll-behavior:contain}
 @media(max-height:500px){#themePanel{max-block-size:calc(100dvh - 80px - env(safe-area-inset-top))}}
 @media(max-height:500px) and (max-width:640px){#themePanel{max-block-size:calc(100dvh - 16px - env(safe-area-inset-top))}}
+
+/* Keep modal text from escaping its track, and reserve the close control. */
+#tasksModal .tk-h>div,.vm-modal .vm-mh>div{min-inline-size:0;overflow-wrap:anywhere}
+#tasksModal #tkX,.vm-modal .vm-mh .icon-btn{flex:0 0 44px;inline-size:44px;block-size:44px;min-block-size:44px}
+.vm-modal .vm-mh>span{min-inline-size:0;max-inline-size:100%}
+.vm-modal .vm-mh>span>.btn{min-inline-size:0;min-block-size:44px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:500px){.vm-modal .vm-mh:has(>span>#mvmCopy){display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}.vm-modal .vm-mh:has(>span>#mvmCopy)>span{grid-column:1/-1;justify-content:flex-end}.vm-modal .vm-mh:has(>span>#mvmCopy)>span>.btn{width:auto;flex:0 1 auto}}
+@media(max-height:500px){#tasksModal,.vm-modal{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding-block:6px}#tasksModal .tk-mc,.vm-modal .vm-mc{max-block-size:100%;min-block-size:0;overflow:auto;overscroll-behavior:contain}#tasksModal :is(.tk-h,.tk-tabs,.tk-b),.vm-modal :is(.vm-mh,.vm-mb){flex:none}#tasksModal .tk-b,.vm-modal .vm-mb{overflow:visible}}
