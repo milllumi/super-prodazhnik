@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process'),{DatabaseSync}=require('node:sqlite'),S=require('./access-store.cjs');
+const valid=x=>!!x&&Object.keys(x).sort().join(',')==='revision,value'&&Number.isInteger(x.revision)&&x.revision>=0&&x.revision<=40&&x.value==='synthetic',initial={revision:0,value:'synthetic'},next={...initial,revision:1},a={version:1,lease:'a'.repeat(32)},b={version:1,lease:'b'.repeat(32)};
+function run(){let n=0;const eq=(x,y)=>{assert.deepEqual(x,y);n++},throws=fn=>{assert.throws(fn);n++};const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-store-')),o={directory:dir,isolatedWriteTest:true},file=path.join(dir,'staging-access.sqlite');let s,t;try{
+ throws(()=>S.open(o,valid));throws(()=>S.provision({...o,isolatedWriteTest:false},initial,valid));S.provision(o,initial,valid);throws(()=>S.provision(o,initial,valid));eq(fs.statSync(file).mode&0o777,0o600);
+ s=S.open(o,valid);t=S.open(o,valid);eq(s.read(),{record:initial,lease:null});eq(s.replace(initial,next,a),false);eq(s.compareAndSwap(null,a),true);eq(t.compareAndSwap(null,b),false);eq(t.replace(initial,next,b),false);eq(s.replace(initial,next,a),true);eq(t.replace(initial,next,a),false);eq(t.read(),{record:next,lease:a});s.close();t.close();
+ s=S.open(o,valid);eq(s.read(),{record:next,lease:a});eq(s.compareAndSwap(null,b),false);eq(s.compareAndSwap(b,null),false);eq(s.compareAndSwap(a,null),true);eq(s.read(),{record:next,lease:null});s.close();
+ const child=spawnSync(process.execPath,['-e',"const S=require(process.argv[1]),s=S.open(JSON.parse(process.argv[2]),"+valid.toString()+"); if(!s.compareAndSwap(null,{version:1,lease:'b'.repeat(32)}))process.exit(2); process.exit(0)",require.resolve('./access-store.cjs'),JSON.stringify(o)],{encoding:'utf8'});eq(child.status,0);s=S.open(o,valid);eq(s.read(),{record:next,lease:b});eq(s.compareAndSwap(null,a),false);s.close();
+ fs.chmodSync(file,0o644);throws(()=>S.open(o,valid));fs.chmodSync(file,0o600);const db=new DatabaseSync(file);db.prepare('UPDATE fixture SET record=? WHERE id=1').run(JSON.stringify({revision:1,value:'foreign'}));db.close();throws(()=>S.open(o,valid));
+ return n;
+ }finally{try{s?.close()}catch{}try{t?.close()}catch{}fs.rmSync(dir,{recursive:true,force:true})}}
+if(require.main===module)console.log('PASS '+run()+' native SQLite fixture assertions');module.exports={run};

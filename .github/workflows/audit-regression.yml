@@ -96,6 +96,8 @@ jobs:
           node staging/reconciliation.test.cjs || failed=1
           node staging/console.test.cjs || failed=1
           node staging/access.test.cjs || failed=1
+          node staging/access-store.test.cjs || failed=1
+          node staging/access-persistence.test.cjs || failed=1
           node staging/month.test.cjs || failed=1
           node staging/selected.test.cjs || failed=1
           node staging/server.test.cjs || failed=1

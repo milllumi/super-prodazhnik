@@ -6,10 +6,10 @@ const roles=Object.freeze({'demo-sp':'СП','demo-ptt':'ПТТ','demo-rtt':'РТ
 const files=new Set(['staging/console.html','staging/console.js','q34-preview.html','q34-preview.css','day-sheet-calculator.js','q34-client-contract.js','q34-client-reports.js','q34-client-personal.js','q34-client-operational.js','q34-client-rating.js','q34-client-write.js','q34-client-session.js','q34-client-navigation.js','q34-client-report-reader.js','q34-client-rut.js','q34-client-receipts.js','q34-client-news.js','q34-client-notification.js','q34-client-coordinator.js','q34-preview-rut-fixture.js','q34-preview-charts.js','q34-preview-export.js','q34-preview-report-export.js','q34-preview.js','icons/apple-touch-icon.png']);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png'};
 const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'none'; frame-ancestors 'none'";
-function create({root=path.join(__dirname,'..'),password,now=Date.now}={}){
+function create({root=path.join(__dirname,'..'),password,now=Date.now,accessDirectory}={}){
  if(typeof password!=='string'||password.length<32||password.length>256||/[\r\n]/.test(password)||typeof now!=='function')throw Error('Explicit private staging gate password (32+ characters) required');
  const expected=crypto.createHash('sha256').update('staging:'+password).digest(), sessions=new Map();
- const access=Access.create({now,nonce:()=>crypto.randomBytes(16).toString('hex')});
+ const access=Access.create({now,directory:accessDirectory,nonce:()=>crypto.randomBytes(16).toString('hex')});
  const auth=req=>{const h=req.headers.authorization;if(typeof h!=='string'||!h.startsWith('Basic '))return false;return crypto.timingSafeEqual(expected,crypto.createHash('sha256').update(Buffer.from(h.slice(6),'base64')).digest())};
  const json=(res,status,value)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8'});res.end(JSON.stringify(value))};
  const server=http.createServer(async(req,res)=>{
@@ -82,7 +82,7 @@ function create({root=path.join(__dirname,'..'),password,now=Date.now}={}){
   }catch{if(!res.headersSent)json(res,404,{error:'unavailable'});else res.end()}
  });
  server.requestTimeout=10000;server.headersTimeout=5000;
- return Object.freeze({server,listen:(port=0)=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',()=>{server.removeListener('error',reject);resolve('http://127.0.0.1:'+server.address().port)})}),close:()=>new Promise(resolve=>{for(const t of sessions.keys())access.dispose(t);sessions.clear();server.close(resolve)})});
+ return Object.freeze({server,listen:(port=0)=>new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',()=>{server.removeListener('error',reject);resolve('http://127.0.0.1:'+server.address().port)})}),close:()=>new Promise(resolve=>{for(const t of sessions.keys())access.dispose(t);sessions.clear();server.close(()=>{access.close();resolve()})})});
 }
-if(require.main===module){const app=create({password:process.env.STAGING_GATE_PASSWORD});app.listen(8765).then(url=>console.log('Closed local staging: '+url)).catch(()=>{console.error('Staging failed to start');process.exitCode=1})}
+if(require.main===module){const app=create({password:process.env.STAGING_GATE_PASSWORD,accessDirectory:process.env.STAGING_ACCESS_DIRECTORY});app.listen(8765).then(url=>console.log('Closed local staging: '+url)).catch(()=>{console.error('Staging failed to start');process.exitCode=1})}
 module.exports={create,roles};
