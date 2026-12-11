@@ -533,3 +533,12 @@ html[data-pre=comic]:not([data-theme=light]) .nt-pan .nt-i:not(.new) .nt-k{backg
 /* Keep the selected Comic filter red; the counter needs its own opaque ink surface. */
 html[data-pre=comic] #notifPanel .nt-gr button[aria-pressed=true] b{background:#86151c;color:#fff}
 html[data-pre=comic] #notifPanel .nt-gr button:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:3px}
+
+/* Notification panel: retain compact two-action footer; give explanatory status
+   its own row instead of squeezing it beside a full-width primary action. */
+#notifPanel .nt-gr button{min-block-size:44px;max-inline-size:100%;justify-content:center}
+#notifPanel .nt-gr button b{flex:none;white-space:nowrap}
+#notifPanel .th-f:has(>small){display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
+#notifPanel .th-f :is(button,small){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+#notifPanel .th-f button{min-block-size:44px;white-space:normal;text-align:center}
+#notifPanel .th-f small{text-align:start}

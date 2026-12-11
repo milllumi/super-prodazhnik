@@ -52,10 +52,22 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    }
    // Real notification renderer: verify the selected group's count separately
    // from its red parent surface, and reach it by keyboard in both schemes.
-   if(role==='tm'&&preset==='comic'){
+   if(role==='tm'){
      await p.locator('#btnBell').click();
      const panel=p.locator('#notifPanel');
      await panel.waitFor({state:'visible'});
+     // Inspect real panel geometry without invoking permission or marking actions.
+     const geometry=await panel.evaluate(el=>{
+       const filters=[...el.querySelectorAll('.nt-gr button')],footer=el.querySelector('.th-f');
+       const buttons=[...footer.querySelectorAll('button')],status=footer.querySelector('small');
+       return {count:filters.length,
+         filters:filters.every(e=>e.getBoundingClientRect().height>=44&&e.scrollWidth<=e.clientWidth+1),
+         footer:buttons.length>0&&buttons.every(e=>e.getBoundingClientRect().height>=44&&e.scrollWidth<=e.clientWidth+1),
+         status:!status||status.getBoundingClientRect().width>=footer.clientWidth*.8,
+         fit:el.scrollWidth<=el.clientWidth+1};
+     });
+     assert.ok(geometry.count===4&&geometry.filters&&geometry.footer&&geometry.status&&geometry.fit,JSON.stringify(geometry));
+     if(preset==='comic'){
      const selected=panel.locator('.ngr.nt-gr button[aria-pressed=true]');
      await selected.waitFor({state:'visible'});
      const inactive=panel.locator('.ngr.nt-gr button[aria-pressed=false]').first();
@@ -84,6 +96,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.ok(changed.red&&changed.label>=4.5&&changed.count>=4.5&&changed.focus,JSON.stringify(changed));
      assert.match(changed.number,/^\d+$/);
      await panel.locator('[data-ntg=all]').click();
+     }
      await panel.locator('#ntX').click();
      await panel.waitFor({state:'hidden'});
    }
