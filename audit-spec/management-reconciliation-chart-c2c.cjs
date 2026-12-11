@@ -66,7 +66,13 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null
   }
  }
  c.font="16px sans-serif";c.fillStyle="#444";c.textAlign="center";
- const every=Math.max(1,Math.ceil(m.labels.length/12));for(let i=0;i<m.labels.length;i++)if(i%every===0||i===m.labels.length-1)c.fillText(m.labels[i].slice(0,5),px(g.left+g.step*(i+.5)),py(g.bottom)+26);
+ const every=Math.max(1,Math.ceil(m.labels.length/12)),last=m.labels.length-1;
+ const ticks=Array.from({length:m.labels.length},(_,i)=>{const label=m.labels[i].slice(0,5),x=px(g.left+g.step*(i+.5)),half=c.measureText(label).width/2;return {i,label,x,left:x-half,right:x+half}});
+ let previous=null;for(const t of ticks){if(t.i!==last&&t.i%every!==0)continue;
+  if(t.i!==0&&t.i!==last&&t.right+8>ticks[last].left)continue;
+  if(previous&&previous.right+8>t.left&&t.i!==last)continue;
+  c.fillText(t.label,t.x,py(g.bottom)+26);previous=t;
+ }
  c.textAlign="left";y=py(g.bottom)+64;c.font="20px sans-serif";
  for(const s of g.series){c.fillStyle=c.strokeStyle=palette[s.key];if(["bar","stack"].includes(s.style))c.fillRect(40,y-12,32,12);else{c.setLineDash(s.style==="dashed"?[8,6]:[]);line(40,y-7,72,y-7);c.setLineDash([])}c.fillStyle="#1d1d1f";c.fillText(s.label,84,y);y+=30}
  c.fillStyle="#444";c.font="16px sans-serif";c.fillText("Пропуск — нет наблюдения; ноль — наблюдаемое значение. Полнота не подтверждена.",40,y+8);
