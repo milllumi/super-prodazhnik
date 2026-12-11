@@ -49,6 +49,41 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
      try{assert.deepEqual(result,{opened:true,firstFocused:true,closed:true,focusOK:true,actionOK:true,keyboard:true});passed++;}
      catch(e){failed++;console.error('FAIL',width,height,preset,scheme,kind,JSON.stringify(result));}
     }
+    for(const kind of ['hidden-wrapper','display-none','visibility-hidden','inert-choice','disabled-fieldset','keyboard-skip','all-style-hidden','all-inert']){
+     const result=await page.evaluate(async kind=>{
+      const app=document.querySelector('#app');app.innerHTML='<section><button id="t">Меню</button><div id="p"><div id="first-wrap"><button id="first">Скрытое действие</button></div><button id="second">Текст</button><div id="last-wrap"><button id="last">Excel</button></div></div></section>';
+      const t=app.querySelector('#t'),panel=app.querySelector('#p'),first=app.querySelector('#first'),second=app.querySelector('#second'),last=app.querySelector('#last'),firstWrap=app.querySelector('#first-wrap'),lastWrap=app.querySelector('#last-wrap');
+      const tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      let expected=second;
+      if(kind==='hidden-wrapper')firstWrap.hidden=true;
+      if(kind==='display-none')firstWrap.style.display='none';
+      if(kind==='visibility-hidden')firstWrap.style.visibility='hidden';
+      if(kind==='inert-choice')firstWrap.inert=true;
+      if(kind==='disabled-fieldset'){const field=document.createElement('fieldset');field.disabled=true;firstWrap.append(field);field.append(first);}
+      if(kind==='keyboard-skip'){lastWrap.hidden=true;expected=first;}
+      if(kind.startsWith('all-'))expected=first;
+      ReportButtons.register(t,panel);t.click();await tick();
+      const opened=t.getAttribute('aria-expanded')==='true'&&!panel.hidden&&panel.matches(':popover-open');
+      const initialFocus=document.activeElement===expected;
+      let outcome=true;
+      const key=(el,k)=>el.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+      if(kind==='keyboard-skip'){
+       key(first,'End');const end=document.activeElement===second;
+       key(second,'ArrowDown');const wrap=document.activeElement===first;
+       key(first,'ArrowUp');outcome=end&&wrap&&document.activeElement===second;
+      }else if(kind==='all-style-hidden'||kind==='all-inert'){
+       for(const el of [firstWrap,second,lastWrap]){if(kind==='all-style-hidden')el.style.display='none';else el.inert=true;}
+       await tick();outcome=panel.hidden&&!panel.matches(':popover-open')&&t.getAttribute('aria-expanded')==='false';
+      }else{
+       key(second,'Home');const home=document.activeElement===second;
+       key(second,'ArrowUp');const up=document.activeElement===last;
+       key(last,'ArrowDown');outcome=home&&up&&document.activeElement===second;
+      }
+      ReportButtons.closeOverflow();return {opened,initialFocus,outcome};
+     },kind);
+     try{assert.deepEqual(result,{opened:true,initialFocus:true,outcome:true});passed++;}
+     catch(e){failed++;console.error('FAIL',width,height,preset,scheme,kind,JSON.stringify(result));}
+    }
     assert.deepEqual(errors,[]);
    }finally{await context.close();}
   }

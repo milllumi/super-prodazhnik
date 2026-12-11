@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),{summarize,metricDelta}=require('./design-qa-performance.cjs');
+let n=0;const test=(name,fn)=>{fn();console.log('PASS',name);n++;};
+const raw=(intervals,extra={})=>({duration:1200,intervals,longTasks:[],longTasksSupported:true,visibilityChanged:false,...extra});
+test('120Hz callback cadence not device approval',()=>{const r=summarize(raw(Array(144).fill(1000/120)));assert.ok(Math.abs(r.callbackHz-120)<.00001);assert.equal(r.over120HzBudget,0);assert.equal(r.status,'MEASURED_NOT_DEVICE_ACCEPTANCE');});
+test('60Hz cadence',()=>{const r=summarize(raw(Array(72).fill(1000/60)));assert.ok(Math.abs(r.callbackHz-60)<.00001);assert.equal(r.over120HzBudget,72);assert.equal(r.over60HzBudget,0);});
+test('nearest-rank quantiles and outlier',()=>{const r=summarize(raw([...Array(19).fill(8),80]));assert.equal(r.medianMs,8);assert.equal(r.p95Ms,8);assert.equal(r.p99Ms,80);assert.equal(r.maxMs,80);assert.equal(r.over50Ms,1);});
+test('long task counts and duration',()=>{const r=summarize(raw([10],{longTasks:[55,80]}));assert.equal(r.longTaskCount,2);assert.equal(r.longTaskTotalMs,135);});
+test('unsupported API remains null',()=>{const r=summarize(raw([10],{longTasksSupported:false}));assert.equal(r.longTaskCount,null);assert.equal(r.longTaskTotalMs,null);});
+test('empty callback sample is not usable',()=>{const r=summarize(raw([]));assert.equal(r.callbackHz,null);assert.equal(r.p95Ms,null);assert.equal(r.usable,false);});
+test('short sample is not usable',()=>assert.equal(summarize(raw(Array(11).fill(10))).usable,false));
+test('hidden or visibility change invalidates sample',()=>assert.equal(summarize(raw(Array(20).fill(10),{visibilityChanged:true})).usable,false));
+test('invalid interval and duration rejected',()=>{assert.throws(()=>summarize(raw([0])));assert.throws(()=>summarize(raw([NaN])));assert.throws(()=>summarize(raw([10],{duration:0})));});
+test('unsupported longtask observations rejected',()=>assert.throws(()=>summarize(raw([10],{longTasks:[50],longTasksSupported:false}))));
+test('cumulative counter delta and gauge',()=>{const r=metricDelta([{name:'TaskDuration',value:1}],[{name:'TaskDuration',value:3},{name:'JSHeapUsedSize',value:100}]);assert.equal(r.delta.TaskDuration,2);assert.equal(r.end.JSHeapUsedSize,100);});
+test('counter reset or missing metric remains null',()=>{const r=metricDelta([{name:'LayoutCount',value:4}],[{name:'LayoutCount',value:2}]);assert.equal(r.delta.LayoutCount,null);assert.equal(r.delta.ScriptDuration,null);assert.equal(r.end.Nodes,null);});
+console.log('TOTAL',n);

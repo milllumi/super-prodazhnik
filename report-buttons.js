@@ -38,15 +38,16 @@
     lifecycle?.disconnect();lifecycle=null;
     if(panel.hidePopover&&panel.matches(':popover-open'))panel.hidePopover();
     panel.hidden=true;trigger.setAttribute('aria-expanded','false');
-    if(restore&&trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+    if(restore&&visibleControl(trigger))trigger.focus({preventScroll:true});
+  }
+  function visibleControl(el){
+    return el.isConnected&&!el.matches(':disabled')&&!el.closest('[hidden],[inert]')&&
+      !!el.getClientRects().length&&getComputedStyle(el).visibility==='visible';
   }
   function available(state){
     const {trigger,panel}=state;
-    return trigger.isConnected&&panel.isConnected&&!trigger.disabled&&
-      !trigger.closest('[hidden],[inert]')&&!panel.closest('[hidden],[inert]')&&
-      !!trigger.getClientRects().length&&getComputedStyle(trigger).visibility==='visible'&&
-      (!panel.showPopover||panel.matches(':popover-open'))&&
-      state.choices().some(button=>button.getClientRects().length&&getComputedStyle(button).visibility==='visible');
+    return visibleControl(trigger)&&panel.isConnected&&!panel.closest('[hidden],[inert]')&&
+      (!panel.showPopover||panel.matches(':popover-open'))&&state.choices().length>0;
   }
   function watch(state){
     lifecycle?.disconnect();
@@ -65,7 +66,7 @@
     });
     lifecycle=observer;
     for(const n of nodes)observer.observe(n,{childList:true,attributes:true,attributeFilter:['hidden','inert','disabled','class','style']});
-    observer.observe(state.panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','inert','class']});
+    observer.observe(state.panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','inert','class','style']});
   }
   function position(state){
     const {trigger,panel}=state, viewport=window.visualViewport;
@@ -74,16 +75,17 @@
     const right=left+width, bottom=top+height, r=trigger.getBoundingClientRect();
     if(!available(state)||r.bottom<=top||r.top>=bottom||r.right<=left||r.left>=right){close(state);return false;}
     const pad=Math.min(8,width/4,height/4);
-    panel.style.maxWidth=Math.max(0,width-2*pad)+'px';
+    const setStyle=(key,value)=>{if(panel.style[key]!==value)panel.style[key]=value;};
+    setStyle('maxWidth',Math.max(0,width-2*pad)+'px');
     const below=Math.max(0,bottom-pad-r.bottom-5), above=Math.max(0,r.top-top-pad-5);
     const useTop=panel.scrollHeight>below&&above>below;
     const room=useTop?above:below;
     // At extreme zoom there may be no usable side of the anchor. Keep the
     // scrollable menu inside the visual viewport even if it overlaps the anchor.
-    panel.style.maxHeight=Math.max(0,room<44?height-2*pad:room)+'px';
-    panel.style.left=Math.max(left+pad,Math.min(right-panel.offsetWidth-pad,r.right-panel.offsetWidth))+'px';
+    setStyle('maxHeight',Math.max(0,room<44?height-2*pad:room)+'px');
+    setStyle('left',Math.max(left+pad,Math.min(right-panel.offsetWidth-pad,r.right-panel.offsetWidth))+'px');
     const proposed=useTop?r.top-panel.offsetHeight-5:r.bottom+5;
-    panel.style.top=Math.max(top+pad,Math.min(bottom-pad-panel.offsetHeight,proposed))+'px';
+    setStyle('top',Math.max(top+pad,Math.min(bottom-pad-panel.offsetHeight,proposed))+'px');
     return true;
   }
   function focusChoice(state,item){
@@ -101,10 +103,11 @@
     if(!trigger.hasAttribute('aria-label'))trigger.setAttribute('aria-label','Другие действия');
     if(!trigger.title)trigger.title=trigger.getAttribute('aria-label');
     trigger.setAttribute('aria-controls',panel.id);trigger.setAttribute('aria-expanded','false');
-    const state={trigger,panel}, choices=()=>[...panel.querySelectorAll('button:not(:disabled):not([hidden])')];
+    const state={trigger,panel}, candidates=()=>[...panel.querySelectorAll('button:not(:disabled):not([hidden])')];
+    const choices=()=>candidates().filter(visibleControl);
     state.choices=choices;
     trigger.addEventListener('click',e=>{
-      if(!ready()||!choices().length)return;
+      if(!ready()||!candidates().length)return;
       if(active===state){close(state,true);return;}
       close();active=state;panel.hidden=false;
       if(panel.showPopover){try{panel.showPopover();}catch(_){close(state);return;}}
