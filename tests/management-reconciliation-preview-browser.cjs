@@ -89,8 +89,9 @@ async function run(){
      }
      if(mode==="partial"&&width===1440){
       await ctx.grantPermissions(["clipboard-read","clipboard-write"],{origin});
+      await panel("main").locator('[role="slider"]').press("Home");await panel("main").locator('[role="slider"]').press("Enter");
       for(const id of ["main","operator","alert"]){
-       await panel(id).locator('[data-recon-export="'+id+':text"]').click();await p.getByText("Текст скопирован",{exact:true}).waitFor();const t=await p.evaluate(()=>navigator.clipboard.readText());const q=packets.partial;assert.equal(t,adapter.exportFor(q.bundle,q.scope,"A",id,"text",null,null,null,null));counts.textCopies++;
+       await panel(id).locator('[data-recon-export="'+id+':text"]').click();await p.getByText("Текст скопирован",{exact:true}).waitFor();const t=await p.evaluate(()=>navigator.clipboard.readText());const q=packets.partial,interaction=await p.evaluate(id=>window.host.snapshot().view[id].chart,id);assert.equal(t,adapter.exportFor(q.bundle,q.scope,"A",id,"text",null,null,null,null,interaction));if(id!=="alert")assert.match(t,/Выбранная дата:/);counts.textCopies++;
        for(const kind of id==="alert"?["card"]:["card","chart"]){await panel(id).locator('[data-recon-export="'+id+':'+kind+'"]').click();await p.getByText("Изображение скопировано",{exact:true}).waitFor();const sig=await p.evaluate(async()=>{for(const it of await navigator.clipboard.read())if(it.types.includes("image/png"))return Array.from(new Uint8Array(await (await it.getType("image/png")).slice(0,8).arrayBuffer()));return null});assert.deepEqual(sig,[137,80,78,71,13,10,26,10]);counts.pngCopies++}
       }
      }
