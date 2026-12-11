@@ -1,0 +1,58 @@
+'use strict';
+// Trusted isolated host boundary; no production coordinator or raw endpoint exposed.
+const access=require('./management-access-tariffs-p2.cjs'),system=require('./management-quality-system-p2.cjs'),summary=require('./management-summary-p2.cjs'),journal=require('./management-discrepancy-p2.cjs'),provider=require('./management-provider-p3.cjs');
+function createHub(host,access,system,summary,journal,provider){
+ const exact=(o,k)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x)),copy=x=>JSON.parse(JSON.stringify(x));
+ const str=x=>typeof x==="string"&&x.length>0&&x.length<=200&&x.trim()===x&&!/[\x00-\x1f]/.test(x);
+ if(host?.isolatedWriteTest!==true||!["capture","readContext","read","readReport","write","nonce"].every(k=>typeof host[k]==="function")||typeof host?.store?.compareAndSwap!=="function")throw TypeError("isolated trusted host required");
+ const guard=host.capture();let bound=null,serial=0,dead=false;
+ const live=()=>{try{return !dead&&host.isolatedWriteTest===true&&typeof guard==="function"&&guard()===true}catch{return false}};
+ const deny=()=>{throw Error("scope_denied")};
+ const staticContext=c=>{const x=copy(c);delete x.now;if(x.access)delete x.access.now;return JSON.stringify(x)};
+ function valid(c){
+  if(!exact(c,["role","actor","period","now","access","system","summary","discrepancy"])||c.role!=="TM"||!str(c.actor)||c.period!=="2026-12"||!Number.isSafeInteger(c.now)||c.now<0||c.now>253402290000000)return false;
+  const day=new Date(c.now+10800000).toISOString().slice(0,10);
+  return (c.access===null||access.scopeOK(c.access)&&c.access.actor===c.actor&&c.access.now===c.now&&c.access.period===c.period)
+   &&(c.system===null||system.scopeOK(c.system)&&c.system.period===c.period&&Date.parse(c.system.asOf)<=c.now)
+   &&(c.summary===null||summary.scopeOK(c.summary)&&c.summary.period===c.period&&c.summary.asOf<=day)
+   &&(c.discrepancy===null||journal.scopeOK(c.discrepancy)&&c.discrepancy.period===c.period&&c.discrepancy.asOf<=day);
+ }
+ async function context(seq){
+  if(!live()||serial!==seq)return deny();
+  const raw=await host.readContext();if(!live()||serial!==seq)return deny();
+  if(!valid(raw)){dead=true;return deny()}
+  const c=copy(raw);if(bound&&(staticContext(bound)!==staticContext(c)||c.now<bound.now)){dead=true;return deny()}
+  bound=copy(c);return c;
+ }
+ async function open(id){
+  const seq=++serial;if(!["auth","links","access","tariffs","summary","discrepancy"].includes(id))return deny();
+  const domain=["auth","links"].includes(id)?"system":["access","tariffs"].includes(id)?"access":id;
+  const current=()=>live()&&seq===serial;
+  const scoped=async()=>{const c=await context(seq);if(c[domain]===null)return deny();return c[domain]};
+  await scoped();
+  if(domain==="access"){
+   const p=provider.create({isolatedWriteTest:true,capture:()=>current,readScope:scoped,read:r=>host.read(r),write:r=>host.write(r),nonce:()=>host.nonce(),store:host.store});
+   if(id==="access")return p; // trusted internal grant UI only; not a public API.
+   return Object.freeze({capture:()=>current,readScope:scoped,read:r=>{if(r?.action!=="q34_tariff_catalog_get")return deny();return p.read(r)}});
+  }
+  if(domain==="system")return Object.freeze({capture:()=>current,readScope:scoped,read:async request=>{
+   const s=await scoped();
+   if(id==="auth"?!(exact(request,["action","page"])&&request.action==="q34_auth_activity_get"&&Number.isSafeInteger(request.page)&&request.page>=1&&request.page<=80):!(exact(request,["action"])&&request.action==="q34_source_registry_get"))return deny();
+   const req=copy(request),raw=await host.read(req),last=await scoped();
+   if(!system.validate(id,last,raw,req.page??1)||JSON.stringify(s)!==JSON.stringify(last))return deny();
+   return copy(raw);
+  }});
+  // Report source packets remain inside trusted host. Return only calculated projection, not raw rows.
+  return Object.freeze({capture:()=>current,load:async (params={})=>{
+   const s=await scoped();let selection="all",filter="all",page=1;
+   if(id==="summary"){if(!exact(params,[])&&!exact(params,["selection"]))return deny();selection=params.selection??"all";if(selection!=="all"&&!s.shops.some(z=>z.code===selection))return deny()}
+   else{if(!exact(params,[])&&!exact(params,["filter","page"]))return deny();filter=params.filter??"all";page=params.page??1;if(!["all",...journal.reasons].includes(filter)||!Number.isSafeInteger(page)||page<1||page>1200)return deny()}
+   const packet=await host.readReport(id),last=await scoped();
+   if(JSON.stringify(s)!==JSON.stringify(last))return deny();
+   const x=id==="summary"?summary.build(last,packet,selection):journal.build(last,packet,filter,page);
+   if(!x||!current())return deny();return copy(x);
+  }});
+ }
+ return Object.freeze({open,cancel(){serial++},close(){dead=true;serial++}});
+}
+module.exports={create:host=>createHub(host,access,system,summary,journal,provider)};
