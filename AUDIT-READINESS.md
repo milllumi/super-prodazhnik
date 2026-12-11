@@ -211,3 +211,6 @@
 
 
 **P3-p2 / P1-p (11.12.2026):** strict reconciliation snapshot and raw shared-hub context validation, b195823b/8c1c572d/8ef1b5b3/75020b4d; 5276/5276 boundary exact readback, 85/85 hub and 132/132 selected reports pre-commit V8 (hub readback execution unavailable); both negative controls reproduce defects; +27 assertions/+16 cases. CI 48852326824 queued, no native/live acceptance. 78.50%, 92/109, 17 open, gates 1/8. Actual authorized source and history/write parity open. No publication.
+
+
+**P3-p3 / P1-p (11.12.2026):** actual grant issue/revoke route verifies persisted bytes and renewed authority under lock, exact request, unknown outcome on post-dispatch errors (7fbc97fd); new actual-server/provider/writer synthetic I/O suite badc11ec 59/59 (11 cases), exact saved readback same; previous provider 73/73 (11 cases). Three independent negative controls fail old code. CI registration 532db161 additive, 38 jobs unchanged, 48853242142 queued. Native/staging/same-session browser grant and durable store integration not accepted; 78.50%, 92/109, 17 open, gates 1/8. No publication. Next P3-p4 actual authority and isolated grant/reconciliation wiring.
