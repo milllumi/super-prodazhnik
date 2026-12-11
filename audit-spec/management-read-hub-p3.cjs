@@ -49,9 +49,9 @@ function createHub(host,access,system,summary,journal,provider,bonus,reports){
   }});
   if(id==='reports')return Object.freeze({capture:()=>current,load:async(params={})=>{
    const ticket=++requestSerial,s=await scoped(),q=reports.select(s,params);if(!q)return deny();
-   const a=await host.readReport(q.tab),middle=await scoped();if(JSON.stringify(s)!==JSON.stringify(middle)||ticket!==requestSerial)return deny();
+   const a=reports.snapshot(await host.readReport(q.tab)),middle=await scoped();if(JSON.stringify(s)!==JSON.stringify(middle)||ticket!==requestSerial)return deny();
    const first=reports.project(s,a,q);if(!first)return deny();
-   const b=await host.readReport(q.tab),last=await scoped();if(JSON.stringify(s)!==JSON.stringify(last)||JSON.stringify(a)!==JSON.stringify(b)||ticket!==requestSerial||!current())return deny();
+   const b=reports.snapshot(await host.readReport(q.tab)),last=await scoped();if(JSON.stringify(s)!==JSON.stringify(last)||JSON.stringify(a)!==JSON.stringify(b)||ticket!==requestSerial||!current())return deny();
    const result=reports.project(last,b,q);if(!result||JSON.stringify(first)!==JSON.stringify(result)||!current())return deny();return result;
   }});
   // Report source packets remain inside trusted host. Return only calculated projection, not raw rows.
