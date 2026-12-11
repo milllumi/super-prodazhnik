@@ -79,11 +79,30 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
         console.log('PASS seller 320px dark: section entry, role, count, layout and focus');
         await ctx.close(); continue;
       }
+      // aria-labelledby takes precedence over the historical generic aria-label.
+      const phone=await receipt.evaluate(el=>el.closest('.tk-receipt').querySelector('.tk-receipt-info b').textContent.trim());
+      assert.ok(phone);
       await receipt.click();
-      const detail=p.locator('#atq[role="dialog"][aria-labelledby="rdReceiptTitle"]');
+      const detail=p.getByRole('dialog',{name:phone,exact:true});
       await detail.waitFor();
+      assert.equal(await detail.getAttribute('id'),'atq');
+      assert.equal(await detail.getAttribute('aria-labelledby'),'rdReceiptTitle');
+      assert.equal(await detail.getByRole('heading',{name:phone,exact:true}).getAttribute('id'),'rdReceiptTitle');
       assert.equal(await p.locator('#tasksModal').evaluate(el=>!!el.closest('[inert]')),true);
       const close=detail.getByRole('button',{name:'Закрыть'});
+      if(await detail.locator('#atqT').count()){
+        const picker=detail.locator('.receipt-reason-picker'), trigger=picker.locator('summary');
+        assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+        await trigger.press('Space');
+        await picker.locator('button').first().waitFor();
+        assert.deepEqual(await picker.locator('button').allTextContents(),['Не знал про акцию','Забыл про акцию','Клиент отказался']);
+        await p.keyboard.press('End');
+        assert.equal(await picker.locator('button').last().evaluate(el=>el===document.activeElement),true);
+        await p.keyboard.press('Escape');
+        assert.equal(await picker.evaluate(el=>el.open),false);
+        assert.equal(await detail.isVisible(),true);
+        assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+      }
       if(await detail.locator('#atqSend').count()){
         await p.keyboard.press('Shift+Tab');
         assert.equal(await close.evaluate(el=>el===document.activeElement),true);
@@ -99,6 +118,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       assert.equal(await dialog.count(),0);
       assert.equal(await entry.evaluate(el=>el===document.activeElement),true);
       await entry.click(); await receipt.click();
+      await detail.waitFor();
       await p.evaluate(()=>showLogin('Тест завершения сессии'));
       assert.equal(await p.locator('#atq,#tasksModal').count(),0);
       assert.equal(await p.locator('#login').evaluate(el=>!!el.closest('[inert]')),false);

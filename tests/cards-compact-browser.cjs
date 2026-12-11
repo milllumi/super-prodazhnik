@@ -45,16 +45,45 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     const paired=host&&shops&&Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
     const base=Math.round(plot.width)<420?218:240;
     const expectedPlot=paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-(host.querySelector('.cc-legend')?.offsetHeight||0)-13))):base;
-    const buttons=Array.from(card.querySelectorAll('.xt button,.rp-tg,.cc-readout select')).filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.getBoundingClientRect());
-    return {w:rect.width,h:rect.height,plot:plot.height,expectedPlot,buttons:buttons.length,contained:buttons.every(x=>x.left>=rect.left-1&&x.right<=rect.right+1),tap:buttons.every(x=>x.height>=44)};
+    const all=[...card.querySelectorAll('.xt button,.rp-tg,.cc-readout select')];
+    const visible=all.filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden').map(x=>x.getBoundingClientRect());
+    return {w:rect.width,h:rect.height,plot:plot.height,expectedPlot,buttons:all.length,visible:visible.length,
+      contained:visible.every(x=>x.left>=rect.left-1&&x.right<=rect.right+1&&x.top>=rect.top-1&&x.bottom<=rect.bottom+1),
+      tap:visible.every(x=>x.height>=44&&x.width>=44)};
   });
   const title=day.locator('h2');
   const before=await stats();
-  assert.ok(before.contained&&before.buttons>=2,JSON.stringify(before));
+  assert.ok(before.contained&&before.buttons>=5&&before.visible>=2,JSON.stringify(before));
   if(width<680)assert.ok(before.tap,JSON.stringify(before));
+  // Overflow actions deliberately live in a popover, not in the card's layout.
+  // Verify every visible action there separately, including viewport and touch bounds.
+  const more=day.locator('.xt .rb-more:not([hidden])');
+  assert.equal(await more.count(),1);
+  const menu=day.locator('.xt .rb-overflow-panel');
+  assert.equal(await menu.isVisible(),false);
+  await more.click();
+  await menu.waitFor({state:'visible'});
+  assert.equal(await more.getAttribute('aria-expanded'),'true');
+  const menuGeometry=await menu.evaluate(el=>{
+    const r=el.getBoundingClientRect(),v=window.visualViewport;
+    const items=[...el.querySelectorAll('button')].filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
+    const boxes=items.map(x=>x.getBoundingClientRect());
+    return {count:boxes.length,actions:items.map(x=>x.dataset.x||x.textContent.trim()),
+      viewport:r.left>=(v?.offsetLeft||0)-1&&r.top>=(v?.offsetTop||0)-1&&r.right<=(v?.offsetLeft||0)+(v?.width||innerWidth)+1&&r.bottom<=(v?.offsetTop||0)+(v?.height||innerHeight)+1,
+      contained:boxes.every(x=>x.left>=r.left-1&&x.right<=r.right+1),
+      tap:boxes.every(x=>x.height>=44&&x.width>=44)};
+  });
+  assert.ok(menuGeometry.count>=2&&menuGeometry.viewport&&menuGeometry.contained,JSON.stringify(menuGeometry));
+  if(width<680)assert.ok(menuGeometry.tap,JSON.stringify(menuGeometry));
+  assert.ok(menuGeometry.actions.includes('img')&&menuGeometry.actions.includes('txt'),JSON.stringify(menuGeometry));
+  await p.keyboard.press('Escape');
+  await menu.waitFor({state:'hidden'});
+  assert.equal(await more.getAttribute('aria-expanded'),'false');
+  assert.equal((await stats()).h,before.h,'opening the popover must not change card height');
   const spacing=await panel.evaluate(e=>[parseFloat(getComputedStyle(e).rowGap),parseFloat(getComputedStyle(e).getPropertyValue('--site-section-gap'))]);
   assert.equal(spacing[0],Number.isFinite(spacing[1])?spacing[1]:(width<680?12:14));
   assert.ok(await title.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  // Functional passport requires direct selection, not a second select control.
   assert.equal(await day.locator('.cc-readout select').count(),0,'approved chart uses direct selection');
   assert.ok(await day.locator('.cc-plot').isVisible());
   await p.evaluate(()=>{document.querySelector('link[href^="cards-compact.css"]').disabled=true;});
@@ -66,7 +95,15 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   await p.evaluate(()=>{document.querySelector('link[href^="cards-compact.css"]').disabled=false;});
   assert.equal(await day.locator('[data-tg]').count(),0);
   assert.equal(await day.locator('[data-card-export-data]').isVisible(),false);
+  const exportGrid=await day.evaluate(el=>{
+    const host=el.querySelector('[data-card-export-data]'),marker=host?.querySelector('[data-rp-lazy-grid]');
+    const table=marker?rpLazyTemplate(marker).content.querySelector('table'):null;
+    return {live:host?.querySelectorAll('table').length,rows:table?.tBodies[0]?.rows.length||0,
+      exported:!!table&&cardSheets(el).some(s=>JSON.stringify(s.rows)===JSON.stringify(tableGrid(table)))};
+  });
   assert.ok((await day.evaluate(el=>cardSheets(el)[0].rows)).length>1,'lazy export retains rows');
+  assert.equal(exportGrid.live,0);
+  assert.ok(exportGrid.rows>0&&exportGrid.exported,JSON.stringify(exportGrid));
   assert.equal(await day.locator('.xt [data-x="img"]').count(),1);
   assert.equal(await day.locator('.xt [data-x="txt"]').count(),1);
   assert.equal(await day.locator('.xt [data-x="xl"]').count(),1);
