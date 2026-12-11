@@ -165,3 +165,6 @@
 
 ## P3-b — 11.12.2026
 - Physical Node-only isolated SQLite store and provider bridge added, 58/58 native assertions across 8 scenarios with exact GitHub blob matching (36 store, 22 integration); 8 competing processes: 1 winner, 7 denied; lock survives process exit and reopened instance. Prior 411 synthetic assertions not repeated. Test-only offline recovery proof callback, no actual independent evidence/auth/recovery policy; local filesystem not production. CI additive d473c1b [{"id":48812355835,"status":"queued","conclusion":null}]. Index 78.50 → 78.50, 92/109, 17 open, 1/8 gates. Next P3-c typed read domains and coordinator, P1/P2 open unchanged. No main/source/site/deploy changes.
+
+## P3-c — 11.12.2026
+- Six-section typed host-side hub (auth, links, access, tariffs, summary, discrepancy), independent domain rights, cross-route and stale-response fixes. System UI mounted on DOM doubles; summary/discrepancy typed projection only, no raw packet exposure, no real coordinator/transport/authorization acceptance. Saved code 97545/97545 targeted assertions, 51 new, 1995 reported scenarios. CI additive 8f58af9 [{"id":48813249145,"status":"queued","conclusion":null}]. Index 78.50 → 78.50, 92/109, 17 open, 1/8 gates. Next P3-d existing reader/coordinator integration, parallel P1/P2 unresolved. No main/source/site/deploy changes.
