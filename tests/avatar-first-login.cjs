@@ -27,6 +27,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
  await Promise.all(cases.map(async (mode,i)=>{
   const width=i%2?1440:390;
   const c=await b.newContext({viewport:{width,height:900},colorScheme:i%2?'light':'dark',reducedMotion:'reduce',serviceWorkers:'block'});
+  // Network responses are fulfilled by the local route fixture, not Apps Script.
+  await c.setOffline(false);
   let active='',serial=0,released=null,waiting=null,failRead=mode==='unread',failNews=mode==='news-retry',read=false,failAvatar=mode==='error-retry',avatarCount=0,saved=false;
   await c.route('**/*',async r=>{
     if(r.request().url().startsWith(origin+'/'))return r.continue();
@@ -60,6 +62,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   await c.addInitScript(()=>localStorage.setItem('ny','0'));
   const p=await c.newPage(),errors=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(e.message));
   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+   assert.equal(await p.evaluate(()=>navigator.onLine),true,'online fixture requires browser online state; live requests are intercepted');
   const login=async name=>{
    await p.locator('#inLogin').fill(name);
    await p.locator('#inPin').fill('1111');

@@ -23,14 +23,17 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
  const modes=[[1440,'classic',false],[390,'renewed',false],[1440,'classic no cached key',true]];
  for(const [width,mode,noKey] of modes){
   const c=await b.newContext({viewport:{width,height:900},colorScheme:'light',reducedMotion:'reduce',serviceWorkers:'block'});
+  // All remote responses below are intercepted fixtures, never live network calls.
+  await c.setOffline(false);
   const model=structuredClone(data.seller);
   for(const rows of [model.rating,...Object.values(model.ratings)]){
-   for(const [i,row] of rows.entries()){
-    if(row.me){if(!noKey)row.avatarKey=keySelf;}
-    else if(i===0)row.avatarKey=keyPeer;
+   const peerRow=rows.find(row=>!row.me);assert.ok(peerRow,'fixture must contain a peer');
+   for(const row of rows){
+    if(row.me){if(!noKey)row.avatarKey=keySelf;else delete row.avatarKey;}
+    else if(row===peerRow)row.avatarKey=keyPeer;
    }
   }
-  let own=data.photo, peer=data.photo, listCalls=0, responseHold=null, saved=null, tries=0, finishSave;
+  let own=data.photo, peer=data.photo, holdNextList=false, responseHold=null, saved=null, tries=0, finishSave;
   await c.route('**/*',async r=>{
     if(r.request().url().startsWith(origin+'/'))return r.continue();
     if(!/^https:\/\/script\.google\.com\/macros\//.test(r.request().url())||r.request().method()!=='POST')return r.abort();
@@ -42,9 +45,8 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
      case 'news_list': ans={items:[]};break;
      case 'avatar_self': ans={ok:true,avatar:own,key:keySelf,hasAvatar:!!own,missing:!own};break;
      case 'avatar_list':{
-      ++listCalls;
       const snapshot=Object.fromEntries(q.keys.map(k=>[k,k===keySelf?own:peer]).filter(x=>x[1]));
-      if(listCalls===2 && !noKey && width>=1024)await new Promise(r=>responseHold=r);
+      if(holdNextList){holdNextList=false;await new Promise(r=>responseHold=r);}
       ans={ok:true,avatars:snapshot};break;
      }
      case 'avatar_set':
@@ -62,6 +64,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   await c.addInitScript(()=>localStorage.setItem('ny','0'));
   const p=await c.newPage(),errors=[];p.setDefaultTimeout(7500);p.on('pageerror',e=>errors.push(e.message));
   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  assert.equal(await p.evaluate(()=>navigator.onLine),true,'online fixture requires browser online state; live requests are intercepted');
   await p.locator('#inLogin').fill('Проверочный Продавец');
   await p.locator('#inPin').fill('0000');await p.locator('#btnLogin').click();
   await p.waitForFunction(()=>GATE_DONE&&DATA&&!document.querySelector('#app').hidden);
@@ -77,7 +80,10 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   assert.equal(await portrait.getAttribute('src'),'data:image/jpeg;base64,'+data.photo);
   if(!noKey&&width>=1024){
    await p.waitForTimeout(3050);
+   holdNextList=true;
    await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   const deadline=Date.now()+5000;while(!responseHold&&Date.now()<deadline)await p.waitForTimeout(25);
+   assert.ok(responseHold,'stale response must actually be pending before saving');
    await p.waitForFunction(()=>!!document.querySelector('#ratingCard .rlist li.me img'));
   }
   await p.locator('#btnTheme').click();await p.locator('#avatarOpen').click();

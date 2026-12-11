@@ -17,3 +17,8 @@ html[data-pre=comic] #tip.chart-pointer-tooltip{border-width:2px;box-shadow:3px 
 @media(prefers-reduced-motion:reduce){#tip.chart-pointer-tooltip{transition:none}}
 
 .chart-pointer-lock .rp-hit:hover:not(.chart-pointer-pinned){fill:transparent}
+
+/* Only oversized, explicitly pinned details accept scroll/focus. */
+#tip.chart-pointer-tooltip{max-height:calc(100dvh - 16px)}
+#tip.chart-pointer-tooltip[data-scrollable]{overflow-y:auto;pointer-events:auto;overscroll-behavior:contain;touch-action:pan-y}
+#tip.chart-pointer-tooltip[data-scrollable]:focus-visible{outline:2px solid var(--ct-focus,var(--blue,#087aff));outline-offset:1px}

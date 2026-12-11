@@ -41,6 +41,7 @@
     }
     classes(hover,'act',false);hover=null;
     pin=next;
+    tip.scrollTop=0;
     if(next){
       classes(next,'chart-pointer-pinned',true);classes(next,'act',true);next.group.classList.add('chart-pointer-lock');next.notify?.(true);
       announcement.textContent='Закреплено. '+next.value().replace(/\n/g,'. ')+'. Escape — снять фиксацию.';
@@ -60,7 +61,19 @@
     const rows=rest.map(value=>{const el=d.createElement('span');el.textContent=value;return el;});
     body.replaceChildren(...rows);
     locked.hidden=!pinned;
+    tip.scrollTop=0;
   }
+  // Long pinned detail scrolls; transient hover remains transparent to input.
+  function syncScroll(enabled){
+    const active=tip.hasAttribute('data-scrollable');
+    if(active===enabled)return;
+    if(!enabled&&tip.contains(d.activeElement))d.activeElement.blur?.();
+    tip.toggleAttribute('data-scrollable',enabled);
+    tip.setAttribute('aria-hidden',String(!enabled));
+    if(enabled){tip.tabIndex=0;tip.setAttribute('role','region');tip.setAttribute('aria-label','Закреплённые данные графика');}
+    else{tip.removeAttribute('tabindex');tip.removeAttribute('role');tip.removeAttribute('aria-label');tip.scrollTop=0;}
+  }
+  function hideTip(){syncScroll(false);tip.classList.remove('on');line.hidden=true;}
   function draw(){
     paintFrame=0;
     // Scroll events can arrive after pointermove (e.g. scrollIntoView or a layout shift).
@@ -81,13 +94,14 @@
       item=null;
     }
     if(!item||!item.value()){
-      tip.classList.remove('on');line.hidden=true;return;
+      hideTip();return;
     }
     const rect=item.rect();
     if(pin&&(!rect||rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)){
-      tip.classList.remove('on');line.hidden=true;return;
+      hideTip();return;
     }
     mount(item);setContent(item.value(),!!pin);tip.classList.add('on');
+    syncScroll(!!pin&&tip.scrollHeight>tip.clientHeight+1);
     const box=tip.getBoundingClientRect(),point=pin?position(rect):item;
     const left=Math.max(8,Math.min(innerWidth-box.width-8,point.x+14+box.width>innerWidth-8?point.x-box.width-14:point.x+14));
     // Hover follows Y continuously; only the pinned tooltip uses a point-relative
@@ -119,7 +133,7 @@
   },{passive:true});
   // Chart.js forwards clicks from the canvas; native form controls keep their own events.
   d.addEventListener('click',e=>{
-    if(e.target instanceof HTMLCanvasElement)return;
+    if(e.target instanceof HTMLCanvasElement||tip.hasAttribute('data-scrollable')&&tip.contains(e.target))return;
     const el=eventPoint(e);
     if(el){
       const next=datum(el);
@@ -138,7 +152,14 @@
   d.addEventListener('focusout',e=>{if(!pin&&focused&&!groupOf(focused)?.contains(e.relatedTarget)){focused=null;setHover(null);}});
   d.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
-      if(pin){e.preventDefault();setPin(null);}
+      if(pin){
+        e.preventDefault();
+        if(tip.contains(d.activeElement)){
+          const target=pin.group.matches('[data-chart-pointer-keyboard],[tabindex="0"]')?pin.group:pin.element.matches('button,a,input,select,[tabindex="0"]')?pin.element:null;
+          target?.focus({preventScroll:true});
+        }
+        setPin(null);
+      }
       else if(hover)setHover(null);
       return;
     }
