@@ -129,3 +129,47 @@ function checkCalendar(reconcile,client,adapter){
  return {checks,scenarios,dates,rejections};
 }
 console.log("calendar regression",checkCalendar(reconcile,client,adapter));
+
+ // Full-month render and export regression: recorded canvas operations, actual workbook engine.
+function checkFullMonth(chart,adapter,client,reconcile,engine){
+ let checks=0,scenarios=0,draws=0,curves=0,books=0,rows=0,labels=0;
+ const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,150))},ok=(a,m)=>eq(!!a,true,m),close=(a,b,m)=>{checks++;if(!Number.isFinite(a)||Math.abs(a-b)>1e-7)throw Error(m+" "+a+" "+b)};
+ const source=fixture.toString().replaceAll('"2026-12-11"','asOf').replaceAll('"2026-12"','period').replaceAll('"2026-10"','stalePeriod');
+ const factory=new Function("reconcile","period","asOf","stalePeriod",source+";return fixture");
+ function doc(){
+  const ops=[],canvas={width:0,height:0,getContext:()=>c};let start,dash=[];
+  const c={measureText:s=>({width:Array.from(String(s)).length*10}),fillRect(...a){ops.push(["rect",...a,this.fillStyle])},fillText(s,x,y){ops.push(["text",s,x,y,this.textAlign])},beginPath(){},moveTo(x,y){start=[x,y]},lineTo(){},bezierCurveTo(...a){ops.push(["curve",...start,...a,this.strokeStyle,dash.slice()])},stroke(){},setLineDash(a){dash=a},arc(){},fill(){}};
+  return {ops,canvas,createElement:()=>canvas}
+ }
+ for(const [period,cutoff] of [["2027-02",28],["2028-02",29],["2027-04",30],["2027-12",31]])for(const role of ["TM","RTT","UTT"])for(const plan of [true,false])for(const mode of ["named","partial","stale"]){
+  const {e,bundle}=factory(reconcile,period,period+"-"+cutoff,"2026-10")(role,plan,cutoff,mode,1);scenarios++;
+  for(const p of bundle.projections){const v=client.view(bundle,e,p.selection);ok(v,"valid view");
+   for(const panel of ["main","operator","alert"]){
+    const interaction=panel==="alert"?null:{index:cutoff-1,locked:true};let captured=null;
+    const out=adapter.exportFor(bundle,e,p.selection,panel,"xlsx",null,{workbook(m){captured=m;return engine.workbook(m)}},null,null,interaction);
+    eq(out.state,"ready","actual workbook");ok(out.bytes.length>100,"workbook bytes");eq(new DataView(out.bytes.buffer,out.bytes.byteOffset,out.bytes.byteLength).getUint32(0,true),0x04034b50,"zip");books++;
+    if(panel==="alert"){eq(captured.chart,null,"alert has no chart");continue}
+    eq(captured.chart.rows.length,cutoff,"all days");eq(captured.chart.rows.map(r=>r[0]),v.days,"all dates");rows+=captured.chart.rows.length;
+    ok(captured.context.includes("Выбранная дата: "+v.days.at(-1)+" · День зафиксирован"),"locked date");
+    const model=chart.chartModel(v,panel),g=chart.geometry(model);
+    for(const i of [0,cutoff-1]){
+     const d=doc();chart.render(v,panel,d,{index:i,locked:true});draws++;
+     const actual=d.ops.filter(x=>x[0]==="curve");let n=0;
+     for(const s of g.series){if(["bar","stack"].includes(s.style))continue;
+      for(const path of s.paths){const matches=[...path.matchAll(/([MC])([0-9.e+-]+) ([0-9.e+-]+)(?: ([0-9.e+-]+) ([0-9.e+-]+) ([0-9.e+-]+) ([0-9.e+-]+))?/g)];let p=[+matches[0][2],+matches[0][3]];
+       for(const z of matches.slice(1)){const a=actual[n++];curves++;ok(a,"curve exists");eq(a[9],chart.palette[s.key],"color");eq(a[10],s.style==="dashed"?[8,6]:[],"dash");
+        const coords=[...p,...z.slice(2,8).map(Number)];for(let j=0;j<8;j+=2)close(a[j+1],40+coords[j]*1320/640,"x parity");const y0=a[2]-coords[1]*1.9;for(let j=1;j<8;j+=2)close(a[j+1],y0+coords[j]*1.9,"y parity");p=[+z[6],+z[7]];
+       }
+      }
+     }eq(actual.length,n,"curve count");
+     const ticks=d.ops.filter(x=>x[0]==="text"&&/^\d{2}\.\d{2}$/.test(x[1])&&x[4]==="center");labels+=ticks.length;
+     eq(ticks[0][1],v.days[0].slice(0,5),"first day");eq(ticks.at(-1)[1],v.days.at(-1).slice(0,5),"last day");
+     for(let j=1;j<ticks.length;j++)ok(ticks[j][2]-ticks[j-1][2]>=50+8-1e-7,"date labels do not overlap under measured width");
+     for(const op of d.ops)for(const v of op.slice(1))if(typeof v==="number")ok(Number.isFinite(v),"finite drawing coordinate");
+    }
+   }
+  }
+ }
+ return {checks,scenarios,draws,curves,books,rows,labels};
+}
+console.log("full month and canvas parity",checkFullMonth(chart,adapter,client,reconcile,require('../q34-preview-export.js')));
