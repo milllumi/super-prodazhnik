@@ -17,7 +17,18 @@ for (const [name, expected] of Object.entries(baseline.functions)) {
   const pattern = new RegExp(`^(?:async )?function ${name}\\([^\\n]*(?:\\n(?!^(?:async )?function |^(?:const|let) ).*)*`, 'm');
   const match = html.match(pattern);
   assert.ok(match, `Missing calculation function: ${name}`);
-  assert.equal(hash(match[0]), expected, `Calculation changed: ${name}`);
+  let guarded = match[0];
+  if (name === 'aggregate') {
+    // The historical main changed only how the salon scope is passed to aggregate.
+    // Verify that adapter exactly, then compare the entire remaining body to the original hash.
+    const signature = 'function aggregate(d,selected=SEL){';
+    const selection = "const list = selected==='all' ? d.salons : [d.salons[+selected]].filter(Boolean);";
+    assert.ok(guarded.startsWith(signature), 'Unexpected aggregate scope adapter');
+    assert.equal(guarded.split(selection).length, 2, 'Unexpected aggregate salon scope expression');
+    guarded = guarded.replace(signature,'function aggregate(d){').replace(selection,"const list = SEL==='all' ? d.salons : [d.salons[+SEL]].filter(Boolean);");
+    testAggregateScope(match[0],guarded);
+  }
+  assert.equal(hash(guarded), expected, `Calculation changed: ${name}`);
 }
 for (const part of baseline.calculationSegments) {
   const source=scripts[part.index];
@@ -68,6 +79,40 @@ const shell = [...sw.match(/^const SHELL = \[(.*)\];$/m)[1].matchAll(/'([^']+)'/
 for (const asset of shell) assert.ok(fs.existsSync(path.join(root, asset.split('?')[0])), 'Missing cached asset: ' + asset);
 for (const [, asset] of html.matchAll(/(?:href|src)="((?:button-theme\.css|seller-desktop\.css|report-density\.css|tm-bonus-overview\.css|tm-analytics\.css|chart-copy\.(?:js|css)|chart-theme\.css|chart-daily\.js|theme-forecast\.js|profile-avatars\.(?:js|css))[^"]*)"/g)) assert.ok(shell.includes(asset), 'Versioned UI asset is not cached: ' + asset);
 for (const theme of ['classic', 'pixel', 'style', 'comic']) assert.ok(html.includes("id:'" + theme + "'"));
+
+function testAggregateScope(current, legacy) {
+  const fc=html.match(/^function fcBase\([^]*?^\}/m)[0];
+  const order=html.match(/^const DIR_ORDER = .*;$/m)[0];
+  const byDate=html.match(/^const byDate = .*;$/m)[0];
+  const make=source=>{const c=vm.createContext({SEL:'all'});vm.runInContext(order+'\n'+byDate+'\n'+fc+'\n'+source,c);return c;};
+  const old=make(legacy),now=make(current);
+  const dir=(plan,fact,days)=>({key:'phones',label:'Смартфоны',unit:'₽',plan,fact,planDay:plan/30,forecast:null,days});
+  const data={daysInMonth:30,daysPassed:2,today:3,salons:[
+    {name:'А',dirs:[dir(300,40,[{d:'01.12',v:20},{d:'02.12',v:0},{d:'03.12',v:20}])]},
+    {name:'Б',dirs:[dir(600,60,[{d:'01.12',v:30},{d:'02.12',v:30}])]},
+    {name:'В',dirs:[dir(0,0,[{d:'01.12',v:0}])]}]};
+  const json=x=>JSON.parse(JSON.stringify(x));
+  const input=JSON.stringify(data);
+  let cases=0;
+  for(const today of [3,0])for(const selected of ['all','0','1','2','99']){
+    const d={...data,today};old.SEL=selected;
+    now.SEL='1';
+    assert.deepEqual(json(now.aggregate(d,selected)),json(old.aggregate(d)), 'Explicit salon selection must preserve legacy results');
+    assert.equal(now.SEL,'1','Explicit selection must not mutate global filter');
+    now.SEL=selected;
+    assert.deepEqual(json(now.aggregate(d)),json(old.aggregate(d)), 'Default selection must preserve legacy results');
+    assert.equal(now.SEL,selected);
+    cases+=2;
+  }
+  assert.equal(JSON.stringify(data),input,'Aggregation must not mutate input');
+  now.SEL='1';
+  const all=now.aggregate(data,'all');
+  assert.equal(all.dirs[0].fact,100);assert.equal(all.dirs[0].plan,900);assert.equal(all.dirs[0].forecast,1200);
+  assert.equal(now.aggregate(data,'2').dirs[0].fact,0);
+  assert.equal(now.aggregate(data,'2').dirs[0].fcPct,null);
+  assert.equal(now.aggregate(data,'99').list.length,0);
+  console.log('PASS',cases,'aggregate scope equivalence cases; zero, missing plan and invalid salon selection preserved');
+}
 
 function testThemeMigration() {
   const values = new Map(), store = {get:k=>values.get(k), set:(k,v)=>values.set(k,v)};

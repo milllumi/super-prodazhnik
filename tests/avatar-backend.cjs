@@ -175,5 +175,6 @@ assert.deepEqual(model.ratings.screen.filter(a=>a.name==='Петров Пётр'
 assert.ok(!JSON.stringify(model).includes(saved.avatar)&&!JSON.stringify(model).includes('DRIVE-ID-'));
 assert.equal(lockDepth,0);
 assert.ok([...cache.values()].every(v=>!v.includes('DRIVE-ID-')&&!v.includes(saved.avatar)));
-assert.deepEqual(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text),{release:'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2'});
+assert.deepEqual(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text),{release:'receipt-quality-2026-12-06-1-avatars1-tmbonus1-rating2-analytics1-notice1',build:'journal-warm-2026-12-07-v1'});
+assert.equal(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text).release,JSON.parse(fs.readFileSync(path.join(root,'release-notice.json'),'utf8')).backend);
 console.log('PASS avatars through doPost: authenticated own/TM access, read-only seller batch, unique & revoked identities, caps/private JPEG, Drive sharing, no photo in site caches, stable ranking keys and release marker');
