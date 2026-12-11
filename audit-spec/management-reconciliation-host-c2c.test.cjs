@@ -63,6 +63,29 @@ async function run(host,fixture){
  {
  const z=scenario("TM",true,"named",rights);const d=deferred();let read=false;z.setReport(()=>{read=true;return d.promise});const p=z.h.load();while(!read)await Promise.resolve();z.h.cancel();d.resolve({revision:z.packet.revision,bundle:z.packet.bundle});eq(await p,{state:"stale"},"cancel pending");eq(z.leases(),[1,1],"cancel loader");z.h.destroy();
  }
- return {checks,cases};
+
+ const baselineChecks=checks;let extraCases=0;
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const mode of ["named","partial","stale"])for(const kind of Object.keys(rights))for(const event of ["revoke","revision","cancel","destroy"]){
+   const z=scenario(role,canPlan,mode,rights);extraCases++;
+   eq(await z.h.load("A"),{state:"ready"},"extra ready");
+   const d=deferred();z.setDelivery(d);const p=z.h.exportAction("main",kind,["chart","card"].includes(kind)?0:null);
+   eq(z.h.select("B"),{state:"busy"},"selection blocked");
+   if(event==="revoke")z.revoke();else if(event==="revision")z.change();else if(event==="cancel")z.h.cancel();else z.h.destroy();
+   d.resolve();
+   eq(await p,{state:["cancel","destroy"].includes(event)?"stale":"scope_changed"},"revoked export");
+   eq(z.effects.length,0,"no effect after invalidation");
+   eq(z.h.snapshot(),null,"no snapshot");
+   eq(z.leases(),[1,1],"loader balanced");
+   z.h.destroy();eq(z.root.children.length,0,"no DOM");
+ }
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const mode of ["named","partial","stale"])for(const event of ["revoke","cancel","destroy"]){
+   const z=scenario(role,canPlan,mode,rights);extraCases++;const d=deferred();let started=false;
+   z.setReport(()=>{started=true;return d.promise});const p=z.h.load("A");while(!started)await Promise.resolve();
+   if(event==="revoke")z.revoke();else if(event==="cancel")z.h.cancel();else z.h.destroy();
+   d.resolve({revision:z.packet.revision,bundle:z.packet.bundle});eq(await p,{state:"stale"},"invalidated load");
+   eq(z.h.snapshot(),null,"no stale snapshot");eq(z.effects.length,0,"no side effects");eq(z.leases(),[1,1],"lease balanced");
+   z.h.destroy();eq(z.root.children.length,0,"no stale DOM");
+ }
+ return {checks,cases,baselineChecks,extraChecks:checks-baselineChecks,extraCases};
 }
 run(host,fixture).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
