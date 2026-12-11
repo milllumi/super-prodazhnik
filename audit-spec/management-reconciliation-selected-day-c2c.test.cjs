@@ -15,7 +15,7 @@ const fs=require('node:fs'),path=require('node:path'),chart=require('./managemen
  }
 function run(chart,adapter,client,fixture,shared,css){
  let checks=0,cases=0,exports=0,minContrast=Infinity;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(checks+" "+m)},ok=(a,m)=>eq(!!a,true,m);
- function doc(){return {createElement(){const canvas={width:0,height:0,draws:[],getContext(){return c}},c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text bounds");canvas.draws.push(["text",s])},beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},arc(){},fill(){}};return canvas}}}
+ function doc(){return {createElement(){const canvas={width:0,height:0,draws:[],getContext(){return c}},c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text bounds");canvas.draws.push(["text",s])},beginPath(){},moveTo(){},lineTo(){},bezierCurveTo(...a){ok(a.every(Number.isFinite),"finite cubic")},stroke(){},setLineDash(){},arc(){},fill(){}};return canvas}}}
  for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"]){
   const {bundle:b,e}=fixture(role,canPlan,cutoff,mode,1);const before=JSON.stringify([b,e]);
   for(const s of b.projections.map(p=>p.selection)){

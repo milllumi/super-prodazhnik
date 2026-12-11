@@ -8,6 +8,19 @@
   const detail=panel==="main"?[...series,...(v.series.plan?[make("trafficPlan","План трафика, чел.","count","detail",get("trafficPlan")),make("trafficPct","Трафик к плану, %","percent","detail",get("trafficPct"))]:[])]:[...series,make("simOp","Регистрации оператора, шт.","count","detail",get("simOp")),make("sim1c","SIM 1С, шт.","count","detail",get("sim1c"))];
   return {labels:v.days.slice(),series,detail};
  }
+ // Historical DailyChart.curve tangent rule (main b93562f, chart-daily.js), with unrounded
+ // numeric segments shared by the audit SVG and Canvas. Missing observations split runs.
+ function curveRuns(points){
+  const runs=[];let p=[];
+  for(const q of points){if(q)p.push(q);else if(p.length){runs.push(p);p=[]}}
+  if(p.length)runs.push(p);
+  const clamp=(v,a,b)=>Math.min(Math.max(a,b),Math.max(Math.min(a,b),v));
+  return runs.map(p=>{
+   const dx=p.slice(1).map((q,i)=>q.x-p[i].x),slope=dx.map((h,i)=>(p[i+1].y-p[i].y)/h);
+   const tangent=p.map((q,i)=>{if(i===0)return slope[0]??0;if(i===p.length-1)return slope.at(-1);const a=slope[i-1],b=slope[i];if(!a||!b||Math.sign(a)!==Math.sign(b))return 0;const w1=2*dx[i]+dx[i-1],w2=dx[i]+2*dx[i-1];return (w1+w2)/(w1/a+w2/b)});
+   return {start:p[0],segments:p.slice(1).map((q,i)=>{const a=p[i],h=dx[i]/3;return {from:a,to:q,c1:{x:a.x+h,y:clamp(a.y+h*tangent[i],a.y,q.y)},c2:{x:q.x-h,y:clamp(q.y-h*tangent[i+1],a.y,q.y)}}})};
+  });
+ }
  function geometry(m){
   if(!m)return null;
   const left=64,right=576,top=20,bottom=204,n=m.labels.length,step=(right-left)/n,center=i=>left+step*(i+.5);
@@ -20,13 +33,18 @@
    let lo=Math.min(0,...vals),hi=Math.max(0,...vals);if(hi===lo)hi=lo+1;
    axis[a]={lo,hi,y:x=>bottom-(x-lo)/(hi-lo)*(bottom-top)};
   }
-  const bars=m.series.filter(s=>s.style==="bar"),stack=m.series.filter(s=>s.style==="stack"),out=m.series.map(s=>{
-   const y=axis[s.axis].y,points=s.values.map((v,i)=>v===null?null:{x:center(i),y:y(v),index:i,value:v}),rects=[],paths=[];
+  const stack=m.series.filter(s=>s.style==="stack"),out=m.series.map(s=>{
+   const y=axis[s.axis].y,points=s.values.map((v,i)=>v===null?null:{x:center(i),y:y(v),index:i,value:v}),rects=[],paths=[];let curves=[];
    if(s.style==="bar"||s.style==="stack")for(const q of points.filter(Boolean)){
-    const i=q.index,w=step*.65/(s.style==="bar"?bars.length:1),j=bars.indexOf(s),offset=s.style==="stack"?stack.slice(0,stack.indexOf(s)).reduce((t,z)=>t+(z.values[i]??0),0):0;
-    const start=y(offset),end=y(offset+q.value);rects.push({index:i,value:q.value,x:center(i)+(s.style==="bar"?(j-(bars.length-1)/2)*w:0)-w/2,y:Math.min(start,end),width:w*.9,height:Math.abs(start-end)});
-   }else{let path="";for(const q of points){if(!q){if(path)paths.push(path);path="";continue;}path+=(path?" L":"M")+q.x+" "+q.y;}if(path)paths.push(path);}
-   return {...s,points,rects,paths};
+    const i=q.index,w=step*(s.key==="traffic"?.68:s.key==="sim1c"?.40:.64),offset=s.style==="stack"?stack.slice(0,stack.indexOf(s)).reduce((t,z)=>t+(z.values[i]??0),0):0;
+    const start=y(offset),end=y(offset+q.value);rects.push({index:i,value:q.value,x:center(i)-w/2,y:Math.min(start,end),width:w,height:Math.abs(start-end)});
+   }else{
+    // Operator total is an audit evidence line, not a historically smoothed series.
+    if(["conversion","plan"].includes(s.key)){
+     curves=curveRuns(points);for(const r of curves)paths.push("M"+r.start.x+" "+r.start.y+r.segments.map(z=>" C"+z.c1.x+" "+z.c1.y+" "+z.c2.x+" "+z.c2.y+" "+z.to.x+" "+z.to.y).join(""));
+    }else{let path="";for(const q of points){if(!q){if(path)paths.push(path);path="";continue;}path+=(path?" L":"M")+q.x+" "+q.y;}if(path)paths.push(path);}
+   }
+   return {...s,points,rects,paths,curves};
   });
   return {left,right,top,bottom,step,axes:Object.fromEntries(Object.entries(axis).map(([k,a])=>[k,{lo:a.lo,hi:a.hi,zero:a.y(0)}])),series:out,hasData:known.length>0};
  }
@@ -61,7 +79,8 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null
   for(const r of s.rects)c.fillRect(px(r.x),py(r.y),r.width*sx,r.height===0?2:r.height*sy);
   if(!["bar","stack"].includes(s.style)){
    c.setLineDash(s.style==="dashed"?[8,6]:[]);let prev=null;
-   for(const q of s.points){if(!q){prev=null;continue}if(prev)line(px(prev.x),py(prev.y),px(q.x),py(q.y));prev=q}
+   if(s.curves.length){for(const r of s.curves)for(const z of r.segments){c.beginPath();c.moveTo(px(z.from.x),py(z.from.y));c.bezierCurveTo(px(z.c1.x),py(z.c1.y),px(z.c2.x),py(z.c2.y),px(z.to.x),py(z.to.y));c.stroke()}}
+   else for(const q of s.points){if(!q){prev=null;continue}if(prev)line(px(prev.x),py(prev.y),px(q.x),py(q.y));prev=q}
    c.setLineDash([]);for(const q of s.points.filter(Boolean)){c.beginPath();c.arc(px(q.x),py(q.y),4,0,Math.PI*2);c.fill()}
   }
  }

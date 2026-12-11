@@ -17,7 +17,7 @@ function run(chart,adapter,base,client,view,fixture,engine,sharedGeometry){
  let checks=0,cases=0,images=0,single=0;
  const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(checks+" "+m)},ok=(x,m)=>eq(!!x,true,m);
  function doc(){
-  return {createElement(tag){eq(tag,"canvas","canvas");const canvas={width:0,height:0,draws:[],getContext(){return c}},finite=(...x)=>ok(x.every(Number.isFinite),"finite");const c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){finite(x,y,w,h);ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){finite(x,y);ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text origin");canvas.draws.push(["text",s])},beginPath(){},moveTo:finite,lineTo:finite,stroke(){},setLineDash(){},arc:finite,fill(){}};return canvas}};
+  return {createElement(tag){eq(tag,"canvas","canvas");const canvas={width:0,height:0,draws:[],getContext(){return c}},finite=(...x)=>ok(x.every(Number.isFinite),"finite");const c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){finite(x,y,w,h);ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){finite(x,y);ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text origin");canvas.draws.push(["text",s])},beginPath(){},moveTo:finite,lineTo:finite,bezierCurveTo(...a){finite(...a);canvas.draws.push(['cubic',...a])},stroke(){},setLineDash(){},arc:finite,fill(){}};return canvas}};
  }
  const rights={chart:true,card:true,text:true,xlsx:true};
  for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"]){
@@ -37,6 +37,10 @@ function run(chart,adapter,base,client,view,fixture,engine,sharedGeometry){
     eq(out?.state,"ready","combined render");eq(out.total,info.total,"combined page count");ok(out.canvas.width*out.canvas.height<=16000000,"size");
     for(const z of g.series)ok(out.canvas.draws.some(x=>x[0]==="text"&&x[1]===z.label),"legend");
     ok(out.canvas.draws.some(x=>x[0]==="text"&&String(x[1]).includes("Полнота не подтверждена")),"audit notice");
+    const sx=(out.canvas.width-80)/640,sy=1.9,curves=g.series.flatMap(z=>z.curves.flatMap(r=>r.segments));
+    const drawn=out.canvas.draws.filter(x=>x[0]==="cubic");
+    eq(drawn.length,curves.length,"all shared cubic segments drawn");
+    curves.forEach((z,i)=>{eq(drawn[i].slice(1).filter((_,j)=>j%2===0),[z.c1.x,z.c2.x,z.to.x].map(x=>40+x*sx),"same cubic x");const y=drawn[i].slice(1).filter((_,j)=>j%2===1);ok(Math.abs((y[1]-y[0])-(z.c2.y-z.c1.y)*sy)<1e-8&&Math.abs((y[2]-y[0])-(z.to.y-z.c1.y)*sy)<1e-8,"same cubic relative y")});
     images++;
     // Test forwarding all individual chart pages without replacing prior suite.
     for(const page of orig.pages){
@@ -54,3 +58,28 @@ function run(chart,adapter,base,client,view,fixture,engine,sharedGeometry){
 }
 const engine={image(input){if(!input.m?.series?.length)throw Error('model');return {width:1000,height:500}}},sharedGeometry=()=>({});
 console.log(run(chart,adapter,base,client,view,fixture,engine,sharedGeometry));
+
+function historicalGeometry(){
+ const daily=require('../chart-daily.js');let checks=0,cases=0;
+ const ck=(ok,msg)=>{checks++;if(!ok)throw Error("historical geometry "+checks+" "+msg)};
+ const near=(a,b)=>Math.abs(a-b)<1e-8;
+ const sequence=[null,-17,0,4,4,1,25,null,0,9,2,2,null];
+ for(let n=1;n<=31;n++)for(let seed=0;seed<sequence.length;seed++){
+  const values=Array.from({length:n},(_,i)=>sequence[(i+seed)%sequence.length]),traffic=values.map(x=>x===null?null:Math.abs(x)*2),labels=values.map((_,i)=>String(i+1));
+  const m={labels,series:[{key:"traffic",axis:"count",style:"bar",values:traffic},{key:"sim1c",axis:"count",style:"bar",values},{key:"conversion",axis:"percent",style:"line",values},{key:"plan",axis:"count",style:"dashed",values},{key:"planConv",axis:"percent",style:"dashed",values:values.map(x=>x===null?null:10)}]};
+  const g=chart.geometry(m);cases++;
+  const [tr,sm]=g.series;for(const z of [tr,sm])for(const r of z.rects){ck(near(r.x+r.width/2,g.left+g.step*(r.index+.5)),"centered bars");ck(near(r.width/g.step,z.key==="traffic"?.68:.4),"historical bar width");ck(r.y>=g.top-1e-8&&r.y+r.height<=g.bottom+1e-8,"signed rect bounded");ck(r.value===z.values[r.index],"raw bar value")}
+  for(const z of g.series.filter(s=>["conversion","plan"].includes(s.key))){
+   const old=daily.curve(z.values,i=>g.left+g.step*(i+.5),v=>g.bottom-(v-g.axes[z.axis].lo)/(g.axes[z.axis].hi-g.axes[z.axis].lo)*(g.bottom-g.top));
+   const num=s=>(s.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)||[]).map(Number);
+   const oldPaths=old.d?old.d.split(/ (?=M)/):[],actual=z.paths.filter(p=>p.includes(" C"));
+   ck(oldPaths.length===actual.length,"historical gap split");
+   actual.forEach((p,i)=>{const a=num(p),b=num(oldPaths[i]);ck(a.length===b.length&&a.every((x,j)=>Math.abs(x-b[j])<=.00500001),"historical control coordinates")});
+   const expected=z.values.reduce((n,x,i)=>n+Number(i>0&&x!==null&&z.values[i-1]!==null),0);
+   ck(z.curves.reduce((n,r)=>n+r.segments.length,0)===expected,"no gap bridging");
+   for(const r of z.curves){ck(z.values[r.start.index]===r.start.value,"real start");for(const p of r.segments){ck(p.to.index===p.from.index+1,"adjacent only");ck(p.from.x<p.c1.x&&p.c1.x<p.c2.x&&p.c2.x<p.to.x,"monotone x");const lo=Math.min(p.from.y,p.to.y),hi=Math.max(p.from.y,p.to.y);ck(p.c1.y>=lo-1e-8&&p.c1.y<=hi+1e-8&&p.c2.y>=lo-1e-8&&p.c2.y<=hi+1e-8,"no overshoot");for(let j=0;j<=16;j++){const t=j/16,u=1-t,y=u*u*u*p.from.y+3*u*u*t*p.c1.y+3*u*t*t*p.c2.y+t*t*t*p.to.y;ck(y>=lo-1e-8&&y<=hi+1e-8,"sampled bounds")}}}
+  }
+ }
+ return {checks,cases};
+}
+console.log(historicalGeometry());

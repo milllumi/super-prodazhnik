@@ -25,7 +25,7 @@ async function run(){
  const assets={"/":["text/html; charset=utf-8",html],"/preview.css":["text/css",await fs.readFile(path.join(root,"q34-preview.css"))],"/recon.css":["text/css",await fs.readFile(path.join(root,"audit-spec/management-reconciliation-preview-c2c.css"))],"/charts.js":["application/javascript",await fs.readFile(path.join(root,"q34-preview-charts.js"))],"/engine.js":["application/javascript",await fs.readFile(path.join(root,"q34-preview-export.js"))],"/bundle.js":["application/javascript",bundle],"/icons/apple-touch-icon.png":["image/png",await fs.readFile(path.join(root,"icons/apple-touch-icon.png"))]};
  const server=http.createServer((req,res)=>{const a=assets[req.url];if(!a){res.statusCode=404;res.end();return}res.setHeader("content-type",a[0]);res.end(a[1])});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
- const counts={contexts:0,views:0,downloads:0,png:0,textCopies:0,pngCopies:0,races:0,denials:0,loader:0,fullPages:0,presentation:0};let browser;
+ const counts={contexts:0,views:0,downloads:0,png:0,textCopies:0,pngCopies:0,races:0,denials:0,loader:0,fullPages:0,presentation:0,chartGeometry:0};let browser;
  try{
  browser=await chromium.launch({args:["--no-sandbox"]});
  for(const role of ["TM","RTT","UTT"]){
@@ -75,6 +75,7 @@ async function run(){
      else assert.equal(await p.locator("[data-recon-export]").count(),mode==="empty"?9:11);
      if(mode==="empty")assert.equal(await p.locator('[role="slider"]').count(),0);
      else{
+      const chartShape=await panel("main").locator("svg").evaluate(svg=>{const tr=[...svg.querySelectorAll('rect[data-series="traffic"]')],sm=[...svg.querySelectorAll('rect[data-series="sim1c"]')];return tr.every(a=>{const b=sm.find(x=>x.dataset.index===a.dataset.index);return !b||Math.abs(+a.getAttribute("x")+(+a.getAttribute("width"))/2-(+b.getAttribute("x")+(+b.getAttribute("width"))/2))<1e-6&&+a.getAttribute("width")>+b.getAttribute("width")})});assert.equal(chartShape,true);counts.chartGeometry++;
       const plot=panel("main").locator('[role="slider"]');await plot.press("Home");assert.equal(await plot.getAttribute("data-selected"),"1");await plot.press("Enter");assert.equal(await plot.getAttribute("data-locked"),"true");await plot.press("Escape");assert.equal(await plot.getAttribute("data-selected"),"10");
       await plot.scrollIntoViewIfNeeded();const bb=await plot.locator("svg").boundingBox();assert.ok(bb&&bb.width>0);const x=i=>bb.x+bb.width*(64+512/10*(i+.5))/640,y=bb.y+bb.height/2;await p.mouse.move(x(0),y);assert.equal(await plot.getAttribute("data-selected"),"1");await p.mouse.click(x(2),y);assert.equal(await plot.getAttribute("data-selected"),"3");assert.equal(await plot.getAttribute("data-locked"),"true");
      }
