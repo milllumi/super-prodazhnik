@@ -68,4 +68,4 @@ function mount(root,s,p,guard,deliver,engine){
  root.addEventListener("change",changed);root.addEventListener("click",clicked);if(!scopeOK(s)||!change("tab",Object.keys(labels).find(k=>s.tabs[k])))cancel();
  return {change,action,cancel,checkSession:()=>live()||cancel(),destroy(){cancel();root.removeEventListener("change",changed);root.removeEventListener("click",clicked)}};
 }
-module.exports={report,mount};
+module.exports={report,mount,scopeOK};
