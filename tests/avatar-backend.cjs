@@ -176,4 +176,5 @@ assert.ok(!JSON.stringify(model).includes(saved.avatar)&&!JSON.stringify(model).
 assert.equal(lockDepth,0);
 assert.ok([...cache.values()].every(v=>!v.includes('DRIVE-ID-')&&!v.includes(saved.avatar)));
 assert.deepEqual(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text),require('./fixtures/release-contract.json').expected);
+assert.equal(JSON.parse(ctx.doGet({parameter:{release:'1'}}).text).release,JSON.parse(fs.readFileSync(path.join(root,'release-notice.json'),'utf8')).backend);
 console.log('PASS avatars through doPost: authenticated own/TM access, read-only seller batch, unique & revoked identities, caps/private JPEG, Drive sharing, no photo in site caches, stable ranking keys and release marker');
