@@ -569,3 +569,12 @@ html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-vari
 .vm-modal .vm-mh>span>.btn{min-inline-size:0;min-block-size:44px;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:500px){.vm-modal .vm-mh:has(>span>#mvmCopy){display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}.vm-modal .vm-mh:has(>span>#mvmCopy)>span{grid-column:1/-1;justify-content:flex-end}.vm-modal .vm-mh:has(>span>#mvmCopy)>span>.btn{width:auto;flex:0 1 auto}}
 @media(max-height:500px){#tasksModal,.vm-modal{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding-block:6px}#tasksModal .tk-mc,.vm-modal .vm-mc{max-block-size:100%;min-block-size:0;overflow:auto;overscroll-behavior:contain}#tasksModal :is(.tk-h,.tk-tabs,.tk-b),.vm-modal :is(.vm-mh,.vm-mb){flex:none}#tasksModal .tk-b,.vm-modal .vm-mb{overflow:visible}}
+
+/* Receipt form: keep messages in the form track and the invalid field geometry stable. */
+#atq .rd-receipt-body,#atq :is(.rd-receipt-comment,.rd-receipt-decision){grid-template-columns:minmax(0,1fr)}
+#atq .rd-receipt-message{min-inline-size:0;overflow-wrap:anywhere}
+#atq .rd-receipt-decision textarea{box-sizing:border-box;min-inline-size:0;max-inline-size:100%}
+#atq .rd-receipt-decision textarea[aria-invalid=true]{border-width:1px;outline:1px solid var(--pink);outline-offset:-2px}
+#atq .rd-receipt-verdicts button[data-att-verdict]{min-inline-size:0;overflow-wrap:anywhere}
+#atq .rd-receipt-verdicts button[data-att-verdict]:disabled{opacity:.55;cursor:not-allowed;filter:none}
+#atq .rd-receipt-verdicts button[data-att-verdict]:enabled:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}

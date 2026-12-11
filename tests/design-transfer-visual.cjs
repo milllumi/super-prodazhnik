@@ -211,6 +211,37 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.equal(modalLayout.length,6);
      assert.ok(modalLayout.every(g=>g.viewport&&g.header&&g.target&&g.card&&g.end),JSON.stringify(modalLayout));
    }
+   // Receipt form geometry under the full stylesheet cascade. No submissions,
+   // no permission changes, and no data from the authenticated user.
+   const receiptForms=await p.evaluate(()=>{
+     if(document.querySelector('#atq'))throw new Error('Receipt overlay already present');
+     const results=[];
+     for(const kind of ['seller-comment','tm-verdict']){
+       for(const message of ['Не удалось сохранить. Повторите.','ОшибкаСинтетическийИдентификатор'+'1234567890'.repeat(18)]){
+         const host=document.createElement('div');host.id='atq';host.className='atq';host.style.visibility='hidden';
+         const actions=kind==='seller-comment'?'<button type="button" class="btn" id="atqSend">Отправить на проверку</button>':'<div class="rd-receipt-verdicts"><button type="button" data-att-verdict="closed">Без нарушения</button><button type="button" data-att-verdict="violation">Подтвердить нарушение</button></div>';
+         host.innerHTML='<div class="atq-in rd-receipt-dialog"><header class="rd-receipt-header"><div><p class="rd-receipt-meta">11.12.2026 · Казань</p><h2>Смартфон</h2><p class="rd-receipt-muted">Чек № 1234</p></div><button type="button" id="atqX" class="icon-btn">×</button></header><div class="rd-receipt-body"><dl class="rd-receipt-facts"><div><dt>Цена</dt><dd>123 456 ₽</dd></div><div><dt>Сотрудник</dt><dd>Пример</dd></div><div><dt>Оплата</dt><dd>Карта</dd></div></dl><section class="rd-receipt-decision"><h3>Комментарий к чеку</h3><label>Обоснование</label><textarea rows="3"></textarea>'+actions+'<p class="rd-receipt-message">'+message+'</p></section></div></div>';
+         document.body.append(host);
+         try{
+           const q=s=>host.querySelector(s),body=q('.rd-receipt-body'),form=q('.rd-receipt-decision'),msg=q('.rd-receipt-message'),ta=q('textarea'),btns=[...form.querySelectorAll('button')],a=ta.clientWidth;
+           ta.setAttribute('aria-invalid','true');
+           const fit=e=>e.scrollWidth<=e.clientWidth+1,stable=a===ta.clientWidth;
+           body.scrollTop=body.scrollHeight;
+           const br=body.getBoundingClientRect(),mr=msg.getBoundingClientRect();
+           const result={kind,body:fit(body),form:fit(form),message:fit(msg),field:fit(ta),stable,buttons:btns.every(x=>x.offsetHeight>=44),reachable:mr.bottom<=br.bottom+1};
+           if(kind==='tm-verdict'){
+             const before=btns.map(x=>[x.offsetWidth,x.offsetHeight]);
+             btns.forEach(x=>x.disabled=true);
+             result.busy=btns.every((x,i)=>getComputedStyle(x).cursor==='not-allowed'&&x.offsetWidth===before[i][0]&&x.offsetHeight===before[i][1]);
+           }else result.busy=true;
+           results.push(result);
+         }finally{host.remove();}
+       }
+     }
+     return results;
+   });
+   assert.equal(receiptForms.length,4);
+   assert.ok(receiptForms.every(g=>g.body&&g.form&&g.message&&g.field&&g.stable&&g.buttons&&g.reachable&&g.busy),JSON.stringify(receiptForms));
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});
