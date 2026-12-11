@@ -112,3 +112,6 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 
 
 **P3-p8 / P1-s (12.12.2026):** local server candidate now exposes report cutoff, traffic source/effective dates and selected observation coverage, no formula or grant change; f1202e13, 90/90 exact saved direct assertions (24 cases, +14/+3), old negative control fails. CI 48878074760 queued. December Beeline registration candidate 11/11 scoped structural names, 105/121 numeric observations, 16 unknown; independent code bridge and metric equivalence not proven, operator stays withheld. 78.50%, 92/109, 17 open, gates 1/8. Next P3-p9/P1-t independent identity/metric evidence and remaining historical/write parity, actual isolated staging acceptance. No publication.
+
+
+**P3-p9 / P1-t (12.12.2026):** protected local reconciliation actual renderer integration, explicit isolated unified mount and cleanup, 111/111 direct + 153/153 inclusive integrated diagnostics, legacy model/view suites passed; 146aed6e, CI 48879564476 queued. Beeline current registration source 16 codes / 11 shops, 11/16 KPI codes matched, 0/11 direct territorial bridge, 105/105 raw-to-pivot observed cells match, active/inactive semantics not proven. No new milestone, 78.50%, 17 open, gates 1/8. Next P3-p10/P1-u remaining historical/write parity and actual staging, independent source identity. No publication.
