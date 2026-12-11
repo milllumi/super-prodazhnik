@@ -138,7 +138,9 @@
     if(r?.ok){ownPhoto={v:photo(r.avatar),at:now()};draw();}
    }
    for(let i=0;i<keys.length;i+=24){
-    if(!valid()||!ratingVisible(container))return;
+    // The rating may be remounted during a same-signature refresh. Keep
+    // reading its remaining authorized keys while the current card is visible.
+    if(!valid()||!ratingVisible(document.querySelector('#ratingCard')))return;
     const batch=keys.slice(i,i+24);
     let r;try{r=await request(c,{action:'avatar_list',keys:batch});}catch(_){return;}
     if(!valid()||!r?.ok)return;
