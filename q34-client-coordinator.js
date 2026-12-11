@@ -66,7 +66,7 @@
   // Trusted audit assembly only: expose a narrow session-bound read capability, never token or writes.
   if(options.bindIsolatedReadBridge!==undefined){
    if(options.isolatedReadBridge!==true||typeof options.bindIsolatedReadBridge!=='function')throw new TypeError('Explicit isolated read bridge required');
-   const allowed=new Set(['q34_auth_activity_get','q34_source_registry_get','q34_tariff_catalog_get','q34_data_get','q34_team_get','q34_grant_get','q34_manager_roster_get','q34_discrepancy_get','q34_management_month_get']);
+   const allowed=new Set(['q34_auth_activity_get','q34_source_registry_get','q34_tariff_catalog_get','q34_data_get','q34_team_get','q34_grant_get','q34_manager_roster_get','q34_discrepancy_get','q34_management_month_get','q34_selected_report_get']);
    options.bindIsolatedReadBridge(Object.freeze({status:session.status,capture:session.capture,matchesActor:session.matchesActor,discardScope:session.discardScope,
     readLocalScope:()=>{const s=session.status();if(s.state!=='active')return Promise.resolve(fail('signed_out'));if(s.role!=='manager'||!local.includes(s.roleTitle))return Promise.resolve(fail('forbidden'));return session.read('q34_personal_get',{},'isolated-local-scope')},
     readSystem:(action,params)=>{if(!allowed.has(action))return Promise.resolve(fail('invalid_request'));const s=session.status();if(s.state!=='active')return Promise.resolve(fail('signed_out'));if(s.role!=='manager'||s.roleTitle!=='ТМ')return Promise.resolve(fail('forbidden'));if(['q34_data_get','q34_team_get','q34_manager_roster_get','q34_management_month_get'].includes(action)&&(!obj(params)||Object.keys(params).length!==0))return Promise.resolve(fail('invalid_request'));return session.read(action,params,'isolated-system-'+action)}}));
