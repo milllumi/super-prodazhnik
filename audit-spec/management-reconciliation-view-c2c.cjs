@@ -10,7 +10,7 @@ function makeView(client,adapter){
  const screenNumber=x=>x===0?"0":Number.isInteger(x)?String(x):Math.abs(x)<0.005?x.toExponential(2).replace(".",","):numberFormat.format(x);
  const alertStatuses={unknown:"Недостаточно данных","observed-hits":"Есть наблюдаемые случаи","no-observed-hits":"Нет наблюдаемых случаев"};
  const fmt=x=>x===null?"—":typeof x==="number"?screenNumber(x):statuses[x]||bases[x]||String(x);
- const {chartModel,geometry}=require('./management-reconciliation-chart-c2c.cjs');
+ const {chartModel,geometry,annotations}=require('./management-reconciliation-chart-c2c.cjs');
  function mount(root,b,e,selection,callbacks){
   const fail=()=>{root?.replaceChildren?.();return null};
   try{
@@ -38,11 +38,15 @@ function makeView(client,adapter){
     const box=el("div","rp-chart chart"),legend=el("div","rp-cl rc-legend"),plot=el("div","rc-plot chart-plot"),svg=sv("svg",{viewBox:"0 0 640 224",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true"}),detail=el("output","chart-detail"),axis=el("div","chart-axis");
     const color=Object.fromEntries(g.series.map(s=>[s.key,"var(--recon-"+s.key+")"]));
     for(const s of g.series){const item=el("span");const sw=el("i","rc-key");sw.setAttribute("data-series",s.key);item.append(sw,el("span","",s.label));legend.append(item)}
-    for(let i=0;i<5;i++){const y=g.top+(g.bottom-g.top)*i/4;svg.append(sv("line",{x1:g.left,x2:g.right,y1:y,y2:y,class:"chart-grid"}));for(const [k,a] of Object.entries(g.axes)){const t=sv("text",{x:k==="count"?g.left-5:g.right+5,y:y+4,"text-anchor":k==="count"?"end":"start",fill:"currentColor","font-size":"10"});t.textContent=String(Number((a.hi-(a.hi-a.lo)*i/4).toPrecision(4)))+(k==="percent"?"%":"");svg.append(t)}}
+    const notes=annotations(m,g);
+    for(let i=0;i<5;i++){const y=g.top+(g.bottom-g.top)*i/4;svg.append(sv("line",{x1:g.left,x2:g.right,y1:y,y2:y,class:"chart-grid"}))}
+    for(const a of notes.ticks){const t=sv("text",{x:a.axis==="count"?g.left-5:g.right+5,y:a.y+4,"text-anchor":a.axis==="count"?"end":"start",fill:"currentColor","font-size":"12","data-recon-tick":a.axis});t.textContent=a.label;svg.append(t)}
+    for(const a of notes.dates){const t=sv("text",{x:a.x,y:220,"text-anchor":"middle",fill:"currentColor","font-size":"13","data-recon-date":a.index});t.textContent=a.label;svg.append(t)}
     const highlight=sv("rect",{x:g.left,y:g.top,width:g.step,height:g.bottom-g.top,class:"chart-highlight"});svg.append(highlight);
     for(const s of g.series){for(const r of s.rects)svg.append(sv("rect",{x:r.x,y:r.y,width:r.width,height:r.height===0?2:r.height,fill:color[s.key],"data-index":r.index,"data-series":s.key}));for(const path of s.paths)svg.append(sv("path",{d:path,fill:"none",stroke:color[s.key],"stroke-width":2,"stroke-dasharray":s.style==="dashed"?"4 4":"none"}));if(!["bar","stack"].includes(s.style))for(const p of s.points.filter(Boolean))svg.append(sv("circle",{cx:p.x,cy:p.y,r:3,fill:color[s.key],"data-index":p.index,"data-series":s.key}))}
+    for(const a of notes.values){const t=sv("text",{x:a.x,y:a.y,"text-anchor":"middle",fill:color[a.key],"font-size":"12",class:"rc-value-label","data-recon-value":a.key,"data-index":a.index});t.textContent=a.label;const title=sv("title",{});title.textContent="Исходное значение: "+String(a.value);t.append(title);svg.append(t)}
     const cursor=sv("line",{x1:0,x2:0,y1:g.top,y2:g.bottom,class:"chart-cursor"});svg.append(cursor);plot.append(svg);axis.append(el("span","",m.labels[0]),el("span","",m.labels.at(-1)));
-    plot.tabIndex=0;plot.setAttribute("role","slider");plot.setAttribute("aria-label","Выбор дня · "+titles[panel]);plot.setAttribute("aria-valuemin","1");plot.setAttribute("aria-valuemax",m.labels.length);
+    plot.tabIndex=0;plot.setAttribute("role","slider");plot.setAttribute("aria-label","Выбор дня · "+titles[panel]);plot.setAttribute("aria-description","График можно прокрутить по горизонтали; стрелки меняют день. Все значения доступны ниже.");plot.setAttribute("aria-valuemin","1");plot.setAttribute("aria-valuemax",m.labels.length);
     let index=m.labels.length-1,locked=false;
     const apply=(i,l)=>{if(!Number.isSafeInteger(i)||i<0||i>=m.labels.length||typeof l!=="boolean")return false;index=i;locked=l;const x=g.left+g.step*(i+.5);highlight.setAttribute("x",g.left+g.step*i);cursor.setAttribute("x1",x);cursor.setAttribute("x2",x);detail.textContent=m.labels[i]+" · "+m.detail.map(s=>s.label+": "+fmt(s.values[i])).join(" · ")+(l?" · День зафиксирован":"");plot.setAttribute("aria-valuenow",i+1);plot.setAttribute("aria-valuetext",detail.textContent);plot.dataset.selected=String(i+1);plot.dataset.locked=String(l);return true};
     const choose=(i,l)=>live()&&apply(Math.max(0,Math.min(m.labels.length-1,i)),l);

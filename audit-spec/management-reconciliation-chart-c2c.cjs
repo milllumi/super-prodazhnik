@@ -49,6 +49,32 @@
   return {left,right,top,bottom,step,axes:Object.fromEntries(Object.entries(axis).map(([k,a])=>[k,{lo:a.lo,hi:a.hi,zero:a.y(0)}])),series:out,hasData:known.length>0};
  }
 
+// Compact labels are a presentation layer only; geometry and raw values remain exact.
+function axisNumber(x){
+ if(x===0)return "0";
+ const a=Math.abs(x);
+ if(a>=10000||a<0.01)return Number(x.toExponential(1).split("e")[0]).toString().replace(".",",")+"e"+String(Number(x.toExponential(1).split("e")[1]));
+ return Number(x.toPrecision(3)).toString().replace(".",",");
+}
+function annotations(m,g){
+ if(!m||!g)return {ticks:[],dates:[],values:[]};
+ const ticks=[];for(let i=0;i<5;i++){const y=g.top+(g.bottom-g.top)*i/4;for(const [axis,a] of Object.entries(g.axes)){const value=a.hi-(a.hi-a.lo)*i/4;ticks.push({axis,value,y,label:axisNumber(value)+(axis==="percent"?"%":"")})}}
+ const n=m.labels.length,center=i=>g.left+g.step*(i+.5),dates=[],step=Math.max(1,Math.ceil(54/g.step));
+ const indexes=[];for(let i=0;i<n;i+=step)indexes.push(i);
+ if(indexes.at(-1)!==n-1){if(indexes.length>1&&center(n-1)-center(indexes.at(-1))<54)indexes.pop();indexes.push(n-1)}
+ for(const i of indexes)dates.push({index:i,x:center(i),label:m.labels[i].slice(0,5)});
+ const values=[],boxes=[],keys=["sim1c","traffic","conversion","operatorTotal"];
+ // Label only observations, never interpolate a numeric label; skip a label rather than overlap.
+ const put=(s,p)=>{const label=axisNumber(p.value)+(s.axis==="percent"?"%":""),w=label.length*8.6+6,h=15;
+  for(const baseline of [p.y-7,p.y+18,p.y-23,p.y+34]){
+   const b={left:p.x-w/2,right:p.x+w/2,top:baseline-h,bottom:baseline+3};
+   if(b.left<g.left||b.right>g.right||b.top<g.top||b.bottom>g.bottom||boxes.some(a=>b.left<a.right+3&&b.right>a.left-3&&b.top<a.bottom+3&&b.bottom>a.top-3))continue;
+   boxes.push(b);values.push({key:s.key,index:p.index,value:p.value,x:p.x,y:baseline,label,box:b});break;
+  }
+ };
+ for(const k of keys){const s=g.series.find(s=>s.key===k);if(!s)continue;const observed=s.points.filter(Boolean);const stride=Math.max(1,Math.ceil(52/g.step));for(const p of observed)if(p.index%stride===0||p===observed.at(-1))put(s,p)}
+ return {ticks,dates,values};
+}
 const palette=Object.freeze({"traffic":"#65656b","sim1c":"#075dbb","conversion":"#a54b00","plan":"#b91c52","planConv":"#713ab1","active":"#16754a","inactive":"#a54b00","operatorTotal":"#075dbb"});
 function interactionContext(v,panel,interaction){
  if(interaction===null||interaction===undefined)return {lines:[],index:null};
@@ -69,10 +95,10 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null
  for(const t of context){c.fillText(t,40,y);y+=30}
  const x0=40,y0=y+10,sx=(w-80)/640,sy=1.9,px=x=>x0+x*sx,py=y=>y0+y*sy;
  const line=(x1,y1,x2,y2)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
- const fmt=x=>String(Number(x.toPrecision(4)));
+ const notes=annotations(m,g);
  if(picked.index!==null){c.fillStyle="#ededf1";c.fillRect(px(g.left+g.step*picked.index),py(g.top),g.step*sx,(g.bottom-g.top)*sy)}
  for(let i=0;i<5;i++){const gy=g.top+(g.bottom-g.top)*i/4;c.strokeStyle="#dedee4";c.lineWidth=1;line(px(g.left),py(gy),px(g.right),py(gy));c.fillStyle="#444";c.font="16px sans-serif";
-  for(const [k,a] of Object.entries(g.axes)){c.textAlign=k==="count"?"right":"left";c.fillText(fmt(a.hi-(a.hi-a.lo)*i/4)+(k==="percent"?"%":""),px(k==="count"?g.left-5:g.right+5),py(gy)+5)}
+  for(const tick of notes.ticks.filter(t=>t.y===gy)){c.textAlign=tick.axis==="count"?"right":"left";c.fillText(tick.label,px(tick.axis==="count"?g.left-5:g.right+5),py(gy)+5)}
  }
  c.textAlign="left";c.strokeStyle="#777";c.lineWidth=1;line(px(g.left),py(g.axes.count.zero),px(g.right),py(g.axes.count.zero));
  for(const s of g.series){c.fillStyle=c.strokeStyle=palette[s.key];c.lineWidth=3;
@@ -85,10 +111,12 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null
   }
  }
  c.font="16px sans-serif";c.fillStyle="#444";c.textAlign="center";
- const every=Math.max(1,Math.ceil(m.labels.length/12));for(let i=0;i<m.labels.length;i++)if(i%every===0||i===m.labels.length-1)c.fillText(m.labels[i].slice(0,5),px(g.left+g.step*(i+.5)),py(g.bottom)+26);
+ for(const d of notes.dates)c.fillText(d.label,px(d.x),py(g.bottom)+26);
+ c.font="18px sans-serif";for(const a of notes.values){c.fillStyle="#fff";const width=c.measureText(a.label).width+8;c.fillRect(px(a.x)-width/2,py(a.y)-18,width,23);c.fillStyle=palette[a.key];c.fillText(a.label,px(a.x),py(a.y))}
+
  c.textAlign="left";y=py(g.bottom)+64;c.font="20px sans-serif";
  for(const s of g.series){c.fillStyle=c.strokeStyle=palette[s.key];if(["bar","stack"].includes(s.style))c.fillRect(40,y-12,32,12);else{c.setLineDash(s.style==="dashed"?[8,6]:[]);line(40,y-7,72,y-7);c.setLineDash([])}c.fillStyle="#1d1d1f";c.fillText(s.label,84,y);y+=30}
  c.fillStyle="#444";c.font="16px sans-serif";c.fillText("Пропуск — нет наблюдения; ноль — наблюдаемое значение. Полнота не подтверждена.",40,y+8);
  return canvas;
 }
-module.exports={chartModel,geometry,palette,interactionContext,render:(v,panel,doc,interaction=null)=>renderCombined(v,panel,doc,chartModel,geometry,palette,interaction)};
+module.exports={chartModel,geometry,annotations,palette,interactionContext,render:(v,panel,doc,interaction=null)=>renderCombined(v,panel,doc,chartModel,geometry,palette,interaction)};

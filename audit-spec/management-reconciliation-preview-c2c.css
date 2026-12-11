@@ -50,3 +50,9 @@
 [data-reconciliation-audit] .rc-table[data-recon-table-kind="daily"] th[scope="row"],[data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] th[scope="row"]{white-space:nowrap;overflow-wrap:normal;min-width:94px}
 [data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] td:nth-child(2){min-width:140px;overflow-wrap:normal;word-break:normal}
 [data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] td:nth-child(7),[data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] td:nth-child(8){min-width:160px;overflow-wrap:normal;word-break:normal}
+
+/* Audit-only: keep axis text readable on narrow panels; scroll the plot, never the page. */
+[data-reconciliation-audit] .rp-chart{min-width:0;max-width:100%}
+[data-reconciliation-audit] .rc-plot{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;max-width:100%;min-width:0}
+[data-reconciliation-audit] .rc-plot svg{min-width:560px;max-width:none}
+[data-reconciliation-audit] .rc-value-label{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}

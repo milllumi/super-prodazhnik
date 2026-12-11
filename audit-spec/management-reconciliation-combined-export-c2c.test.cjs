@@ -83,3 +83,19 @@ function historicalGeometry(){
  return {checks,cases};
 }
 console.log(historicalGeometry());
+
+function annotationRegression(){
+ let checks=0,cases=0;const ck=(ok,msg)=>{checks++;if(!ok)throw Error("annotation "+checks+" "+msg)};
+ const data=[null,-100000000000,0,0.000001,3.141592,100,14,100000000000,null,-2,7];
+ for(let n=1;n<=31;n++)for(let seed=0;seed<data.length;seed++){
+  const values=Array.from({length:n},(_,i)=>data[(i+seed)%data.length]),labels=values.map((_,i)=>String(i+1).padStart(2,"0")+".12.2026");
+  const m={labels,series:[{key:"traffic",axis:"count",style:"bar",values:values.map(x=>x===null?null:Math.abs(x))},{key:"sim1c",axis:"count",style:"bar",values},{key:"conversion",axis:"percent",style:"line",values}]};
+  const g=chart.geometry(m),before=JSON.stringify(g),a=chart.annotations(m,g);cases++;
+  ck(a.ticks.length===10,"dual axes");for(const tick of a.ticks){ck(Number.isFinite(tick.value)&&tick.y>=g.top&&tick.y<=g.bottom,"tick bounds");ck(tick.label.endsWith("%")===(tick.axis==="percent"),"axis unit");ck(!/NaN|Infinity/.test(tick.label),"finite label")}
+  ck(a.dates[0].index===0&&a.dates.at(-1).index===n-1,"date endpoints");a.dates.forEach((d,i)=>{ck(d.label===labels[d.index].slice(0,5),"exact date");if(i)ck(d.x-a.dates[i-1].x>=54-1e-8||a.dates.length===2,"date spacing")});
+  for(const [i,l] of a.values.entries()){const s=g.series.find(s=>s.key===l.key),b=l.box;ck(s.values[l.index]===l.value&&l.value!==null,"actual observed label");ck(l.label.endsWith("%")===(s.axis==="percent"),"value unit");ck(l.value===0?/^0%?$/.test(l.label):!/^0%?$/.test(l.label),"zero distinct");ck(b.left>=g.left&&b.right<=g.right&&b.top>=g.top&&b.bottom<=g.bottom,"label bounds");ck(a.values.slice(0,i).every(x=>!(b.left<x.box.right+3&&b.right>x.box.left-3&&b.top<x.box.bottom+3&&b.bottom>x.box.top-3)),"label collision")}
+  ck(JSON.stringify(g)===before,"immutable geometry");
+ }
+ return {checks,cases};
+}
+console.log(annotationRegression());
