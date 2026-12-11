@@ -1,0 +1,71 @@
+'use strict';
+const view=require('./management-reconciliation-view-c2c.cjs'),client=require('./management-reconciliation-client-c2c.cjs'),adapter=require('./management-reconciliation-export-c2c.cjs'),{reconcile}=require('./management-reconciliation-refs-c2a.cjs');
+ function fixture(role,canPlan,cutoff,mode,seed,actions={chart:true,card:true,text:true,xlsx:true}){
+  const own=[{code:"A",label:"Тест А"},{code:"B",label:"Тест Б"}],near=role==="TM"?[]:[{code:"C",label:"Тест В",parent:"A"}];
+  const e={role,period:"2026-12",cutoff,canPlan,own,near,actions};
+  const s={role,period:e.period,asOf:"2026-12-11",cutoff,canPlan,own:own.map(x=>x.code),near:near.map(({code,parent})=>({code,parent}))};
+  const auth={role,period:s.period,asOf:s.asOf,own:s.own,canPlan,nearGrants:s.near.map(x=>({...x,relation:"same-address-other-brand",allowed:true}))};
+  const codes=[...s.own,...s.near.map(x=>x.code)];
+  const source=(k,scalar=false)=>{const status=mode==="stale"&&["traffic","simOp","inactive","active","planConv"].includes(k)?k==="traffic"||scalar?"undated":"stale":"dated";return {status,period:status==="dated"?s.period:status==="stale"?"2026-10":null,asOf:status==="dated"?s.asOf:null,throughDay:status==="dated"?cutoff:0,revision:"private-test-revision",rows:codes.map((code,j)=>({code,identity:"exact",values:Array.from({length:scalar?1:cutoff},(_,i)=>status!=="dated"?null:mode==="partial"&&(i+j+seed)%4===0?null:scalar?seed%2===0?0:10: k==="traffic"?10+j: k==="sim1c"?(i+seed)%3===0?0:2+j:k==="plan"?4+j:k==="active"?3:k==="inactive"?0:5)}))}};
+  const fields=["sim1c","traffic","simOp","inactive","active",...(canPlan?["plan"]:[])],packet={period:s.period,cutoff,sourceComplete:false,series:Object.fromEntries(fields.map(k=>[k,source(k)])),...(canPlan?{conversion:source("planConv",true)}:{})};
+  const agg=k=>mode==="stale"||mode==="partial"?{state:"unverified",period:null,asOf:null,revision:null,coveredCodes:null,values:null}:{state:mode==="named"?"verified":"absent",period:s.period,asOf:s.asOf,revision:"private-test-revision",coveredCodes:s.own,values:mode==="named"?Array.from({length:k==="planConv"?1:cutoff},(_,i)=>k==="planConv"?5:k==="traffic"?21:i===0?null:11):null};
+  const a=role==="TM"?Object.fromEntries(["traffic",...(canPlan?["plan","planConv"]:[])].map(k=>[k,agg(k)])):null;
+  const bundle={format:"reconciliation-audit-bundle-v1",projections:["all",...codes].map(k=>reconcile(s,packet,auth,a,k))};
+  return {e,bundle};
+ }
+function run(view,client,adapter,fixture){
+ let checks=0,cases=0,panels=0,actions=0;
+ const ck=(ok,msg)=>{checks++;if(!ok)throw Error(checks+" "+msg)},eq=(a,b,msg)=>ck(JSON.stringify(a)===JSON.stringify(b),msg);
+ function dom(){const d={createElement:t=>node(t),createElementNS:(_,t)=>node(t)};
+  function node(tag){return {tag,ownerDocument:d,children:[],attrs:{},events:{},dataset:{},textContent:"",className:"",value:"",disabled:false,hidden:false,append(...x){for(const z of x){z.parentNode=this;this.children.push(z)}},replaceChildren(...x){for(const z of this.children)z.parentNode=null;this.children=[];this.append(...x)},setAttribute(k,v){this.attrs[k]=String(v)},getAttribute(k){return this.attrs[k]??null},addEventListener(k,f){this.events[k]=f},getBoundingClientRect(){return {width:640,left:0}}}}
+  const all=x=>x.children.flatMap(z=>[z,...all(z)]);return {root:node("main"),all};
+ }
+ const activeRights={chart:true,card:true,text:true,xlsx:true},none={chart:false,card:false,text:false,xlsx:false};
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"])for(const rights of [activeRights,none]){
+  const {bundle:b,e}=fixture(role,canPlan,cutoff,mode,1,rights);
+  e.own[0].label="Тест <script> & А";
+  for(const s of b.projections.map(p=>p.selection)){
+   const {root,all}=dom(),calls=[];let current=true;
+   const ctl=view.mount(root,b,e,s,{select:x=>calls.push(["select",x]),exportAction:(...x)=>calls.push(x),checkCurrent:()=>current});
+   ck(!!ctl,"mount");cases++;
+   const find=(attr,value)=>all(root).find(x=>x.attrs[attr]===value),list=(attr)=>all(root).filter(x=>Object.hasOwn(x.attrs,attr));
+   const v=client.view(b,e,s);
+   eq(list("data-recon-panel").map(x=>x.attrs["data-recon-panel"]),["alert","main","operator"],"panels");panels+=3;
+   eq(all(root).filter(x=>x.tag==="option").map(x=>x.value),v.filters.map(x=>x.code),"options");eq(all(root).filter(x=>x.tag==="optgroup").length,role==="TM"?1:2,"groups");
+   ck(all(root).some(x=>x.textContent.includes("полнота не подтверждена")),"audit notice");
+   ck(all(root).some(x=>x.textContent==="Тест <script> & А"),"literal label");ck(!all(root).some(x=>x.tag==="script"),"no HTML injection");
+   if(s==="C")ck(all(root).some(x=>x.textContent.includes("не входит в итог территории")),"near context");
+   if(mode==="stale"&&cutoff)ck(all(root).some(x=>x.textContent.includes("Выгрузка оператора за прошлый период")),"stale");
+   if(mode==="stale")ck(all(root).some(x=>x.textContent==="Недостаточно данных для оценки"),"no false all clear");
+   if(!canPlan)ck(!all(root).some(x=>/План SIM|План конверсии|План трафика/.test(x.textContent)),"plan redaction");
+   const select=find("data-recon-salon","");select.value="A";select.events.change();eq(calls.pop(),["select","A"],"select");
+   select.value="foreign";select.events.change();eq(select.value,s,"foreign selection reset");
+   for(const panel of ["main","operator"]){
+    const m=view.chartModel(v,panel),g=view.geometry(m);
+    if(cutoff){
+     ck(!!g,"geometry");eq(Object.keys(g.axes),panel==="main"?["count","percent"]:["count"],"unit axes");
+     for(const z of g.series){eq(z.points.map(x=>x?.value??null),z.values,"exact points");ck(z.points.filter(Boolean).every(x=>Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.y>=g.top-1e-8&&x.y<=g.bottom+1e-8),"point bounds");ck(z.paths.every(x=>!/NaN|Infinity/.test(x)),"finite path");eq(z.rects.length,["stack","bar"].includes(z.style)?z.values.filter(x=>x!==null).length:0,"bars preserve gaps");}
+     const plot=all(root).find(x=>x.attrs.role==="slider"&&x.attrs["aria-label"].includes(panel==="main"?"конверсия":"оператора"));
+     ck(!!plot,"slider");eq(plot.dataset.selected,String(cutoff),"default day");
+     plot.events.keydown({key:"Home",preventDefault(){}});eq(plot.dataset.selected,"1","keyboard home");
+     plot.events.keydown({key:"Enter",preventDefault(){}});eq(plot.dataset.locked,"true","lock");plot.events.pointerleave();eq(plot.dataset.selected,"1","locked retained");
+     plot.events.keydown({key:"Escape",preventDefault(){}});eq(plot.dataset.selected,String(cutoff),"escape reset");eq(plot.dataset.locked,"false","unlock");
+    }else eq(g,null,"empty dates");
+    const toggle=find("data-recon-table",panel);eq(toggle.attrs["aria-expanded"],"true","table open");toggle.events.click();eq(toggle.attrs["aria-expanded"],"false","toggle hide");toggle.events.click();eq(toggle.attrs["aria-expanded"],"true","toggle show");
+   }
+   for(const panel of ["alert","main","operator"])for(const kind of Object.keys(rights)){
+    const btn=find("data-recon-export",panel+":"+kind),info=["card","chart"].includes(kind)?adapter.pageInfo(b,e,s,panel,kind):null,enabled=rights[kind]&&(kind!=="chart"||panel!=="alert"&&cutoff>0);
+    eq(!!btn,enabled,"action right");if(!enabled)continue;
+    if(info&&info.total>1){const next=find("data-recon-page",panel+":"+kind+":next");next.events.click();eq(ctl.state()[panel].pages[kind],1,"page selection")}
+    btn.events.click();eq(calls.pop(),[panel,kind,info?Math.min(1,info.total-1):null],"export target");actions++;
+   }
+   ctl.setBusy(true);ck(all(root).filter(x=>x.tag==="button"||x.tag==="select").every(x=>x.disabled),"busy disables");
+   const count=calls.length;select.value="B";select.events.change();eq(calls.length,count,"busy ignores");
+   ctl.setBusy(false);current=false;select.value="B";select.events.change();eq(calls.length,count,"stale ignores");
+   ctl.destroy();eq(root.children.length,0,"destroy");select.events.change();eq(calls.length,count,"destroy ignores");
+  }
+ }
+ const f=fixture("TM",true,10,"named",1),d=dom();f.bundle.projections.pop();eq(view.mount(d.root,f.bundle,f.e,"all",{select(){},exportAction(){},checkCurrent:()=>true}),null,"invalid DTO");eq(d.root.children.length,0,"invalid clear");
+ return {checks,cases,panels,actions};
+}
+console.log(run(view,client,adapter,fixture));
