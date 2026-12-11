@@ -405,3 +405,29 @@ function shiftAttributionRegression(diag){
  return {checks,cases,denials};
 }
 console.log("shift attribution diagnostic",shiftAttributionRegression(require('./management-shift-attribution-d18.cjs').diagnose));
+
+// Provenance-bound exact monetary adapter; real legacy classification comparator, synthetic source IDs.
+function shiftSourceRegression(adapter,diag,code){
+ let checks=0,cases=0,denials=0,decimalCases=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m),copy=x=>JSON.parse(JSON.stringify(x));
+ for(const [x,scale,want] of [["0",2,0],["-0,00",2,0],["1.23",2,123],["-1,23",2,-123],["1 234,56",2,123456],["1\u00a0234.56",2,123456],["1\u202f234.5600",2,123456],["+0.01",2,1],["90071992547409.91",2,Number.MAX_SAFE_INTEGER],["90071992547409.92",2,null],["-90071992547409.91",2,-Number.MAX_SAFE_INTEGER],["1.001",2,null],["1.000",2,100],["1.1",0,null],["1.00",0,1],["1 23",2,null],["1e3",2,null],["1,234.56",2,null],["#N/A",2,null],["",2,null],[null,2,null],[0.12,2,12],[0.1+0.2,2,null],[Infinity,2,null],[Number.MAX_SAFE_INTEGER,2,null],["10",1,null]]){eq(adapter.units(x,scale),want,"exact decimal");decimalCases++}
+ for(let cents=-10000;cents<=10000;cents++){const a=Math.abs(cents),s=(cents<0?"-":"")+Math.floor(a/100)+"."+String(a%100).padStart(2,"0");eq(adapter.units(s,2),cents,"cent roundtrip");eq(adapter.units(s.replace(".",","),2),cents,"comma roundtrip");decimalCases+=2}
+ const take=n=>{const a=code.indexOf("function "+n+"("),b=code.indexOf("\nfunction ",a+1);if(a<0||b<0)throw Error(n);return code.slice(a,b)};
+ const raw=code.match(/^const RAW_ = .*$/m)[0],legacy=new Function([raw,...["words_","lcase_","isPhoneRow_","saleFlags_"].map(take)].join("\n")+";return {flags:saleFlags_,phone:isPhoneRow_,owner:RAW_.TM};")();
+ for(const role of ["TM","RTT","UTT"])for(const [period,dim] of [["2027-02",28],["2028-02",29],["2027-04",30],["2027-12",31]])for(const cutoff of [0,1,7,dim])for(const amount of ["-100.01","0","12 345,67","90071992547409.91"])for(const selection of ["all","X","Y"]){
+  const scope={period,role,own:["X","Y"],staff:[{id:"e1",shops:["X","Y"]},{id:"e2",shops:["X"]}],canDiagnose:true},request={selection},day=Math.max(1,cutoff);
+  const packet={period,asOf:period+"-"+String(day).padStart(2,"0"),receiptCutoff:cutoff,scheduleBeforeDay:day,sourceComplete:false,provenance:{period,revision:"revision",lineIdentity:"verified_upstream_line_id",employeeIdentity:"verified_upstream_employee_id",amountEncoding:"exact_decimal_lexeme",scopeVerified:true},shifts:[{employee:"e1",shop:"X",day:1},{employee:"e1",shop:"Y",day:1}],primaryHours:[{employee:"e1",shop:"Y",minutes:60}],exclusions:[{product:"SIM excluded",flag:1},{product:"SIM blank",flag:null}],receipts:[]};
+  const rows=[["e1","X","Телефоны и планшеты","Телефон",amount,"1"],["e1","Y","Аксессуары","Кабель","-12.34","1"],["e2","X","Услуги","Услуга ЦУП","100","1"],["e2","X","Услуги","Услуга обычная","0","1"],["e1","X","Сим-карты","SIM excluded","100","1"],["e1","Y","Сим-карты","SIM blank","0","-1"],[null,"Y","Страхование и защита","Страховка","1.00","1"],["e1","X","нет","Книга","1.00","1"]];
+  if(cutoff)packet.receipts=rows.map(([employee,shop,group,product,amount,quantity],i)=>({lineId:"l"+i,employee,shop,day:cutoff,group,product,amount,quantity}));
+  const r=adapter.read(scope,packet,request);ok(r,"valid receipt adapter");cases++;
+  const obs=[],excl=Object.fromEntries(packet.exclusions.map(x=>[x.product.toLowerCase(),x.flag]));
+  for(const x of packet.receipts){const f=legacy.flags({g:x.group,n:x.product,tm:legacy.owner},excl),add=(metric,value)=>obs.push({lineId:x.lineId,employee:x.employee,shop:x.shop,day:x.day,metric,value});const a=adapter.units(x.amount,2),q=adapter.units(x.quantity,0);if(legacy.phone({g:x.group,n:x.product})&&f.tm)add("phones",a);if(x.group==="Аксессуары")add("acc",a);if(x.group==="Услуги"&&f.serv)add("serv",a);if(x.group==="Сим-карты"&&f.simOk)add("sim",q);if(x.group==="Страхование и защита")add("ins",a)}
+  eq(r,diag(scope,{period,asOf:packet.asOf,receiptCutoff:cutoff,scheduleBeforeDay:day,sourceComplete:false,shifts:packet.shifts,primaryHours:packet.primaryHours,observations:obs},request),"actual legacy directional classification parity");
+  const deny=(idx,fn)=>{const a=copy([scope,packet,request]);fn(a[idx]);eq(adapter.read(...a),null,"deny provenance/input");denials++};
+  deny(0,x=>x.canDiagnose=false);deny(1,x=>x.provenance.lineIdentity="receipt_number");deny(1,x=>x.provenance.lineIdentity="row_position");deny(1,x=>x.provenance.employeeIdentity="normalized_name");deny(1,x=>x.provenance.amountEncoding="binary_float");deny(1,x=>x.provenance.period="2025-01");deny(1,x=>x.provenance.scopeVerified=false);deny(1,x=>x.sourceComplete=true);deny(1,x=>x.exclusions.push({product:"SIM excluded",flag:0}));deny(2,x=>x.selection="foreign");
+  if(cutoff){deny(1,x=>x.receipts.push(copy(x.receipts.at(-1))));deny(1,x=>x.receipts[0].lineId="");deny(1,x=>x.receipts[0].amount=1);deny(1,x=>x.receipts[0].quantity="1.5");deny(1,x=>x.receipts[0].amount="0.001");deny(1,x=>x.receipts[0].shop="foreign");deny(1,x=>x.receipts[0].employee="unknown");deny(1,x=>x.receipts[0].day=cutoff+1);
+   const other=copy(packet);other.receipts.push({...other.receipts.at(-1),lineId:"distinct"});eq(adapter.read(scope,other,request),r,"distinct legitimate line not silently deduplicated; irrelevant group retained outside metric");
+  }
+ }
+ return {checks,cases,denials,decimalCases};
+}
+console.log("shift source adapter",shiftSourceRegression(require('./management-shift-source-d19.cjs'),require('./management-shift-attribution-d18.cjs').diagnose,require('node:fs').readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8')));
