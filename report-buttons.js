@@ -29,22 +29,50 @@
     compact(tools);
   }
   const states=new WeakMap();
-  let active=null, uid=0;
+  let active=null, uid=0, lifecycle=null;
   const moreGlyph='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
   function close(state=active,restore=false){
     if(!state||active!==state)return;
     const {trigger,panel}=state;
     active=null;
+    lifecycle?.disconnect();lifecycle=null;
     if(panel.hidePopover&&panel.matches(':popover-open'))panel.hidePopover();
     panel.hidden=true;trigger.setAttribute('aria-expanded','false');
     if(restore&&trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+  }
+  function available(state){
+    const {trigger,panel}=state;
+    return trigger.isConnected&&panel.isConnected&&!trigger.disabled&&
+      !trigger.closest('[hidden],[inert]')&&!panel.closest('[hidden],[inert]')&&
+      !!trigger.getClientRects().length&&getComputedStyle(trigger).visibility==='visible'&&
+      (!panel.showPopover||panel.matches(':popover-open'))&&
+      state.choices().some(button=>button.getClientRects().length&&getComputedStyle(button).visibility==='visible');
+  }
+  function watch(state){
+    lifecycle?.disconnect();
+    function ancestors(){
+      const nodes=new Set();
+      for(const start of [state.trigger,state.panel])for(let n=start;n;n=n.parentElement)nodes.add(n);
+      return [...nodes];
+    }
+    const nodes=ancestors();
+    const observer=new MutationObserver(()=>{
+      if(active!==state)return;
+      const current=ancestors();
+      // A remount is a new menu context; don't leave a stale top-layer panel.
+      if(!available(state)||current.length!==nodes.length||current.some((n,i)=>n!==nodes[i])){close(state);return;}
+      position(state);
+    });
+    lifecycle=observer;
+    for(const n of nodes)observer.observe(n,{childList:true,attributes:true,attributeFilter:['hidden','inert','disabled','class','style']});
+    observer.observe(state.panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','inert','class']});
   }
   function position(state){
     const {trigger,panel}=state, viewport=window.visualViewport;
     const left=viewport?.offsetLeft||0, top=viewport?.offsetTop||0;
     const width=viewport?.width||document.documentElement.clientWidth, height=viewport?.height||innerHeight;
     const right=left+width, bottom=top+height, r=trigger.getBoundingClientRect();
-    if(!trigger.isConnected||r.bottom<=top||r.top>=bottom||r.right<=left||r.left>=right){close(state);return false;}
+    if(!available(state)||r.bottom<=top||r.top>=bottom||r.right<=left||r.left>=right){close(state);return false;}
     const pad=Math.min(8,width/4,height/4);
     panel.style.maxWidth=Math.max(0,width-2*pad)+'px';
     const below=Math.max(0,bottom-pad-r.bottom-5), above=Math.max(0,r.top-top-pad-5);
@@ -82,6 +110,7 @@
       if(panel.showPopover){try{panel.showPopover();}catch(_){close(state);return;}}
       if(!position(state))return;
       trigger.setAttribute('aria-expanded','true');
+      watch(state);
       if(e.detail===0)focusChoice(state,choices()[0]);
     });
     return state;
