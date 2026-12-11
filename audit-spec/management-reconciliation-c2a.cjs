@@ -3,7 +3,7 @@
 // TM named total row precedence and legacy conversion parity are intentionally pending.
 function projectReconciliation(scope, packet, selection="all") {
   const fail=(m)=>{throw new Error(m)};
-  const exact=(o,keys)=>{if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).sort().join("|")!==keys.slice().sort().join("|"))fail("shape");};
+  const exact=(o,keys)=>{if(!o||typeof o!=="object"||Array.isArray(o)||Object.keys(o).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(o,k)))fail("shape");};
   const id=x=>typeof x==="string"&&x.length>0&&x.trim()===x&&x!=="all"&&x!=="__proto__"&&x!=="constructor"&&x!=="prototype";
   const date=x=>{if(typeof x!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(x))return false;const d=new Date(x+"T00:00:00Z");return Number.isFinite(+d)&&d.toISOString().slice(0,10)===x;};
   const period=x=>typeof x==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x);
