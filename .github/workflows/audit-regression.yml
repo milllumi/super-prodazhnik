@@ -74,6 +74,17 @@ jobs:
       - name: Run isolated sales details source contract regression
         if: always()
         run: node audit-spec/management-sales-details-c1d.test.cjs
+      - name: Run isolated reconciliation scope and reference regressions
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for suite in management-reconciliation-c2a management-reconciliation-refs-c2a; do
+            echo "::group::$suite"
+            node "audit-spec/$suite.test.cjs" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.suite == 'management-analytics-preview' && 90 || matrix.suite == 'management-cards-preview' && 45 || 20 }}
