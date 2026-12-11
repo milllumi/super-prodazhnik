@@ -1,6 +1,6 @@
 'use strict';
 const Local=require('./management-local-reconciliation-p3.cjs');
-async function run(){
+async function run(create){
  let checks=0,cases=0;const ck=(b,m)=>{checks++;if(!b)throw Error(checks+' '+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),copy=x=>JSON.parse(JSON.stringify(x));
  const reject=async(f,m)=>{let denied=false;try{await f()}catch{denied=true}ck(denied,m)};
  const period='2026-12',asOf='2026-12-10',now=Date.parse(asOf+'T12:00:00Z'),actor='Демо';
@@ -28,7 +28,12 @@ async function run(){
  {cases++;const f=fixture('РТТ'),v=await open(f);let i=0;f.host.readLocalEvidence=async()=>{const x=copy(f.evidence);if(++i===2)x.sources.sim1c.rows[0].values[0]=10;return x};await reject(()=>v.load(),'packet drift')}
  {cases++;const f=fixture('РТТ'),v=await open(f);f.evidence.sources.sim1c.dateVerified=false;const x=await v.load();eq(x.series.sim1c[0].value,null,'undated withheld')}
  {cases++;const f=fixture('РТТ'),v=await open(f);let start,release;const begun=new Promise(r=>start=r),hold=new Promise(r=>release=r);f.host.readLocalEvidence=async()=>{start();await hold;return copy(f.evidence)};const p=v.load();await begun;f.revoke();release();await reject(()=>p,'revoked in flight')}
+ if(create)for(const title of ['РТТ','УТТ']){
+  cases++;const f=fixture(title),calls=[],token='12345678-1234-1234-1234-123456789abc';
+  const u=create(async r=>{calls.push(copy(r));if(r.action==='q34_session_login')return {ok:true,token,role:'manager',roleTitle:title,expires:new Date(now+3600000).toISOString()};if(r.action==='q34_personal_get')return copy(f.raw);if(r.action==='q34_session_logout')return {ok:true,allSessions:false};throw Error('unexpected route')},{...f.host,isolatedReadBridge:true,purge:()=>true,clearView:()=>true,readContext:async()=>{throw Error('wrong context')},readReport:async()=>{throw Error('wrong report')}});
+  eq((await u.login(actor,'1234')).state,'active','shared login');const v=await u.open('reconciliation'),x=await v.load();eq(x.selection,'all','integrated own');ck(calls.filter(r=>r.action==='q34_personal_get').length>0,'real scope route');ck(calls.filter(r=>r.action==='q34_personal_get').every(r=>r.token===token),'same session token');await reject(()=>u.open('auth'),'local system deny');ck(!v.capture()(),'switch invalidates');const w=await u.open('reconciliation');await u.logout();await reject(()=>w.load(),'logout invalidates');
+ }
  return {checks,cases};
 }
-if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
+if(require.main===module)run(require('./management-unified-reader-p3.cjs').create).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={run};
