@@ -15,10 +15,10 @@ function snapshot(input){
  const walk=(x,depth)=>{
   if(++count>2500000||depth>32)throw Error("bounded snapshot");
   if(x===null||typeof x==="boolean"||typeof x==="string"||typeof x==="number"&&Number.isFinite(x))return x;
-  if(seen.has(x))throw Error("cycle");seen.add(x);
-  let out;const read=k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!own(d,"value"))throw Error("property");return walk(d.value,depth+1)};
-  if(Array.isArray(x)){if(!dense(x)||Object.keys(x).length!==x.length)throw Error("array");out=Array.from({length:x.length},(_,i)=>read(String(i)))}
-  else{if(!plain(x))throw Error("object");out={};for(const k of Object.keys(x).sort()){if(["__proto__","constructor","prototype"].includes(k))throw Error("property");out[k]=read(k)}}
+  if(!x||typeof x!=="object"||seen.has(x)||Object.getOwnPropertySymbols(x).length)throw Error("invalid snapshot");seen.add(x);
+  let out;const read=k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!own(d,"value")||!d.enumerable)throw Error("property");return walk(d.value,depth+1)};
+  if(Array.isArray(x)){if(Object.getPrototypeOf(x)!==Array.prototype||!dense(x)||Object.keys(x).length!==x.length||Object.getOwnPropertyNames(x).length!==x.length+1)throw Error("array");out=Array.from({length:x.length},(_,i)=>read(String(i)))}
+  else{if(!plain(x)||Object.keys(x).length!==Object.getOwnPropertyNames(x).length)throw Error("object");out={};for(const k of Object.keys(x).sort()){if(["__proto__","constructor","prototype"].includes(k))throw Error("property");out[k]=read(k)}}
   seen.delete(x);return out;
  };return walk(input,0);
 }
