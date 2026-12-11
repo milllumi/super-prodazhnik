@@ -4675,7 +4675,7 @@ window.TMBonus={
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=design123-2">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=design123-7"></script>
+<script src="site-loader.js?v=design123-8"></script>
 <link rel="stylesheet" href="cards-compact.css?v=design123-1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
@@ -9598,17 +9598,23 @@ function themeApply(repaint){
   if($('#app')?.hidden){resetEntryTheme_();return;}
   const T = THEME, [r,g,b] = th2rgb(T.a), [r2,g2,b2] = th2rgb(T.b), mid = thMix(T.a, T.b, .55), [r3,g3,b3] = th2rgb(T.mid);
   let st = document.getElementById('themeCss'); if (!st){ st = document.createElement('style'); st.id = 'themeCss'; document.head.appendChild(st); }
-  st.textContent = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
+  const css = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
 .hero{background:linear-gradient(135deg,${T.a} 0%,${mid} 55%,${T.b} 100%)!important}
 .bar i:not([style*=background]){background:linear-gradient(180deg,${thMix(T.a,'#ffffff',.35)},${T.a})}
 .login-card .btn:not(.ghost),.vm-opt input:checked{background-color:${T.a}!important}.vm-opt input:checked{border-color:${T.a}}
 ${T.bg?`html:root body{background-color:${T.bg}!important}`:''}${T.bgi?`html:root body{background-image:url("${T.bgi}")!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important}`:''}
 body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r},${g},${b},.16),transparent 70%),radial-gradient(560px 420px at 92% 22%,rgba(${r2},${g2},${b2},.13),transparent 70%),radial-gradient(520px 420px at 60% 98%,rgba(${r3},${g3},${b3},.11),transparent 70%)`:'none'}!important}`;
+  // Reapplying the same palette must not recreate its stylesheet.
+  if(st.textContent!==css)st.textContent=css;
   STC.hi = T.hi; STC.mid = T.mid; STC.lo = T.lo; AN_PAL[0] = T.a; GRP_COL[0] = T.a; VMR_SCC['Обслуживание'] = T.a; VMR_SCC['Подключение'] = T.b;
   const de = document.documentElement, was=renewedDesign();
-  de.dataset.pre = T.pre||'classic';
-  if(T.layout===true) de.dataset.design='renewed'; else delete de.dataset.design;
-  if(renewedDesign() && ['light','dark'].includes(T.scheme)) de.dataset.theme=T.scheme; else de.removeAttribute('data-theme');
+  const nextPre=T.pre||'classic';
+  if(de.dataset.pre!==nextPre)de.dataset.pre=nextPre;
+  if(T.layout===true){if(de.dataset.design!=='renewed')de.dataset.design='renewed';}
+  else if(de.hasAttribute('data-design'))delete de.dataset.design;
+  const nextScheme=renewedDesign()&&['light','dark'].includes(T.scheme)?T.scheme:null;
+  if(nextScheme!==null){if(de.dataset.theme!==nextScheme)de.dataset.theme=nextScheme;}
+  else if(de.hasAttribute('data-theme'))de.removeAttribute('data-theme');
   document.querySelectorAll('link[data-renewed-style]').forEach(l=>{const m=renewedDesign()?'all':'not all';if(l.media!==m)l.media=m;});
   syncDesignShell(WRAP.dataset.tab);
   if(was!==renewedDesign()){
@@ -9621,7 +9627,10 @@ body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r}
     const sellerBonusMenu=WRAP.classList.contains('role-seller')?$('#tabseg [data-tab="bonus"]'):null, sellerBonusLabel=renewedDesign()?'Мой бонус':'Бонус';
     if(sellerBonusMenu){sellerBonusMenu.setAttribute('aria-label',sellerBonusLabel);sellerBonusMenu.title=sellerBonusLabel;sellerBonusMenu.querySelectorAll('.cp-nav-full,.cp-nav-short').forEach(x=>x.textContent=sellerBonusLabel);}
   }
-  if (T.ios===16) de.dataset.ios = '16'; else if (T.ios==='px') de.dataset.ios = 'px'; else if (T.ios==='cm'){ de.dataset.ios = 'cm'; if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ de.dataset.ios = 'bk'; if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } } else de.removeAttribute('data-ios');
+  const nextIos=T.ios===16?'16':['px','cm','bk'].includes(T.ios)?T.ios:null;
+  if(nextIos!==null){if(de.dataset.ios!==nextIos)de.dataset.ios=nextIos;}
+  else if(de.hasAttribute('data-ios'))de.removeAttribute('data-ios');
+  if (T.ios==='cm'){ if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } }
   globalThis.SiteBootLoader?.syncReports?.();
   if(typeof window.getAppChartTheme==='function'){
     const palette=window.getAppChartTheme(),series=palette.series;
