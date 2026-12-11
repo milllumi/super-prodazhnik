@@ -427,3 +427,64 @@ html[data-pre=comic]:not([data-theme=light]) :is(#m-dl,#m-cards,#m-analytics,#m-
 @media(max-height:500px){
  #atq .rd-receipt-dialog,#tasksModal .tk-mc,.vm-modal .vm-mc{max-block-size:calc(100dvh - 12px)}
 }
+
+/* ROADMAP 17–19: finance and administration. Keep calculation and
+   permission controls untouched; adapt the visual tracks to available space. */
+#wrap #app #calc{container:sp-calc / inline-size;min-inline-size:0}
+#wrap #app #calc :is(.ov,.sgrid){
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))
+}
+#wrap #app #calc .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+#wrap #app #calc :is(.card,.f,.inp,.cv){min-inline-size:0}
+#wrap #app #calc .f>span{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #calc .inp :is(input,select){box-sizing:border-box;min-inline-size:0;max-inline-size:100%}
+#wrap #app #calc .kpi .v{overflow-x:auto;overflow-wrap:normal;white-space:nowrap}
+@container sp-calc (max-width:620px){
+ #wrap #app #calc .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #wrap #app #calc .calc-top{flex-wrap:wrap}
+ #wrap #app #calc .calc-top .dl{max-inline-size:100%;white-space:normal;min-block-size:44px}
+}
+@container sp-calc (max-width:290px){
+ #wrap #app #calc .kpis{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #calc .f{grid-template-columns:minmax(0,1fr);gap:4px}
+}
+#wrap #app #tmb .tmb-pay-value{white-space:nowrap;overflow-wrap:normal;overflow-x:auto;font-variant-numeric:tabular-nums}
+#wrap #app #tmb .tmb-controls{flex-wrap:wrap;max-inline-size:100%}
+#wrap #app #tmb .tmb-details .row .v{white-space:nowrap}
+@container(max-width:500px){
+ #wrap #app #tmb .tmb-pay{grid-template-columns:minmax(0,1fr);align-items:start}
+ #wrap #app #tmb .tmb-pay-detail{border-inline-start:0;padding-inline-start:0;border-block-start:1px solid var(--tbline);padding-block-start:8px}
+}
+#wrap #app .sellerBonus{container:sp-sellerbonus / inline-size}
+#wrap #app .sellerBonus .hero-total strong{white-space:nowrap;overflow-x:auto}
+#wrap #app .sellerBonus .list :is(td,th):last-child{white-space:nowrap}
+#wrap #app .sellerBonus .controls{flex-wrap:wrap}
+@container sp-sellerbonus (max-width:980px){
+ #wrap #app .sellerBonus .shell{grid-template-columns:minmax(0,1fr)}
+ #wrap #app .sellerBonus .nav{display:none}
+}
+@container sp-sellerbonus (max-width:680px){
+ #wrap #app .sellerBonus :is(.sb-hero,.decks){grid-template-columns:minmax(0,1fr)}
+ #wrap #app .sellerBonus .hero-total strong{font-size:clamp(28px,9cqi,49px)}
+}
+#wrap #app #m-dl .bpg-table .bpg-money :is(b,.bpg-result){white-space:nowrap;overflow-wrap:normal}
+#wrap #app #m-access{container:sp-access / inline-size}
+#wrap #app #m-access .grc-row-actions{min-inline-size:0;max-inline-size:100%}
+@container sp-access (max-width:980px){
+ #wrap #app #m-access .grc-grid{grid-template-columns:minmax(0,1fr)}
+}
+@container sp-access (max-width:560px){
+ #wrap #app #m-access .grc-row{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #m-access .grc-row-actions{justify-content:flex-start}
+}
+@container sp-access (max-width:350px){
+ #wrap #app #m-access .grc-form fieldset{grid-template-columns:minmax(0,1fr)}
+}
+#wrap #app #m-auth :is(.tma-tablewrap,.tma-events){overscroll-behavior:contain}
+#wrap #app #m-auth .tma-event>div{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app :is(#m-pivot,#m-tariffs) .pv-table-wrap{overscroll-behavior-x:contain}
+#wrap #app #m-pivot{container:sp-pivot / inline-size}
+@container sp-pivot (max-width:700px){
+ #wrap #app #m-pivot .pv-layout{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #m-pivot .pv-save{grid-template-columns:minmax(0,1fr)}
+}
