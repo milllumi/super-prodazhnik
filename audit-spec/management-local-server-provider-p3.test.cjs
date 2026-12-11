@@ -1,6 +1,6 @@
 'use strict';
 const P=require('./management-local-server-provider-p3.cjs'),C=require('../q34-client-contract.js');
-async function run(){
+async function run(create){
  let checks=0,cases=0;const ck=(b,m)=>{checks++;if(!b)throw Error(checks+' '+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),copy=x=>JSON.parse(JSON.stringify(x));
  const period='2026-12',now=Date.parse('2026-12-11T12:00:00Z'),actor='Демо',token='12345678-1234-1234-1234-123456789abc';
  const reject=async f=>{let denied=false;try{await f()}catch{denied=true}ck(denied,'denied')};
@@ -17,7 +17,14 @@ async function run(){
  {cases++;const f=fixture('УТТ'),v=open(f);await v.load();f.raw.shops.pop();await reject(()=>v.load());eq(f.purges,1,'territory drift');eq(f.reads,1,'no drift data')}
  {cases++;const f=fixture(),v=open(f);let start,release;const begun=new Promise(r=>start=r),hold=new Promise(r=>release=r);f.session.readLocalReconciliation=async()=>{start();await hold;return C.classify('q34_reconciliation_get',f.data,{})};const pending=v.load();await begun;f.revoke();release();await reject(()=>pending);}
  {cases++;const f=fixture(),calls=[],c=C.create(async r=>{calls.push(copy(r));return f.data});c.start(token);eq((await c.read('q34_reconciliation_get',{})).state,'ready','contract route');eq(calls[0],{action:'q34_reconciliation_get',token},'exact token');eq((await c.read('q34_reconciliation_get',{selection:'001'})).state,'invalid_request','no arbitrary scope');eq(calls.length,1,'no foreign dispatch');}
+ if(create)for(const role of ['РТТ','УТТ','СП','ТМ']){
+  cases++;const f=fixture(role),calls=[];
+  const u=create(async r=>{calls.push(copy(r));switch(r.action){case 'q34_session_login':return {ok:true,token,role:role==='СП'?'seller':'manager',roleTitle:role,expires:new Date(now+3600000).toISOString()};case 'q34_personal_get':return copy(f.raw);case 'q34_reconciliation_get':return copy(f.data);case 'q34_session_logout':return {ok:true,allSessions:false};default:throw Error('unexpected')}},{isolatedReadBridge:true,isolatedServerReconciliation:true,now:()=>now,purge:()=>true,clearView:()=>true,readContext:async()=>{throw Error('wrong context')},readReport:async()=>{throw Error('wrong report')}});
+  eq((await u.login(actor,'1234')).state,'active','shared login');
+  if(['СП','ТМ'].includes(role)){await reject(()=>u.open('reconciliation'));eq(calls.length,1,'no protected transport');continue}
+  const v=await u.open('reconciliation'),x=await v.load();eq(x.series.sim1c[0].value,role==='РТТ'?0:2,'same-session projection');eq(calls.filter(r=>r.action==='q34_reconciliation_get'),[{action:'q34_reconciliation_get',token}],'same token');eq(calls.filter(r=>r.action==='q34_personal_get').length,2,'paired own scope');await u.logout();await reject(()=>v.load());ck(!v.capture()(),'logout guard');
+ }
  return {checks,cases};
 }
-if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
+if(require.main===module)run(require('./management-unified-reader-p3.cjs').create).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={run};
