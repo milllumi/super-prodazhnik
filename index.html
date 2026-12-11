@@ -4675,13 +4675,13 @@ window.TMBonus={
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=design123-1">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=design123-1"></script>
+<script src="site-loader.js?v=design123-7"></script>
 <link rel="stylesheet" href="cards-compact.css?v=design123-1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=design123-1">
 <link rel="stylesheet" href="card-layout.css?v=design123-2">
-<link rel="stylesheet" href="design-transfer-123.css?v=design123-6">
+<link rel="stylesheet" href="design-transfer-123.css?v=design123-7">
 <script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -4922,7 +4922,7 @@ function showLogin(msg){
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
   ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
-  try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
+  try{ notifPoll.seq=(notifPoll.seq||0)+1; NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{
     MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
     MANUAL = null; MANUAL_REQ = null; MVLIST = []; MVF = {t:'all', m:'all', s:'all'};
@@ -11806,6 +11806,8 @@ function bellPanel(keepOpen){
     document.addEventListener('keydown', e=>{ if(e.key==='Escape'&&!p.hidden&&!e.defaultPrevented&&!shellModalState&&!e.target.closest?.('dialog[open]'))shellPopoverClose(p,$('#btnBell'),true); }); }
   const trigger=$('#btnBell'), focused=document.activeElement;
   const keptFocus=keepOpen&&!p.hidden&&p.contains(focused)?[focused.id,focused.dataset.ntg,focused.dataset.nid]:null;
+  const keptScroll=keepOpen&&!p.hidden?p.querySelector('.nt-list')?.scrollTop||0:0;
+  const keptPanelScroll=keepOpen&&!p.hidden?p.scrollTop:0;
   const seen = store.get(nSeenKey())||'', perm = ('Notification' in window) ? Notification.permission : 'denied', pushReady = !!OS_APP_ID;
   const isTm = !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   const NG = isTm ? [['all','Все'],['news','Новости'],['vmr','ВМР'],['attc','Комментарии']] : [];
@@ -11827,6 +11829,7 @@ function bellPanel(keepOpen){
     else if(!manualNotifId(n)&&!manualNotifDigestDay(n))shellFocus(trigger);
   });
   const close=p.querySelector('#ntX');
+  if(keepOpen){p.querySelector('.nt-list').scrollTop=keptScroll;p.scrollTop=keptPanelScroll;}
   if(!keepOpen)shellPopoverOpen(p,trigger,close);
   else if(keptFocus){
     const [id,group,item]=keptFocus;
@@ -11862,8 +11865,11 @@ function bellToast(n){
 }
 async function notifPoll(){
   const token = store.get('token'), login=store.get('login'); if (!token || $('#app').hidden) return;
+  // Visibility changes and the periodic timer may overlap. Only the latest
+  // request for this session can replace the notification feed.
+  const seq=notifPoll.seq=(notifPoll.seq||0)+1;
   let r; try{ r = await api({action:'notif_list', token}); }catch(e){ return; }
-  if (token!==store.get('token') || login!==store.get('login') || $('#app').hidden || !r || !r.items) return;
+  if (seq!==notifPoll.seq || token!==store.get('token') || login!==store.get('login') || $('#app').hidden || !r || !r.items) return;
   NOTIFS = Array.isArray(r && r.items) ? r.items : []; if (r && r.me) pushInit(r.me);
   const fresh = NOTIFS.filter(n=>!NOTIF_KNOWN.has(n.id)); NOTIFS.forEach(n=>NOTIF_KNOWN.add(n.id));
   if (!NOTIF_FIRST) nUnread().filter(n=>fresh.includes(n)).slice(0,3).forEach(bellToast);
