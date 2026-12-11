@@ -11048,9 +11048,18 @@ function q34ReconciliationRoute_(req){
   if(first.user.manager!==true||!['РТТ','УТТ'].includes(first.user.roleTitle))return {error:'forbidden'};
   const fp=q34SystemActorFingerprint_(first),today=Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd');
   const context=()=>{if(!enabled())return null;const c=q34ManagementContext_(ss,req.token);return c?.scope?.role===first.user.roleTitle&&c.scope.actor===first.user.key&&c.scope.actor!==c.scope.owner?c:null;};
-  const report=q34ManagementOrchestrate_(context,c=>q34ManagementPacket_(ss,c),q34ManagementBuildPair_,(a,b,before,after,last)=>{
+  let traffic=null;
+  const report=q34ManagementOrchestrate_(context,c=>{
+   const base=q34ManagementPacket_(ss,c);if(!base)return null;
+   traffic=q34ReconciliationTrafficRead_(ss,c);
+   return {...base,traffic}; // raw auxiliary grid also compared before projection
+  },q34ManagementBuildPair_,(a,b,before,after,last)=>{
    const snapshot=q34ManagementProject_(a,b,before,after,last);
-   return snapshot?q34ReconciliationProject_(snapshot,before,today):null;
+   const report=snapshot?q34ReconciliationProject_(snapshot,before,today):null;
+   if(!report)return null;
+   const tr=traffic?q34ReconciliationTraffic_(traffic.grid,before,today,report.cutoff):null;
+   if(!tr)return report; // explicit original withheld status, not stale fallback
+   return {...report,format:'q34-local-reconciliation-v2',traffic:tr,withheld:['simOp','inactive','active']};
   });
   const last=q34SystemActor_(ss,req.token);if(last.error)return last;
   if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};
@@ -11059,4 +11068,48 @@ function q34ReconciliationRoute_(req){
   if(!report||report.error)return report||{error:'source_unavailable'};
   return {ok:true,actor:last.user.name,report};
  }catch(e){return {error:'source_unavailable'};}
+}
+
+
+ // Dated traffic observation. Name + explicit owner + independently unique mapping
+ // are required; never use the legacy surname total or blank owner rows.
+function q34ReconciliationTraffic_(grid,scope,today,cutoff){
+ try{
+  if(!Array.isArray(grid)||grid.length<5||grid.length>5000||!scope||!Array.isArray(scope.shops)||!scope.shops.length||!Number.isSafeInteger(cutoff)||cutoff<1||cutoff>31||q34VmrDate_(today)!==today||!today.startsWith('2026-12-'))return null;
+  const blank=x=>x===null||x===undefined||x==='',owner=scope.owner,legacy=norm_(RAW_.TM);
+  const knownOwner=x=>typeof x==='string'&&(norm_(x)===owner||norm_(x)===legacy&&owner.split(' ')[0]===legacy);
+  const dates=x=>{
+   if(typeof x==='number')return q34SelectedDate_(x);
+   if(typeof x!=='string')return '';
+   const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4}) 12:00:00 AM$/.exec(x);
+   return m?q34VmrDate_(m[2].padStart(2,'0')+'.'+m[1].padStart(2,'0')+'.'+m[3]):q34SelectedDate_(x);
+  };
+  if(!grid.every(r=>Array.isArray(r)&&r.length===33&&r.every(x=>blank(x)||typeof x==='string'||Number.isFinite(x))))return null;
+  const hits=grid.map((r,i)=>norm_(r[1])==='магазин'?i:-1).filter(i=>i>=0);
+  if(hits.length!==1)return null;const hr=hits[0],h=grid[hr];
+  if(!blank(h[0]))return null;
+  const cols=[];let ended=false;
+  for(let i=2;i<33;i++){if(blank(h[i])){ended=true;continue}const d=dates(h[i]);if(ended||!d||!d.startsWith('2026-12-')||d>today||+d.slice(-2)!==i-1)return null;cols.push(d)}
+  if(!cols.length)return null;
+  const throughDay=Math.min(cols.length,cutoff),rows=[];
+  for(const shop of scope.shops){
+   const candidates=grid.slice(hr+1).filter(r=>norm_(r[1])===norm_(shop.name)),r=candidates[0],values=Array(cutoff).fill(null);
+   if(candidates.length===1&&knownOwner(r[0])&&r.slice(2+cols.length).every(blank)){
+    for(let i=0;i<throughDay;i++){const x=r[i+2];if(Number.isSafeInteger(x)&&x>=0)values[i]=x;}
+   }
+   rows.push({code:shop.code,values});
+  }
+  return {asOf:cols.at(-1),throughDay,rows};
+ }catch{return null}
+}
+function q34ReconciliationTrafficRead_(ss,ctx){
+ try{
+  if(!ctx||ss.getId()!==ctx.mainId||ss.getSpreadsheetTimeZone()!=='Europe/Moscow'||q34ManagementRevision_(ctx.mainId)!==ctx.revisions.main||q34ManagementRevision_(ctx.bookId)!==ctx.revisions.mapping)return null;
+  const sh=q34ManagementUniqueSheet_(ss,'Трафик');if(!sh)return null;
+  const last=sh.getLastRow(),width=sh.getMaxColumns(),sid=sh.getSheetId();
+  if(!Number.isSafeInteger(last)||last<5||last>5000||!Number.isSafeInteger(width)||width<33||!Number.isSafeInteger(sid))return null;
+  const raw=sh.getRange(1,1,last,33).getValues(),grid=raw.map(r=>r.map(v=>v instanceof Date?Utilities.formatDate(v,'Europe/Moscow','dd.MM.yyyy'):v));
+  if(q34ManagementRevision_(ctx.mainId)!==ctx.revisions.main||q34ManagementRevision_(ctx.bookId)!==ctx.revisions.mapping||kpiSpreadsheetIdRaw_(ss)!==ctx.bookId)return null;
+  return {sid,last,grid};
+ }catch{return null}
 }
