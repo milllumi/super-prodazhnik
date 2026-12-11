@@ -55,17 +55,20 @@ function report(s,p,tab,selection=null){
  }catch{return null}
 }
 const table=t=>'<h3>'+esc(t.title)+'</h3><div class="dm-scroll" tabindex="0" role="region" aria-label="'+esc(t.title)+'"><table class="dm-table"><thead><tr>'+t.headers.map(h=>'<th scope="col">'+esc(h)+'</th>').join("")+'</tr></thead><tbody>'+t.rows.map(r=>'<tr>'+r.map((v,i)=>i===0?'<th scope="row">'+esc(v)+'</th>':'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+function renderReport(v,tabs){
+ const tab=v.tab,selection=v.selection,option=(k,l,yes)=>'<option value="'+esc(k)+'"'+(yes?' selected':'')+'>'+esc(l)+'</option>';
+ return '<section class="card dm-card"><h2>Отчёты</h2><p role="status">'+esc(v.notice)+' · '+esc(v.asOf)+'</p><div class="dy-controls dm-toolbar"><label>Отчёт<select data-reports-tab aria-label="Отчёт">'+Object.entries(labels).filter(([k])=>tabs[k]).map(([k,l])=>option(k,l,k===tab)).join("")+'</select></label><label>Салон<select data-reports-shop aria-label="Салон">'+option("","Все салоны",selection===null)+v.filters.map(z=>option(z.code,z.label,z.code===selection)).join("")+'</select></label></div>'+v.tables.map(table).join("")+'<div class="dm-tools rb-daily-rail">'+["text","xlsx"].filter(k=>v.actions[k]).map(k=>'<button type="button" class="dy-btn" data-reports-export="'+k+'">'+(k==="text"?"Текст":"Excel")+'</button>').join("")+'</div></section>';
+}
 function mount(root,s,p,guard,deliver,engine){
  let dead=false,tab=null,selection=null,m=null,busy=false;
  const live=()=>{try{return !dead&&guard()===true}catch{return false}},cancel=()=>{dead=true;m=null;root.replaceChildren();return false};
  function change(k,x){if(!live())return cancel();if(busy)return false;const nt=k==="tab"?x:tab,ns=k==="tab"?null:x;if(!["tab","shop"].includes(k))return false;
  const v=report(s,p,nt,ns);if(!v)return false;tab=nt;selection=ns;m=v;
- const option=(k,l,yes)=>'<option value="'+esc(k)+'"'+(yes?' selected':'')+'>'+esc(l)+'</option>';
- root.innerHTML='<section class="card dm-card"><h2>Отчёты</h2><p role="status">'+esc(v.notice)+' · '+esc(v.asOf)+'</p><div class="dy-controls dm-toolbar"><label>Отчёт<select data-reports-tab aria-label="Отчёт">'+Object.entries(labels).filter(([k])=>s.tabs[k]).map(([k,l])=>option(k,l,k===tab)).join("")+'</select></label><label>Салон<select data-reports-shop aria-label="Салон">'+option("","Все салоны",selection===null)+v.filters.map(z=>option(z.code,z.label,z.code===selection)).join("")+'</select></label></div>'+v.tables.map(table).join("")+'<div class="dm-tools rb-daily-rail">'+["text","xlsx"].filter(k=>v.actions[k]).map(k=>'<button type="button" class="dy-btn" data-reports-export="'+k+'">'+(k==="text"?"Текст":"Excel")+'</button>').join("")+'</div></section>';return true;
+ root.innerHTML=renderReport(v,s.tabs);return true;
  }
  function action(k){if(!live())return cancel();if(busy||!m||!["text","xlsx"].includes(k)||!m.actions[k])return false;busy=true;try{const v=report(s,p,tab,selection);if(!v||!same(m,v))return cancel();const rows=v.tables.flatMap(t=>[[t.title],t.headers,...t.rows]),context=[v.notice,v.period,v.asOf??"—",labels[tab],v.filters.find(z=>z.code===selection)?.label??"Все салоны"];const safe=x=>typeof x==="string"?(/^[\s]*[=+\-@]/.test(x)?"'":"")+x.replace(/[\t\r\n]/g," "):x??"—";const value=k==="text"?[context,...rows].map(r=>r.map(safe).join("\t")).join("\n"):engine.workbook({title:labels[tab]+" · аудит",context,chart:null,table:{title:"Выбранный отчёт",headers:["Показатели"],rows}});return live()&&deliver(k,value,live)===true}catch{return false}finally{busy=false}}
  const changed=e=>{if(!root.contains(e.target))return;const k=e.target.matches("[data-reports-tab]")?"tab":e.target.matches("[data-reports-shop]")?"shop":null;if(k&&change(k,e.target.value||null))root.querySelector?.(k==="tab"?"[data-reports-tab]":"[data-reports-shop]")?.focus({preventScroll:true})},clicked=e=>{const b=e.target.closest?.("[data-reports-export]");if(b&&root.contains(b)&&!b.disabled)action(b.getAttribute("data-reports-export"))};
  root.addEventListener("change",changed);root.addEventListener("click",clicked);if(!scopeOK(s)||!change("tab",Object.keys(labels).find(k=>s.tabs[k])))cancel();
  return {change,action,cancel,checkSession:()=>live()||cancel(),destroy(){cancel();root.removeEventListener("change",changed);root.removeEventListener("click",clicked)}};
 }
-module.exports={report,mount,scopeOK};
+module.exports={report,mount,scopeOK,renderReport};
