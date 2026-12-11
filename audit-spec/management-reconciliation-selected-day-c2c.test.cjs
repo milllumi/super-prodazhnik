@@ -1,0 +1,64 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),chart=require('./management-reconciliation-chart-c2c.cjs'),adapter=require('./management-reconciliation-combined-export-c2c.cjs'),client=require('./management-reconciliation-client-c2c.cjs'),{reconcile}=require('./management-reconciliation-refs-c2a.cjs');
+ function fixture(role,canPlan,cutoff,mode,seed,actions={chart:true,card:true,text:true,xlsx:true}){
+  const own=[{code:"A",label:"Тест А"},{code:"B",label:"Тест Б"}],near=role==="TM"?[]:[{code:"C",label:"Тест В",parent:"A"}];
+  const e={role,period:"2026-12",cutoff,canPlan,own,near,actions};
+  const s={role,period:e.period,asOf:"2026-12-11",cutoff,canPlan,own:own.map(x=>x.code),near:near.map(({code,parent})=>({code,parent}))};
+  const auth={role,period:s.period,asOf:s.asOf,own:s.own,canPlan,nearGrants:s.near.map(x=>({...x,relation:"same-address-other-brand",allowed:true}))};
+  const codes=[...s.own,...s.near.map(x=>x.code)];
+  const source=(k,scalar=false)=>{const status=mode==="stale"&&["traffic","simOp","inactive","active","planConv"].includes(k)?k==="traffic"||scalar?"undated":"stale":"dated";return {status,period:status==="dated"?s.period:status==="stale"?"2026-10":null,asOf:status==="dated"?s.asOf:null,throughDay:status==="dated"?cutoff:0,revision:"private-test-revision",rows:codes.map((code,j)=>({code,identity:"exact",values:Array.from({length:scalar?1:cutoff},(_,i)=>status!=="dated"?null:mode==="partial"&&(i+j+seed)%4===0?null:scalar?seed%2===0?0:10: k==="traffic"?10+j: k==="sim1c"?(i+seed)%3===0?0:2+j:k==="plan"?4+j:k==="active"?3:k==="inactive"?0:5)}))}};
+  const fields=["sim1c","traffic","simOp","inactive","active",...(canPlan?["plan"]:[])],packet={period:s.period,cutoff,sourceComplete:false,series:Object.fromEntries(fields.map(k=>[k,source(k)])),...(canPlan?{conversion:source("planConv",true)}:{})};
+  const agg=k=>mode==="stale"||mode==="partial"?{state:"unverified",period:null,asOf:null,revision:null,coveredCodes:null,values:null}:{state:mode==="named"?"verified":"absent",period:s.period,asOf:s.asOf,revision:"private-test-revision",coveredCodes:s.own,values:mode==="named"?Array.from({length:k==="planConv"?1:cutoff},(_,i)=>k==="planConv"?5:k==="traffic"?21:i===0?null:11):null};
+  const a=role==="TM"?Object.fromEntries(["traffic",...(canPlan?["plan","planConv"]:[])].map(k=>[k,agg(k)])):null;
+  const bundle={format:"reconciliation-audit-bundle-v1",projections:["all",...codes].map(k=>reconcile(s,packet,auth,a,k))};
+  return {e,bundle};
+ }
+function run(chart,adapter,client,fixture,shared,css){
+ let checks=0,cases=0,exports=0,minContrast=Infinity;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(checks+" "+m)},ok=(a,m)=>eq(!!a,true,m);
+ function doc(){return {createElement(){const canvas={width:0,height:0,draws:[],getContext(){return c}},c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text bounds");canvas.draws.push(["text",s])},beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},arc(){},fill(){}};return canvas}}}
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"]){
+  const {bundle:b,e}=fixture(role,canPlan,cutoff,mode,1);const before=JSON.stringify([b,e]);
+  for(const s of b.projections.map(p=>p.selection)){
+   const v=client.view(b,e,s);cases++;
+   for(const panel of ["main","operator","alert"]){
+    const unselected=adapter.exportFor(b,e,s,panel,"text",null,null,null,null);
+    if(panel==="alert"||!cutoff){eq(adapter.exportFor(b,e,s,panel,"text",null,null,null,null,{index:0,locked:true}),null,"no selected day");continue}
+    for(const index of [...new Set([0,cutoff-1])])for(const locked of [false,true]){
+     const interaction={index,locked},picked=chart.interactionContext(v,panel,interaction),date="Выбранная дата: "+v.days[index]+" · "+(locked?"День зафиксирован":"Без фиксации");
+     eq(picked.lines[0],date,"date label");eq(picked.lines.slice(1),chart.chartModel(v,panel).detail.map(z=>z.label+": "+(z.values[index]===null?"—":String(z.values[index]))),"exact detail");
+     const t=adapter.exportFor(b,e,s,panel,"text",null,null,null,null,interaction);ok(t.includes(date),"text date");eq(t.split("\n").filter(l=>!picked.lines.includes(l)).join("\n"),unselected,"complete original text");
+     let w;const out=adapter.exportFor(b,e,s,panel,"xlsx",null,{workbook(m){w=m;return new Uint8Array([1])}},null,null,interaction);
+     eq(out.state,"ready","xlsx");ok(w.context.includes(date),"xlsx context");
+     let baseline;adapter.exportFor(b,e,s,panel,"xlsx",null,{workbook(m){baseline=m;return new Uint8Array([1])}},null,null);
+     eq(w.chart,baseline.chart,"same chart cells");eq(w.table,baseline.table,"same table cells");
+     let card;const c=adapter.exportFor(b,e,s,panel,"card",0,{image(m){card=m;return {width:1000,height:500}}},()=>({}),doc(),interaction);
+     eq(c.state,"ready","card");ok(card.context.includes(date),"card context");
+     const combined=adapter.exportFor(b,e,s,panel,"chart",0,null,null,doc(),interaction);
+     eq(combined.state,"ready","combined");ok(combined.canvas.draws.some(x=>x[0]==="text"&&x[1]===date),"combined date");
+     ok(combined.canvas.draws.some(x=>x[0]==="rect"&&x[5]==="#ededf1"),"highlight");
+     let single;const one=adapter.exportFor(b,e,s,panel,"chart",1,{image(m){single=m;return {width:1000,height:500}}},()=>({}),doc(),interaction);
+     eq(one.state,"ready","individual");eq(single.selected,index,"selected index");ok(single.context.includes(date),"individual context");exports+=5;
+    }
+    for(const bad of [{index:-1,locked:true},{index:cutoff,locked:false},{index:0,locked:"true"},{index:0,locked:true,extra:1}]){
+     eq(adapter.exportFor(b,e,s,panel,"text",null,null,null,null,bad),null,"bad text context");eq(adapter.exportFor(b,e,s,panel,"chart",0,null,null,doc(),bad),null,"bad chart context");
+    }
+   }
+  }
+  eq(JSON.stringify([b,e]),before,"immutable");
+ }
+ const props=(str,selector)=>{const a=str.indexOf(selector+"{");if(a<0)throw Error(selector);const body=str.slice(a+selector.length+1,str.indexOf("}",a));return Object.fromEntries([...body.matchAll(/(--[\w-]+):([^;]+)/g)].map(x=>[x[1],x[2].trim()]))};
+ const color=x=>{if(/^#[0-9a-f]{3}$/i.test(x))x="#"+Array.from(x.slice(1),v=>v+v).join("");if(/^#[0-9a-f]{6}$/i.test(x))return [...x.slice(1).matchAll(/../g)].map(m=>parseInt(m[0],16)).concat(1);const m=/^rgba\(([^)]+)\)$/.exec(x);if(m)return m[1].split(",").map(Number);throw Error(x)};
+ const lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+ const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+ for(const dark of [false,true]){
+  const p=props(css.slice(css.indexOf("/* Audit chart only:")),dark?":root[data-theme=dark] [data-reconciliation-audit]":"[data-reconciliation-audit]");
+  for(const theme of ["classic","pixel","style","comic"]){
+   const t={...props(shared,":root"),...(dark?props(shared,":root[data-theme=dark]"):{}),...(theme==="classic"?{}:props(shared,":root[data-pre="+theme+"]")),...(theme==="classic"||!dark?{}:props(shared,":root[data-pre="+theme+"][data-theme=dark]"))};
+   const bg=color(t["--card"]),track=color(t["--track"]),alpha=track[3]*.65,highlight=bg.slice(0,3).map((v,i)=>v*(1-alpha)+track[i]*alpha);
+   for(const key of Object.keys(chart.palette)){const c=color(p["--recon-"+key]);for(const x of [bg,highlight]){const r=contrast(c,x);minContrast=Math.min(minContrast,r);ok(r>=3,"chart contrast "+theme+" "+key)}}
+   for(const keys of [["traffic","sim1c","conversion","plan","planConv"],["active","inactive","operatorTotal"]])eq(new Set(keys.map(k=>p["--recon-"+k])).size,keys.length,"distinct colors");
+  }
+ }
+ return {checks,cases,exports,minContrast:Number(minContrast.toFixed(3))};
+}
+console.log(run(chart,adapter,client,fixture,fs.readFileSync(path.join(__dirname,'..','q34-preview.css'),'utf8'),fs.readFileSync(path.join(__dirname,'management-reconciliation-preview-c2c.css'),'utf8')));
