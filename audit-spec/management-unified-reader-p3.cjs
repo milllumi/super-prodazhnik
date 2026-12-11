@@ -7,12 +7,13 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
  const grantEnabled=options.isolatedGrantWrite===true;
  if(grantEnabled&&(typeof options.grantStore?.compareAndSwap!=='function'||typeof options.grantNonce!=='function'))throw TypeError('Explicit isolated grant store required');
  const grantStore=grantEnabled?options.grantStore:null,grantNonce=grantEnabled?options.grantNonce.bind(options):null;
- let session=null,hub=null,sessionGuard=null,serial=0,grantDispatch=null;
- const invalidate=()=>{serial++;hub?.close();hub=null;sessionGuard=null};
+ let session=null,hub=null,sessionGuard=null,serial=0,grantDispatch=null,editor=null;
+ const destroyEditor=()=>{const old=editor;editor=null;old?.destroy()};
+ const invalidate=()=>{serial++;destroyEditor();hub?.close();hub=null;sessionGuard=null};
  const core=Coordinator.create(transport,{now:options.now,clearView:options.clearView,purge:reason=>{invalidate();return options.purge(reason)},isolatedReadBridge:true,bindIsolatedReadBridge:s=>{session=s},...(grantEnabled?{isolatedGrantWrite:true,bindIsolatedGrantDispatch:d=>{grantDispatch=d}}:{})});
  const sections={auth:"auth",links:"links",access:"access",tariffs:"tariffs",summary:"pivot",discrepancy:"receiptquality",tmBonus:"tmbonus",reports:"reports"};
  const active=()=>session.status().state==="active";
- function switchView(){serial++;hub?.cancel();return serial}
+ function switchView(){serial++;destroyEditor();hub?.cancel();return serial}
  const current=seq=>seq===serial&&active()&&seq===serial;
  const wrap=(v,seq,id)=>{
   const live=()=>current(seq)&&v.capture()();
@@ -91,16 +92,30 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
   write:async()=>deny(),nonce:()=>deny(),store:{compareAndSwap:async()=>false}});
   return hub;
  }
- async function open(id,period="2026-12"){
-  const seq=switchView();if(!core.cancel())return deny();
-  if(id==="accessWrite"){
+ async function openGrant(seq,period){
    if(!grantEnabled||!grantDispatch||!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="access"))return deny();
    const v=await getHub().open("access"),live=()=>current(seq)&&v.capture()();
    if(!live())return deny();
    const p=require('./management-provider-p3.cjs').create({isolatedWriteTest:true,capture:()=>live,readScope:v.readScope,read:v.read,write:async req=>{if(!live())return deny();return grantDispatch(req)},nonce:grantNonce,store:grantStore});
    const writer=require('./management-grant-write-p2.cjs').create(p);
    // No raw write, token, reservation or storage capability leaves the trusted assembly.
-   return Object.freeze({capture:()=>live,prepare:writer.prepare,commit:writer.commit,state:writer.state,cancel:writer.cancel});
+   return {live,provider:p,writer};
+  }
+ async function mountAccessEditor(root,period="2026-12"){
+  const seq=switchView();if(!core.cancel())return deny();
+  const {live,provider:p,writer}=await openGrant(seq,period);
+  if(!live())return deny();
+  const m=require('./management-grant-ui-p2.cjs').mountConfirmed(root,{isolatedWriteTest:true,capture:()=>live,readScope:p.readScope,read:p.read},writer);
+  editor=m;
+  if(!await m.load()||!live()||editor!==m){m.destroy();if(editor===m)editor=null;return deny()}
+  // UI owns confirmation token; callers can only check/close the mounted view.
+  return Object.freeze({checkSession:()=>editor===m&&m.checkSession(),destroy(){if(editor===m)editor=null;m.destroy()}});
+ }
+ async function open(id,period="2026-12"){
+  const seq=switchView();if(!core.cancel())return deny();
+  if(id==="accessWrite"){
+   const {live,writer}=await openGrant(seq,period);
+   return Object.freeze({capture:()=>live,prepare:input=>writer.prepare(input),commit:writer.commit,state:writer.state,cancel:writer.cancel});
   }
   if(id==="selectedReports"){
    if(!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="reports"))return deny();
@@ -123,6 +138,6 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
   if(r.data!==null&&!current(seq))return {state:"stale",report:null,data:null,productionReady:false};
   return r;
  }
- return Object.freeze({status:core.status,menu:core.menu,login:core.login,logout:core.logout,revokeAll:core.revokeAll,load,open,cancel(){switchView();return core.cancel()},checkSession:()=>active()});
+ return Object.freeze({status:core.status,menu:core.menu,login:core.login,logout:core.logout,revokeAll:core.revokeAll,load,open,...(grantEnabled?{mountAccessEditor}:{}),cancel(){switchView();return core.cancel()},checkSession:()=>active()});
 }
 module.exports={create:(transport,options)=>createUnified(transport,options,Coordinator,Hub,Reports,Operational,LocalRecon)};
