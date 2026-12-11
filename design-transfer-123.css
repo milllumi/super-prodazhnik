@@ -367,3 +367,63 @@ html[data-pre=comic]:not([data-theme=light]) :is(#m-dl,#m-cards,#m-analytics,#m-
  white-space:nowrap;overflow-wrap:normal;word-break:normal;
 }
 #wrap #app #m-dayres .dm-table thead th[rowspan]{z-index:4}
+
+/* ROADMAP 15–16: attachment, receipt comments, Tasks and VMR. */
+#wrap #app .att-renewed{container:sp-att / inline-size}
+@container sp-att (max-width:670px){
+ #wrap #app .att-workspace{grid-template-columns:minmax(0,1fr);gap:8px}
+ #wrap #app .att-card[data-att-receipts] .at-ck summary{grid-template-columns:auto minmax(0,1fr);gap:3px 6px}
+ #wrap #app .att-card[data-att-receipts] .at-cc{grid-column:2;justify-self:start}
+}
+#wrap #app .att-extra [data-att-table]{max-inline-size:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#wrap #app .att-extra table.dg-t{table-layout:auto}
+#wrap #app .att-extra table.dg-t tr>td:not(:first-child){
+ white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums
+}
+#wrap #app .at-list-filters{display:flex;flex-wrap:wrap;gap:6px 10px}
+#wrap #app .at-list-filters>label{flex:1 1 140px;min-inline-size:0;max-inline-size:100%}
+#wrap #app .at-list-filters select{min-block-size:44px;width:100%;min-inline-size:0}
+#wrap #app .att-receipt-tabs{flex-wrap:wrap}
+#wrap #app .at-comment-action{max-inline-size:100%;white-space:normal;min-block-size:44px}
+#wrap #app .rdash{container:sp-receipts / inline-size}
+#wrap #app .rd-comment-row>div:first-child{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app .rdash .tag.pending{background:#fff0d4;color:#744600}
+@container sp-receipts (max-width:700px){
+ #wrap #app .rdash :is(.major,.minor,.rd-promo-grid){grid-template-columns:minmax(0,1fr)}
+ #wrap #app .rdash .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wrap #app .rdash .rd-comment-row{display:grid;grid-template-columns:minmax(0,1fr)}
+ #wrap #app .rd-comment-action{justify-items:start;max-inline-size:100%}
+}
+#tasksModal .tk-mc{container:sp-tasks / inline-size}
+@container sp-tasks (max-width:640px){
+ #tasksModal .tk-receipt{grid-template-columns:30px minmax(0,1fr) max-content;gap:5px 8px}
+ #tasksModal .tk-actions{grid-column:2/-1}
+ #tasksModal .tk-receipt-action{white-space:normal;max-inline-size:100%}
+}
+@container sp-tasks (max-width:350px){
+ #tasksModal .tk-receipt{grid-template-columns:30px minmax(0,1fr)}
+ #tasksModal .tk-price{grid-column:2;justify-self:start}
+ #tasksModal .tk-actions{grid-column:1/-1}
+}
+#atq .rd-receipt-facts>div:first-child dd{white-space:nowrap;overflow-wrap:normal;overflow-x:auto}
+#atq .rd-receipt-body{min-block-size:0;scroll-padding-block-end:20px}
+#wrap #app #anVmr{container:sp-vmr / inline-size}
+@container sp-vmr (max-width:640px){
+ #wrap #app #anVmr .vmr-feature{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #anVmr .vmr-main-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wrap #app #anVmr .vmr-main-kpis>.vm-k:first-child{grid-column:1/-1}
+ #wrap #app #anVmr .vmr-main-kpis .vm-k{padding:10px 13px}
+ #wrap #app #anVmr .vmr-list-table{display:block}
+ #wrap #app #anVmr .vmr-list-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #wrap #app #anVmr .vmr-list-table tbody{display:block}
+ #wrap #app #anVmr .vmr-list-table tr{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:0 8px;border-bottom:1px solid var(--vmr-edge);padding:7px 0}
+ #wrap #app #anVmr .vmr-list-table td{padding:3px 0;border:0}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(2){grid-column:1;grid-row:2}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(3){grid-column:2;grid-row:1}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(4){grid-column:2;grid-row:2}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(5){grid-column:1/-1}
+}
+.mvm-cm-full,.mvm-cm{overflow-wrap:anywhere;min-inline-size:0}
+@media(max-height:500px){
+ #atq .rd-receipt-dialog,#tasksModal .tk-mc,.vm-modal .vm-mc{max-block-size:calc(100dvh - 12px)}
+}
