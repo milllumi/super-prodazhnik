@@ -8,7 +8,7 @@ const fields=['sim1c','traffic','simOp','inactive','active'],actions={chart:fals
 const roles={'РТТ':'RTT','УТТ':'UTT'};
 const dense=a=>Array.isArray(a)&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,i)).every(Boolean);
 const date=x=>typeof x==='string'&&/^2026-12-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
-function build(p,shops,title,selection,today){
+function prepare(p,shops,title,selection,today){
  try{
  const withTraffic=p?.format==='q34-local-reconciliation-v2';
  if(!exact(p,[...(withTraffic?['traffic']:[]),'format','period','role','asOf','cutoff','shops','withheld','canPlan','near','actions','auditOnly','sourceComplete','servingReady','productionReady','payrollConfirmed'])||!['q34-local-reconciliation-v1','q34-local-reconciliation-v2'].includes(p.format)||p.period!=='2026-12'||p.role!==title||!roles[title]||!date(p.asOf)||!date(today)||p.asOf>today||!Number.isSafeInteger(p.cutoff)||p.cutoff<1||p.cutoff!==+p.asOf.slice(-2)||p.canPlan!==false||!same(p.near,[])||!same(p.actions,actions)||p.auditOnly!==true||p.sourceComplete!==false||p.servingReady!==false||p.productionReady!==false||p.payrollConfirmed!==false||!same(p.withheld,fields.slice(withTraffic?2:1))||!dense(p.shops)||p.shops.length!==shops.length||new Set(p.shops.map(x=>x.code)).size!==shops.length)return null;
@@ -26,9 +26,10 @@ function build(p,shops,title,selection,today){
  // confusing the report cutoff with source freshness or treating null as zero.
  const coverage=k=>{const cells=v.series[k].reduce((a,d)=>[a[0]+d.observed,a[1]+d.observed+d.unknown],[0,0]);return cells[0]+'/'+cells[1]+' наблюдений'};
  const trafficNotice=withTraffic?'трафик: датированные наблюдения закреплённых салонов, даты источника по '+tr.asOf+', учтено по '+p.period+'-'+String(tr.throughDay).padStart(2,'0')+', '+coverage('traffic'):'трафик не подтверждён';
- return {...v,notice:'Аудит · Отчёт по '+p.asOf+' · SIM 1С: совпавшие наблюдения, '+coverage('sim1c')+' · '+trafficNotice+' · операторские данные не подтверждены · не для начисления зарплаты'};
+ return {bundle,clientScope,view:{...v,notice:'Аудит · Отчёт по '+p.asOf+' · SIM 1С: совпавшие наблюдения, '+coverage('sim1c')+' · '+trafficNotice+' · операторские данные не подтверждены · не для начисления зарплаты'}};
  }catch{return null}
 }
+function build(p,shops,title,selection,today){return prepare(p,shops,title,selection,today)?.view??null}
 function open(session,current,period,now=Date.now){
  const deny=()=>{throw Error('local_reconciliation_server_denied')};
  if(period!=='2026-12'||typeof current!=='function'||typeof now!=='function'||!['capture','status','matchesActor','discardScope','readLocalScope','readLocalReconciliation'].every(k=>typeof session?.[k]==='function'))return deny();
@@ -41,7 +42,7 @@ function open(session,current,period,now=Date.now){
   const list=v.data.shops.map(s=>({code:s.code,name:s.name,brand:s.brand})).sort((a,b)=>a.code.localeCompare(b.code));
   if(bound&&!same(bound,list)){session.discardScope();return deny()}bound=list;return list;
  }
- return Object.freeze({capture:()=>live,load:async(params={})=>{
+ async function read(params={}){
   if(!live()||!(exact(params,[])||exact(params,['selection'])))return deny();
   const selection=Object.hasOwn(params,'selection')?params.selection:'all',n=++ticket,shops=await scope(n);
   if(selection!=='all'&&!shops.some(s=>s.code===selection))return deny();
@@ -49,10 +50,42 @@ function open(session,current,period,now=Date.now){
   if(!live()||n!==ticket||!['ready','partial'].includes(r?.state)||!r.data)return deny();
   if(!session.matchesActor(r.data.actor)){session.discardScope();return deny()}
   const stamp=now();if(!Number.isSafeInteger(stamp))return deny();const today=new Date(stamp+10800000).toISOString().slice(0,10);
-  const v=build(r.data.report,shops,title,selection,today);
+  const v=prepare(r.data.report,shops,title,selection,today);
   if(!v){session.discardScope();return deny()}
   await scope(n);if(!live()||n!==ticket)return deny();
   return v;
- }});
+ }
+ // The guarded packet stays private: no caller receives a bundle or export capability.
+ function mount(root){
+  if(!live()||!root?.ownerDocument||typeof root.replaceChildren!=='function')return deny();
+  const doc=root.ownerDocument,node=doc.createElement('div'),body=doc.createElement('div'),status=doc.createElement('p');
+  status.className='muted';status.setAttribute('role','status');node.append(body,status);root.replaceChildren(node);
+  let generation=0,dead=false,ui=null;
+  const attached=()=>node.parentNode===root||root.children?.[0]===node;
+  const valid=()=>!dead&&attached()&&live();
+  function clear(){ui?.destroy();ui=null;body.replaceChildren()}
+  function destroy(){if(dead)return;dead=true;generation++;clear();if(attached())root.replaceChildren()}
+  function checkSession(){if(!valid()){destroy();return false}return true}
+  async function load(selection='all'){
+   if(!checkSession())return false;
+   const gen=++generation;clear();status.textContent='Загружаем сопоставления…';body.setAttribute('aria-busy','true');
+   try{
+    const packet=await read({selection});
+    if(gen!==generation)return false;if(!checkSession())return false;
+    const next=require('./management-reconciliation-view-c2c.cjs').mount(body,packet.bundle,packet.clientScope,selection,{
+     sourceNotice:packet.view.notice,checkCurrent:()=>gen===generation&&checkSession(),
+     select:s=>{if(gen===generation&&checkSession())void load(s)},
+     exportAction:()=>false
+    });
+    if(!next||gen!==generation||!checkSession()){next?.destroy();return false}
+    ui=next;status.textContent='';body.setAttribute('aria-busy','false');return true;
+   }catch{
+    if(gen===generation&&checkSession()){clear();status.textContent='Отчёт недоступен. Повторите загрузку.';body.setAttribute('aria-busy','false')}
+    return false;
+   }
+  }
+  return Object.freeze({load,checkSession,destroy});
+ }
+ return Object.freeze({capture:()=>live,load:async(params={})=>(await read(params)).view,mount});
 }
 module.exports={open,build};
