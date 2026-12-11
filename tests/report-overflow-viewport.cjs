@@ -4,11 +4,12 @@ function run(spec){
  const vp={offsetLeft:spec.x||0,offsetTop:spec.y||0,width:spec.w,height:spec.h,addEventListener(){}};
  const listeners={},doc={documentElement:{clientWidth:320},addEventListener(k,f){(listeners[k]??=[]).push(f)}};
  const rect={...spec.r},attrs={};let handler,focus=-1;
- const trigger={id:'more',isConnected:true,classList:{add(){}},getBoundingClientRect:()=>rect,hasAttribute:k=>k in attrs,setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k],addEventListener:(k,f)=>handler=f};
- const panel={id:'panel',hidden:true,style:{},classList:{add(){}},hasAttribute:()=>false,setAttribute(){},contains:t=>items.includes(t),scrollHeight:220,scrollTop:0,clientTop:1,
+ const trigger={id:'more',isConnected:true,matches:()=>false,closest:()=>null,getClientRects:()=>[rect],classList:{add(){}},getBoundingClientRect:()=>rect,hasAttribute:k=>k in attrs,setAttribute:(k,v)=>attrs[k]=v,getAttribute:k=>attrs[k],addEventListener:(k,f)=>handler=f};
+ const panel={id:'panel',isConnected:true,closest:()=>null,hidden:true,style:{},classList:{add(){}},hasAttribute:()=>false,setAttribute(){},contains:t=>items.includes(t),scrollHeight:220,scrollTop:0,clientTop:1,
  get offsetWidth(){return Math.min(245,304,parseFloat(this.style.maxWidth)||Infinity)},get offsetHeight(){return Math.min(220,parseFloat(this.style.maxHeight)||Infinity)},get clientHeight(){return this.offsetHeight-2},getBoundingClientRect(){const t=parseFloat(this.style.top)||0;return {top:t,bottom:t+this.offsetHeight}},querySelectorAll:()=>items};
- const items=Array.from({length:5},(_,i)=>({focus(){focus=i},getBoundingClientRect(){const top=panel.getBoundingClientRect().top+1+i*44-panel.scrollTop;return {top,bottom:top+44}}}));
- const av=new Function('document','window','innerHeight','globalThis','Node',source+'\nreturn globalThis.ReportButtons;')(doc,{visualViewport:vp,addEventListener(){}},900,{},Object);
+ const items=Array.from({length:5},(_,i)=>({isConnected:true,matches:()=>false,closest:()=>null,getClientRects:()=>panel.hidden?[]:[{}],focus(){focus=i},getBoundingClientRect(){const top=panel.getBoundingClientRect().top+1+i*44-panel.scrollTop;return {top,bottom:top+44}}}));
+ class Observer{observe(){}disconnect(){}}
+ const av=new Function('document','window','innerHeight','globalThis','Node','getComputedStyle','MutationObserver',source+'\nreturn globalThis.ReportButtons;')(doc,{visualViewport:vp,addEventListener(){}},900,{},Object,()=>({visibility:'visible'}),Observer);
  av.register(trigger,panel);handler({detail:0});
  if(spec.keyboard&&!panel.hidden)listeners.keydown[0]({key:'End',target:items[0],preventDefault(){},stopPropagation(){}});
  const x=parseFloat(panel.style.left),y=parseFloat(panel.style.top),bounds=panel.hidden||x>=vp.offsetLeft&&y>=vp.offsetTop&&x+panel.offsetWidth<=vp.offsetLeft+vp.width&&y+panel.offsetHeight<=vp.offsetTop+vp.height;
