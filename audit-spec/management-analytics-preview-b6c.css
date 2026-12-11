@@ -30,3 +30,9 @@
  [data-analytics-audit] .analytics-audit-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
  [data-analytics-audit] .chart-controls button{font-size:12px;padding:4px}
 }
+
+/* Keep the audit report visible on narrow handsets without reducing touch targets. */
+@media(max-width:365px){
+ [data-analytics-audit] .analytics-audit-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-analytics-audit] .analytics-audit-tabs button{font-size:12px;min-height:44px}
+}
