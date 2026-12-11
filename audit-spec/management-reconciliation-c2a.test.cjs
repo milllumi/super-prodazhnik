@@ -326,3 +326,28 @@ async function sourceAdapterRegression(adapter,server,auth,client,code){
  return {checks,cases,views,denials,unknownCells};
 }
 sourceAdapterRegression(require('./management-reconciliation-source-d14.cjs'),require('./management-reconciliation-server-d13.cjs'),require('./management-reconciliation-authority-d12.cjs'),require('./management-reconciliation-client-c2c.cjs'),require('node:fs').readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8')).then(x=>console.log("registry source adapter",x)).catch(e=>{console.error(e);process.exitCode=1;});
+
+// Calendar link metadata guard: no IDs or titles returned from the guard.
+function kpiPeriodRegression(adapter){
+ let checks=0,cases=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,150))};
+ const months=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"],links={current:"C".repeat(30),previous:"P".repeat(30)};
+ for(const year of [2026,2027,2028])for(let month=1;month<=12;month++){
+  const target=year+"-"+String(month).padStart(2,"0"),prev=new Date(Date.UTC(year,month-2,1));
+  for(const style of ["short","long"])for(const actual of ["correct","february","same_month","wrong_id","missing","invalid_title","duplicate_link"]){
+   const format=(y,m)=>"KPI ОСС "+months[m-1]+" "+(style==="short"?String(y).slice(-2):y)+" (рабочая)";
+   const l={...links},m={current:{id:l.current,title:format(year,month)},previous:{id:l.previous,title:format(prev.getUTCFullYear(),prev.getUTCMonth()+1)}};
+   let wanted={current:"title_matches_period",previous:"title_matches_period"};
+   if(actual==="february"){m.previous.title=format(2026,2);if(!(prev.getUTCFullYear()===2026&&prev.getUTCMonth()===1))wanted.previous="period_mismatch"}
+   if(actual==="same_month"){m.previous.title=m.current.title;wanted.previous="period_mismatch"}
+   if(actual==="wrong_id"){m.previous.id=l.current;wanted.previous="unverified"}
+   if(actual==="missing"){m.previous=null;wanted.previous="unverified"}
+   if(actual==="invalid_title"){m.previous.title="KPI ОСС";wanted.previous="unverified"}
+   if(actual==="duplicate_link"){l.previous=l.current;wanted={current:"ambiguous",previous:"ambiguous"}}
+   eq(adapter.kpiPeriodStatus(target,l,m),wanted,"calendar link status");cases++;
+   eq(Object.keys(adapter.kpiPeriodStatus(target,l,m)),["current","previous"],"no source identifiers");
+  }
+ }
+ eq(adapter.kpiPeriodStatus("2027-13",links,{}),{current:"unverified",previous:"unverified"},"invalid month");
+ return {checks,cases};
+}
+console.log("KPI link period guard",kpiPeriodRegression(require('./management-reconciliation-source-d14.cjs')));
