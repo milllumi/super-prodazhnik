@@ -33,6 +33,7 @@ function reference(r,k,m,isTotal,e){
  if(r.basis==="withheld-unverified-aggregate")return isTotal&&e.role==="TM"&&a.every(x=>x===null);
  if(r.basis==="verified-manager-row")return isTotal&&e.role==="TM"&&m.sourceStatus==="dated"&&(!scalar||r.value!==null);
  if(r.basis==="individual-conversion-row")return !isTotal&&scalar&&(m.sourceStatus==="dated"||r.value===null);
+ if(!isTotal&&scalar)return false;
  const basis=scalar?"weighted-observed-traffic":"sum-observed-shops";
  return r.basis===basis&&same(r.value,scalar?m.observedWeightedReference:m.days.map(x=>x.observedSubtotal));
 }
@@ -112,9 +113,9 @@ function exportModel(b,e,s,panel,kind){
  try{
  const v=view(b,e,s);if(!v||!["main","operator","alert"].includes(panel)||!own(v.actions,kind)||!v.actions[kind]||panel==="alert"&&kind==="chart")return null;
  const keys=panel==="main"?["sim1c","traffic","conversion",...(e.canPlan?["plan","planConv","trafficPlan","trafficPct"]:[])]:["active","inactive","simOp","operatorTotal","sim1c"];
- const context=[v.notice,"Период: "+v.period,"Роль: "+v.role,"Выбор: "+v.selectionLabel,"Область: "+v.selectionKind];
+ const context=[v.notice,"Период: "+v.period,"Роль: "+v.role,"Выбор: "+(panel==="alert"?"Все закреплённые салоны":v.selectionLabel),"Область: "+(panel==="alert"?"own-total":v.selectionKind)];
  const chart=panel==="alert"?null:{title:panel==="main"?"SIM 1С, трафик и конверсия":"SIM у оператора",headers:["Дата",...keys.map(k=>labels[k])],rows:v.days.map((d,i)=>[d,...keys.map(k=>v.series[k]?v.series[k][i].value:v.derived[k][i])])};
- const table=panel==="alert"?{title:"Трафик есть — продаж нет",headers:["Салон","Дата","Трафик"],rows:v.alert.hits.map(h=>[h.label,h.date,h.traffic])}:{title:"Наблюдения, источники и покрытие",headers:["Дата","Показатель","Значение","Наблюдаемая сумма","Наблюдений","Нет данных","Статус источника","Основание","Подтверждённое значение"],rows:v.days.flatMap((d,i)=>keys.map(k=>{const x=v.series[k]?.[i];return [d,labels[k],x?x.value:v.derived[k][i],x?x.observedSubtotal:null,x?x.observed:null,x?x.unknown:null,x?x.sourceStatus:null,x?x.basis:k==="operatorTotal"?"legacy-active-inactive-or-registration":"derived-observed",null]}))};
+ const table=panel==="alert"?{title:"Трафик есть — продаж нет",headers:["Салон","Дата","Трафик"],rows:v.alert.hits.map(h=>[h.label,h.date,h.traffic])}:{title:"Наблюдения, источники и покрытие",headers:["Дата","Показатель","Значение","Наблюдаемая сумма","Наблюдений","Нет данных","Статус источника","Основание","Подтверждённое значение"],rows:v.days.flatMap((d,i)=>keys.map(k=>{const x=v.series[k]?.[i];return [d,labels[k],x?x.value:v.derived[k][i],x?x.observedSubtotal:null,x?x.observed:null,x?x.unknown:null,x?x.sourceStatus:null,x?x.basis:k==="operatorTotal"?(v.derived.operatorCoverage[i]?"legacy-active-inactive-or-registration":"partial-or-unknown-operator"):"derived-observed",null]}))};
  const summary=panel==="alert"?{title:"Покрытие предупреждения",headers:["Статус","Проверено","Неизвестно"],rows:[[v.alert.state,v.alert.assessed,v.alert.unknown]]}:{title:"Итоги выбранного объекта",headers:["Показатель","Наблюдаемое значение"],rows:Object.entries(v.month).filter(([k])=>panel==="main"?["sim1c","traffic","conversion","plan","planConv","trafficPlan","trafficPct","trafficDev","convPct","trafficPairedDays"].includes(k):["active","inactive","simOp","operatorTotal","sim1c","operatorPct"].includes(k)).map(([k,x])=>[labels[k]||"Дней сравнения трафика",x])};
  return {title:"SUPER PROдажник · Сопоставления · аудит",context,chart,table,summary,selected:null,m:null};
  }catch{return null}
