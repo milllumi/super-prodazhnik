@@ -49,6 +49,50 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      opened++;
      const geom=await p.evaluate(()=>({w:document.documentElement.scrollWidth,inner:innerWidth,main:document.querySelector('#workMain').getBoundingClientRect().width,active:[...document.querySelectorAll('#mnav [aria-current=page],#tabnav [aria-current=page],#attachSellerNav [aria-current=page]')].filter(el=>el.getClientRects().length).length}));
      assert.ok(geom.w<=geom.inner+1&&geom.main>0&&geom.active>=1,JSON.stringify(geom));
+     // Exercise the real rating renderer across all presets and schemes.
+     if(role==='seller'&&(route==='rating'||(route==='main'&&await p.evaluate(()=>sellerDesktop.matches)))){
+       const card=p.locator('#ratingCard');
+       await card.waitFor({state:'visible'});
+       const keys=await p.evaluate(()=>RT_TABS.map(([key])=>key));
+       assert.equal(keys.length,7,'all approved rating nominations');
+       const checkRating=async key=>{
+         const result=await card.evaluate((el,k)=>{
+           const rows=ratingRows(DATA), actual=[...el.querySelectorAll('.rlist li')];
+           const box=n=>n.getBoundingClientRect();
+           const items=actual.map(li=>{
+             const av=li.querySelector('.rating-avatar'),name=li.querySelector('.rating-display');
+             if(!av||!name)return {valid:false};
+             const a=box(av),b=box(name),r=box(li),s=getComputedStyle(name);
+             return {valid:a.width>0&&a.height>0&&b.width>0&&a.right<=b.left+1&&a.left>=r.left-1&&b.right<=r.right+1,
+               rank:Number(li.dataset.rank),font:s.fontFamily,size:s.fontSize,own:li.classList.contains('me')};
+           });
+           const winner=el.querySelector('.rr-winner h3'),top=el.querySelector('.rr-leaders,.rtop');
+           return {expected:rows.map(r=>({rank:r.place,own:!!r.me})),items,
+             winner:winner?.textContent||'',expectedWinner:rows.find(r=>r.place===1)?.name||'',
+             top:top?.querySelectorAll('li').length||0,expectedTop:rows.filter(r=>r.place<=5).length,
+             desktop:sellerDesktop.matches,basis:el.querySelector('#rrBasis')?.textContent||'',
+             expectedBasis:RATING_BASIS[k],guide:!!el.querySelector('.rr-guide summary')};
+         },key);
+         assert.deepEqual(result.items.map(x=>({rank:x.rank,own:x.own})),result.expected);
+         assert.ok(result.items.every(x=>x.valid),JSON.stringify(result));
+         assert.equal(result.winner,result.expectedWinner);
+         assert.equal(result.top,result.expectedTop);
+         if(result.desktop){assert.equal(result.basis,result.expectedBasis);assert.equal(result.guide,true);}
+         return result.items.map(x=>[x.rank,x.font,x.size]);
+       };
+       for(const key of keys){
+         const select=card.locator('#rrType');
+         if(await select.isVisible())await select.selectOption(key);
+         else await card.locator('[data-rt="'+key+'"]').click();
+         const first=await checkRating(key);
+         await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+         assert.deepEqual(await checkRating(key),first,'rating text metrics remain stable after fonts settle');
+       }
+       const select=card.locator('#rrType');
+       if(await select.isVisible())await select.selectOption('all');
+       else await card.locator('[data-rt="all"]').click();
+       console.log('RATING matrix',name,'7 nominations; rank, avatar placement, font stability and desktop explanation');
+     }
     }catch(e){failures++;console.error('FAIL route',name,route,e.message);}
    }
    assert.deepEqual(errors,[],'uncaught browser errors');
