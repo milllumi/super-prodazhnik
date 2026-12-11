@@ -101,7 +101,8 @@
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     select(state,state.i);
-    if(state.pinned)showTip(state,state.i,null,true);
+    if(state.focusI!==null&&document.activeElement===svg)showTip(state,state.focusI,null,state.pinned&&state.focusI===state.i);
+    else if(state.pinned)showTip(state,state.i,null,true);
   }
   function select(s,i){
     const {d,host,svg}=s;
@@ -109,7 +110,7 @@
     const fact=value(d.actual[i],d.unit),plan=d.plan?value(d.plan[i],d.unit):null;
     svg.dataset.ccDate=d.labels[i];
     svg.dataset.ccFact=fact;
-    if(plan!==null)svg.dataset.ccPlan=plan;
+    if(plan!==null)svg.dataset.ccPlan=plan;else delete svg.dataset.ccPlan;
     if(Array.isArray(d.outletActual)){
       const shops=host.parentElement?.querySelector('.cc-shops');
       const date=shops?.querySelector('[data-cc-shop-date]');
@@ -136,7 +137,9 @@
     const {d,host,svg,geo}=s;
     if(!geo)return;
     const tip=host.querySelector('[data-cc-tooltip]'),guide=svg.querySelector('[data-cc-crosshair]');
-    if(tip.dataset.ccIndex!==String(i)||tip.dataset.ccPinned!==String(pinned)){
+    const contentKey=i+':'+pinned;
+    if(s.tipKey!==contentKey){
+      s.tipKey=contentKey;
       const {fact,plan,closure}=info(s,i);
       tip.dataset.ccIndex=String(i);tip.dataset.ccPinned=String(pinned);
       tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${plan===null?'':`<span>План: ${esc(plan)}</span>`}${closure===null?'':`<span>Выполнение: ${esc(closure)}</span>`}${pinned?'<small>День закреплён</small>':''}`;
@@ -200,11 +203,13 @@
       if(i>=0)showTip(s,i,point);else hideTip(s);
     });
   }
+  const byParent=new WeakMap();
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
     for(const entry of entries){
       const host=entry.target;
       if(!host.isConnected){ro.unobserve(host);continue;}
-      const s=charts.get(host)||charts.get(host.querySelector?.('[data-cards-chart]'));if(s)paint(s);
+      const states=new Set(byParent.get(host)||[]);const own=charts.get(host);if(own)states.add(own);
+      for(const s of states)if(s.host.isConnected&&charts.get(s.host)===s)paint(s);
     }
   }):null;
   function unbind(report){
@@ -213,7 +218,9 @@
       if(!s)continue;
       cancelHover(s);
       for(const [type,handler] of s.listeners)s.svg.removeEventListener(type,handler);
-      ro?.unobserve(host);if(s.parent)ro?.unobserve(s.parent);
+      if(s.geo&&host.contains(s.svg)&&host.querySelector('[data-cc-tooltip]')){clearPin(s);const status=host.querySelector('[data-cc-status]');if(status)status.textContent='';}
+      else host.removeAttribute?.('data-cc-pinned');
+      ro?.unobserve(host);if(s.parent){const states=byParent.get(s.parent);states?.delete(s);if(!states?.size){byParent.delete(s.parent);ro?.unobserve(s.parent);}}
       charts.delete(host);
     }
     if(report)report._cardsCharts=[];
@@ -226,12 +233,18 @@
       const s=charts.get(host);
       return host===previous[i]&&s?.svg===host.querySelector('.cc-plot')&&s.parent===host.parentElement&&s.payload===host.dataset.cardsChart;
     }))return;
+    const retained=new Map();
+    for(const host of hosts){const s=charts.get(host);if(s?.pinned)retained.set(host,{d:s.d,label:s.d.labels[s.i]});}
     unbind(report);report._cardsCharts=hosts;
     for(const host of hosts){
       const payload=host.dataset.cardsChart,d=JSON.parse(payload),svg=host.querySelector('.cc-plot');
-      const s={d,host,svg,payload,parent:host.parentElement,listeners:[],i:Math.max(0,d.recent),pinned:false,focusI:null,hoverFrame:null,hoverPoint:null};
+      const old=retained.get(host);
+      const sameSeries=old&&old.d.title===d.title&&old.d.unit===d.unit&&JSON.stringify(old.d.labels)===JSON.stringify(d.labels);
+      const i=sameSeries?d.labels.indexOf(old.label):-1;
+      const s={d,host,svg,payload,parent:host.parentElement,listeners:[],i:i>=0?i:Math.max(0,d.recent),pinned:i>=0,focusI:null,hoverFrame:null,hoverPoint:null,tipKey:null};
+      if(s.pinned)host.setAttribute('data-cc-pinned','');
       const listen=(type,handler)=>{s.listeners.push([type,handler]);svg.addEventListener(type,handler);};
-      charts.set(host,s);paint(s);ro?.observe(host);if(s.parent)ro?.observe(s.parent);
+      charts.set(host,s);paint(s);ro?.observe(host);if(s.parent){let states=byParent.get(s.parent);if(!states){states=new Set();byParent.set(s.parent,states);ro?.observe(s.parent);}states.add(s);}
       listen('click',e=>{cancelHover(s);const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
       listen('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;
