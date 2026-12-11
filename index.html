@@ -4680,7 +4680,7 @@ window.TMBonus={
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=design123-1">
-<link rel="stylesheet" href="card-layout.css?v=design123-2">
+<link rel="stylesheet" href="card-layout.css?v=design123-3">
 <link rel="stylesheet" href="design-transfer-123.css?v=design123-13">
 <script src="report-buttons.js?v=compact-actions2"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
@@ -5631,7 +5631,7 @@ function renderSeller(d){
     ${renewedDesign()?homeSellerPlan(d):''}
     <div class="card hero fade">
       ${d.grade?`<div class="hero-gr" title="Грейд сотрудника"><span>Грейд</span><b>${esc(d.grade)}</b></div>`:''}
-      <div><div class="eyebrow">Среднедневной бонус</div>
+      <div class="hero-summary"><div class="eyebrow">Среднедневной бонус</div>
         <div class="hero-big num" style="margin-top:8px">${fmt(d.bonus.avgDaily)}<small>₽</small></div>
         <span class="badge-place">${d.place<=3?['🥇','🥈','🥉'][d.place-1]:'🏁'} ${d.place} место <span style="opacity:.7;font-weight:500">из ${d.total}</span></span></div>
       <div class="hero-row num">

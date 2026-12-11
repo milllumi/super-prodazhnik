@@ -91,6 +91,25 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
        assert.equal(repeat.route,route);
      }
      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+     // Inspect the personal hero before capturing the screenshot: an absolutely
+     // positioned grade used to overlap the captioned copy-card action.
+     if(role==='seller'&&route==='main'){
+       const hero=p.locator('#mainc > .hero:has(>.hero-gr)');
+       if(await hero.count()){
+         await hero.locator(':scope > .xt[data-rb-tools] button[data-x=img]').waitFor({state:'visible'});
+         const layout=await hero.evaluate(el=>{
+           const q=s=>el.querySelector(s).getBoundingClientRect();
+           const c=el.getBoundingClientRect(),g=q('.hero-gr'),a=q('.xt button[data-x=img]'),s=q('.hero-summary'),r=q('.hero-row');
+           const overlap=(x,y)=>x.left<y.right-1&&x.right>y.left+1&&x.top<y.bottom-1&&x.bottom>y.top+1;
+           return {overlap:overlap(g,a)||overlap(g,s)||overlap(a,s)||overlap(g,r)||overlap(a,r),
+             contained:[g,a,s,r].every(x=>x.left>=c.left-1&&x.right<=c.right+1&&x.top>=c.top-1&&x.bottom<=c.bottom+1),
+             grade:el.querySelector('.hero-gr b').textContent,expected:String(DATA.grade)};
+         });
+         assert.equal(layout.overlap,false,JSON.stringify(layout));
+         assert.equal(layout.contained,true,JSON.stringify(layout));
+         assert.equal(layout.grade,layout.expected);
+       }
+     }
      await p.screenshot({path:path.join(output,name+'-'+route+'.png')});
      opened++;
      const geom=await p.evaluate(()=>({w:document.documentElement.scrollWidth,inner:innerWidth,main:document.querySelector('#workMain').getBoundingClientRect().width,active:[...document.querySelectorAll('#mnav [aria-current=page],#tabnav [aria-current=page],#attachSellerNav [aria-current=page]')].filter(el=>el.getClientRects().length).length}));
