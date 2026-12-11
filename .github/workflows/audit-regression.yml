@@ -119,6 +119,19 @@ jobs:
       - name: Run isolated demo browser suite
         run: node tests/${{ matrix.suite }}-browser.cjs
 
+      - name: Run real loopback staging browser acceptance
+        if: ${{ always() && matrix.suite == 'q34-preview' }}
+        run: node staging/browser.test.cjs
+
+      - name: Retain staging browser evidence
+        if: ${{ always() && matrix.suite == 'q34-preview' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-staging-browser-evidence
+          path: audit-staging-browser-screenshots/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Retain preview visual evidence
         if: ${{ always() && matrix.suite == 'q34-preview' }}
         uses: actions/upload-artifact@v4
