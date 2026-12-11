@@ -71,6 +71,9 @@ jobs:
       - name: Run legacy report source behavior regression
         if: always()
         run: node audit-spec/management-detail-legacy-c1.test.cjs
+      - name: Run isolated sales details source contract regression
+        if: always()
+        run: node audit-spec/management-sales-details-c1d.test.cjs
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.suite == 'management-analytics-preview' && 90 || matrix.suite == 'management-cards-preview' && 45 || 20 }}
