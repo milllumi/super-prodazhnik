@@ -56,3 +56,13 @@
 [data-reconciliation-audit] .rc-plot{overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;max-width:100%;min-width:0}
 [data-reconciliation-audit] .rc-plot svg{min-width:560px;max-width:none}
 [data-reconciliation-audit] .rc-value-label{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+
+/* Audit-only last observed day, separate from the user's selected calendar day. */
+[data-reconciliation-audit] .rc-recent{background:var(--bg);border:1px solid var(--line);border-radius:var(--control);padding:10px;min-width:0;display:grid;gap:6px}
+[data-reconciliation-audit] .rc-recent h3,[data-reconciliation-audit] .rc-recent p{margin:0}
+[data-reconciliation-audit] .rc-recent h3{font-size:14px}
+[data-reconciliation-audit] .rc-recent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:6px}
+[data-reconciliation-audit] .rc-recent-item{min-width:0;display:grid;grid-template-columns:1fr auto;gap:2px 6px;font-size:12px}
+[data-reconciliation-audit] .rc-recent-item>span:first-child{grid-column:1/-1;overflow-wrap:normal}
+[data-reconciliation-audit] .rc-recent-item b{font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%;overflow-x:auto}
+[data-reconciliation-audit] .rc-recent-value{color:var(--muted)}

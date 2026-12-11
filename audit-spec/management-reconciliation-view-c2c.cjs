@@ -10,7 +10,7 @@ function makeView(client,adapter){
  const screenNumber=x=>x===0?"0":Number.isInteger(x)?String(x):Math.abs(x)<0.005?x.toExponential(2).replace(".",","):numberFormat.format(x);
  const alertStatuses={unknown:"Недостаточно данных","observed-hits":"Есть наблюдаемые случаи","no-observed-hits":"Нет наблюдаемых случаев"};
  const fmt=x=>x===null?"—":typeof x==="number"?screenNumber(x):statuses[x]||bases[x]||String(x);
- const {chartModel,geometry,annotations}=require('./management-reconciliation-chart-c2c.cjs');
+ const {chartModel,geometry,annotations,recentObservation}=require('./management-reconciliation-chart-c2c.cjs');
  function mount(root,b,e,selection,callbacks){
   const fail=()=>{root?.replaceChildren?.();return null};
   try{
@@ -38,6 +38,16 @@ function makeView(client,adapter){
     const box=el("div","rp-chart chart"),legend=el("div","rp-cl rc-legend"),plot=el("div","rc-plot chart-plot"),svg=sv("svg",{viewBox:"0 0 640 224",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true"}),detail=el("output","chart-detail"),axis=el("div","chart-axis");
     const color=Object.fromEntries(g.series.map(s=>[s.key,"var(--recon-"+s.key+")"]));
     for(const s of g.series){const item=el("span");const sw=el("i","rc-key");sw.setAttribute("data-series",s.key);item.append(sw,el("span","",s.label));legend.append(item)}
+    const recent=recentObservation(m,panel),recentBox=el("section","rc-recent");
+    recentBox.setAttribute("data-recon-recent",panel);
+    recentBox.append(el("h3","","Последний день с наблюдаемым фактом"));
+    if(!recent)recentBox.append(el("p","muted","Нет наблюдаемых фактов"));
+    else{
+     const date=el("p","muted",recent.date+" · полнота не подтверждена");date.setAttribute("data-recon-recent-date",recent.date);recentBox.append(date);
+     const items=el("div","rc-recent-grid");for(const row of recent.rows){const item=el("div","rc-recent-item");item.setAttribute("data-recon-recent-metric",row.key);item.append(el("span","muted",row.label));const fact=exactNumber(el("b","",fmt(row.fact)),row.fact);fact.setAttribute("data-recon-recent-fact","");item.append(el("span","rc-recent-value","Факт"),fact);
+      if(Object.hasOwn(row,"plan")){const plan=exactNumber(el("b","",fmt(row.plan)),row.plan);plan.setAttribute("data-recon-recent-plan","");item.append(el("span","rc-recent-value","План"),plan)}items.append(item)}
+     recentBox.append(items);
+    }
     const notes=annotations(m,g);
     for(let i=0;i<5;i++){const y=g.top+(g.bottom-g.top)*i/4;svg.append(sv("line",{x1:g.left,x2:g.right,y1:y,y2:y,class:"chart-grid"}))}
     for(const a of notes.ticks){const t=sv("text",{x:a.axis==="count"?g.left-5:g.right+5,y:a.y+4,"text-anchor":a.axis==="count"?"end":"start",fill:"currentColor","font-size":"12","data-recon-tick":a.axis});t.textContent=a.label;svg.append(t)}
@@ -49,14 +59,20 @@ function makeView(client,adapter){
     plot.tabIndex=0;plot.setAttribute("role","slider");plot.setAttribute("aria-label","Выбор дня · "+titles[panel]);plot.setAttribute("aria-description","График можно прокрутить по горизонтали; стрелки меняют день. Все значения доступны ниже.");plot.setAttribute("aria-valuemin","1");plot.setAttribute("aria-valuemax",m.labels.length);
     let index=m.labels.length-1,locked=false;
     const apply=(i,l)=>{if(!Number.isSafeInteger(i)||i<0||i>=m.labels.length||typeof l!=="boolean")return false;index=i;locked=l;const x=g.left+g.step*(i+.5);highlight.setAttribute("x",g.left+g.step*i);cursor.setAttribute("x1",x);cursor.setAttribute("x2",x);detail.textContent=m.labels[i]+" · "+m.detail.map(s=>s.label+": "+fmt(s.values[i])).join(" · ")+(l?" · День зафиксирован":"");plot.setAttribute("aria-valuenow",i+1);plot.setAttribute("aria-valuetext",detail.textContent);plot.dataset.selected=String(i+1);plot.dataset.locked=String(l);return true};
-    const choose=(i,l)=>live()&&apply(Math.max(0,Math.min(m.labels.length-1,i)),l);
+    // Reveal a keyboard/button-selected day within the local scroll region only.
+    const reveal=i=>{const r=svg.getBoundingClientRect?.(),p=plot.getBoundingClientRect?.();if(!r||!p||!Number.isFinite(plot.scrollLeft)||!(plot.scrollWidth>plot.clientWidth))return;const x=r.left+(g.left+g.step*(i+.5))*r.width/640,margin=16;if(x<p.left+margin)plot.scrollLeft+=x-p.left-margin;else if(x>p.right-margin)plot.scrollLeft+=x-p.right+margin};
+    const choose=(i,l,show=false)=>{const j=Math.max(0,Math.min(m.labels.length-1,i));if(!live()||!apply(j,l))return false;if(show)reveal(j);return true};
     const at=ev=>{const r=svg.getBoundingClientRect?.();if(!r||!(r.width>0)||!Number.isFinite(ev.clientX))return null;return Math.floor(((ev.clientX-r.left)*640/r.width-g.left)/g.step)};
-    plot.addEventListener("pointermove",ev=>{const i=at(ev);if(i!==null&&!locked&&ev.pointerType!=="touch")choose(i,false)});
-    plot.addEventListener("pointerleave",()=>{if(!locked)choose(m.labels.length-1,false)});
-    plot.addEventListener("click",ev=>{const i=at(ev);if(i!==null)choose(i,true)});
-    plot.addEventListener("keydown",ev=>{let i=index,l=locked;if(["ArrowRight","ArrowUp"].includes(ev.key))i++;else if(["ArrowLeft","ArrowDown"].includes(ev.key))i--;else if(ev.key==="Home")i=0;else if(ev.key==="End")i=m.labels.length-1;else if(ev.key==="Enter"||ev.key===" ")l=true;else if(ev.key==="Escape"){i=m.labels.length-1;l=false}else return;ev.preventDefault();choose(i,l)});
-    const nav=el("div","report-controls chart-controls");button(nav,"‹ День","data-recon-day",panel+":prev",()=>choose(index-1,true));button(nav,"День ›","data-recon-day",panel+":next",()=>choose(index+1,true));button(nav,"Снять фиксацию","data-recon-day",panel+":unlock",()=>choose(m.labels.length-1,false));
-    box.append(legend,el("p","muted",panel==="main"?"Левая шкала: количество (чел. и шт.); правая: %":"Шкала: шт. · неполные регистрации отмечены в таблице"),plot,axis,detail,nav);if(!g.hasData)box.append(el("p","muted","Нет наблюдаемых значений"));card.append(box);apply(index,false);
+    let gesture=null,suppressClick=false;
+    plot.addEventListener("pointerdown",ev=>{suppressClick=false;gesture=ev.pointerType==="touch"?{id:ev.pointerId,x:ev.clientX,y:ev.clientY}:null});
+    plot.addEventListener("pointermove",ev=>{if(gesture&&ev.pointerId===gesture.id&&Math.hypot(ev.clientX-gesture.x,ev.clientY-gesture.y)>10)suppressClick=true;const i=at(ev);if(i!==null&&!locked&&ev.pointerType!=="touch")choose(i,false)});
+    plot.addEventListener("pointercancel",()=>{if(gesture)suppressClick=true;gesture=null});
+    plot.addEventListener("pointerup",()=>{gesture=null});
+    plot.addEventListener("pointerleave",()=>{if(!locked&&!gesture)choose(m.labels.length-1,false)});
+    plot.addEventListener("click",ev=>{if(suppressClick){suppressClick=false;return}const i=at(ev);if(i!==null)choose(i,true)});
+    plot.addEventListener("keydown",ev=>{let i=index,l=locked;if(["ArrowRight","ArrowUp"].includes(ev.key))i++;else if(["ArrowLeft","ArrowDown"].includes(ev.key))i--;else if(ev.key==="Home")i=0;else if(ev.key==="End")i=m.labels.length-1;else if(ev.key==="Enter"||ev.key===" ")l=true;else if(ev.key==="Escape"){i=m.labels.length-1;l=false}else return;ev.preventDefault();choose(i,l,true)});
+    const nav=el("div","report-controls chart-controls");button(nav,"‹ День","data-recon-day",panel+":prev",()=>choose(index-1,true,true));button(nav,"День ›","data-recon-day",panel+":next",()=>choose(index+1,true,true));button(nav,"Снять фиксацию","data-recon-day",panel+":unlock",()=>choose(m.labels.length-1,false,true));
+    box.append(legend,el("p","muted",panel==="main"?"Левая шкала: количество (чел. и шт.); правая: %":"Шкала: шт. · неполные регистрации отмечены в таблице"),recentBox,plot,axis,detail,nav);if(!g.hasData)box.append(el("p","muted","Нет наблюдаемых значений"));card.append(box);apply(index,false);
     return {plot,apply,get:()=>({index,locked})};
    }
    for(const panel of panels){

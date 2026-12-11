@@ -73,6 +73,22 @@ function run(view,client,adapter,fixture){
      for(const z of g.series){eq(z.points.map(x=>x?.value??null),z.values,"exact points");ck(z.points.filter(Boolean).every(x=>Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.y>=g.top-1e-8&&x.y<=g.bottom+1e-8),"point bounds");ck(z.paths.every(x=>!/NaN|Infinity/.test(x)),"finite path");eq(z.rects.length,["stack","bar"].includes(z.style)?z.values.filter(x=>x!==null).length:0,"bars preserve gaps");}
      const plot=all(root).find(x=>x.attrs.role==="slider"&&x.attrs["aria-label"].includes(panel==="main"?"конверсия":"оператора"));
      ck(!!plot,"slider");eq(plot.dataset.selected,String(cutoff),"default day");
+     const recent=find("data-recon-recent",panel),factKeys=panel==="main"?["sim1c","traffic","conversion"]:["active","inactive","operatorTotal","simOp","sim1c"];
+     const expectedIndex=m.labels.findLastIndex((_,i)=>m.detail.some(z=>factKeys.includes(z.key)&&Number.isFinite(z.values[i])));
+     ck(!!recent,"recent separate");
+     const date=all(recent).find(x=>Object.hasOwn(x.attrs,"data-recon-recent-date"));
+     eq(date?.textContent??null,expectedIndex<0?null:m.labels[expectedIndex]+" · полнота не подтверждена","recent actual date");
+     if(expectedIndex<0)ck(all(recent).some(x=>x.textContent==="Нет наблюдаемых фактов"),"no invented fact day");
+     else for(const row of all(recent).filter(x=>Object.hasOwn(x.attrs,"data-recon-recent-metric"))){
+      const key=row.attrs["data-recon-recent-metric"],fact=m.detail.find(z=>z.key===key).values[expectedIndex],cell=all(row).find(x=>Object.hasOwn(x.attrs,"data-recon-recent-fact"));
+      eq(cell.attrs.title??null,fact===null?null:"Исходное значение: "+String(fact),"recent exact fact");if(fact===null||fact===0)eq(cell.textContent,fact===null?"—":"0","recent gap or zero");
+      const planCell=all(row).find(x=>Object.hasOwn(x.attrs,"data-recon-recent-plan")),plan=panel==="main"?m.detail.find(z=>z.key===({sim1c:"plan",traffic:"trafficPlan",conversion:"planConv"})[key]):null;
+      eq(!!planCell,!!plan,"recent plan permission");if(planCell)eq(planCell.attrs.title??null,plan.values[expectedIndex]===null?null:"Исходное значение: "+String(plan.values[expectedIndex]),"same day plan");
+     }
+     const x=g.left+g.step*.5;
+     plot.events.pointerdown({pointerType:"touch",pointerId:1,clientX:x,clientY:20});plot.events.pointermove({pointerType:"touch",pointerId:1,clientX:x+35,clientY:20});plot.events.pointerup();plot.events.click({clientX:x});eq(plot.dataset.selected,String(cutoff),"swipe never selects");eq(plot.dataset.locked,"false","swipe never locks");
+     plot.events.pointerdown({pointerType:"touch",pointerId:2,clientX:x,clientY:20});plot.events.pointercancel();plot.events.click({clientX:x});eq(plot.dataset.locked,"false","cancel never locks");
+     plot.events.pointerdown({pointerType:"touch",pointerId:3,clientX:x,clientY:20});plot.events.pointerup();plot.events.click({clientX:x});eq(plot.dataset.selected,"1","tap selects");eq(plot.dataset.locked,"true","tap locks");plot.events.keydown({key:"Escape",preventDefault(){}});
      plot.events.keydown({key:"Home",preventDefault(){}});eq(plot.dataset.selected,"1","keyboard home");
      plot.events.keydown({key:"Enter",preventDefault(){}});eq(plot.dataset.locked,"true","lock");plot.events.pointerleave();eq(plot.dataset.selected,"1","locked retained");
      plot.events.keydown({key:"Escape",preventDefault(){}});eq(plot.dataset.selected,String(cutoff),"escape reset");eq(plot.dataset.locked,"false","unlock");
@@ -97,6 +113,9 @@ function run(view,client,adapter,fixture){
  const edgeCells=edgeDom.all(edgeDom.root).filter(x=>x.tag==="td"&&x.attrs.title);
  for(const [raw,shown] of [[14.000000000000002,"14"],[1.23456789,"1,23"],[-1e-10,"-1,00e-10"],[0,"0"]])ck(edgeCells.some(x=>x.attrs.title==="Исходное значение: "+String(raw)&&x.textContent===shown),"numeric edge "+raw);
  eq(JSON.stringify(client.exportModel(edge.bundle,edge.e,"A","main","text")),edgeBefore,"exact export untouched");
+ const recentEdge=fixture("RTT",true,4,"named",1,activeRights,(k,j,i,x)=>k==="plan"?x:i>=2?null:i===1?0:x),rd=dom();
+ ck(!!view.mount(rd.root,recentEdge.bundle,recentEdge.e,"A",{select(){},exportAction(){},checkCurrent:()=>true}),"trailing plan-only mount");
+ for(const panel of ["main","operator"]){const recent=rd.all(rd.root).find(x=>x.attrs["data-recon-recent"]===panel),date=rd.all(recent).find(x=>Object.hasOwn(x.attrs,"data-recon-recent-date"));eq(date.attrs["data-recon-recent-date"],"02.12.2026","zero fact before plan-only dates");ck(rd.all(recent).some(x=>Object.hasOwn(x.attrs,"data-recon-recent-fact")&&x.textContent==="0"),"zero recent retained")}
  const f=fixture("TM",true,10,"named",1),d=dom();f.bundle.projections.pop();eq(view.mount(d.root,f.bundle,f.e,"all",{select(){},exportAction(){},checkCurrent:()=>true}),null,"invalid DTO");eq(d.root.children.length,0,"invalid clear");
  return {checks,cases,panels,actions};
 }

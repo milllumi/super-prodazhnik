@@ -8,6 +8,18 @@
   const detail=panel==="main"?[...series,...(v.series.plan?[make("trafficPlan","План трафика, чел.","count","detail",get("trafficPlan")),make("trafficPct","Трафик к плану, %","percent","detail",get("trafficPct"))]:[])]:[...series,make("simOp","Регистрации оператора, шт.","count","detail",get("simOp")),make("sim1c","SIM 1С, шт.","count","detail",get("sim1c"))];
   return {labels:v.days.slice(),series,detail};
  }
+ // Last observed day is independent of the selected calendar day and plan-only observations.
+ function recentObservation(m,panel){
+  if(!m||!["main","operator"].includes(panel))return null;
+  const facts=panel==="main"?["sim1c","traffic","conversion"]:["active","inactive","operatorTotal","simOp","sim1c"];
+  const plans={sim1c:"plan",traffic:"trafficPlan",conversion:"planConv"};
+  const byKey=new Map(m.detail.map(s=>[s.key,s]));
+  for(let i=m.labels.length-1;i>=0;i--){
+   if(!facts.some(k=>Number.isFinite(byKey.get(k)?.values[i])))continue;
+   return {index:i,date:m.labels[i],rows:facts.filter(k=>byKey.has(k)).map(k=>{const s=byKey.get(k),p=panel==="main"?byKey.get(plans[k]):null;return {key:k,label:s.label,fact:s.values[i],...(p?{plan:p.values[i]}:{})}})};
+  }
+  return null;
+ }
  // Historical DailyChart.curve tangent rule (main b93562f, chart-daily.js), with unrounded
  // numeric segments shared by the audit SVG and Canvas. Missing observations split runs.
  function curveRuns(points){
@@ -119,4 +131,4 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null
  c.fillStyle="#444";c.font="16px sans-serif";c.fillText("Пропуск — нет наблюдения; ноль — наблюдаемое значение. Полнота не подтверждена.",40,y+8);
  return canvas;
 }
-module.exports={chartModel,geometry,annotations,palette,interactionContext,render:(v,panel,doc,interaction=null)=>renderCombined(v,panel,doc,chartModel,geometry,palette,interaction)};
+module.exports={chartModel,geometry,annotations,recentObservation,palette,interactionContext,render:(v,panel,doc,interaction=null)=>renderCombined(v,panel,doc,chartModel,geometry,palette,interaction)};
