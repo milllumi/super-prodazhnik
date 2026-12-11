@@ -5,8 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# New push replaces obsolete push candidates; explicit manual runs keep a unique group.
 concurrency:
-  group: design-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  group: design-transfer-${{ github.ref }}-${{ github.event_name == 'push' && 'latest' || github.run_id }}
   cancel-in-progress: ${{ github.ref_name == 'audit-integration-staging-20261212' && github.event_name == 'push' }}
 jobs:
   regression:
@@ -25,15 +26,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Cache pinned browser downloads and npm package cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: design-qa-${{ runner.os }}-${{ runner.arch }}-ubuntu24-node22-pw1.56.1-v1
       - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - name: Select historical baseline without modifying main
         if: matrix.version == 'baseline'
         run: |
-          cp .github/scripts/design-transfer-regression.sh "$RUNNER_TEMP/design-transfer-regression.sh"
+          mkdir -p "$RUNNER_TEMP/design-qa"
+          cp .github/scripts/design-transfer-regression.sh .github/scripts/design-qa-plan.cjs .github/scripts/design-qa-plan.test.cjs "$RUNNER_TEMP/design-qa/"
           git checkout --detach b93562f63dd2eff5879985c866fafa9b21ed2990
           mkdir -p .github/scripts
-          cp "$RUNNER_TEMP/design-transfer-regression.sh" .github/scripts/design-transfer-regression.sh
+          cp "$RUNNER_TEMP/design-qa/"* .github/scripts/
       - name: Run existing suites with loopback-only network
         env:
           SHARD: ${{ matrix.shard }}
@@ -46,8 +55,8 @@ jobs:
         with:
           name: design-regression-${{ matrix.version }}-${{ matrix.shard }}
           path: audit-transfer-results/
-          if-no-files-found: warn
-          retention-days: 7
+          if-no-files-found: error
+          retention-days: 30
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -63,6 +72,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Cache pinned browser downloads and npm package cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: design-qa-${{ runner.os }}-${{ runner.arch }}-ubuntu24-node22-pw1.56.1-v1
       - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - name: Run real shell visual matrix with no external network
@@ -78,5 +94,5 @@ jobs:
         with:
           name: design-visual-${{ matrix.role }}-${{ matrix.scheme }}
           path: audit-transfer-visual/
-          if-no-files-found: warn
-          retention-days: 7
+          if-no-files-found: error
+          retention-days: 30

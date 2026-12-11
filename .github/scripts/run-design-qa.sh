@@ -20,7 +20,7 @@ git -C "$work/seed" merge-base --is-ancestor "$baseline" "$candidate" || { echo 
 output=${QA_OUTPUT:-"$PWD/super-design-qa-$(date -u +%Y%m%dT%H%M%SZ)-${candidate:0:8}"}
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
-[[ ! -e "$output/manifest.txt" ]] || { echo 'Output already used; choose a fresh QA_OUTPUT' >&2; exit 2; }
+[[ -z "$(ls -A "$output")" ]] || { echo 'Output already used; choose a fresh QA_OUTPUT' >&2; exit 2; }
 for version in candidate baseline; do
   sha=$candidate; [[ "$version" != baseline ]] || sha=$baseline
   git clone --quiet --no-checkout --no-hardlinks "$work/seed" "$work/$version"
@@ -29,7 +29,10 @@ for version in candidate baseline; do
   git -C "$work/$version" ls-files 'tests/*.cjs' | grep -v -E '^tests/(release-notice-preflight|design-transfer-visual)\.cjs$' | LC_ALL=C sort > "$output/inventory-$version.txt"
 done
 # Keep the existing CI suite enumeration/timeout semantics, including baseline.
-cp "$work/candidate/.github/scripts/design-transfer-regression.sh" "$work/regression.sh"
+mkdir "$work/qa"
+for script in design-transfer-regression.sh design-qa-plan.cjs design-qa-plan.test.cjs; do
+  cp "$work/candidate/.github/scripts/$script" "$work/qa/$script"
+done
 mkdir "$work/build"
 cat > "$work/build/Dockerfile" <<'DOCKER'
 FROM mcr.microsoft.com/playwright:v1.56.1-noble
@@ -52,7 +55,7 @@ run_job() {
   # No credentials or developer home, no external network while tests run.
   docker run --rm --network none --init --shm-size=1g \
     --mount "type=bind,src=$work/$version,dst=/src,readonly" \
-    --mount "type=bind,src=$work/regression.sh,dst=/qa/regression.sh,readonly" \
+    --mount "type=bind,src=$work/qa,dst=/qa,readonly" \
     --mount "type=bind,src=$dest,dst=/out" \
     -e "SHARD=$shard" -e "DESIGN_ROLE=$role" -e "DESIGN_SCHEME=$scheme" \
     "$image_id" bash -c '
@@ -62,7 +65,7 @@ run_job() {
       printf "node=%s playwright=%s\n" "$(node -v)" "$(node -p "require(\"playwright/package.json\").version")"
       rc=0
       if [[ -n "$SHARD" ]]; then
-        bash /qa/regression.sh || rc=$?
+        bash /qa/design-transfer-regression.sh || rc=$?
         cp -a audit-transfer-results/. /out/ || exit 125
       else
         node tests/design-transfer-visual.cjs || rc=$?
@@ -73,24 +76,26 @@ run_job() {
   printf '%s\t%s\n' "$name" "$rc" > "$dest/status.tsv"
   printf '%s exit=%s\n' "$name" "$rc"
 }
-# Bounded parallelism; each container has its own disposable working tree and logs.
+# Keep slots filled rather than waiting for the slowest job in each batch.
+# Visual and candidate failures are surfaced before the unchanged baseline.
 pids=()
 queue() {
+  while (( $(jobs -pr | wc -l | tr -d ' ') >= parallel )); do sleep 0.2; done
+  printf '%s\n' "$1" >> "$output/expected-jobs.txt"
   run_job "$@" & pids+=("$!")
-  if (( ${#pids[@]} >= parallel )); then
-    for p in "${pids[@]}"; do wait "$p" || true; done
-    pids=()
-  fi
 }
-for version in candidate baseline; do
-  for shard in $(seq 0 15); do queue "regression-$version-$shard" "$version" "$shard" '' ''; done
-done
 for role in seller manager tm; do
   for scheme in light dark; do queue "visual-$role-$scheme" candidate '' "$role" "$scheme"; done
+done
+for version in candidate baseline; do
+  for shard in $(seq 0 15); do queue "regression-$version-$shard" "$version" "$shard" '' ''; done
 done
 for p in "${pids[@]+${pids[@]}}"; do [[ -z "$p" ]] || wait "$p" || true; done
 find "$output" -name status.tsv -type f -exec cat {} \; | LC_ALL=C sort > "$output/jobs.tsv"
 count=$(wc -l < "$output/jobs.tsv" | tr -d ' ')
 passed=$(awk -F '\t' '$2==0{n++} END{print n+0}' "$output/jobs.tsv")
 printf 'Jobs passed: %s/%s (expected 38)\nEvidence: %s\n' "$passed" "$count" "$output"
+LC_ALL=C sort "$output/expected-jobs.txt" > "$output/expected-sorted.txt"
+cut -f1 "$output/jobs.tsv" > "$output/actual-jobs.txt"
+cmp -s "$output/expected-sorted.txt" "$output/actual-jobs.txt" || { echo 'Missing or unexpected job evidence' >&2; exit 1; }
 [[ "$count" == 38 && "$passed" == 38 ]]
