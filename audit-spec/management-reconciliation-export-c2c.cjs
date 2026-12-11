@@ -1,6 +1,7 @@
 'use strict';
 // Isolated adapter for the existing shared print and workbook engine; no DOM actions or live deployment.
 const client=require('./management-reconciliation-client-c2c.cjs');
+const {interactionContext}=require('./management-reconciliation-chart-c2c.cjs');
 function makeExport(client){
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const safeCell=x=>x===null||typeof x==="number"&&Number.isFinite(x)||typeof x==="string"&&x.length<=32767&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/.test(x);
@@ -54,9 +55,10 @@ function makeExport(client){
   }catch{return null}
  }
  const fail=(format,state,extra={})=>({state,format,...extra});
- function exportFor(b,e,s,panel,kind,page,engine,geometry,doc){
+ function exportFor(b,e,s,panel,kind,page,engine,geometry,doc,interaction=null){
   try{
    const m=neutral(b,e,s,panel,kind);if(!m)return null;
+   const picked=interactionContext(client.view(b,e,s),panel,interaction);if(!picked)return null;m.context.push(...picked.lines);
    if(kind==="text")return page===null?text(m):null;
    if(kind==="xlsx"){
     if(page!==null||!engine||typeof engine.workbook!=="function")return null;
@@ -76,7 +78,7 @@ function makeExport(client){
     input={...m,context:[...m.context,"Страница "+(page+1)+" из "+pages.length,section],chart:null,table:p.table,summary:null,selected:null,m:null};
    }else{
     Object.assign(meta,{series:p.label,unit:p.unit,index:p.index});
-    const g={labels:p.labels,series:[{id:"fact",label:p.label,style:"line",values:p.values}],unit:p.unit,kind:"comparison",subject:p.label,defaultIndex:p.labels.length-1,asOf:p.labels.at(-1)};
+    const g={labels:p.labels,series:[{id:"fact",label:p.label,style:"line",values:p.values}],unit:p.unit,kind:"comparison",subject:p.label,defaultIndex:picked.index??p.labels.length-1,asOf:p.labels.at(-1)};
     if(!geometry(g))return fail(kind,"engine_error",meta);
     // Single series, actual units in title, no fake zero for missing observations.
     input={...m,context:[...m.context,"График "+(page+1)+" из "+pages.length,"Единица: "+p.unit,...(p.values.every(x=>x===null)?["Нет наблюдаемых значений"]:[])],chart:{title:p.label+" · "+p.unit,headers:["Дата",p.label],rows:p.labels.map((d,i)=>[d,p.values[i]])},table:{title:"Данные",headers:["Дата",p.label],rows:[]},summary:null,selected:g.defaultIndex,m:g};
