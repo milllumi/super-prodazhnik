@@ -1,0 +1,31 @@
+/* Isolated audit preview, existing theme and control tokens. No production CSS changes. */
+[data-reconciliation-audit]{min-width:0;max-width:100%;gap:12px;--orange:#c97714;--purple:var(--blue)}
+[data-reconciliation-audit] .rc-head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;min-width:0}
+[data-reconciliation-audit] .rc-head>div{flex:2 1 200px;min-width:0}
+[data-reconciliation-audit] .rc-salon{display:grid;gap:4px;flex:1 1 200px;min-width:0;color:var(--muted)}
+[data-reconciliation-audit] .rc-salon select{width:100%;min-width:0}
+[data-reconciliation-audit] .rc-panel{min-width:0;max-width:100%;padding:12px;gap:10px;grid-template-rows:minmax(0,1fr) auto}
+[data-reconciliation-audit] .rc-panel>.stack{min-width:0;gap:8px}
+[data-reconciliation-audit] .rc-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;white-space:normal}
+[data-reconciliation-audit] .rc-kp>div{display:grid;gap:4px;min-width:0;background:var(--bg);border-radius:var(--control);padding:10px}
+[data-reconciliation-audit] .rc-kp span{font-size:12px;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
+[data-reconciliation-audit] .rc-kp b{font-size:clamp(15px,2vw,20px);font-variant-numeric:tabular-nums;white-space:nowrap;overflow-x:auto;max-width:100%}
+[data-reconciliation-audit] .rp-cl{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:13px}
+[data-reconciliation-audit] .rp-cl>span{display:flex;align-items:center;gap:6px;min-width:0}
+[data-reconciliation-audit] .rc-key{display:inline-block;width:16px;height:4px;border-radius:4px;flex:none}
+[data-reconciliation-audit] .chart{display:grid;gap:8px}
+[data-reconciliation-audit] .chart-plot svg{width:100%;height:auto;aspect-ratio:640/224;overflow:hidden}
+[data-reconciliation-audit] .chart-detail{overflow-wrap:anywhere}
+[data-reconciliation-audit] .rc-table{overflow-x:auto;overscroll-behavior-x:contain;max-width:100%;min-width:0;border:1px solid var(--line);border-radius:var(--control)}
+[data-reconciliation-audit] .rc-table table{min-width:360px;font-size:12px}
+[data-reconciliation-audit] .rc-table th,[data-reconciliation-audit] .rc-table td:not(.num){white-space:normal;overflow-wrap:anywhere;min-width:90px;max-width:240px}
+[data-reconciliation-audit] .rc-table td.num{white-space:nowrap;text-align:right}
+[data-reconciliation-audit] .export-controls{grid-template-columns:repeat(4,minmax(0,1fr));min-width:0;align-items:stretch}
+[data-reconciliation-audit] .export-controls>.report-controls{grid-column:1/-1;min-width:0}
+[data-reconciliation-audit] .export-controls>.report-controls button{flex:1 1 100px;white-space:normal}
+[data-reconciliation-audit] .export-controls>.report-controls span{flex:1 1 100%;overflow-wrap:anywhere}
+[data-reconciliation-audit] .export-controls:empty{display:none}
+[data-reconciliation-audit] button,[data-reconciliation-audit] select{min-height:44px;min-width:0;text-align:center;max-width:100%}
+[data-reconciliation-audit] .export-controls>button{font-size:12px;white-space:nowrap}
+[data-reconciliation-audit] .rp-note,[data-reconciliation-audit] .rc-alert-copy{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+@media(max-width:600px){[data-reconciliation-audit] .export-controls{grid-template-columns:repeat(2,minmax(0,1fr))}[data-reconciliation-audit] .rc-panel{padding:10px}[data-reconciliation-audit] .rc-salon{flex-basis:100%}}
