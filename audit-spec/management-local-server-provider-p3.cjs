@@ -21,7 +21,12 @@ function build(p,shops,title,selection,today){
  const clientScope={role,period:p.period,cutoff:n,canPlan:false,own:shops.map(x=>({code:x.code,label:x.name})),near:[],actions:{...actions}};
  const bundle={format:'reconciliation-audit-bundle-v1',projections:['all',...own].map(s=>reconcile(scope,packet,authority,null,s))};
  const v=Client.view(bundle,clientScope,selection);
- return v?{...v,notice:withTraffic?'Аудит · SIM 1С: совпавшие наблюдения; трафик: датированные наблюдения закреплённых салонов; операторские данные не подтверждены · не для начисления зарплаты':'Аудит · SIM 1С: совпавшие наблюдения; трафик и операторские данные не подтверждены · не для начисления зарплаты'}:null;
+ if(!v)return null;
+ // Restore explicit report/source dates and selected-population coverage without
+ // confusing the report cutoff with source freshness or treating null as zero.
+ const coverage=k=>{const cells=v.series[k].reduce((a,d)=>[a[0]+d.observed,a[1]+d.observed+d.unknown],[0,0]);return cells[0]+'/'+cells[1]+' наблюдений'};
+ const trafficNotice=withTraffic?'трафик: датированные наблюдения закреплённых салонов, даты источника по '+tr.asOf+', учтено по '+p.period+'-'+String(tr.throughDay).padStart(2,'0')+', '+coverage('traffic'):'трафик не подтверждён';
+ return {...v,notice:'Аудит · Отчёт по '+p.asOf+' · SIM 1С: совпавшие наблюдения, '+coverage('sim1c')+' · '+trafficNotice+' · операторские данные не подтверждены · не для начисления зарплаты'};
  }catch{return null}
 }
 function open(session,current,period,now=Date.now){
