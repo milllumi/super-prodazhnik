@@ -4639,19 +4639,19 @@ window.TMBonus={
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
 <script src="receipt-quality.js?v=journal-warm1"></script>
-<link rel="stylesheet" href="vmr-presentation.css?v=audit7" media="not all" data-renewed-style>
-<link rel="stylesheet" href="tasks-presentation.css?v=audit7" media="not all" data-renewed-style>
+<link rel="stylesheet" href="vmr-presentation.css?v=stage-20261212-1" media="not all" data-renewed-style>
+<link rel="stylesheet" href="tasks-presentation.css?v=stage-20261212-1" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
-<link rel="stylesheet" href="analytics-month-risk.css?v=audit5">
+<link rel="stylesheet" href="analytics-month-risk.css?v=stage-20261212-1">
 <script src="analytics-month-risk.js?v=1"></script>
-<link rel="stylesheet" href="theme-attach.css?v=audit5" media="not all" data-renewed-style>
+<link rel="stylesheet" href="theme-attach.css?v=stage-20261212-1" media="not all" data-renewed-style>
 <link rel="stylesheet" href="seller-salon.css" media="not all" data-renewed-style>
 <script src="seller-salon.js"></script>
 <link rel="stylesheet" href="seller-bonus.css" media="not all" data-renewed-style>
 <script src="seller-bonus.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
-<link rel="stylesheet" href="seller-rating.css?v=audit7">
-<script src="profile-avatars.js?v=avatar-welcome2"></script>
+<link rel="stylesheet" href="seller-rating.css?v=stage-20261212-1">
+<script src="profile-avatars.js?v=stage-20261212-1"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
 <link rel="stylesheet" href="receipt-dashboard.css?v=receipt-review7">
@@ -4665,39 +4665,40 @@ window.TMBonus={
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
 <link rel="stylesheet" href="day-presentation.css?v=matrix-nowrap1">
-<script src="day-presentation.js?v=audit9"></script>
+<script src="day-presentation.js?v=stage-20261212-1"></script>
 <script src="day-sheet-calculator.js?v=audit2"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
 <script src="vmr-workflow.js?v=sl-report-all1"></script>
 <script src="vmr-offline.js?v=role-targets1"></script>
 <link rel="stylesheet" href="button-theme.css?v=compact-actions1">
-<link rel="stylesheet" href="dropdown-theme.css?v=audit6">
-<link rel="stylesheet" href="seller-desktop.css?v=audit6">
-<link rel="stylesheet" href="report-density.css?v=audit4">
-<link rel="stylesheet" href="tm-bonus-overview.css?v=audit11">
-<link rel="stylesheet" href="tm-analytics.css?v=audit5">
+<link rel="stylesheet" href="dropdown-theme.css?v=stage-20261212-1">
+<link rel="stylesheet" href="seller-desktop.css?v=stage-20261212-1">
+<link rel="stylesheet" href="report-density.css?v=stage-20261212-1">
+<link rel="stylesheet" href="tm-bonus-overview.css?v=stage-20261212-1">
+<link rel="stylesheet" href="tm-analytics.css?v=stage-20261212-1">
 <script src="analytics-kpi-forecast.js?v=audit1"></script>
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
-<link rel="stylesheet" href="cards-charts.css?v=audit4">
+<link rel="stylesheet" href="cards-charts.css?v=stage-20261212-1">
 <link rel="stylesheet" href="sales-details.css?v=1">
-<script src="cards-charts.js?v=chart-pointer1"></script>
-<link rel="stylesheet" href="tm-period.css?v=audit6">
-<script src="tm-period.js?v=chart-pointer1"></script>
+<script src="cards-charts.js?v=stage-20261212-1"></script>
+<link rel="stylesheet" href="tm-period.css?v=stage-20261212-1">
+<script src="tm-period.js?v=stage-20261212-1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
 <link rel="stylesheet" href="tm-control-access.css?v=access-controls1">
 <link rel="stylesheet" href="tm-control-auth.css?v=mobile-controls1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
-<link rel="stylesheet" href="site-loader.css?v=audit6">
+<link rel="stylesheet" href="site-loader.css?v=stage-20261212-1">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=audit6"></script>
-<link rel="stylesheet" href="cards-compact.css?v=audit4">
+<script src="site-loader.js?v=stage-20261212-1"></script>
+<link rel="stylesheet" href="cards-compact.css?v=stage-20261212-1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
-<script src="report-motion.js?v=report-motion3"></script>
-<link rel="stylesheet" href="report-buttons.css?v=audit4">
-<link rel="stylesheet" href="card-layout.css?v=audit9">
-<script src="report-buttons.js?v=compact-actions1"></script>
+<script src="report-motion.js?v=stage-20261212-1"></script>
+<link rel="stylesheet" href="report-buttons.css?v=stage-20261212-1">
+<link rel="stylesheet" href="card-layout.css?v=stage-20261212-1">
+<link rel="stylesheet" href="design-transfer-123.css?v=stage-20261212-1">
+<script src="report-buttons.js?v=stage-20261212-1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=chart-pointer1"></script>
@@ -4922,6 +4923,7 @@ function showLogin(msg){
   tmMobileHistory_=null;
   vmrReadReset();
   globalThis.SiteBootLoader?.finish();
+  globalThis.SiteBootLoader?.resetReports?.();
   msClose(true);shellClosePopovers();
   const who=$('#thWho');if(who)who.textContent='';
   document.querySelectorAll('.nt-toast,.n-lb').forEach(el=>el.remove());
@@ -4936,8 +4938,9 @@ function showLogin(msg){
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
+  globalThis.CardsCharts?.unbind?.($('#m-cards'));globalThis.CardsCharts?.unbind?.($('#rpBody'));
   ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
-  try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
+  try{ notifPoll.seq=(notifPoll.seq||0)+1; NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{
     MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
     MANUAL = null; MANUAL_REQ = null; MVLIST = []; MVF = {t:'all', m:'all', s:'all'};
@@ -5232,20 +5235,38 @@ addEventListener('hashchange',()=>{
 });
 sellerDesktop.addEventListener('change',()=>{
   if(ROLE!=='seller'||!DATA||$('#app').hidden)return;
+  const card=$('#ratingCard'), active=document.activeElement;
+  const guide=card.querySelector('.rr-guide');
+  const guideOpen=!!guide?.open;
+  const focused=card.contains(active)?(
+    active.matches('#rrType,[data-rt]')?'filter':
+    active.matches('.rr-guide summary')?'guide':
+    active.matches('[data-rating-own]')?'own-button':
+    active.matches('#ratingOwnRow')?'own-row':'heading'
+  ):null;
   const t=WRAP.dataset.tab;
   const isRatingRoute=t==='rating'||(t==='main'&&sellerSectionInUrl()==='rating');
   if(isRatingRoute)setTab(sellerDesktop.matches?'main':'rating');
   else syncDesignShell(t);
-  const card=$('#ratingCard');
   if(Boolean(card.querySelector('.rr-title'))!==ratingShowcase()||
       Boolean(card.querySelector('#rrBasis'))!==sellerDesktop.matches){
     card.innerHTML=ratingHTML(DATA);
+    const nextGuide=card.querySelector('.rr-guide');if(nextGuide)nextGuide.open=guideOpen;
     globalThis.ThemeAvatars?.refresh(card,true);
+  }
+  if(focused&&document.activeElement!==active&&!shellModalState&&!document.querySelector('dialog[open]')){
+    const target=focused==='filter'?(card.querySelector('#rrType')||card.querySelector('[data-rt][aria-pressed=true]')):
+      focused==='guide'?card.querySelector('.rr-guide summary'):
+      focused==='own-button'?card.querySelector('[data-rating-own]'):
+      focused==='own-row'?card.querySelector('#ratingOwnRow'):null;
+    if(!shellFocus(target)&&!shellFocus(card.querySelector('h2'),true))shellFocusPage();
   }
 });
 function reportWait(key,text){
   return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
+// Only the latest navigation may scroll the active desktop rail.
+let railScrollFrame=null;
 function setTab(t){
   const legacyRisk=t==='forecast'||t==='analytics-risk';
   const openRisk=legacyRisk&&ROLE==='manager';
@@ -5266,25 +5287,35 @@ function setTab(t){
   if(ROLE==='seller'&&sellerDesktop.matches&&t==='rating')t='main';
   const virt = t; GV = t.indexOf('g_')===0; if (GV) t = t.slice(2);
   if(t!=='bonus'||ROLE!=='manager')window.RutCalculator?.unmount();
-  WRAP.dataset.tab = t; updLine(); try{ mnavSync(virt); }catch(e){}
+  if(WRAP.dataset.tab!==t)WRAP.dataset.tab=t;
+  updLine(); try{ mnavSync(virt); }catch(e){}
   syncDesignShell(t);
   const sectionName=$('#vmrCrumb b');if(sectionName)sectionName.textContent=t==='dayres'?'Итоги дня':'ВМР';
 
   $('#tabseg').querySelectorAll('button').forEach(x=>{
     const active=x.dataset.tab===virt;
     x.classList.toggle('on',active);
-    if(active)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');
+    if(active){if(x.getAttribute('aria-current')!=='page')x.setAttribute('aria-current','page');}
+    else if(x.hasAttribute('aria-current'))x.removeAttribute('aria-current');
   });
   const activeRail=ROLE==='manager'?$('#tabnav'):$('#sellerRail');
-  requestAnimationFrame(()=>{
+  if(railScrollFrame!==null)cancelAnimationFrame(railScrollFrame);
+  railScrollFrame=requestAnimationFrame(()=>{
+    railScrollFrame=null;
+    if(!activeRail?.isConnected||!activeRail.clientHeight)return;
     const row=activeRail.querySelector('.rail-row[aria-current="page"]');
-    if(!row||!activeRail.clientHeight)return;
+    if(!row)return;
     const target=row.getBoundingClientRect(),railBox=activeRail.getBoundingClientRect();
     const top=railBox.top+8,bottom=railBox.bottom-8;
     if(target.top<top)activeRail.scrollTop+=target.top-top;
     else if(target.bottom>bottom)activeRail.scrollTop+=target.bottom-bottom;
   });
-  document.querySelectorAll('.pane').forEach(p=>p.hidden = p.dataset.pane!==t);
+  // Setting an already equal boolean attribute still notifies observers.
+  // Change only the outgoing/incoming panes, not all inactive reports.
+  document.querySelectorAll('.pane').forEach(p=>{
+    const hidden=p.dataset.pane!==t;
+    if(p.hidden!==hidden)p.hidden=hidden;
+  });
   {
     if (t==='bonus') ensureCalc();
     if (t==='tmbonus') ensureTmb();
@@ -5366,10 +5397,12 @@ function paint(d){
   const accessChanged=!!DATA&&reportDataScope(DATA)!==reportDataScope(d);
   if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
+    globalThis.SiteBootLoader?.resetReports?.();
     vmrReadReset();
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
+    globalThis.CardsCharts?.unbind?.($('#m-cards'));globalThis.CardsCharts?.unbind?.($('#rpBody'));
     ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
     if(typeof resetTmTools==='function') resetTmTools();
   }
@@ -5632,7 +5665,7 @@ function renderSeller(d){
     ${renewedDesign()?homeSellerPlan(d):''}
     <div class="card hero fade">
       ${d.grade?`<div class="hero-gr" title="Грейд сотрудника"><span>Грейд</span><b>${esc(d.grade)}</b></div>`:''}
-      <div><div class="eyebrow">Среднедневной бонус</div>
+      <div class="hero-summary"><div class="eyebrow">Среднедневной бонус</div>
         <div class="hero-big num" style="margin-top:8px">${fmt(d.bonus.avgDaily)}<small>₽</small></div>
         <span class="badge-place">${d.place<=3?['🥇','🥈','🥉'][d.place-1]:'🏁'} ${d.place} место <span style="opacity:.7;font-weight:500">из ${d.total}</span></span></div>
       <div class="hero-row num">
@@ -6855,7 +6888,7 @@ function rpClear(){ reportReadCache.clear(); detailsRendered_=new WeakMap(); sco
 window.addEventListener('storage',e=>{
   if(e.storageArea!==localStorage||(e.key!==null&&e.key!=='token'&&e.key!=='login')||e.oldValue===e.newValue&&e.key!==null)return;
   rpClear();
-  for(const el of [$('#m-cards'),$('#m-recon'),...(RPT==='recon'?[$('#rpBody')]:[])])el?.replaceChildren();
+  for(const el of [$('#m-cards'),$('#m-recon'),...(RPT==='recon'?[$('#rpBody')]:[])]){globalThis.CardsCharts?.unbind?.(el);el?.replaceChildren();}
 });
 
 async function rpLoad(key, force, host, guest){
@@ -6880,6 +6913,7 @@ async function rpLoad(key, force, host, guest){
     if(!details||rendered?.scope!==scope||rendered.payload!==cached||!el.querySelector('.rp-meta'))draw(cached);
   }else{
     detailsRendered_.delete(el);
+    globalThis.CardsCharts?.unbind?.(el);
     el.innerHTML=reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
   }
   const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,dl?'dl':key,'Обновляем отчёт…'):null;
@@ -6887,7 +6921,7 @@ async function rpLoad(key, force, host, guest){
     if(details){
       const liveCache=reportReadSnapshot(scope)===cached&&!!cached;
       const at=liveCache?reportReadCache.get(scope)?.at:0;
-      if(!liveCache){el.replaceChildren();detailsRendered_.delete(el);}
+      if(!liveCache){globalThis.CardsCharts?.unbind?.(el);el.replaceChildren();detailsRendered_.delete(el);}
       let note=el.querySelector('[data-rp-network]');
       if(!note){
         note=document.createElement('div');note.className='rp-note';
@@ -6918,6 +6952,7 @@ async function rpLoad(key, force, host, guest){
       if(r.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
       if(r.error==='forbidden'||details&&r.error==='report_rejected'||!details&&!cached){
         detailsRendered_.delete(el);
+        globalThis.CardsCharts?.unbind?.(el);
         el.innerHTML='<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;
       }
       transientNote();return;
@@ -7190,6 +7225,7 @@ function rpBindDensity(root){
 }
 function rpDraw(key, r, host){
   const el = $(host||'#rpBody'); if (!el) return;
+  globalThis.CardsCharts?.unbind?.(el);
   if (r.missing){ el.innerHTML = `<div class="card empty">Лист «${esc(r.name)}» не найден в таблице. Как только он появится, страница заполнится автоматически.</div>`; return; }
   let html;
   try{ const g = rpClean(r.grid); html = key==='details' ? rpDetails(g) : key==='dl' ? rpDLView(g, r.calc) : key==='summary' ? drTableHtml(g) : key==='fact' ? drTableHtml(g, '<div class="note-s" style="margin-top:10px">Факт продаж на сегодня по салонам и направлениям. «%» — выполнение плана.</div>') : rpGrid(g, {}); }
@@ -7386,8 +7422,8 @@ function reconLoad(el, force){
   return loadScopedReport({
     el,force,id:'recon',kind:'сопоставления',scope:()=>scopedReportKey('recon'),
     action:{action:'recon_get',token:store.get('token'),fresh:!!force},
-    valid:r=>scopedReportValid('recon',r),draw:r=>reconDraw(el,r),
-    pending:()=>{el.innerHTML=reportWait('recon','Загружаем сопоставления…');},clear:()=>el.replaceChildren(),
+    valid:r=>scopedReportValid('recon',r),draw:r=>{globalThis.CardsCharts?.unbind?.(el);reconDraw(el,r);},
+    pending:()=>{globalThis.CardsCharts?.unbind?.(el);el.innerHTML=reportWait('recon','Загружаем сопоставления…');},clear:()=>{globalThis.CardsCharts?.unbind?.(el);el.replaceChildren();},
     current:()=>el.id!=='rpBody'||RPT==='recon',retry:()=>reconLoad(el,true)
   });
 }
@@ -7740,6 +7776,7 @@ async function cardsLoad(el, force){
   const draw = r => {
     const focused=el.contains(document.activeElement)?document.activeElement:null;
     const focusedMode=focused?.dataset?.cpg||'';
+    globalThis.CardsCharts?.unbind?.(el);
     el.innerHTML=seg+rpCardsHTML(r);
     bind();decorate(el);rpBindDensity(el);globalThis.CardsCharts?.bind(el);
     if(focusedMode)el.querySelector('[data-cpg="'+focusedMode+'"]')?.focus({preventScroll:true});
@@ -7747,6 +7784,7 @@ async function cardsLoad(el, force){
   };
   const shell=html=>{
     const focus=el.contains(document.activeElement)?document.activeElement?.dataset?.cpg:'';
+    globalThis.CardsCharts?.unbind?.(el);
     el.innerHTML=seg+html;
     bind();if(focus)el.querySelector('[data-cpg="'+focus+'"]')?.focus({preventScroll:true});
   };
@@ -8160,7 +8198,12 @@ function dayComboDraw(d){
   const token=store.get('token'), who=store.get('login');
   const current=()=>DATA===d && store.get('token')===token && store.get('login')===who && !$('#app').hidden;
   const redraw=(focus,action)=>{
-    if(!current())return; action();dayComboDraw(d);
+    if(!current())return;
+    const previous=focus==='#dySalon'?el.querySelector('.dm-scroll'):null;
+    const left=previous?.scrollLeft;
+    action();dayComboDraw(d);
+    const next=el.querySelector('.dm-scroll');
+    if(next&&left!=null)next.scrollLeft=left;
     el.querySelector(focus)?.focus({preventScroll:true});
   };
   el.querySelectorAll('[data-dtop]').forEach(b=>b.onclick=()=>redraw('[data-dtop="'+b.dataset.dtop+'"]',()=>{const v=b.dataset.dtop;DAYTOP=v==='plan'?'plan':'sum';DAYMODE=v==='month'?'month':'day';DYP.under=false;DYP.full=false;}));
@@ -9656,20 +9699,60 @@ const THEME_PRE = [
 const THEME_DEF = Object.assign({bg:'', bgi:'', pre:'classic',scheme:'system',layout:false}, THEME_PRE[0]);
 
 /* «Стиль»: живой фон из точек (как в «Бонус-калькуляторе») */
-const BKD = {on:false, raf:0, P:[], W:0, H:0, mx:-9999, my:-9999, col:'rgba(91,61,245,.3)', f:0, dpr:1};
-function bkDotsSize(){ const cv = $('#bkDots'); if (!cv) return; const d = BKD; d.dpr = Math.min(2, devicePixelRatio||1); d.W = innerWidth; d.H = innerHeight; cv.width = d.W*d.dpr; cv.height = d.H*d.dpr; cv.getContext('2d').setTransform(d.dpr,0,0,d.dpr,0,0);
-  const n = Math.min(170, Math.round(d.W*d.H/9000)); d.P = []; for (let i=0;i<n;i++) d.P.push({x:Math.random()*d.W, y:Math.random()*d.H, r:1+Math.random()*1.6, v:.25+Math.random()*.5, dx:0, dy:0}); }
-function bkDotsTick(){ const d = BKD, cv = $('#bkDots'); if (!d.on || !cv) return; const ctx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (d.f++%40===0) d.col = getComputedStyle(document.documentElement).getPropertyValue('--bk-dot').trim() || d.col;
-  ctx.clearRect(0,0,d.W,d.H); ctx.fillStyle = d.col; const R = 130;
-  for (const p of d.P){ if (!still){ p.x += p.v; p.y += p.v; if (p.x>d.W+10) p.x = -10; if (p.y>d.H+10) p.y = -10; }
-    const ddx = p.x+p.dx-d.mx, ddy = p.y+p.dy-d.my, dist = Math.hypot(ddx,ddy);
-    if (dist<R && dist>.1){ const k = (1-dist/R)*4; p.dx += ddx/dist*k; p.dy += ddy/dist*k; }
-    p.dx *= .93; p.dy *= .93; ctx.beginPath(); ctx.arc(p.x+p.dx, p.y+p.dy, p.r, 0, 6.2832); ctx.fill(); }
-  if (!still) d.raf = requestAnimationFrame(bkDotsTick); }
-function bkDotsSync(){ const on = document.documentElement.dataset.ios==='bk', d = BKD; if (on===d.on) return; d.on = on; cancelAnimationFrame(d.raf);
-  if (on){ if (!bkDotsSync.bound){ bkDotsSync.bound = true; addEventListener('pointermove', e=>{ BKD.mx = e.clientX; BKD.my = e.clientY; }, {passive:true}); addEventListener('pointerleave', ()=>{ BKD.mx = BKD.my = -9999; }); addEventListener('resize', ()=>{ if (BKD.on) bkDotsSize(); }); }
-    bkDotsSize(); bkDotsTick(); } }
+const BKD = {on:false, raf:null, P:[], W:0, H:0, mx:-9999, my:-9999, col:'rgba(91,61,245,.3)', f:0, dpr:1};
+const bkDotsMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function bkDotsSize(){
+  const cv=$('#bkDots');if(!cv)return false;
+  const d=BKD,w=innerWidth,h=innerHeight,dpr=Math.min(2,devicePixelRatio||1);
+  if(w===d.W&&h===d.H&&dpr===d.dpr)return false;
+  d.W=w;d.H=h;d.dpr=dpr;cv.width=w*dpr;cv.height=h*dpr;
+  cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+  const n=Math.min(170,Math.round(w*h/9000));
+  d.P=[];for(let i=0;i<n;i++)d.P.push({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*1.6,v:.25+Math.random()*.5,dx:0,dy:0});
+  return true;
+}
+function bkDotsStop(){
+  const d=BKD;if(d.raf!==null)cancelAnimationFrame(d.raf);d.raf=null;
+}
+function bkDotsSchedule(){
+  const d=BKD;if(d.on&&!document.hidden&&d.raf===null)d.raf=requestAnimationFrame(bkDotsTick);
+}
+function bkDotsTick(){
+  const d=BKD,cv=$('#bkDots');d.raf=null;
+  if(!d.on||!cv||document.hidden)return;
+  bkDotsSize();
+  const ctx=cv.getContext('2d'),still=bkDotsMotion.matches;
+  if(d.f++%40===0||still)d.col=getComputedStyle(document.documentElement).getPropertyValue('--bk-dot').trim()||d.col;
+  ctx.clearRect(0,0,d.W,d.H);ctx.fillStyle=d.col;const R=130;
+  for(const p of d.P){
+    if(!still){
+      p.x+=p.v;p.y+=p.v;if(p.x>d.W+10)p.x=-10;if(p.y>d.H+10)p.y=-10;
+      const ddx=p.x+p.dx-d.mx,ddy=p.y+p.dy-d.my,dist=Math.hypot(ddx,ddy);
+      if(dist<R&&dist>.1){const k=(1-dist/R)*4;p.dx+=ddx/dist*k;p.dy+=ddy/dist*k;}
+      p.dx*=.93;p.dy*=.93;
+    }
+    ctx.beginPath();ctx.arc(p.x+p.dx,p.y+p.dy,p.r,0,6.2832);ctx.fill();
+  }
+  if(!still)bkDotsSchedule();
+}
+function bkDotsSync(){
+  const on=document.documentElement.dataset.ios==='bk',d=BKD;
+  if(!on){d.on=false;bkDotsStop();return;}
+  if(!bkDotsSync.bound){
+    bkDotsSync.bound=true;
+    addEventListener('pointermove',e=>{if(BKD.on&&!document.hidden&&e.pointerType!=='touch'){BKD.mx=e.clientX;BKD.my=e.clientY;}},{passive:true});
+    addEventListener('pointerleave',()=>{BKD.mx=BKD.my=-9999;});
+    addEventListener('resize',bkDotsSchedule,{passive:true});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){bkDotsStop();d.mx=d.my=-9999;}
+      else if(d.on){d.f=0;bkDotsSchedule();}
+    });
+    const motionChanged=()=>{bkDotsStop();d.mx=d.my=-9999;d.f=0;bkDotsSchedule();};
+    if(bkDotsMotion.addEventListener)bkDotsMotion.addEventListener('change',motionChanged);
+    else bkDotsMotion.addListener?.(motionChanged);
+  }
+  d.on=true;d.f=0;bkDotsSchedule();
+}
 const THEME_PIXEL = {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'};
 const THEME_BK = {a:'#5B3DF5', b:'#8E78FF', lo:'#D6383D', mid:'#C96A00', hi:'#1E8E55', amb:false, bg:'', bgi:'', ios:'bk'};
 const THEME_IOS16 = {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, bg:'', bgi:'', ios:16};
@@ -9697,17 +9780,23 @@ function themeApply(repaint){
   if($('#app')?.hidden){resetEntryTheme_();return;}
   const T = THEME, [r,g,b] = th2rgb(T.a), [r2,g2,b2] = th2rgb(T.b), mid = thMix(T.a, T.b, .55), [r3,g3,b3] = th2rgb(T.mid);
   let st = document.getElementById('themeCss'); if (!st){ st = document.createElement('style'); st.id = 'themeCss'; document.head.appendChild(st); }
-  st.textContent = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
+  const css = `html:root{--blue:${T.a};--accent:${T.a};--glow:${r},${g},${b};--hov:rgba(${r},${g},${b},.07);--pink:${T.lo};--orange:${T.mid};--green:${T.hi}}
 .hero{background:linear-gradient(135deg,${T.a} 0%,${mid} 55%,${T.b} 100%)!important}
 .bar i:not([style*=background]){background:linear-gradient(180deg,${thMix(T.a,'#ffffff',.35)},${T.a})}
 .login-card .btn:not(.ghost),.vm-opt input:checked{background-color:${T.a}!important}.vm-opt input:checked{border-color:${T.a}}
 ${T.bg?`html:root body{background-color:${T.bg}!important}`:''}${T.bgi?`html:root body{background-image:url("${T.bgi}")!important;background-size:cover!important;background-position:center!important;background-attachment:fixed!important}`:''}
 body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r},${g},${b},.16),transparent 70%),radial-gradient(560px 420px at 92% 22%,rgba(${r2},${g2},${b2},.13),transparent 70%),radial-gradient(520px 420px at 60% 98%,rgba(${r3},${g3},${b3},.11),transparent 70%)`:'none'}!important}`;
+  // Reapplying the same palette must not recreate its stylesheet.
+  if(st.textContent!==css)st.textContent=css;
   STC.hi = T.hi; STC.mid = T.mid; STC.lo = T.lo; AN_PAL[0] = T.a; GRP_COL[0] = T.a; VMR_SCC['Обслуживание'] = T.a; VMR_SCC['Подключение'] = T.b;
   const de = document.documentElement, was=renewedDesign();
-  de.dataset.pre = T.pre||'classic';
-  if(T.layout===true) de.dataset.design='renewed'; else delete de.dataset.design;
-  if(renewedDesign() && ['light','dark'].includes(T.scheme)) de.dataset.theme=T.scheme; else de.removeAttribute('data-theme');
+  const nextPre=T.pre||'classic';
+  if(de.dataset.pre!==nextPre)de.dataset.pre=nextPre;
+  if(T.layout===true){if(de.dataset.design!=='renewed')de.dataset.design='renewed';}
+  else if(de.hasAttribute('data-design'))delete de.dataset.design;
+  const nextScheme=renewedDesign()&&['light','dark'].includes(T.scheme)?T.scheme:null;
+  if(nextScheme!==null){if(de.dataset.theme!==nextScheme)de.dataset.theme=nextScheme;}
+  else if(de.hasAttribute('data-theme'))de.removeAttribute('data-theme');
   document.querySelectorAll('link[data-renewed-style]').forEach(l=>{const m=renewedDesign()?'all':'not all';if(l.media!==m)l.media=m;});
   syncDesignShell(WRAP.dataset.tab);
   if(was!==renewedDesign()){
@@ -9720,7 +9809,10 @@ body::before{background:${T.amb?`radial-gradient(520px 380px at 12% 8%,rgba(${r}
     const sellerBonusMenu=WRAP.classList.contains('role-seller')?$('#tabseg [data-tab="bonus"]'):null, sellerBonusLabel=renewedDesign()?'Мой бонус':'Бонус';
     if(sellerBonusMenu){sellerBonusMenu.setAttribute('aria-label',sellerBonusLabel);sellerBonusMenu.title=sellerBonusLabel;sellerBonusMenu.querySelectorAll('.cp-nav-full,.cp-nav-short').forEach(x=>x.textContent=sellerBonusLabel);}
   }
-  if (T.ios===16) de.dataset.ios = '16'; else if (T.ios==='px') de.dataset.ios = 'px'; else if (T.ios==='cm'){ de.dataset.ios = 'cm'; if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ de.dataset.ios = 'bk'; if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } } else de.removeAttribute('data-ios');
+  const nextIos=T.ios===16?'16':['px','cm','bk'].includes(T.ios)?T.ios:null;
+  if(nextIos!==null){if(de.dataset.ios!==nextIos)de.dataset.ios=nextIos;}
+  else if(de.hasAttribute('data-ios'))de.removeAttribute('data-ios');
+  if (T.ios==='cm'){ if (!document.getElementById('cmFonts')){ const lk = document.createElement('link'); lk.id = 'cmFonts'; lk.rel = 'stylesheet'; { const pc = document.createElement('link'); pc.rel = 'preconnect'; pc.href = 'https://fonts.gstatic.com'; pc.crossOrigin = ''; document.head.appendChild(pc); } lk.href = 'https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito:wght@600;700;800;900&display=swap'; document.head.appendChild(lk); } } else if (T.ios==='bk'){ if (!document.getElementById('bkFonts')){ const lk = document.createElement('link'); lk.id = 'bkFonts'; lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&display=swap'; document.head.appendChild(lk); } }
   globalThis.SiteBootLoader?.syncReports?.();
   if(typeof window.getAppChartTheme==='function'){
     const palette=window.getAppChartTheme(),series=palette.series;
@@ -10866,7 +10958,7 @@ async function loadAttachmentComments(host){
    }).join('')||'<div class="card empty">В этой выборке пока нет отправленных комментариев.</div>'}</div>
    ${shown.length>limit?'<button class="chipb" type="button" data-rc-more>Показать ещё</button>':''}</section>`;
   host.querySelector('[data-rc-refresh]').onclick=()=>loadAttachmentComments(host);
-  host.querySelector('[data-rc-more]')?.addEventListener('click',()=>{limit+=30;draw();});
+  host.querySelector('[data-rc-more]')?.addEventListener('click',()=>{const first=limit;limit+=30;draw();host.querySelectorAll('[data-rc-open]')[first]?.focus({preventScroll:true});});
   host.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{selected=b.dataset.rc;limit=30;draw();host.querySelector('[aria-pressed=true]')?.focus();});
   host.querySelectorAll('[data-rc-open]').forEach(b=>b.onclick=()=>{
    const row=shown.find(c=>c.id===b.dataset.rcOpen);if(row)attQuick(row,draw,data,b);
@@ -10907,10 +10999,10 @@ async function tasksBodyAtt(host, limit = 80, reuse = false){
   };
   host.innerHTML = receiptFilters + `<div class="tk-summary"><h3>Только телефон в чеке</h3><div class="sub" role="status">Найдено: <b>${fmt(checks.length)}</b> · ждут комментария: ${fmt(checks.filter(c=>receiptStatus(c)==='pending').length)}${scopeLbl}</div></div><div class="tk-receipts">${checks.length?checks.slice(0,limit).map(ck).join(''):'<div class="tk-empty">'+(d.taskChecks.length?'По выбранным фильтрам чеков нет.':'Чеков, в которых проданы только телефоны, нет.')+'</div>'}</div>${checks.length>limit?`<button type="button" class="chipb" data-att-more>Показать ещё · ${fmt(limit)} из ${fmt(checks.length)}</button>`:''}`;
   host.scrollTop = scroll;
-  const applyReceipt=(state,focus)=>{SLICE_RECEIPTS=state;tasksBodyAtt(host,80,true);host.querySelector(focus)?.focus({preventScroll:true});};
+  const applyReceipt=async(state,focus)=>{SLICE_RECEIPTS=state;await tasksBodyAtt(host,80,true);if(taskActive(host,'att',token))host.querySelector(focus)?.focus({preventScroll:true});};
   host.querySelectorAll('[data-slice-receipt]').forEach(x=>x.onchange=()=>applyReceipt({...view,[x.dataset.sliceReceipt]:x.value},'[data-slice-receipt="'+x.dataset.sliceReceipt+'"]'));
   SavedSlices.addUI(host.querySelector('[data-receipt-slices]'),'receipts',{storage:localStorage,account:sliceIdentity(),get:()=>view,apply:state=>applyReceipt(state,'[data-receipt-slices] summary')});
-  host.querySelector('[data-att-more]')?.addEventListener('click',()=>tasksBodyAtt(host,limit+80,true));
+  host.querySelector('[data-att-more]')?.addEventListener('click',async()=>{await tasksBodyAtt(host,limit+80,true);if(taskActive(host,'att',token))host.querySelectorAll('[data-at-row]')[limit]?.focus({preventScroll:true});});
   host.querySelectorAll('[data-at-row]').forEach(b=>b.onclick=()=>attQuick(checks[Number(b.dataset.atRow)],()=>{ if (taskActive(host,'att',token)) tasksBodyAtt(host,limit,true); },d,b));
 }
 function taskReviewCache(){
@@ -11371,7 +11463,7 @@ function loadPulse(){
   const selDraw = () => { const L = siteReports(true).filter(x=>x.pres), off = wp2Off(), gs = []; L.forEach(x=>{ if (gs.indexOf(x.g)<0) gs.push(x.g); });
     $('#wpSelL').innerHTML = gs.map(g=>`<div class="wp-g">${esc(g)}</div>`+L.filter(x=>x.g===g).map(x=>`<label class="wp-i"><input type="checkbox" data-wsel="${esc(x.id)}"${off.indexOf(x.id)<0?' checked':''}><span>${esc(x.t)}${SR_COVERED.indexOf(x.id)>=0?'<em>уже в презентации</em>':'<em>добавится в конец</em>'}</span></label>`).join('')).join('');
     $('#wpSelN').textContent = L.filter(x=>off.indexOf(x.id)<0).length+' из '+L.length;
-    el.querySelectorAll('[data-wsel]').forEach(c=>c.onchange = () => { let o = wp2Off(); o = o.filter(i=>i!==c.dataset.wsel); if (!c.checked) o.push(c.dataset.wsel); store.set('wp2off', JSON.stringify(o)); selDraw(); }); };
+    el.querySelectorAll('[data-wsel]').forEach(c=>c.onchange = () => { let o = wp2Off(); o = o.filter(i=>i!==c.dataset.wsel); if (!c.checked) o.push(c.dataset.wsel); store.set('wp2off', JSON.stringify(o)); const key=c.dataset.wsel,restore=document.activeElement===c; selDraw(); if(restore)Array.from(el.querySelectorAll('[data-wsel]')).find(x=>x.dataset.wsel===key)?.focus({preventScroll:true}); }); };
   selDraw(); $('#wpAll').onclick = () => { store.set('wp2off','[]'); selDraw(); }; $('#wpNone').onclick = () => { store.set('wp2off', JSON.stringify(siteReports(true).map(x=>x.id))); selDraw(); };
 
 }
@@ -11813,6 +11905,7 @@ const MN_SHORT = {access:'Доступы', results:'Месяц', dayres:'Ито�
 const mnIco = id => (id=String(id).replace(/^g_/,'')) && `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MN_ICO[id]||MN_ICO.main}</svg>`;
 function mnavBuild(T, role){
   const nav = $('#mnav'); if (!nav) return;
+  const focusedRoute=nav.contains(document.activeElement)?document.activeElement.closest('[data-mt]')?.dataset.mt:null;
   const wasOpen=MN_OPEN;if(wasOpen)msClose(true);
   MN_ALL = T.map(x=>({id:x[0], t:x[1]}));
   if(renewedDesign()&&role==='manager') MN_ALL.push({id:'__tasks',t:'Задания'});
@@ -11826,6 +11919,10 @@ function mnavBuild(T, role){
   nav.querySelectorAll('.mn-i').forEach(b=>b.onclick = () => { if (b.dataset.mt==='__more'){ MN_OPEN ? msClose() : msOpen(); return; } mnGo(b.dataset.mt); });
   mnavSync(WRAP.dataset.tab);
   if(wasOpen&&!shellFocus(nav.querySelector('[data-mt="__more"]')))shellFocusPage();
+  else if(!wasOpen&&focusedRoute){
+    const same=[...nav.querySelectorAll('[data-mt]')].find(el=>el.dataset.mt===focusedRoute);
+    if(!shellFocus(same)&&!shellFocus(nav.querySelector('[aria-current=page]')))shellFocusPage();
+  }
   tasksRefresh();
 }
 function tmMobileRouteAllowed_(route){
@@ -11863,7 +11960,13 @@ function mnGo(id,fromSheet=false){ try{ if (navigator.vibrate) navigator.vibrate
 }
 function mnavSync(t){
   const nav = $('#mnav'); if (!nav) return;
-  nav.querySelectorAll('.mn-i').forEach(b=>{ const on = b.dataset.mt==='__more' ? (MN_PRIM.indexOf(t)<0 && MN_ALL.some(x=>x.id===t)) : b.dataset.mt===t; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+  nav.querySelectorAll('.mn-i').forEach(b=>{
+    const on=b.dataset.mt==='__more'?(MN_PRIM.indexOf(t)<0&&MN_ALL.some(x=>x.id===t)):b.dataset.mt===t;
+    if(b.classList.contains('on')!==on)b.classList.toggle('on',on);
+    if(on){if(b.getAttribute('aria-current')!=='page')b.setAttribute('aria-current','page');}
+    else if(b.hasAttribute('aria-current'))b.removeAttribute('aria-current');
+  });
+  if(matchMedia('(max-height:350px) and (min-width:500px) and (max-width:900px)').matches){const active=nav.querySelector('[aria-current=page]');if(active&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-active.offsetWidth)/2;}
 }
 function msOpen(){
   const sh = $('#msheet'); if(!sh||!MN_ALL.length||shellModalState||$('#app').hidden)return;
@@ -11882,11 +11985,24 @@ function msOpen(){
   const mb = $('#mnav [data-mt="__more"]'); if (mb) mb.setAttribute('aria-expanded','true');
   sh.querySelector('.ms-bg').onclick = sh.querySelector('[data-ms-close]').onclick = () => msClose();
   sh.querySelectorAll('.ms-t').forEach(b=>b.onclick = () => mnGo(b.dataset.mt,true));
-  const p = sh.querySelector('.ms-p'), h = sh.querySelector('.ms-h'); let y0 = null, dy = 0;
-  h.onpointerdown = e => { if(e.target.closest('button'))return; y0 = e.clientY; dy = 0; p.style.transition = 'none'; try{ h.setPointerCapture(e.pointerId); }catch(_){} };
-  h.onpointermove = e => { if (y0==null) return; dy = Math.max(0, e.clientY-y0); p.style.transform = `translateY(${dy}px)`; };
-  const up = () => { if (y0==null) return; y0 = null; p.style.transition = ''; p.style.transform = ''; if (dy>80) msClose(); };
-  h.onpointerup = up; h.onpointercancel = up;
+  const p = sh.querySelector('.ms-p'), h = sh.querySelector('.ms-h'); let pointer = null, y0 = 0, dy = 0;
+  h.onpointerdown = e => {
+    if(pointer!==null||e.isPrimary===false||e.button!==0||e.target.closest('button'))return;
+    pointer=e.pointerId;y0=e.clientY;dy=0;p.style.transition='none';
+    try{h.setPointerCapture(pointer);}catch(_){}
+  };
+  h.onpointermove = e => {
+    if(pointer===null||e.pointerId!==pointer)return;
+    dy=Math.max(0,e.clientY-y0);p.style.transform=`translateY(${dy}px)`;
+  };
+  const endDrag=(e,commit)=>{
+    if(pointer===null||e.pointerId!==pointer)return;
+    const dismiss=commit&&dy>80;
+    pointer=null;dy=0;p.style.transition='';p.style.transform='';
+    if(dismiss)msClose();
+  };
+  h.onpointerup=e=>endDrag(e,true);
+  h.onpointercancel=h.onlostpointercapture=e=>endDrag(e,false);
   shellModalActivate(p,sh,()=>msClose());
   shellFocus(sh.querySelector('.ms-t.on')||sh.querySelector('.ms-t'))||shellFocus(p,true);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(MN_OPEN&&p.isConnected)sh.classList.add('open');}));
@@ -11902,7 +12018,9 @@ function msClose(fast){
   if(fast||!wasOpen){sh.hidden=true;sh.replaceChildren();}
   else mnCloseTimer=setTimeout(()=>{if(!MN_OPEN){sh.hidden=true;sh.replaceChildren();}},320);
 }
-matchMedia('(min-width:901px) and (hover:hover) and (pointer:fine)').addEventListener('change',e=>{
+// Use the same desktop breakpoint as the shell, including touch tablets.
+// Otherwise CSS can hide the sheet while its modal lock is still active.
+sellerDesktop.addEventListener('change',e=>{
   if(e.matches&&MN_OPEN){msClose(true);shellFocusPage();}
 });
 
@@ -11919,6 +12037,8 @@ function bellPanel(keepOpen){
     document.addEventListener('keydown', e=>{ if(e.key==='Escape'&&!p.hidden&&!e.defaultPrevented&&!shellModalState&&!e.target.closest?.('dialog[open]'))shellPopoverClose(p,$('#btnBell'),true); }); }
   const trigger=$('#btnBell'), focused=document.activeElement;
   const keptFocus=keepOpen&&!p.hidden&&p.contains(focused)?[focused.id,focused.dataset.ntg,focused.dataset.nid]:null;
+  const keptScroll=keepOpen&&!p.hidden?p.querySelector('.nt-list')?.scrollTop||0:0;
+  const keptPanelScroll=keepOpen&&!p.hidden?p.scrollTop:0;
   const seen = store.get(nSeenKey())||'', perm = ('Notification' in window) ? Notification.permission : 'denied', pushReady = !!OS_APP_ID;
   const isTm = !!(DATA && DATA.roleTitle==='ТМ') || DEMO_TM();
   const NG = isTm ? [['all','Все'],['news','Новости'],['vmr','ВМР'],['attc','Комментарии']] : [];
@@ -11940,6 +12060,7 @@ function bellPanel(keepOpen){
     else if(!manualNotifId(n)&&!manualNotifDigestDay(n))shellFocus(trigger);
   });
   const close=p.querySelector('#ntX');
+  if(keepOpen){p.querySelector('.nt-list').scrollTop=keptScroll;p.scrollTop=keptPanelScroll;}
   if(!keepOpen)shellPopoverOpen(p,trigger,close);
   else if(keptFocus){
     const [id,group,item]=keptFocus;
@@ -11975,8 +12096,11 @@ function bellToast(n){
 }
 async function notifPoll(){
   const token = store.get('token'), login=store.get('login'); if (!token || $('#app').hidden) return;
+  // Visibility changes and the periodic timer may overlap. Only the latest
+  // request for this session can replace the notification feed.
+  const seq=notifPoll.seq=(notifPoll.seq||0)+1;
   let r; try{ r = await api({action:'notif_list', token}); }catch(e){ return; }
-  if (token!==store.get('token') || login!==store.get('login') || $('#app').hidden || !r || !r.items) return;
+  if (seq!==notifPoll.seq || token!==store.get('token') || login!==store.get('login') || $('#app').hidden || !r || !r.items) return;
   NOTIFS = Array.isArray(r && r.items) ? r.items : []; if (r && r.me) pushInit(r.me);
   const fresh = NOTIFS.filter(n=>!NOTIF_KNOWN.has(n.id)); NOTIFS.forEach(n=>NOTIF_KNOWN.add(n.id));
   if (!NOTIF_FIRST) nUnread().filter(n=>fresh.includes(n)).slice(0,3).forEach(bellToast);
@@ -12384,10 +12508,10 @@ function diagPane(d, A, structured=false){
 document.addEventListener('app-chart-theme-ready',()=>{try{themeApply(true);}catch(e){}});
 document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}catch(e){}});
 </script>
-<link rel="stylesheet" href="chart-pointer.css?v=chart-pointer1">
-<script src="chart-pointer.js?v=chart-pointer1"></script>
+<link rel="stylesheet" href="chart-pointer.css?v=stage-20261212-1">
+<script src="chart-pointer.js?v=stage-20261212-1"></script>
 <script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
-<script src="chart-copy.js?v=compact-actions1" defer></script>
+<script src="chart-copy.js?v=stage-20261212-1" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=sl-standard1"></script>
 </body>
