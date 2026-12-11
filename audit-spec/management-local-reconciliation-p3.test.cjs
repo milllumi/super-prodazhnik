@@ -1,0 +1,34 @@
+'use strict';
+const Local=require('./management-local-reconciliation-p3.cjs');
+async function run(){
+ let checks=0,cases=0;const ck=(b,m)=>{checks++;if(!b)throw Error(checks+' '+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),copy=x=>JSON.parse(JSON.stringify(x));
+ const reject=async(f,m)=>{let denied=false;try{await f()}catch{denied=true}ck(denied,m)};
+ const period='2026-12',asOf='2026-12-10',now=Date.parse(asOf+'T12:00:00Z'),actor='Демо';
+ function fixture(title){
+  const role=title==='РТТ'?'RTT':'UTT',shops=[{code:'A',name:'Демо А',brand:'блн'},...(title==='УТТ'?[{code:'B',name:'Демо Б',brand:'т2'}]:[])],own=shops.map(z=>z.code);
+  const scope={role,period,asOf,cutoff:2,own,near:[],canPlan:false},authority={role,period,asOf,own:own.slice(),canPlan:false,nearGrants:[]},clientScope={role,period,cutoff:2,canPlan:false,own:shops.map(z=>({code:z.code,label:z.name})),near:[],actions:{chart:true,card:true,text:true,xlsx:false}};
+  const ctx={actor,boundary:{epoch:'private-epoch',mappingRevision:'private-map',scope,authority,clientScope}},revs={main:'private-main',mapping:'private-map'};
+  const evidence={mappingRevision:revs.mapping,sources:Object.fromEntries(['sim1c','traffic','simOp','inactive','active'].map(k=>[k,{period,asOf,throughDay:2,revision:revs.main,dateVerified:true,rows:own.map(code=>({code,mappingRevision:revs.mapping,identityVerified:true,values:k==='sim1c'?[0,1]:[10,20]}))}])),aggregates:null};
+  const raw={ok:true,format:'q34-personal-v1',period,profile:{name:actor,role:title,manager:true},shops,work:null,salesBonusEstimate:null,sourceStatus:'unconfirmed',incomplete:true,payrollConfirmed:false};
+  let active=true,view=true,purges=0;const trace=[];
+  const session={status:()=>({state:active?'active':'signed_out',roleTitle:title}),capture:()=>()=>active,matchesActor:x=>x===actor,discardScope:()=>{purges++;active=false},readLocalScope:async()=>{trace.push('scope');return {state:'partial',data:copy(raw)}}};
+  const host={now:()=>now,readLocalContext:async()=>{trace.push('context');return copy(ctx)},readLocalRevisions:async()=>{trace.push('revision');return copy(revs)},readLocalEvidence:async()=>{trace.push('evidence');return copy(evidence)}};
+  return {ctx,revs,evidence,raw,session,host,trace,current:()=>view,revoke:()=>active=false,cancel:()=>view=false,get purges(){return purges}};
+ }
+ const open=f=>Local.open(f.session,f.host,f.current,period);
+ for(const title of ['РТТ','УТТ']){
+  cases++;const f=fixture(title),v=await open(f),x=await v.load();eq(x.selection,'all','all own');eq(x.filters.map(z=>z.code),['all',...f.raw.shops.map(z=>z.code)],'exact own');eq(x.series.sim1c[0].value,0,'zero');ck(!x.productionReady&&!x.payrollConfirmed&&!x.sourceComplete,'no certification');ck(!JSON.stringify(x).includes('private-'),'redaction');eq(f.trace.filter(x=>x==='evidence').length,2,'paired evidence');eq(f.trace.filter(x=>x==='revision').length,3,'revision bracket');
+  const y=await v.load({selection:'A'});eq(y.selection,'A','selected');const before=f.trace.filter(x=>x==='evidence').length;await reject(()=>v.load({selection:'FOREIGN'}),'foreign');eq(f.trace.filter(x=>x==='evidence').length,before,'no foreign data');f.cancel();await reject(()=>v.load(),'view changed');ck(!v.capture()(),'guard');
+ }
+ for(const change of [f=>f.ctx.actor='Чужой',f=>f.ctx.boundary.scope.own=['FOREIGN'],f=>f.ctx.boundary.clientScope.own[0].label='Чужой',f=>f.ctx.boundary.scope.canPlan=true,f=>f.ctx.boundary.scope.near=[{code:'N',parent:'A'}],f=>f.ctx.boundary.authority.nearGrants=[{code:'N'}],f=>f.raw.profile.name='Чужой']){
+  cases++;const f=fixture('РТТ');change(f);await reject(()=>open(f),'scope denied');eq(f.purges,1,'purged');ck(!f.trace.includes('evidence'),'no source');
+ }
+ {cases++;const f=fixture('УТТ'),v=await open(f);f.raw.shops.pop();await reject(()=>v.load(),'territory drift');eq(f.purges,1,'drift purge');ck(!f.trace.includes('evidence'),'no source')}
+ {cases++;const f=fixture('РТТ'),v=await open(f);let i=0;f.host.readLocalRevisions=async()=>({...f.revs,main:++i===1?f.revs.main:'other'});await reject(()=>v.load(),'revision drift')}
+ {cases++;const f=fixture('РТТ'),v=await open(f);let i=0;f.host.readLocalEvidence=async()=>{const x=copy(f.evidence);if(++i===2)x.sources.sim1c.rows[0].values[0]=10;return x};await reject(()=>v.load(),'packet drift')}
+ {cases++;const f=fixture('РТТ'),v=await open(f);f.evidence.sources.sim1c.dateVerified=false;const x=await v.load();eq(x.series.sim1c[0].value,null,'undated withheld')}
+ {cases++;const f=fixture('РТТ'),v=await open(f);let start,release;const begun=new Promise(r=>start=r),hold=new Promise(r=>release=r);f.host.readLocalEvidence=async()=>{start();await hold;return copy(f.evidence)};const p=v.load();await begun;f.revoke();release();await reject(()=>p,'revoked in flight')}
+ return {checks,cases};
+}
+if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={run};
