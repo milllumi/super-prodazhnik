@@ -29,7 +29,7 @@ function adapt(snapshot,config,binding,evidence){
   if(!exact(snapshot,["book","revision","scope"])||!book(snapshot.book)||!text(snapshot.revision))return null;
   const s=snapshot.scope;if(!exact(s,["role","period","cutoff","canPlan","asOf","own","near"])||!["TM","RTT","UTT"].includes(s.role)||!period(s.period)||!date(s.asOf)||!s.asOf.startsWith(s.period+"-")||!Number.isSafeInteger(s.cutoff)||s.cutoff<0||s.cutoff>Number(s.asOf.slice(-2))||typeof s.canPlan!=="boolean"||!dense(s.own)||!s.own.length||!s.own.every(code)||!dense(s.near)||!s.near.every(n=>exact(n,["code","parent"])&&code(n.code)&&s.own.includes(n.parent))||s.role==="TM"&&s.near.length)return null;
   const codes=[...s.own,...s.near.map(n=>n.code)];if(new Set(codes).size!==codes.length||codes.length>4000)return null;
-  if(!config||config.period!==s.period||config.sources.KPI!==snapshot.book||!exact(binding,["period","snapshotRevision","metrics"])||binding.period!==s.period||binding.snapshotRevision!==snapshot.revision)return null;
+  if(!exact(config,["version","environment","period","sources"])||config.version!==1||config.environment!=="audit"||!exact(config.sources,["DATA","SYSTEM","BONUS","KPI"])||!Object.values(config.sources).every(book)||new Set(Object.values(config.sources)).size!==4||config.period!==s.period||config.sources.KPI!==snapshot.book||!exact(binding,["period","snapshotRevision","metrics"])||binding.period!==s.period||binding.snapshotRevision!==snapshot.revision)return null;
   const names=metrics(s);if(!exact(binding.metrics,names)||!exact(evidence,names))return null;
   const out={},aggregates={};
   for(const k of names){
