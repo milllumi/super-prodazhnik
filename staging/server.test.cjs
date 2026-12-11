@@ -22,6 +22,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   if(role==='ТМ'){const v=(await response.json()).report;eq(v.rows.map(z=>z.code),['201','202','203']);eq(v.rows.map(z=>z.metric.observedSubtotal),[0,-1,null]);eq(v.territoryTotal.fact,null);eq((await q('001')).status,403);eq((await q('201','sim')).status,200);eq((await q(null,'other')).status,403)}
   await post({action:'logout',token:s.token});eq((await q(null)).status,401);
  }
+ for(const [login,role] of Object.entries(roles)){
+  const s=await (await post({action:'login',login,pin:'0000'})).json(),q=(tab,selection=null)=>post({action:'selected',token:s.token,tab,selection});
+  for(const tab of ['sales','sim']){const r=await q(tab);eq(r.status,role==='ТМ'?200:403);if(role==='ТМ'){const v=(await r.json()).report;eq(v.actions,{text:false,xlsx:false});eq(v.payrollConfirmed,false);eq(v.filters.map(x=>x.code),['301','302']);eq((await q(tab,'001')).status,403);eq((await q(tab,'302')).status,200)}}
+  eq((await post({action:'selected',token:s.token,tab:'sales',selection:null,role:'ТМ'})).status,400);
+  await post({action:'logout',token:s.token});eq((await q('sales')).status,401);
+ }
  const tm=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json(),tm2=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
  const call=async(action,extra={},token=tm.token)=>{const r=await post({action,token,...extra});eq(r.status,200);return (await r.json()).data;};
  eq((await call('access_read')).revision,0);

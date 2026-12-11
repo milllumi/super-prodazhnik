@@ -1,14 +1,14 @@
 'use strict';
-(()=>{const $=id=>document.getElementById(id);let token=null,serial=0,role=null,expiry=null,accessView=null,draft=null,accessBusy=false,monthBusy=false,monthReady=false;
+(()=>{const $=id=>document.getElementById(id);let token=null,serial=0,role=null,expiry=null,accessView=null,draft=null,accessBusy=false,monthBusy=false,monthReady=false,selectedBusy=false,selectedReady=false;
 const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);return n};
 function clear(){ $('report').replaceChildren();$('reportSalon').replaceChildren(new Option('Все закреплённые','all'));$('reportSalon').disabled=true; }
-function accessControls(){const permitted=!!token&&role==='ТМ',ready=permitted&&!monthBusy&&!accessBusy&&!!accessView&&!draft;$('accessRead').disabled=!permitted||accessBusy||monthBusy;$('accessSection').disabled=!ready;$('accessShop').disabled=!ready;$('accessIssue').disabled=!ready;$('accessRevoke').disabled=!ready||!accessView?.grant||accessView.grant.revoked;$('accessConfirm').disabled=!permitted||accessBusy||monthBusy||!draft;$('accessCancel').disabled=!permitted||accessBusy||monthBusy||!draft;}
+function accessControls(){const permitted=!!token&&role==='ТМ',ready=permitted&&!monthBusy&&!selectedBusy&&!accessBusy&&!!accessView&&!draft;$('accessRead').disabled=!permitted||accessBusy||monthBusy||selectedBusy;$('accessSection').disabled=!ready;$('accessShop').disabled=!ready;$('accessIssue').disabled=!ready;$('accessRevoke').disabled=!ready||!accessView?.grant||accessView.grant.revoked;$('accessConfirm').disabled=!permitted||accessBusy||monthBusy||selectedBusy||!draft;$('accessCancel').disabled=!permitted||accessBusy||monthBusy||selectedBusy||!draft;}
 function clearAccess(){accessView=null;draft=null;accessBusy=false;$('accessData').replaceChildren();$('accessShop').replaceChildren();$('accessSummary').textContent='';accessControls();monthControls()}
-function monthControls(){const permitted=!!token&&role==='ТМ'&&!accessBusy&&!monthBusy&&!draft;$('monthLoad').disabled=!permitted;$('monthShop').disabled=!permitted||!monthReady;$('monthMetric').disabled=!permitted||!monthReady;}
+function monthControls(){const permitted=!!token&&role==='ТМ'&&!accessBusy&&!monthBusy&&!selectedBusy&&!draft;$('monthLoad').disabled=!permitted;$('monthShop').disabled=!permitted||!monthReady;$('monthMetric').disabled=!permitted||!monthReady;}
 function clearMonth(){monthBusy=false;monthReady=false;$('monthReport').replaceChildren();$('monthShop').replaceChildren(new Option('Все доступные',''));$('monthMetric').value='phones';monthControls()}
-function controls(){ $('reportLoad').disabled=!token||!['РТТ','УТТ'].includes(role);accessControls();monthControls(); }
+function controls(){ $('reportLoad').disabled=!token||!['РТТ','УТТ'].includes(role);accessControls();monthControls();selectedControls(); }
 async function post(payload){const r=await fetch('/api/staging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});return {r,v:await r.json()}}
-function reset(){clearTimeout(expiry);expiry=null;token=null;role=null;clear();clearAccess();clearMonth();controls()}
+function reset(){clearTimeout(expiry);expiry=null;token=null;role=null;clear();clearAccess();clearMonth();clearSelected();controls()}
 function scheduleExpiration(at){clearTimeout(expiry);if(!Number.isSafeInteger(at)||at<=Date.now()){serial++;reset();$('status').textContent='Тестовая сессия истекла';return false;}const t=token;expiry=setTimeout(()=>{if(token===t){serial++;reset();$('status').textContent='Тестовая сессия истекла'}},Math.min(at-Date.now(),2147483647));return true;}
 function render(v){
  if(v?.format!=='staging-reconciliation-v1'||v.auditOnly!==true||v.productionReady!==false||v.payrollConfirmed!==false||!v.filters?.length||!Array.isArray(v.days)||Object.values(v.actions??{}).some(Boolean))throw Error('bad fixture');
@@ -22,7 +22,7 @@ async function load(selection='all'){
  if(!token||!['РТТ','УТТ'].includes(role))return;const seq=++serial,current=token;clear();$('report').append(el('p','Загружаем…'));
  try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clear();$('status').textContent='Отчёт недоступен';return}render(v.report);$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){clear();$('status').textContent='Отчёт недоступен'}}
 }
-async function request(action){if(action==='session'&&(accessBusy||monthBusy))return;const seq=++serial,prior=token;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();$('status').textContent='Проверяем…';
+async function request(action){if(action==='session'&&(accessBusy||monthBusy||selectedBusy))return;const seq=++serial,prior=token;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();$('status').textContent='Проверяем…';
  try{
  if(action==='login'&&prior){try{await post({action:'logout',token:prior})}catch{}if(seq!==serial)return;}
  const {r,v}=await post(payload);if(seq!==serial){if(action==='login'&&r.ok&&typeof v.token==='string')void post({action:'logout',token:v.token}).catch(()=>{});return;}
@@ -39,7 +39,7 @@ function showAccess(v){
  $('accessShop').replaceChildren(...v.availableSalons.map(z=>new Option(z.name,z.key)),new Option('Все тестовые салоны','all'));$('accessShop').value=v.availableSalons[0]?.key??'';$('accessSummary').textContent='';controls();
 }
 async function accessAction(action,extra={}){
- if(!token||role!=='ТМ'||accessBusy||monthBusy)return;
+ if(!token||role!=='ТМ'||accessBusy||monthBusy||selectedBusy)return;
  const seq=++serial,current=token;
  // Clear stale contents during reads and require new readback after every mutation.
  if(action==='access_read'||action==='access_commit'){clearAccess();$('accessData').append(el('p','Проверяем…'))}
@@ -76,7 +76,7 @@ function showMonth(v){
  table.append(body);$('monthReport').replaceChildren(el('p',v.notice),table);monthReady=true;controls();
 }
 async function loadMonth(selection=null,metric='phones'){
- if(!token||role!=='ТМ'||accessBusy||monthBusy||draft)return;
+ if(!token||role!=='ТМ'||accessBusy||monthBusy||selectedBusy||draft)return;
  const seq=++serial,current=token;monthBusy=true;monthReady=false;$('monthReport').replaceChildren(el('p','Загружаем…'));controls();
  try{const {r,v}=await post({action:'month',token:current,selection,metric});if(seq!==serial||current!==token)return;monthBusy=false;
  if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearMonth();controls();$('status').textContent='Отчёт за месяц недоступен';return}
@@ -87,5 +87,19 @@ $('monthLoad').addEventListener('click',()=>void loadMonth());
 $('monthShop').addEventListener('change',()=>void loadMonth($('monthShop').value||null,$('monthMetric').value));
 $('monthMetric').addEventListener('change',()=>void loadMonth($('monthShop').value||null,$('monthMetric').value));
 
+function selectedControls(){const permitted=!!token&&role==='ТМ'&&!accessBusy&&!monthBusy&&!selectedBusy&&!draft;$('selectedLoad').disabled=!permitted;$('selectedTab').disabled=!permitted||!selectedReady;$('selectedShop').disabled=!permitted||!selectedReady;}
+function clearSelected(){selectedBusy=false;selectedReady=false;$('selectedReport').replaceChildren();$('selectedShop').replaceChildren(new Option('Все доступные',''));$('selectedTab').value='sales';selectedControls();}
+function showSelected(v,tab,selection){
+ if(!v||v.tab!==tab||v.selection!==selection||v.sourceComplete!==false||v.productionReady!==false||v.payrollConfirmed!==false||v.actions?.text!==false||v.actions?.xlsx!==false||!Array.isArray(v.filters)||!Array.isArray(v.tables)||v.tables.length!==(tab==='sales'?11:5))throw Error('invalid selected report');
+ const nodes=[el('p',v.notice)];for(const t of v.tables){if(!Array.isArray(t.headers)||!Array.isArray(t.rows))throw Error('invalid table');const table=el('table'),head=el('thead'),header=el('tr'),body=el('tbody');for(const h of t.headers)header.append(el('th',h));head.append(header);table.append(head);for(const row of t.rows){if(!Array.isArray(row)||row.length!==t.headers.length)throw Error('invalid row');const tr=el('tr');for(const value of row){if(value!==null&&typeof value!=='string'&&!Number.isFinite(value))throw Error('invalid cell');tr.append(el('td',value??'—'));}body.append(tr);}table.append(body);nodes.push(el('h3',t.title),table)}
+ $('selectedTab').value=tab;$('selectedShop').replaceChildren(new Option('Все доступные',''),...v.filters.map(z=>new Option(z.label,z.code)));$('selectedShop').value=selection??'';$('selectedReport').replaceChildren(...nodes);selectedReady=true;controls();
+}
+async function loadSelected(tab='sales',selection=null){
+ if(!token||role!=='ТМ'||accessBusy||monthBusy||selectedBusy||draft)return;
+ const seq=++serial,current=token;selectedBusy=true;selectedReady=false;$('selectedReport').replaceChildren(el('p','Загружаем…'));controls();
+ try{const {r,v}=await post({action:'selected',token:current,tab,selection});if(seq!==serial||current!==token)return;selectedBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearSelected();controls();$('status').textContent='Отчёт недоступен';return;}showSelected(v.report,tab,selection);}
+ catch{if(seq===serial){clearSelected();controls();$('status').textContent='Отчёт недоступен';}}
+}
+$('selectedLoad').addEventListener('click',()=>void loadSelected());$('selectedTab').addEventListener('change',()=>void loadSelected($('selectedTab').value,null));$('selectedShop').addEventListener('change',()=>void loadSelected($('selectedTab').value,$('selectedShop').value||null));
 $('reportLoad').addEventListener('click',()=>void load());$('reportSalon').addEventListener('change',()=>void load($('reportSalon').value));addEventListener('pagehide',()=>{serial++;reset()});
 })();
