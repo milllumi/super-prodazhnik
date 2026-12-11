@@ -42,6 +42,17 @@ async function run(){
  for(const [kind,n] of [["context",3],["rev",3],["packet",2]])for(let i=1;i<=n;i++){await deny(kind,i,(x,revoke)=>{revoke();return x},"revoked during read");await deny(kind,i,()=>{throw Error("private provider error")},"provider error");}
  const p=provider(f);p.revoke();eq(await readAudit(p),null,"initial revoked");eq(p.trace,[],"no reads after revocation");eq(await readAudit({}),null,"missing providers");
  const delayed=provider(f);let started,release;const ready=new Promise(r=>started=r),pending=new Promise(r=>release=r);delayed.readPacket=async()=>{started();await pending;return clone(f.envelope)};const work=readAudit(delayed);await ready;delayed.revoke();release();eq(await work,null,"pending source revoked");eq(delayed.trace,["context1","rev1"],"no later read");
+ // Reject data that would otherwise disappear during snapshot normalization.
+ const hidden=[
+  x=>{Object.defineProperty(x,"hidden",{value:"private",enumerable:false});return x},
+  x=>{x[Symbol("hidden")]="private";return x},
+  x=>{Object.defineProperty(x.scope.own,"hidden",{value:"private",enumerable:false});return x},
+  x=>{x.scope.own[Symbol("hidden")]="private";return x},
+  x=>{Object.setPrototypeOf(x.scope.own,Object.create(Array.prototype));return x},
+  x=>{Object.defineProperty(x.scope,"role",{value:x.scope.role,enumerable:false});return x}
+ ];
+ for(const edit of hidden){const p=await deny("context",1,edit,"hidden context rejected");eq(p.trace,["context1"],"no source on hidden context")}
+ for(const i of [1,2])for(const edit of [x=>{Object.defineProperty(x.packet.series.sim1c.rows[0],"hidden",{value:1});return x},x=>{x.packet.series.sim1c.rows[0].values[Symbol("hidden")]=1;return x},x=>{Object.defineProperty(x.packet.series.sim1c.rows[0].values,"hidden",{value:1});return x}])await deny("packet",i,edit,"hidden packet rejected");
  const reordered=provider(f,(k,i,x)=>i===2?canon(x):x);ck(!!await readAudit(reordered),"object key order is irrelevant");
  return {checks,cases};
 }
