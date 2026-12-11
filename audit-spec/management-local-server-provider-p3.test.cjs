@@ -42,6 +42,14 @@ async function run(create){
   if(['СП','ТМ'].includes(role)){await reject(()=>u.open('reconciliation'));eq(calls.length,1,'no protected transport');continue}
   const v=await u.open('reconciliation'),x=await v.load();eq(x.series.sim1c[0].value,role==='РТТ'?0:2,'same-session projection');eq(calls.filter(r=>r.action==='q34_reconciliation_get'),[{action:'q34_reconciliation_get',token}],'same token');eq(calls.filter(r=>r.action==='q34_personal_get').length,2,'paired own scope');await u.logout();await reject(()=>v.load());ck(!v.capture()(),'logout guard');
  }
+ if(create)for(const role of ['РТТ','УТТ','СП','ТМ']){
+  cases++;const f=addTraffic(fixture(role)),calls=[],d=dom();
+  const u=create(async r=>{calls.push(copy(r));switch(r.action){case 'q34_session_login':return {ok:true,token,role:role==='СП'?'seller':'manager',roleTitle:role,expires:new Date(now+3600000).toISOString()};case 'q34_personal_get':return copy(f.raw);case 'q34_reconciliation_get':return copy(f.data);case 'q34_session_logout':return {ok:true,allSessions:false};default:throw Error('unexpected')}},{isolatedReadBridge:true,isolatedServerReconciliation:true,now:()=>now,purge:()=>true,clearView:()=>true,readContext:async()=>{throw Error('wrong context')},readReport:async()=>{throw Error('wrong report')}});
+  eq((await u.login(actor,'1234')).state,'active','mount shared login');
+  if(['СП','ТМ'].includes(role)){await reject(()=>u.mountLocalReconciliation(d.root));eq(d.root.children.length,0,'forbidden role no DOM');eq(calls.length,1,'forbidden role no report');continue}
+  const m=await u.mountLocalReconciliation(d.root);ck(m.checkSession(),'mounted same-session');ck(d.all(d.root).some(x=>x.textContent.includes('даты источника по 2026-12-03')),'protected date rendered');eq(calls.filter(r=>r.action==='q34_reconciliation_get'),[{action:'q34_reconciliation_get',token}],'same token for mount');
+  await u.open('reconciliation');eq(d.root.children.length,0,'navigation clears report');ck(!m.checkSession(),'old handle invalid');const next=await u.mountLocalReconciliation(d.root);await u.logout();eq(d.root.children.length,0,'logout clears mounted report');ck(!next.checkSession(),'logout invalidates handle');
+ }
  return {checks,cases};
 }
 if(require.main===module)run(require('./management-unified-reader-p3.cjs').create).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
