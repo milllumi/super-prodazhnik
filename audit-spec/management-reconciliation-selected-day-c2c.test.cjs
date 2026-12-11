@@ -206,3 +206,34 @@ function checkExtremeGeometryAndRights(chart,adapter,client,fixture){
  return {checks,geometryCases,denials};
 }
 console.log("extreme geometry and permissions",checkExtremeGeometryAndRights(chart,adapter,client,fixture));
+
+ // Full-month actual XLSX readback, independently compare typed XML cells to the export model.
+function checkFullMonthXML(chart,adapter,client,reconcile,engine){
+ let checks=0,books=0,sheets=0,cells=0,blanks=0,scenarios=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m);
+ const decode=b=>decodeURIComponent(Array.from(b,x=>"%"+x.toString(16).padStart(2,"0")).join(""));
+ const unesc=s=>s.replace(/&(?:amp|lt|gt|quot|apos);/g,x=>({"&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'"}[x]));
+ const col=i=>{let a="";for(i++;i;i=Math.floor((i-1)/26))a=String.fromCharCode(65+(i-1)%26)+a;return a};
+ function unzip(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength),o={};let p=0;while(d.getUint32(p,true)===0x04034b50){eq(d.getUint16(p+8,true),0,"stored zip");const size=d.getUint32(p+18,true),len=d.getUint16(p+26,true),extra=d.getUint16(p+28,true),name=decode(b.slice(p+30,p+30+len)),start=p+30+len+extra;ok(!Object.hasOwn(o,name),"unique entry");ok(start+size<=b.length,"entry bounds");o[name]=decode(b.slice(start,start+size));p=start+size}eq(d.getUint32(p,true),0x02014b50,"central directory");eq(d.getUint32(b.length-22,true),0x06054b50,"end directory");return o}
+ function compare(xml,expected){const rr=[...xml.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)];eq(rr.length,expected.length,"row count");ok(!/<f(?:\s|>)/.test(xml),"no formulas");
+  for(let i=0;i<rr.length;i++){eq(Number(rr[i][1]),i+1,"row index");const actual={};for(const c of rr[i][2].matchAll(/<c r="([A-Z]+)(\d+)"(?: t="(inlineStr)")?>([\s\S]*?)<\/c>/g)){eq(Number(c[2]),i+1,"cell row");ok(!Object.hasOwn(actual,c[1]),"unique cell");const val=c[4].match(/<v>(.*?)<\/v>/);actual[c[1]]=val?Number(val[1]):unesc(c[4].match(/<t xml:space="preserve">([\s\S]*?)<\/t>/)[1]);eq(c[3]||null,val?null:"inlineStr","type");cells++}
+   const wanted={};for(let j=0;j<expected[i].length;j++){const v=expected[i][j];if(v===null){eq(Object.hasOwn(actual,col(j)),false,"blank cell remains blank");blanks++}else wanted[col(j)]=v}eq(actual,wanted,"exact typed row");
+  }
+ }
+ const source=fixture.toString().replaceAll('"2026-12-11"','asOf').replaceAll('"2026-12"','period').replaceAll('"2026-10"','stalePeriod');
+ const factory=new Function("reconcile","period","asOf","stalePeriod",source+";return fixture");
+ for(const [period,cutoff] of [["2027-02",28],["2028-02",29],["2027-04",30],["2027-12",31]])for(const role of ["TM","RTT","UTT"])for(const plan of [true,false])for(const mode of ["named","partial","stale"]){
+  const {e,bundle}=factory(reconcile,period,period+"-"+cutoff,"2026-10")(role,plan,cutoff,mode,1);scenarios++;
+  for(const p of bundle.projections){const v=client.view(bundle,e,p.selection);
+   for(const panel of ["main","operator","alert"]){
+    const interactions=panel==="alert"?[null]:[null,{index:0,locked:false},{index:cutoff-1,locked:true}];
+    for(const interaction of interactions){let model;const out=adapter.exportFor(bundle,e,p.selection,panel,"xlsx",null,{workbook(m){model=m;return engine.workbook(m)}},null,null,interaction);eq(out.state,"ready","actual workbook");books++;const z=unzip(out.bytes);
+     const tabs=[model.chart,model.table].filter(Boolean);eq(Object.keys(z).filter(k=>k.startsWith("xl/worksheets/")).length,tabs.length,"sheet count");
+     for(let i=0;i<tabs.length;i++){const t=tabs[i];sheets++;const expected=[[model.title],...model.context.map(x=>[x]),[t.title],t.headers,...t.rows];compare(z["xl/worksheets/sheet"+(i+1)+".xml"],expected)}
+     if(panel!=="alert"){eq(model.chart.rows.map(r=>r[0]),v.days,"all dates");if(interaction)ok(model.context.includes("Выбранная дата: "+v.days[interaction.index]+" · "+(interaction.locked?"День зафиксирован":"Без фиксации")),"selection context")}
+    }
+   }
+  }
+ }
+ return {checks,books,sheets,cells,blanks,scenarios};
+}
+console.log("full month actual XML",checkFullMonthXML(chart,adapter,client,reconcile,require('../q34-preview-export.js')));
