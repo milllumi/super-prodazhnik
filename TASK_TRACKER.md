@@ -1,8 +1,8 @@
 # SUPER PROдажник — реестр задач
-Снимок на 11.12.2026 P3-l/P1-l. Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
+Снимок на 11.12.2026 P3-m/P1-m. Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
  
 ## Текущая оценка
-78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code checkpoint 6177bc8, [CI 48843410377](https://github.com/milllumi/super-prodazhnik/actions/runs/48843410377) queued. 24/24 targeted and 182/182 limited integration (33 cases, 19 actual modules/10 unused stubs, two unrelated scenarios omitted only in harness); native CI not verified. See [passport P3-l](AUDIT-PASSPORT.md).
+78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code checkpoint 40122ba, [CI 48845467549](https://github.com/milllumi/super-prodazhnik/actions/runs/48845467549) queued. 25/25 targeted and 194/194 limited integration (34 cases, 19 actual modules/10 unused stubs, two unrelated scenarios omitted only in harness); native CI not verified. See [passport P3-m](AUDIT-PASSPORT.md).
  
 | ID | Веха | Статус / следующий критерий |
 |---|---|---|
@@ -25,8 +25,8 @@
 | T17 | Разрешение публикации | Отложено владельцем, запрещено до явного согласования |
  
 ## Статусы и продолжение
-- Выполнено и проверено на ограниченном уровне: P3-l TM manager roster proof (24/24 targeted, 182/182 limited integrated), P1-l traffic 7/11, 3 absent names and blank-owner ambiguity, last zero with no observations. P1-k 15799/15799 and P3-j 76/76 earlier checks retained. Not live integration.
-- Выполнено, требует проверки: P3-l native CI, actual isolated authorization and read cost; P1-k formula proof provider integration; P3-j full unified suite.
-- В работе: P3-m/P1-m trusted context/partition, explicit local near/plan authority, source corrections only with approval, real isolated provider; P2 исторические поля/записи параллельно.
+- Выполнено и проверено на ограниченном уровне: P3-m protected server journal and scoped notice (25/25 targeted, 194/194 limited integration); P1-m 1672 structural owner/shop/date matches in bounded source. Prior P3-l and P1-k checks retained, plan 9/11 and traffic 7/11 open. Not live integration.
+- Выполнено, требует проверки: P3-m and P3-l native CI, live isolated authorization and read cost, orphan/history parity; P1-k formula proof actual provider integration.
+- В работе: P3-n/P1-n complete actual isolated provider route and historical/write parity; local near/plan and orphan authority require new independent proof; source corrections only with owner approval; P2 исторические поля/записи параллельно.
 - Не выполнено / заблокировано / отложено: вехи T01–T17 выше; детальные подэтапы в [ROADMAP](AUDIT-ROADMAP.md), [READINESS](AUDIT-READINESS.md).
 - Дизайн-ветку не объединять самовольно; P4 native и независимая visual приёмка, P5 отдельная миграция. Не запускать повторные CI ради числа, не уменьшать тесты. Публикация/merge/main/production/source writes запрещены.
