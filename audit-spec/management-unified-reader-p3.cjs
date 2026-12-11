@@ -90,6 +90,10 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
  }
  async function open(id,period="2026-12"){
   const seq=switchView();if(!core.cancel())return deny();
+  if(id==="selectedReports"){
+   if(!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="reports"))return deny();
+   return require('./management-selected-provider-p3.cjs').create(session,()=>current(seq),period);
+  }
   if(id==="month"){
    if(!current(seq)||period!=="2026-12"||session.status().roleTitle!=="ТМ"||!core.menu().menu.some(x=>x.id==="results"))return deny();
    return require('./management-month-provider-p3.cjs').create(session,()=>current(seq),period);
