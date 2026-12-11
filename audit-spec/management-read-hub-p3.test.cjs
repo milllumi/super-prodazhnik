@@ -1,5 +1,5 @@
 'use strict';
-const {create}=require('./management-read-hub-p3.cjs');
+const {create}=require('./management-read-hub-p3.cjs'),{mountSystem}=require('./management-quality-system-p2.cjs');
 async function runTests(createHub,access,system,summary,journal,provider){
  let checks=0,cases=0;const ck=(b,m)=>{checks++;if(!b)throw Error(checks+" "+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),copy=x=>JSON.parse(JSON.stringify(x)),now=Date.parse("2026-12-11T12:00:00Z");
  const reject=async(f,m)=>{let denied=false;try{await f()}catch{denied=true}ck(denied,m)};
@@ -23,6 +23,7 @@ async function runTests(createHub,access,system,summary,journal,provider){
  {cases++;const f=fixture(),h=hub(f),v=await h.open("auth");f.context.system.people=[];await reject(()=>v.read({action:"q34_auth_activity_get",page:1}),"scope drift");eq(f.trace.length,0,"no transport on drift");ck(!v.capture()(),"invalidated")}
  {cases++;const f=fixture();let start,release;const pending=new Promise(r=>release=r),started=new Promise(r=>start=r),base=f.host.read;f.host.read=async r=>{start();await pending;return base(r)};const h=hub(f),v=await h.open("auth"),work=v.read({action:"q34_auth_activity_get",page:1});await started;await h.open("links");release();await reject(()=>work,"late response");ck(!v.capture()(),"stale view")}
  {cases++;const f=fixture();let start,release,first=true;const pending=new Promise(r=>release=r),started=new Promise(r=>start=r),base=f.host.readReport;f.host.readReport=async id=>{if(first){first=false;start();await pending}return base(id)};const h=hub(f),v=await h.open("summary"),old=v.load();await started;const latest=await v.load({selection:"001"});eq(latest.selection,"001","latest selection");release();await reject(()=>old,"superseded report");}
+ {cases++;const f=fixture(),h=hub(f),a=await h.open("auth"),dom=()=>({innerHTML:"",contains:()=>true,replaceChildren(){this.innerHTML=""},addEventListener(){},removeEventListener(){},querySelector(){return {focus(){}}}}),r=dom(),m=mountSystem(r,"auth",a);ck(await m.load()&&r.innerHTML.includes("Страница 1 из 2"),"mounted auth");ck(await m.load(2)&&r.innerHTML.includes("Страница 2 из 2"),"mounted page 2");const l=await h.open("links");ck(!m.checkSession()&&!r.innerHTML,"previous view purged");const r2=dom(),m2=mountSystem(r2,"links",l);ck(await m2.load()&&r2.innerHTML.includes("Подключение и право записи не подтверждены"),"mounted registry");f.revoke();ck(!m2.checkSession()&&!r2.innerHTML,"logout clears registry");m.destroy();m2.destroy();}
  return {checks,cases};
 }
 const run=()=>runTests(create);
