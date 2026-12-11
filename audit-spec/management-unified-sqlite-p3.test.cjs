@@ -25,6 +25,8 @@ async function run(){
  }finally{a?.close();b?.close();s?.close();fs.rmSync(directory,{recursive:true,force:true})}
  }
  {cases++;const f=fixture('normal'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'super-unified-')),o={directory,isolatedWriteTest:true};try{let rejected=false;try{Bridge.open(f.transport,f.options,o)}catch{rejected=true}ck(rejected,'no auto-provision');eq(fs.readdirSync(directory),[],'no file created');Storage.provision(o);for(const opts of [{...f.options,isolatedGrantWrite:false},{...f.options,grantStore:{}},{...f.options,grantNonce:()=>''}]){let denied=false;try{Bridge.open(f.transport,opts,o)}catch{denied=true}ck(denied,'explicit isolated native store only')}eq(f.writes,0,'no mutation')}finally{fs.rmSync(directory,{recursive:true,force:true})}}
+ {cases++;const f=fixture('normal'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'super-unified-')),o={directory,isolatedWriteTest:true};let a;
+ try{Storage.provision(o);let start,release;const begun=new Promise(r=>start=r),hold=new Promise(r=>release=r);a=Bridge.open(async req=>{if(req.action==='q34_session_login'){start();await hold}return f.transport(req)},f.options,o);const pending=a.login('Демо ТМ','1234');await begun;a.close();release();let denied=false;try{await pending}catch{denied=true}ck(denied,'late login suppressed after close');ck(!a.checkSession(),'closed instance');eq(f.writes,0,'no write after close')}finally{a?.close();fs.rmSync(directory,{recursive:true,force:true})}}
  return {checks,cases};
 }
 if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
