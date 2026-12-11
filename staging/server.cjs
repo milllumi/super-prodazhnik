@@ -1,6 +1,7 @@
 'use strict';
 // Closed loopback-only staging harness. Never reads production config, sheets, or API.
 const http=require('node:http'), fs=require('node:fs/promises'), path=require('node:path'), crypto=require('node:crypto');
+const Reconciliation=require('./reconciliation.cjs');
 const roles=Object.freeze({'demo-sp':'СП','demo-ptt':'ПТТ','demo-rtt':'РТТ','demo-utt':'УТТ','demo-tm':'ТМ','demo-new':'НОВИЧОК'});
 const files=new Set(['staging/console.html','staging/console.js','q34-preview.html','q34-preview.css','day-sheet-calculator.js','q34-client-contract.js','q34-client-reports.js','q34-client-personal.js','q34-client-operational.js','q34-client-rating.js','q34-client-write.js','q34-client-session.js','q34-client-navigation.js','q34-client-report-reader.js','q34-client-rut.js','q34-client-receipts.js','q34-client-news.js','q34-client-notification.js','q34-client-coordinator.js','q34-preview-rut-fixture.js','q34-preview-charts.js','q34-preview-export.js','q34-preview-report-export.js','q34-preview.js','icons/apple-touch-icon.png']);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png'};
@@ -33,6 +34,16 @@ function create({root=path.join(__dirname,'..'),password,now=Date.now}={}){
      const s=typeof p.token==='string'?sessions.get(p.token):null;if(!s)return json(res,401,{error:'invalid_session'});
      if(p.action==='logout'){sessions.delete(p.token);return json(res,200,{ok:true,synthetic:true})}
      return json(res,200,{ok:true,synthetic:true,role:s.role,expires:s.expires});
+    }
+    if(p.action==='reconciliation'&&keys('action','token','selection')){
+     const s=typeof p.token==='string'?sessions.get(p.token):null;
+     const live=()=>!!s&&sessions.get(p.token)===s&&s.expires>now();
+     if(!live())return json(res,401,{error:'invalid_session'});
+     if(!Reconciliation.permitted(s.role))return json(res,403,{error:'forbidden'});
+     try{const report=await Reconciliation.read(s.role,p.selection,live);
+      if(!live())return json(res,401,{error:'invalid_session'});
+      return json(res,200,{ok:true,synthetic:true,report});
+     }catch{return json(res,live()?403:401,{error:live()?'forbidden':'invalid_session'})}
     }
     return json(res,400,{error:'unsupported_test_action'});
    }
