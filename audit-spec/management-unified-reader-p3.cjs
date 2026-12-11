@@ -7,7 +7,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
  let session=null,hub=null,sessionGuard=null,serial=0;
  const invalidate=()=>{serial++;hub?.close();hub=null;sessionGuard=null};
  const core=Coordinator.create(transport,{now:options.now,clearView:options.clearView,purge:reason=>{invalidate();return options.purge(reason)},isolatedReadBridge:true,bindIsolatedReadBridge:s=>{session=s}});
- const sections={auth:"auth",links:"links",access:"access",tariffs:"tariffs",summary:"pivot",discrepancy:"receiptquality"};
+ const sections={auth:"auth",links:"links",access:"access",tariffs:"tariffs",summary:"pivot",discrepancy:"receiptquality",tmBonus:"tmbonus"};
  const active=()=>session.status().state==="active";
  function switchView(){serial++;hub?.cancel();return serial}
  const current=seq=>seq===serial&&active()&&seq===serial;
@@ -15,7 +15,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
   const live=()=>current(seq)&&v.capture()();
   const guarded=fn=>async(...args)=>{if(!live())return deny();const result=await fn(...args);if(!live())return deny();return result};
   // This bridge is read-only, including access. Explicit grant mutations stay in P3 isolated writer.
-  if(id==="summary"||id==="discrepancy")return Object.freeze({capture:()=>live,load:guarded(v.load)});
+  if(id==="summary"||id==="discrepancy"||id==="tmBonus")return Object.freeze({capture:()=>live,load:guarded(v.load)});
   return Object.freeze({capture:()=>live,readScope:guarded(v.readScope),read:guarded(v.read)});
  };
  function getHub(){
@@ -37,7 +37,8 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
    if(territory!==null&&territory!==signature||
       c.access!==null&&(!Array.isArray(c.access?.targets)||!c.access.targets.every(t=>Array.isArray(t?.salons)&&t.salons.every(z=>list.some(s=>same(z,s)))))||
       c.summary!==null&&(!Array.isArray(c.summary?.shops)||c.summary.shops.length!==list.length||!c.summary.shops.every(z=>list.some(s=>s.code===z?.code&&s.name===z.label)))||
-      c.discrepancy!==null&&(!Array.isArray(c.discrepancy?.shops)||!c.discrepancy.shops.every(z=>list.some(s=>s.code===z)))){
+      c.discrepancy!==null&&(!Array.isArray(c.discrepancy?.shops)||!c.discrepancy.shops.every(z=>list.some(s=>s.code===z)))||
+      c.tmBonus!=null&&(!Array.isArray(c.tmBonus.shops)||c.tmBonus.shops.length!==list.length||!c.tmBonus.shops.every(z=>list.some(s=>s.code===z?.code&&s.name===z.label&&s.brand===z.brand)))){
     session.discardScope();return deny()
    }
    // q34_team_get is the observed worked roster, not historical or complete staffing.
