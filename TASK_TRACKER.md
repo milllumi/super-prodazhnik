@@ -2,7 +2,7 @@
 Снимок на 11.12.2026 P3-p/P1-p (в работе). Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
  
 ## Текущая оценка
-78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code/test/CI checkpoint 532db161, [CI 48853242142](https://github.com/milllumi/super-prodazhnik/actions/runs/48853242142) queued. P3-p local raw drift fix: 56/56 direct saved-code assertions, 17 cases; full native and optional unified scenarios not verified. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
+78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code/test/CI checkpoint 4bb2cc16, [CI 48855162477](https://github.com/milllumi/super-prodazhnik/actions/runs/48855162477) queued. P3-p local raw drift fix: 56/56 direct saved-code assertions, 17 cases; full native and optional unified scenarios not verified. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
  
 | ID | Веха | Статус / следующий критерий |
 |---|---|---|
@@ -36,3 +36,5 @@
 - P3-p2: strict reconciliation and hub scope snapshots, 5276/5276 exact boundary readback, 85/85 hub and 132/132 selected pre-commit V8, hub saved execution pending. +27 assertions/+16 cases; no release milestone closed. Actual authority and source/history/write parity still open.
 
 - P3-p3: actual server route issue/revoke with persisted readback and renewed authority; 59/59 new exact saved-code assertions, 73/73 existing provider regression, three old negative controls. Native/staging/same-session browser and physical storage acceptance still open. T09 not closed. Next P3-p4 isolated authorized grant/reconciliation provider.
+
+- P3-p4: isolated same-session grant dispatch, 53/53 + 57/57 saved-code targeted V8 assertions. Default read-only; explicit confirmation, role, territory, retained CAS lane, readback. T09 not closed; real physical storage/server, UI and native CI open. Next P3-p5.
