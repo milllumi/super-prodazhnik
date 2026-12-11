@@ -7,12 +7,13 @@ const root=path.resolve(__dirname,'..'),names=['management-reconciliation-client
  function fixture(role,canPlan,cutoff,mode,seed,actions={chart:true,card:true,text:true,xlsx:true}){
   const own=Array.from({length:role==="TM"?11:role==="RTT"?1:2},(_,i)=>({code:i===0?"A":i===1?"B":"S"+i,label:"Демо салон "+(i+1)})),near=role==="TM"?[]:[{code:"C",label:"Демо смежный салон",parent:"A"}];
   const e={role,period:"2026-12",cutoff,canPlan,own,near,actions};
-  const s={role,period:e.period,asOf:"2026-12-11",cutoff,canPlan,own:own.map(x=>x.code),near:near.map(({code,parent})=>({code,parent}))};
+  const s={role,period:e.period,asOf:cutoff===31?"2026-12-31":"2026-12-11",cutoff,canPlan,own:own.map(x=>x.code),near:near.map(({code,parent})=>({code,parent}))};
   const auth={role,period:s.period,asOf:s.asOf,own:s.own,canPlan,nearGrants:s.near.map(x=>({...x,relation:"same-address-other-brand",allowed:true}))};
   const codes=[...s.own,...s.near.map(x=>x.code)];
   const source=(k,scalar=false)=>{const status=mode==="stale"&&["traffic","simOp","inactive","active","planConv"].includes(k)?k==="traffic"||scalar?"undated":"stale":"dated";return {status,period:status==="dated"?s.period:status==="stale"?"2026-10":null,asOf:status==="dated"?s.asOf:null,throughDay:status==="dated"?cutoff:0,revision:"private-test-revision",rows:codes.map((code,j)=>({code,identity:"exact",values:Array.from({length:scalar?1:cutoff},(_,i)=>status!=="dated"?null:mode==="partial"&&(i+j+seed)%4===0?null:scalar?seed%2===0?0:10: k==="traffic"?10+j: k==="sim1c"?(i+seed)%3===0?0:2+j:k==="plan"?4+j:k==="active"?3:k==="inactive"?0:5)}))}};
   const fields=["sim1c","traffic","simOp","inactive","active",...(canPlan?["plan"]:[])],packet={period:s.period,cutoff,sourceComplete:false,series:Object.fromEntries(fields.map(k=>[k,source(k)])),...(canPlan?{conversion:source("planConv",true)}:{})};
   const agg=k=>mode==="stale"||mode==="partial"?{state:"unverified",period:null,asOf:null,revision:null,coveredCodes:null,values:null}:{state:mode==="named"?"verified":"absent",period:s.period,asOf:s.asOf,revision:"private-test-revision",coveredCodes:s.own,values:mode==="named"?Array.from({length:k==="planConv"?1:cutoff},(_,i)=>k==="planConv"?5:k==="traffic"?21:i===0?null:11):null};
+  if(cutoff===31)for(const row of packet.series.sim1c.rows)row.values=row.values.map((x,i)=>i===0?-100000000000:i===30?100000000000:x);
   const a=role==="TM"?Object.fromEntries(["traffic",...(canPlan?["plan","planConv"]:[])].map(k=>[k,agg(k)])):null;
   const bundle={format:"reconciliation-audit-bundle-v1",projections:["all",...codes].map(k=>reconcile(s,packet,auth,a,k))};
   return {e,bundle};
@@ -25,7 +26,7 @@ async function run(){
  const assets={"/":["text/html; charset=utf-8",html],"/preview.css":["text/css",await fs.readFile(path.join(root,"q34-preview.css"))],"/recon.css":["text/css",await fs.readFile(path.join(root,"audit-spec/management-reconciliation-preview-c2c.css"))],"/charts.js":["application/javascript",await fs.readFile(path.join(root,"q34-preview-charts.js"))],"/engine.js":["application/javascript",await fs.readFile(path.join(root,"q34-preview-export.js"))],"/bundle.js":["application/javascript",bundle],"/icons/apple-touch-icon.png":["image/png",await fs.readFile(path.join(root,"icons/apple-touch-icon.png"))]};
  const server=http.createServer((req,res)=>{const a=assets[req.url];if(!a){res.statusCode=404;res.end();return}res.setHeader("content-type",a[0]);res.end(a[1])});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
- const counts={contexts:0,views:0,downloads:0,png:0,textCopies:0,pngCopies:0,races:0,denials:0,loader:0,fullPages:0,presentation:0,chartGeometry:0,chartLabels:0,recent:0,scrollInteraction:0,textBounds:0};let browser;
+ const counts={contexts:0,views:0,downloads:0,png:0,textCopies:0,pngCopies:0,races:0,denials:0,loader:0,fullPages:0,presentation:0,chartGeometry:0,chartLabels:0,recent:0,scrollInteraction:0,textBounds:0,monthBounds:0};let browser;
  try{
  browser=await chromium.launch({args:["--no-sandbox"]});
  for(const role of ["TM","RTT","UTT"]){
@@ -33,6 +34,7 @@ async function run(){
   for(const [mode,plan,cutoff,source,actions] of [["full",true,10,"named",{chart:true,card:true,text:true,xlsx:true}],["partial",false,10,"partial",{chart:true,card:true,text:true,xlsx:true}],["stale",true,10,"stale",{chart:true,card:true,text:true,xlsx:true}],["denied",false,10,"named",{chart:false,card:false,text:false,xlsx:false}],["empty",true,0,"named",{chart:true,card:true,text:true,xlsx:true}]]){
    const f=fixture(role,plan,cutoff,source,1,actions);packets[mode]={revision:"synthetic-"+mode,scope:f.e,bundle:f.bundle};
   }
+  const month=fixture(role,true,31,"named",1);packets.month={revision:"synthetic-month-boundary",scope:month.e,bundle:month.bundle};
   for(const [width,height] of [[320,900],[390,900],[568,320],[900,900],[1440,900]])for(const theme of ["classic","pixel","style","comic"])for(const dark of [false,true]){
    const ctx=await browser.newContext({viewport:{width,height},reducedMotion:"reduce",serviceWorkers:"block",acceptDownloads:true});
    try{
@@ -109,6 +111,10 @@ async function run(){
       }
      }
     }
+    assert.equal(await load("month","A"),"ready");
+    for(const id of ["main","operator"]){const dates=panel(id).locator("svg [data-recon-date]");assert.equal(await dates.first().getAttribute("data-recon-date"),"0");assert.equal(await dates.last().getAttribute("data-recon-date"),"30")}
+      for(const id of ["main","operator"]){const bounds=await panel(id).locator("svg").evaluate(svg=>{const vb=svg.viewBox.baseVal,items=[...svg.querySelectorAll("text[data-recon-date],text[data-recon-tick],text[data-recon-value]")].map(x=>{const b=x.getBBox();return {text:x.firstChild?.textContent,x:b.x,y:b.y,w:b.width,h:b.height}});return {outside:items.filter(b=>b.x<-.5||b.y<-.5||b.x+b.w>vb.width+.5||b.y+b.h>vb.height+.5),overlap:items.flatMap((a,i)=>items.slice(i+1).filter(b=>a.x<b.x+b.w-.5&&a.x+a.w>b.x+.5&&a.y<b.y+b.h-.5&&a.y+a.h>b.y+.5).map(b=>[a,b]))}});assert.deepEqual(bounds.outside,[],JSON.stringify({role,width,theme,dark,mode:"month",id,bounds}));assert.deepEqual(bounds.overlap,[],JSON.stringify({role,width,theme,dark,mode:"month",id,bounds}));counts.monthBounds++}
+    await panel("main").locator("svg").screenshot({path:path.join(shot,"month-chart.png"),animations:"disabled"});
     await p.evaluate(()=>{window.delay=true;window.old=window.load("full","A")});await p.waitForFunction(()=>window.pending.length===1);await p.evaluate(()=>window.delay=false);assert.equal(await load("partial","A"),"ready");await p.evaluate(()=>window.pending.shift()());assert.equal(await p.evaluate(()=>window.old.then(x=>x.state)),"stale");assert.equal(await select.inputValue(),"A");assert.equal(await p.locator("#loader").isVisible(),false);counts.races++;
     await p.evaluate(()=>{window.packets.partial.scope.actions.text=false;window.host.check()});assert.equal(await p.locator("[data-reconciliation-audit]").count(),0);await p.evaluate(()=>window.logout());assert.deepEqual(errors,[]);assert.deepEqual(external,[]);counts.contexts++;
    }finally{await ctx.close()}
