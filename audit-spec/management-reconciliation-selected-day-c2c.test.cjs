@@ -105,3 +105,27 @@ function checkWorkbookContents(chart,adapter,client,fixture,engine){
  return {checks,books,sheets,cells,scenarios};
 }
 console.log("actual workbook contents",checkWorkbookContents(chart,adapter,client,fixture,require('../q34-preview-export.js')));
+
+ // Calendar variation of the original fixture; existing December cases remain unchanged.
+function checkCalendar(reconcile,client,adapter){
+ let checks=0,scenarios=0,dates=0,rejections=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,150))};const ok=(a,m)=>eq(!!a,true,m),copy=x=>JSON.parse(JSON.stringify(x));
+ // Reuse the same source shape and value rules, varying only trusted dates.
+ const source=fixture.toString().replaceAll('"2026-12-11"','asOf').replaceAll('"2026-12"','period').replaceAll('"2026-10"','stalePeriod');
+ const factory=new Function("reconcile","period","asOf","stalePeriod",source+";return fixture");
+ for(const year of [2026,2027,2028])for(let month=1;month<=12;month++){
+  const mm=String(month).padStart(2,"0"),period=year+"-"+mm,max=new Date(Date.UTC(year,month,0)).getUTCDate(),asOf=period+"-"+max,stale=new Date(Date.UTC(year,month-2,1)).toISOString().slice(0,7);
+  for(const role of ["TM","RTT","UTT"])for(const plan of [true,false])for(const cutoff of [0,1,max])for(const mode of ["named","partial","stale"]){
+   const {e,bundle}=factory(reconcile,period,asOf,stale)(role,plan,cutoff,mode,1);scenarios++;
+   for(const p of bundle.projections){const v=client.view(bundle,e,p.selection);ok(v,"valid view");eq(v.days.length,cutoff,"day length");
+    for(let i=0;i<cutoff;i++){eq(v.days[i],String(i+1).padStart(2,"0")+"."+mm+"."+year,"day label");dates++}
+    eq(client.view(bundle,e,"UNAUTHORIZED"),null,"foreign salon");rejections++;
+    const altered=copy(e);altered.cutoff=max+1;eq(client.view(bundle,altered,p.selection),null,"bad cutoff");rejections++;
+    const wrong=copy(e);wrong.period=stale;eq(client.view(bundle,wrong,p.selection),null,"cross month");rejections++;
+    if(cutoff){const text=adapter.exportFor(bundle,e,p.selection,"main","text",null,null,null,null,{index:cutoff-1,locked:true});ok(text.includes(v.days.at(-1)),"actual date in export")}
+    if(!plan)eq(Object.hasOwn(v.series,"plan"),false,"plan denied");
+   }
+  }
+ }
+ return {checks,scenarios,dates,rejections};
+}
+console.log("calendar regression",checkCalendar(reconcile,client,adapter));
