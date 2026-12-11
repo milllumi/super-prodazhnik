@@ -329,3 +329,16 @@ html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exit
 [data-sl-progress]>.sl-report{border-radius:var(--ct-menu-r,12px);min-block-size:76px}
 [data-sl-progress] .sl-status{line-height:1.35}
 @media(prefers-reduced-motion:reduce){[data-sl-progress] .sl-prog i{opacity:.8}}
+
+/* ROADMAP 21: stop hidden decorative animation while the welcome is on top.
+   Keep the welcome wave, avatar, reveal, timing and report loaders unchanged. */
+.sl-screen.sl5-greeting::before,
+.sl-screen.sl5-greeting::after,
+.sl-screen.sl5-greeting :is(.sl-center,.sl4-stage),
+.sl-screen.sl5-greeting :is(.sl-center,.sl4-stage)::before,
+.sl-screen.sl5-greeting :is(.sl-center,.sl4-stage)::after,
+.sl-screen.sl5-greeting :is(.sl-center,.sl4-stage) *,
+.sl-screen.sl5-greeting :is(.sl-center,.sl4-stage) *::before,
+.sl-screen.sl5-greeting :is(.sl-center,.sl4-stage) *::after{
+  animation-play-state:paused!important;
+}

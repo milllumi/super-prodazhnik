@@ -107,10 +107,14 @@
   #m-analytics .an4-share span{width:44px}
 }
 @media(max-width:560px){
-  #m-analytics .an4-people{table-layout:fixed}
-  #m-analytics .an4-people thead th:nth-child(2){width:27%}
-  #m-analytics .an4-people thead th:nth-child(3){width:20%}
-  #m-analytics .an4-people tbody .num{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+  /* Preserve complete amounts and percentage values. Only the name/salon
+     column may wrap; the existing focusable table region owns any overflow. */
+  #m-analytics .an4-staff-rows{min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  #m-analytics .an4-people{table-layout:auto;min-inline-size:100%}
+  #m-analytics .an4-people thead th:nth-child(2),
+  #m-analytics .an4-people thead th:nth-child(3){width:1%;white-space:nowrap}
+  #m-analytics .an4-people tbody :is(td.num,.an4-share,.an4-share .num){white-space:nowrap;overflow-wrap:normal;word-break:normal;line-height:1.2;font-variant-numeric:tabular-nums}
+  #m-analytics .an4-people tbody th[scope=row]{min-inline-size:110px}
   #m-analytics .an4-person-tags :is(.lead,em){max-width:100%;white-space:normal;overflow-wrap:anywhere}
   #m-analytics .an4-share span{max-width:100%}
 }

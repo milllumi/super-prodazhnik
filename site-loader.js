@@ -99,32 +99,58 @@
     const pre=reportPreset();
     return `<div class="${dark(root.dataset.theme)?'sl-dark':''}" data-sl-report="${key}"${refresh?' data-sl-progress':''}><div class="sl-surface sl-report sl-${pre}" role="status">${art(key,text,refresh)}</div></div>`;
   }
-  const inFlight=new WeakMap();
+  const inFlight=new WeakMap(), reportTracks=new Set();
+  function endTrack(entry){
+    const {target,panel,busy}=entry;
+    entry.observer?.disconnect();
+    reportTracks.delete(entry);
+    panel.remove();
+    if(inFlight.get(target)!==entry)return;
+    inFlight.delete(target);
+    if(busy===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',busy);
+  }
+  function resetReports(){
+    for(const entry of reportTracks)endTrack(entry);
+  }
   function track(target,key,text){
-    if(!target)return ()=>{};
+    if(!target?.isConnected)return ()=>{};
     const previous=inFlight.get(target);
     const busy=previous?previous.busy:target.getAttribute('aria-busy');
-    previous?.panel.remove();
+    if(previous)endTrack(previous);
     const parser=document.createElement('template');
     parser.innerHTML=notice(key,text);
     const panel=parser.content.firstElementChild;
     target.prepend(panel);
-    const entry={panel,busy};
+    const entry={target,panel,busy,observer:null};
     target.setAttribute('aria-busy','true');
-    inFlight.set(target,entry);
-    // Requests can overlap: settling A must not clear B's indicator or busy state.
-    return ()=>{
-      panel.remove();
-      if(inFlight.get(target)!==entry)return;
-      inFlight.delete(target);
-      if(busy===null)target.removeAttribute('aria-busy');else target.setAttribute('aria-busy',busy);
-    };
+    inFlight.set(target,entry);reportTracks.add(entry);
+    // Watch only direct child lists along the target's ancestor chain.
+    // A removed report must release its indicator and references even while its request is pending.
+    if(typeof MutationObserver==='function'){
+      let parents=[];
+      const observeParents=()=>{
+        const chain=[];
+        for(let node=target;node;node=node.parentNode)chain.push(node);
+        if(chain.length===parents.length&&chain.every((node,i)=>node===parents[i]))return;
+        entry.observer.disconnect();parents=chain;
+        for(const node of chain)entry.observer.observe(node,{childList:true});
+      };
+      entry.observer=new MutationObserver(()=>{
+        if(!target.isConnected||panel.parentNode!==target){endTrack(entry);return;}
+        observeParents();
+      });
+      observeParents();
+    }
+    return ()=>endTrack(entry);
   }
   const reportPreset=()=>({px:'pixel',bk:'style',cm:'comic'})[document.documentElement.dataset.ios]||'classic';
   function syncReports(){
+    const darkMode=dark(document.documentElement.dataset.theme);
+    const className='sl-surface sl-report sl-'+reportPreset();
     for(const panel of document.querySelectorAll('[data-sl-report]')){
-      panel.classList.toggle('sl-dark',dark(document.documentElement.dataset.theme));
-      panel.firstElementChild.className='sl-surface sl-report sl-'+reportPreset();
+      if(panel.classList.contains('sl-dark')!==darkMode)panel.classList.toggle('sl-dark',darkMode);
+      const surface=panel.firstElementChild;
+      if(surface&&surface.className!==className)surface.className=className;
     }
   }
   systemDark.addEventListener?.('change',syncReports);
@@ -190,8 +216,18 @@
     if(!name||!/^[\p{L}\p{M}][\p{L}\p{M}’'\-]{0,47}$/u.test(name))return false;
     current.greeted=true;
     const wordsOfGreeting='Привет, '+name;
-    let portrait=null;
-    Promise.resolve(avatar).then(img=>{if(active===current&&valid()&&img instanceof HTMLImageElement&&img.naturalWidth)portrait=img;}).catch(()=>{});
+    let portrait=null,greetingCard=null;
+    const mountPortrait=()=>{
+      if(!greetingCard||!portrait||!greetingCard.isConnected||active!==current||!valid())return;
+      portrait.className='sl5-avatar';
+      if(portrait.parentElement!==greetingCard)greetingCard.prepend(portrait);
+    };
+    // A verified, decoded photo may arrive after the welcome begins. Attach it
+    // only while this very greeting is active; never extend the loading time.
+    Promise.resolve(avatar).then(img=>{
+      if(active!==current||!valid()||!(img instanceof HTMLImageElement)||!img.naturalWidth)return;
+      portrait=img;mountPortrait();
+    }).catch(()=>{});
     const greeting=document.createElement('span');
     greeting.className='sl5-greeting-copy';
     greeting.append(document.createTextNode(wordsOfGreeting));
@@ -202,8 +238,9 @@
     const greetOnWhite=()=>{
       if(!allowed()){if(active===current)finish();return;}
       const card=document.createElement('div');card.className='sl5-greeting-card';
-      if(portrait){portrait.className='sl5-avatar';card.append(portrait);}
+      greetingCard=card;
       card.append(greeting);screen.querySelector('.sl5-white').replaceChildren(card);
+      mountPortrait();
       stage(current,'greeting');live.textContent=wordsOfGreeting;
       current.final=setTimeout(()=>{if(active===current)finish();},reduced.matches?360:890);
     };
@@ -236,7 +273,7 @@
   motionVisibility();
   document.addEventListener('keydown',e=>{if(active&&e.key==='Escape')finish();});
   addEventListener('storage',e=>{if(active&&(e.key===null||e.key==='token'||e.key==='login'))finish();});
-  addEventListener('pagehide',finish);
+  addEventListener('pagehide',()=>{finish();resetReports();});
   addEventListener('resize',()=>{if(active&&(active.phase==='entering'||active.phase==='exiting'))measureCover();});
-  root.SiteBootLoader={begin,finish,greet,revealed,preview,preferences,wait,notice,track,syncReports,setBootStatus};
+  root.SiteBootLoader={begin,finish,greet,revealed,preview,preferences,wait,notice,track,resetReports,syncReports,setBootStatus};
 })(globalThis);

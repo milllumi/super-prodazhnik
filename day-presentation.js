@@ -240,6 +240,7 @@
     };
     const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup>${fields.map(f=>`<col class="dm-col-${f}">`).join('')}</colgroup>`).join('');
     let valueCh=0, shareCh=0;
+    // Geometry is based on all authorized rows, not the current salon filter.
     for(const row of [...layoutRows,layoutTotal])for(const key of dirs)for(const f of fields){
       const c=row.values[key], v=c[f];
       if(whole(v)===null)continue;
