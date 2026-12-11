@@ -13,8 +13,10 @@ const ctx=vm.createContext({renewedDesign:()=>true,
   short2:s=>String(s||''), leadTags:()=>'', ST_WARN:80, ST_OK:90, RV_ROWS:[], REV_LOW:80,
   store:{get:()=>''}, DATA:{roleTitle:'ТМ'}, ROLE:'manager', DEMO:false, DEMO_TM:()=>false
 });
+const tipHelper=source.match(/^const tipA = .*$/m)?.[0];
+assert.ok(tipHelper,'runtime chart tooltip helper must exist');
 vm.runInContext(
-  range('const VMR_CR =','function demoVmrGrid()')+
+  tipHelper+'\n'+range('const VMR_CR =','function demoVmrGrid()')+
   range('const rvD =','async function loadMyVmr('),ctx);
 const official=[{tt:'Тест А',dt:new Date(Date.UTC(2025,11,30)),w:1,scen:'Продажа',tm:'ТМ 1',fio:'Первый',s:40,cr:{1:0},combo:true,inst:false},{tt:'Тест А',dt:new Date(Date.UTC(2026,0,2)),w:1,scen:'Продажа',tm:'ТМ 1',fio:'Первый',s:100,cr:{1:1},combo:true,inst:true}];
 const items=[{id:'a',inSalon:true,received:true,tt:'Тест А',date:'02.01.2026',fio:'Первый',score:70,scen:'Продажа',answers:{1:1,'6.3':1},act:'комбо'},{id:'a',inSalon:true,received:true,tt:'Тест А',date:'02.01.2026',fio:'Первый',score:70},{id:'b',inSalon:true,tt:'Тест А',date:'02.01.2026',name:'Автор',fio:'',score:90,scen:'Продажа',answers:{1:0}},{id:'outside',mine:true,tt:'Тест Б',date:'02.01.2026',score:0,scen:'<b>Неизвестный</b>',answers:{'6.3':0}}];

@@ -4,7 +4,9 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'), code=fs.readFil
 const range=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const c=vm.createContext({fmt:(x,n=0)=>Number(x).toFixed(n),window:{innerWidth:390},MN_RU:[]});
 const threshold=html.match(/const REV_LOW = \d+;/)[0];
-vm.runInContext(threshold+range('const vmrHasScore =','const vmrTT =')+
+const chartHelpers=html.match(/^const esc = .*$/m)?.[0]+'\n'+html.match(/^const tipA = .*$/m)?.[0]+'\n';
+assert.ok(!chartHelpers.includes('undefined'),'runtime chart helpers must exist');
+vm.runInContext(chartHelpers+threshold+range('const vmrHasScore =','const vmrTT =')+
   range('let vmrChartSerial =','function vmrDonut'),c);
 const classify=(p)=>{c.p=p;return vm.runInContext('vmrLevel(p)',c);};
 assert.equal(classify(79.99),'low');
@@ -16,7 +18,10 @@ assert.match(vm.runInContext('vmrScoreBadge(79.99,1)',c),/↓.*&lt;80%.*Ниже
 assert.match(vm.runInContext('vmrCell(80)',c),/✓.*80%.*Порог достигнут/);
 assert.match(vm.runInContext('vmrCell(null)',c),/Нет данных/);
 assert.match(vm.runInContext('vmrSourceCount([{source:"manual"},{source:"manual"},{source:"official"}])',c),/ММБ 1 · ручные 2/);
-assert.match(c.vmrLine([{m:1,l:'декабрь',avg:80,n:2}]),/порог 80%/);
+const chart=c.vmrLine([{m:1,l:'декабрь',avg:80,n:2}]);
+assert.match(chart,/порог 80%/);
+assert.match(chart,/data-tip="декабрь&#10;Средняя оценка: 80%&#10;Проверок: 2"/);
+assert.equal(vm.runInContext('tipA(\'"<&\\n\')',c),'&quot;&lt;&amp;&#10;');
 assert.doesNotMatch(html.slice(html.indexOf('/* 6–7. ВМР */'),html.indexOf("dark('СИМ-карты'",html.indexOf('/* 6–7. ВМР */'))),/85%|map\(\(\)=>85\)/);
 assert.match(code,/x >= 80 \? '✅'/);
 assert.match(html,/const ST_WARN = 85, ST_OK = 100;/,'Sales use independent thresholds');
