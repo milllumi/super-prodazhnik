@@ -197,3 +197,42 @@ function serverBoundaryRegression(code){
  return {checks,sessionCases};
 }
 console.log("server and legacy boundary characterization",serverBoundaryRegression(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8')));
+
+ // Independently bound session/assignment/rights/calendar: synthetic server adapter inputs only.
+function authorityRegression(auth,reconcile,client){
+ let checks=0,cases=0,denials=0,views=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m),copy=x=>JSON.parse(JSON.stringify(x));
+ const now=1000;
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const [period,day] of [["2026-12",31],["2027-02",28],["2028-02",29],["2027-04",30]])for(const right of [true,false])for(const nearEnabled of role==="TM"?[false]:[false,true]){
+  const session={actor:"A",role,active:true,revision:"S",expiresAt:2000};
+  const own=[{code:"X",label:"Test X",brand:"B1",owner:role==="TM"?"A":"TM1"},{code:"Y",label:"Test Y",brand:"B2",owner:role==="TM"?"A":"TM1"}];
+  const assignment={actor:"A",role,revision:"R",book:"B",period,shops:own};
+  const near=nearEnabled?[{code:"N",label:"Test N",brand:"B3",parent:"X",relation:"same-address-other-brand",allowed:true}]:[];
+  const rights={actor:"A",role,sessionRevision:"S",assignmentRevision:"R",book:"B",period,expiresAt:2000,canPlan,actions:{chart:right,card:right,text:right,xlsx:right},near};
+  const calendar={book:"B",period,asOf:period+"-"+day,cutoff:day};const request={selection:"all"},args=[request,session,assignment,rights,calendar,now];cases++;
+  const r=auth.resolve(...args);ok(r,"valid independently bound scope");
+  eq(r.scope.own,["X","Y"],"own only");eq(r.scope.near,near.map(n=>({code:n.code,parent:n.parent})),"explicit near");
+  eq(r.expected.canPlan,canPlan,"plan explicit");eq(r.expected.actions,rights.actions,"actions explicit");
+  const codes=[...r.scope.own,...r.scope.near.map(n=>n.code)];
+  const source=(scalar=false)=>({period,asOf:calendar.asOf,throughDay:day,revision:"synthetic-source",status:"dated",rows:codes.map((code,j)=>({code,identity:"exact",values:Array(scalar?1:day).fill(scalar?10:j+1)}))});
+  const fields=["sim1c","traffic","simOp","inactive","active",...(canPlan?["plan"]:[])],packet={period,cutoff:day,sourceComplete:false,series:Object.fromEntries(fields.map(k=>[k,source()])),...(canPlan?{conversion:source(true)}:{})};
+  const unverified=()=>({state:"unverified",period:null,asOf:null,revision:null,coveredCodes:null,values:null});
+  const aggregates=role==="TM"?Object.fromEntries(["traffic",...(canPlan?["plan","planConv"]:[])].map(k=>[k,unverified()])):null;
+  const bundle={format:"reconciliation-audit-bundle-v1",projections:["all",...codes].map(s=>reconcile(r.scope,packet,r.authority,aggregates,s))};
+  for(const selection of ["all",...codes]){const rr=auth.resolve({selection},...args.slice(1));ok(rr,"valid selection");const v=client.view(bundle,rr.expected,selection);ok(v,"actual projected view");views++;eq(v.days.length,day,"calendar");eq(v.actions,rights.actions,"actions projection");eq(Object.hasOwn(v.series,"plan"),canPlan,"plan projection");eq(v.ownTotals.sim1c.days[0].observedSubtotal,3,"near not in own total");if(selection==="N")eq(v.selectedTotals===undefined?v.series.sim1c[0].value:v.selectedTotals.sim1c.days[0].observedSubtotal,3,"near separate")}
+  const deny=(index,mutation)=>{const a=copy(args);mutation(a[index]);eq(auth.resolve(...a),null,"deny input "+index);denials++};
+  for(const k of ["role","actor","canPlan","book","period","near","actions"])deny(0,x=>x[k]="injected");
+  deny(0,x=>x.selection="foreign");deny(1,x=>x.active=false);deny(1,x=>x.expiresAt=now);deny(1,x=>x.role="SP");deny(1,x=>x.revision="changed");
+  deny(2,x=>x.actor="foreign");deny(2,x=>x.role="SP");deny(2,x=>x.book="other");deny(2,x=>x.period="2025-01");deny(2,x=>x.revision="changed");deny(2,x=>x.shops.push(copy(x.shops[0])));deny(2,x=>x.shops[1].label="test x");deny(2,x=>x.shops[0].code="");
+  deny(3,x=>x.actor="foreign");deny(3,x=>x.role="SP");deny(3,x=>x.sessionRevision="other");deny(3,x=>x.assignmentRevision="other");deny(3,x=>x.book="other");deny(3,x=>x.period="2025-01");deny(3,x=>x.expiresAt=now);deny(3,x=>x.canPlan="true");deny(3,x=>x.actions.text="true");deny(3,x=>x.actions.extra=true);
+  deny(4,x=>x.period="2027-13");deny(4,x=>x.asOf=period+"-"+(day+1));deny(4,x=>x.cutoff=day+1);deny(4,x=>x.book="other");
+  if(nearEnabled){deny(3,x=>x.near[0].allowed=false);deny(3,x=>x.near[0].parent="foreign");deny(3,x=>x.near[0].brand="B1");deny(3,x=>x.near[0].relation="same-name");deny(3,x=>x.near[0].code="X");deny(3,x=>x.near.push(copy(x.near[0])))}
+  else {deny(0,x=>x.selection="N");if(role==="TM")deny(3,x=>x.near=[{code:"N",label:"Test N",brand:"B3",parent:"X",relation:"same-address-other-brand",allowed:true}])}
+  eq(auth.resolve(...args).scope,r.scope,"no mutation");
+ }
+ const rows=[{id:"1",name:"Test Person One"},{id:"2",name:"Test Person Two"}];
+ for(const r of rows){eq(auth.resolveIdentity(rows,r),r,"exact pair");eq(auth.resolveIdentity(rows.slice().reverse(),r),r,"order independent");eq(auth.resolveIdentity(rows,{id:r.id,name:"Test Person"}),null,"no alias");eq(auth.resolveIdentity([...rows,{id:"3",name:r.name.toLowerCase()}],r),null,"duplicate name");eq(auth.resolveIdentity([...rows,{id:r.id,name:"Other"}],r),null,"duplicate id")}
+ eq(auth.resolveIdentity(rows,{id:"1",name:"Test Person Two"}),null,"conflicting pair");
+ eq(auth.resolveIdentity(rows,{id:"missing",name:"Test Person One"}),null,"missing id");
+ return {checks,cases,denials,views};
+}
+console.log("independent authority boundary",authorityRegression(require('./management-reconciliation-authority-d12.cjs'),require('./management-reconciliation-refs-c2a.cjs').reconcile,require('./management-reconciliation-client-c2c.cjs')));
