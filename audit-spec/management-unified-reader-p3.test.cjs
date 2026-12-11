@@ -73,6 +73,14 @@ async function runTests(createUnified){
  for(const [name,role] of [["Чужой руководитель","РТТ"],["Руководитель","УТТ"]]){cases++;const f=fixture();f.context.system.people.push({name,role});await login(f);await reject(()=>f.c.open("auth"),"foreign manager or role");eq(f.c.status().state,"signed_out","unverified manager purge");eq(f.calls.filter(x=>x.action==="q34_auth_activity_get").length,0,"no log dispatch");}
  {cases++;const f=fixture();f.context.system.people.push({name:"Руководитель",role:"РТТ"});await login(f);f.force("q34_manager_roster_get",{error:"feature_disabled"});await reject(()=>f.c.open("auth"),"roster flag off");eq(f.calls.filter(x=>x.action==="q34_auth_activity_get").length,0,"no legacy fallback");}
  {cases++;const f=fixture();f.context.system.people.push({name:"Руководитель",role:"РТТ"});await login(f);f.force("q34_manager_roster_get",{ok:true,period,scopeOnly:true,actor:"Другой ТМ",people:[{name:"Руководитель",role:"РТТ"}],rosterCompletenessConfirmed:false});await reject(()=>f.c.open("auth"),"foreign roster actor");eq(f.c.status().state,"signed_out","actor purge");}
+ {cases++;const f=fixture();f.context.discrepancy={role:"TM",period,asOf:"2026-12-10",canQuality:true,partition:"fixture-part",shops:["001"],people:[]};await login(f);
+ const counts=Object.fromEntries(["shop_missing","shop_unbound","employee_missing","employee_unbound","employee_conflict","check_missing","date_invalid","line_incomplete"].map(k=>[k,{receipts:0,lines:0}]));
+ const report={format:"discrepancy-audit-v1",period,at:"2026-12-10T12:00:00Z",bindings:true,truncated:false,rawCount:0,receiptCount:0,first:null,last:null,knownIssues:0,unknownIssues:0,counts,filter:"all",page:1,pages:1,matched:0,rows:[],importStatus:null,history:[],auditOnly:true,sourceComplete:false,servingReady:false,productionReady:false};
+ f.force("q34_discrepancy_get",{ok:true,actor:"Демо ТМ",report});const v=await f.c.open("discrepancy");eq(await v.load(),report,"server projection only");eq(f.reportReads,0,"no host packet");eq(f.calls.filter(x=>x.action==="q34_discrepancy_get").at(-1).token,token,"same session");await reject(()=>v.load({partition:"foreign"}),"no client partition");
+ f.force("q34_discrepancy_get",{ok:true,actor:"Демо ТМ",report:{...report,history:[{private:true}]}});await reject(()=>v.load(),"global history rejected");
+ f.force("q34_discrepancy_get",{error:"feature_disabled"});await reject(()=>v.load(),"no fallback");eq(f.reportReads,0,"still no host packet");
+ f.force("q34_discrepancy_get",{ok:true,actor:"Чужой ТМ",report});await reject(()=>v.load(),"foreign actor denied");eq(f.c.status().state,"signed_out","purged");
+ }
  return {checks,cases};
 }
 const run=()=>runTests(create);
