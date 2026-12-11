@@ -39,17 +39,32 @@
     panel.hidden=true;trigger.setAttribute('aria-expanded','false');
     if(restore&&trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
   }
-  function position({trigger,panel}){
-    const viewport=window.visualViewport;
+  function position(state){
+    const {trigger,panel}=state, viewport=window.visualViewport;
     const left=viewport?.offsetLeft||0, top=viewport?.offsetTop||0;
-    const right=left+(viewport?.width||document.documentElement.clientWidth);
-    const bottom=top+(viewport?.height||innerHeight);
-    const r=trigger.getBoundingClientRect();
-    const below=bottom-r.bottom-12,above=r.top-top-12;
+    const width=viewport?.width||document.documentElement.clientWidth, height=viewport?.height||innerHeight;
+    const right=left+width, bottom=top+height, r=trigger.getBoundingClientRect();
+    if(!trigger.isConnected||r.bottom<=top||r.top>=bottom||r.right<=left||r.left>=right){close(state);return false;}
+    const pad=Math.min(8,width/4,height/4);
+    panel.style.maxWidth=Math.max(0,width-2*pad)+'px';
+    const below=Math.max(0,bottom-pad-r.bottom-5), above=Math.max(0,r.top-top-pad-5);
     const useTop=panel.scrollHeight>below&&above>below;
-    panel.style.maxHeight=Math.max(24,useTop?above:below)+'px';
-    panel.style.left=Math.max(left+8,Math.min(right-panel.offsetWidth-8,r.right-panel.offsetWidth))+'px';
-    panel.style.top=(useTop?Math.max(top+8,r.top-panel.offsetHeight-5):r.bottom+5)+'px';
+    const room=useTop?above:below;
+    // At extreme zoom there may be no usable side of the anchor. Keep the
+    // scrollable menu inside the visual viewport even if it overlaps the anchor.
+    panel.style.maxHeight=Math.max(0,room<44?height-2*pad:room)+'px';
+    panel.style.left=Math.max(left+pad,Math.min(right-panel.offsetWidth-pad,r.right-panel.offsetWidth))+'px';
+    const proposed=useTop?r.top-panel.offsetHeight-5:r.bottom+5;
+    panel.style.top=Math.max(top+pad,Math.min(bottom-pad-panel.offsetHeight,proposed))+'px';
+    return true;
+  }
+  function focusChoice(state,item){
+    if(!item)return;
+    item.focus({preventScroll:true});
+    const p=state.panel, r=p.getBoundingClientRect(), b=item.getBoundingClientRect();
+    const top=r.top+p.clientTop, bottom=top+p.clientHeight;
+    if(b.top<top)p.scrollTop+=b.top-top;
+    else if(b.bottom>bottom)p.scrollTop+=b.bottom-bottom;
   }
   function register(trigger,panel,ready=()=>true){
     panel.classList.add('rb-overflow-panel');panel.setAttribute('popover','manual');panel.hidden=true;
@@ -65,8 +80,9 @@
       if(active===state){close(state,true);return;}
       close();active=state;panel.hidden=false;
       if(panel.showPopover){try{panel.showPopover();}catch(_){close(state);return;}}
-      position(state);trigger.setAttribute('aria-expanded','true');
-      if(e.detail===0)choices()[0]?.focus({preventScroll:true});
+      if(!position(state))return;
+      trigger.setAttribute('aria-expanded','true');
+      if(e.detail===0)focusChoice(state,choices()[0]);
     });
     return state;
   }
@@ -123,17 +139,16 @@
       const items=active.choices();if(!items.length)return;
       e.preventDefault();const i=items.indexOf(e.target);
       const n=e.key==='Home'?0:e.key==='End'?items.length-1:(i+items.length+(e.key==='ArrowDown'?1:-1))%items.length;
-      items[n].focus({preventScroll:true});
+      focusChoice(active,items[n]);
     }
   },true);
   window.addEventListener('scroll',e=>{
-    if(!active||active.panel.contains(e.target))return;
-    const r=active.trigger.getBoundingClientRect();
-    if(r.bottom<0||r.top>innerHeight)close();
-    else position(active);
+    if(!active||(e.target instanceof Node&&active.panel.contains(e.target)))return;
+    position(active);
   },true);
   const reposition=()=>{if(active)position(active);};
   window.addEventListener('resize',reposition);window.visualViewport?.addEventListener('resize',reposition);
+  window.visualViewport?.addEventListener('scroll',reposition);
   const glyphs={
     table:'M4 5h16v14H4zM4 10h16M9 10v9',
     bonus:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M10 17V7h3a2.5 2.5 0 0 1 0 5H8m0 2.5h8',
