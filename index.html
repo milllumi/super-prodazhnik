@@ -4681,7 +4681,7 @@ window.TMBonus={
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=design123-1">
 <link rel="stylesheet" href="card-layout.css?v=design123-2">
-<link rel="stylesheet" href="design-transfer-123.css?v=design123-8">
+<link rel="stylesheet" href="design-transfer-123.css?v=design123-9">
 <script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -11255,7 +11255,7 @@ function loadPulse(){
   const selDraw = () => { const L = siteReports(true).filter(x=>x.pres), off = wp2Off(), gs = []; L.forEach(x=>{ if (gs.indexOf(x.g)<0) gs.push(x.g); });
     $('#wpSelL').innerHTML = gs.map(g=>`<div class="wp-g">${esc(g)}</div>`+L.filter(x=>x.g===g).map(x=>`<label class="wp-i"><input type="checkbox" data-wsel="${esc(x.id)}"${off.indexOf(x.id)<0?' checked':''}><span>${esc(x.t)}${SR_COVERED.indexOf(x.id)>=0?'<em>уже в презентации</em>':'<em>добавится в конец</em>'}</span></label>`).join('')).join('');
     $('#wpSelN').textContent = L.filter(x=>off.indexOf(x.id)<0).length+' из '+L.length;
-    el.querySelectorAll('[data-wsel]').forEach(c=>c.onchange = () => { let o = wp2Off(); o = o.filter(i=>i!==c.dataset.wsel); if (!c.checked) o.push(c.dataset.wsel); store.set('wp2off', JSON.stringify(o)); selDraw(); }); };
+    el.querySelectorAll('[data-wsel]').forEach(c=>c.onchange = () => { let o = wp2Off(); o = o.filter(i=>i!==c.dataset.wsel); if (!c.checked) o.push(c.dataset.wsel); store.set('wp2off', JSON.stringify(o)); const key=c.dataset.wsel,restore=document.activeElement===c; selDraw(); if(restore)Array.from(el.querySelectorAll('[data-wsel]')).find(x=>x.dataset.wsel===key)?.focus({preventScroll:true}); }); };
   selDraw(); $('#wpAll').onclick = () => { store.set('wp2off','[]'); selDraw(); }; $('#wpNone').onclick = () => { store.set('wp2off', JSON.stringify(siteReports(true).map(x=>x.id))); selDraw(); };
 
 }
