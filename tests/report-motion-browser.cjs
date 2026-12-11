@@ -95,6 +95,43 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       });
       assert.ok(motion.stable>=1&&motion.stable<=4,JSON.stringify(motion));
       assert.ok(motion.shown&&motion.moved&&motion.cancelled,JSON.stringify(motion));
+      // Reparent, detach and late boot host changes must be handled during the cue.
+      const context=await p.evaluate(async()=>{
+        const frame=()=>new Promise(r=>requestAnimationFrame(r));
+        const settle=async()=>{await frame();await frame();await frame();};
+        const results={};
+        const originalBoot=document.getElementById('siteBoot');
+        if(originalBoot)originalBoot.id='siteBoot-fixture-original';
+        try{
+          for(const kind of ['move','detach','replace','hide-new-parent','boot-insert','boot-screen-replace']){
+            const a=document.createElement('div'),b=document.createElement('div'),pane=document.createElement('section');
+            a.style.cssText='position:fixed;left:8px;top:110px';
+            b.style.cssText='position:fixed;left:40px;top:140px';
+            pane.id='m-cue-context';pane.dataset.reportMotion='';
+            pane.style.cssText='width:220px;height:120px';
+            a.append(pane);document.body.append(a,b);
+            let host=null;
+            if(kind==='boot-screen-replace'){
+              host=document.createElement('div');host.id='siteBoot';host.innerHTML='<div class="sl-screen" hidden></div>';document.body.append(host);
+            }
+            const cue=()=>document.querySelector('.report-route-cue');
+            try{
+              ReportMotion.show('dl','cue-context','manager');await settle();
+              const shown=!!cue(),start=cue()?.style.left;
+              if(kind==='move')b.append(pane);
+              if(kind==='detach')a.remove();
+              if(kind==='replace')pane.replaceWith(pane.cloneNode());
+              if(kind==='hide-new-parent'){b.append(pane);await frame();b.hidden=true;}
+              if(kind==='boot-insert'){host=document.createElement('div');host.id='siteBoot';host.innerHTML='<div class="sl-screen"></div>';document.body.append(host);}
+              if(kind==='boot-screen-replace')host.innerHTML='<div class="sl-screen"></div>';
+              await settle();
+              results[kind]=shown&&(kind==='move'?!!cue()&&cue().style.left!==start:!cue());
+            }finally{window.dispatchEvent(new Event('pagehide'));a.remove();b.remove();host?.remove();}
+          }
+          return results;
+        }finally{if(originalBoot)originalBoot.id='siteBoot';}
+      });
+      assert.deepEqual(context,{'move':true,'detach':true,'replace':true,'hide-new-parent':true,'boot-insert':true,'boot-screen-replace':true});
       assert.deepEqual(error,[]);
       console.log('PASS',width,preset,scheme,'stable route/subview, keyboard focus, finite themed cue, no cue during wipe, reduced motion');
       await c.close();

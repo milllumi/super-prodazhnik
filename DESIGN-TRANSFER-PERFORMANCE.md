@@ -36,3 +36,8 @@ The five optimization workstreams have implementation changes; whole-application
 ## Report-route cue — 2026-12-11
 
 Starting source 7f3e1da87a580ac9c008ade8a99e3579ff5486a5; exact previous report-motion.js blob 8de079bfb91836cb1103a6c8f9be5d7569039da8. Isolated headless Chromium fixture using source controller and synthetic report panes, representative theme attributes, simplified cue CSS. Four viewport sizes (320×790, 390×844, 844×390, 1440×900) × four themes × two schemes = 32 configurations each before/after. Stable-cue geometry reads in a 155ms sample: 321→64 (80.1% fewer, max 11→2 per case). Both versions pass 128/128 checks (aria-hidden/non-interactive, finite cleanup, loader cancellation, no same-route replay). Event-driven resize/scroll/mutation observers are scoped to active cue and disconnected on cancellation; CSS duration/easing and palette untouched. Hidden page/ancestor cancellation added. Not full-app CPU/FPS or physical 120Hz acceptance. Evidence: route-cue/before.js, after.js, check.py, results.json in current local workspace. Native browser suite expanded to verify cue reposition and cancellation, not yet run. No deployment.
+
+
+## Route cue context follow-up — 2026-12-11
+
+Same event-driven motion and CSS retained. Exact source on isolated Chromium: 72/72 candidate lifecycle cases versus 48/72 original; stable cue criterion (at most four geometry reads in six requestAnimationFrame callbacks) 8/8 both. No claim of full application FPS or performance acceptance. See DESIGN-TRANSFER-REGRESSION.md.
