@@ -53,3 +53,25 @@
  html[data-entry] #login .login-card .entry-input .field,html[data-entry] #login .login-card button{min-block-size:44px}
 }
 @media(prefers-reduced-motion:reduce){#wrap #app #mnav .mn-i{transition:none}}
+
+/* Existing RTT/UTT bonus calculator: responsive visual shell only.
+   Preserve input values, computation, summaries, export and chart callbacks. */
+#wrap #app #m-bonus #calc :is(.calc-top,.subtabs,.ov,.sgrid,.fields,.f,.inp,.tbl,.kpis){min-inline-size:0;max-inline-size:100%}
+#wrap #app #m-bonus #calc .calc-top{gap:8px;align-items:center}
+#wrap #app #m-bonus #calc .subtabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:var(--ct-action-r,12px);max-inline-size:100%;min-inline-size:0}
+#wrap #app #m-bonus #calc .subtabs button{min-block-size:44px;min-inline-size:0;white-space:normal;overflow-wrap:anywhere;text-align:center;padding:6px 12px;border-radius:var(--ct-chip-r,10px)}
+#wrap #app #m-bonus #calc .dl{min-block-size:44px;min-inline-size:44px;justify-content:center;border-radius:var(--ct-action-r,12px)}
+#wrap #app #m-bonus #calc :is(.ov,.sgrid){grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+#wrap #app #m-bonus #calc .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+#wrap #app #m-bonus #calc .f>span{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #m-bonus #calc .inp :is(input,select){min-inline-size:0;box-sizing:border-box;min-block-size:44px}
+#wrap #app #m-bonus #calc .foot button{min-block-size:44px;max-inline-size:100%;white-space:normal;text-align:center}
+#wrap #app #m-bonus #calc .tbl{overflow-x:auto;overscroll-behavior-x:contain}
+@media(max-width:560px){
+ #wrap #app #m-bonus #calc .subtabs{flex:1 1 190px}
+ #wrap #app #m-bonus #calc .dl{flex:0 0 44px;padding:0}
+ #wrap #app #m-bonus #calc .fields{gap:8px}
+ #wrap #app #m-bonus #calc .kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+ #wrap #app #m-bonus #calc .kpi{padding:10px}
+ #wrap #app #m-bonus #calc .foot button{flex:1 1 100%}
+}
