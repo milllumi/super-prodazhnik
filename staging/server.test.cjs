@@ -25,8 +25,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
  for(const [login,role] of Object.entries(roles)){
   const s=await (await post({action:'login',login,pin:'0000'})).json(),q=(tab,selection=null)=>post({action:'selected',token:s.token,tab,selection});
   for(const tab of ['sales','sim']){const r=await q(tab);eq(r.status,role==='ТМ'?200:403);if(role==='ТМ'){const v=(await r.json()).report;eq(v.actions,{text:false,xlsx:false});eq(v.payrollConfirmed,false);eq(v.filters.map(x=>x.code),['301','302']);eq((await q(tab,'001')).status,403);eq((await q(tab,'302')).status,200)}}
+  const summary=await q('summary');eq(summary.status,role==='ТМ'?200:403);
+  if(role==='ТМ'){const v=(await summary.json()).report;eq(v.tables[0].rows.length,15);eq(v.filters.map(x=>x.code),['401','402']);eq(v.actions,{text:false,xlsx:false});eq((await q('summary','301')).status,403);eq((await q('summary','402')).status,200);}
   eq((await post({action:'selected',token:s.token,tab:'sales',selection:null,role:'ТМ'})).status,400);
-  await post({action:'logout',token:s.token});eq((await q('sales')).status,401);
+  await post({action:'logout',token:s.token});eq((await q('sales')).status,401);eq((await q('summary')).status,401);
  }
  const tm=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json(),tm2=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
  const call=async(action,extra={},token=tm.token)=>{const r=await post({action,token,...extra});eq(r.status,200);return (await r.json()).data;};
