@@ -8,9 +8,10 @@ const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinit
 const count=x=>Number.isSafeInteger(x)&&x>=0;
 const dense=(a,n)=>Array.isArray(a)&&a.length<=n&&Array.from({length:a.length},(_,i)=>Object.hasOwn(a,i)).every(Boolean);
 const stamp=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().replace(".000","")===x;
+function scopeOK(scope){try{return exact(scope,["role","period","asOf","canQuality","partition","shops","people"])&&scope.role==="TM"&&scope.period==="2026-12"&&date(scope.asOf)&&scope.asOf.startsWith(scope.period+"-")&&scope.canQuality===true&&str(scope.partition)&&dense(scope.shops,2000)&&scope.shops.length>0&&scope.shops.every(str)&&new Set(scope.shops).size===scope.shops.length&&dense(scope.people,20000)&&scope.people.every(str)&&new Set(scope.people).size===scope.people.length}catch{return false}}
 function build(scope,packet,filter="all",page=1){
  try{
-  if(!exact(scope,["role","period","asOf","canQuality","partition","shops","people"])||scope.role!=="TM"||scope.period!=="2026-12"||!date(scope.asOf)||!scope.asOf.startsWith(scope.period+"-")||scope.canQuality!==true||!str(scope.partition)||!dense(scope.shops,2000)||!scope.shops.length||!scope.shops.every(str)||new Set(scope.shops).size!==scope.shops.length||!dense(scope.people,20000)||!scope.people.every(str)||new Set(scope.people).size!==scope.people.length)return null;
+  if(!scopeOK(scope))return null;
   if(!exact(packet,["period","partition","at","bindings","truncated","sourceComplete","rows","importStatus","history"])||packet.period!==scope.period||packet.partition!==scope.partition||!stamp(packet.at)||packet.at.slice(0,10)>scope.asOf||typeof packet.bindings!=="boolean"||typeof packet.truncated!=="boolean"||packet.sourceComplete!==false||!dense(packet.rows,60000)||!dense(packet.history,8)||!(filter==="all"||reasons.includes(filter))||filter==="shop_unbound"&&!packet.bindings||!count(page)||page<1)return null;
   const importOK=x=>exact(x,["status","at","total","seen","oldRows"])&&["complete","partial","rejected","legacy","unknown"].includes(x.status)&&stamp(x.at)&&x.at<=packet.at&&count(x.total)&&(x.seen===null||count(x.seen)&&x.seen<=x.total)&&(x.oldRows===null||count(x.oldRows))&&(x.status!=="complete"||x.seen===x.total);
   if(packet.importStatus!==null&&!importOK(packet.importStatus)||!packet.history.every(importOK))return null;
@@ -38,4 +39,4 @@ function build(scope,packet,filter="all",page=1){
   return {format:"discrepancy-audit-v1",period:scope.period,at:packet.at,bindings:packet.bindings,truncated:packet.truncated,rawCount:packet.rows.length,receiptCount:groups.size,first:dates[0]??null,last:dates.at(-1)??null,knownIssues:details.filter(x=>x.receipt).length,unknownIssues:details.filter(x=>!x.receipt).length,counts,filter,page:p,pages,matched:matched.length,rows:matched.slice((p-1)*50,p*50),importStatus:packet.importStatus===null?null:{...packet.importStatus},history:packet.history.map(x=>({...x})),auditOnly:true,sourceComplete:false,servingReady:false,productionReady:false};
  }catch{return null}
 }
-module.exports={build,reasons};
+module.exports={build,reasons,scopeOK};
