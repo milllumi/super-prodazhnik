@@ -4665,7 +4665,7 @@ window.TMBonus={
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <link rel="stylesheet" href="cards-charts.css?v=design123-1">
 <link rel="stylesheet" href="sales-details.css?v=1">
-<script src="cards-charts.js?v=design123-4"></script>
+<script src="cards-charts.js?v=design123-5"></script>
 <link rel="stylesheet" href="tm-period.css?v=design123-axis2">
 <script src="tm-period.js?v=design123-axis2"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
@@ -4921,6 +4921,7 @@ function showLogin(msg){
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
+  globalThis.CardsCharts?.unbind?.($('#m-cards'));globalThis.CardsCharts?.unbind?.($('#rpBody'));
   ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ notifPoll.seq=(notifPoll.seq||0)+1; NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{
@@ -5366,6 +5367,7 @@ function paint(d){
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
+    globalThis.CardsCharts?.unbind?.($('#m-cards'));globalThis.CardsCharts?.unbind?.($('#rpBody'));
     ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
     if(typeof resetTmTools==='function') resetTmTools();
   }
@@ -6838,7 +6840,7 @@ function rpClear(){ reportReadCache.clear(); detailsRendered_=new WeakMap(); sco
 window.addEventListener('storage',e=>{
   if(e.storageArea!==localStorage||(e.key!==null&&e.key!=='token'&&e.key!=='login')||e.oldValue===e.newValue&&e.key!==null)return;
   rpClear();
-  for(const el of [$('#m-cards'),$('#m-recon'),...(RPT==='recon'?[$('#rpBody')]:[])])el?.replaceChildren();
+  for(const el of [$('#m-cards'),$('#m-recon'),...(RPT==='recon'?[$('#rpBody')]:[])]){globalThis.CardsCharts?.unbind?.(el);el?.replaceChildren();}
 });
 
 async function rpLoad(key, force, host, guest){
@@ -6863,6 +6865,7 @@ async function rpLoad(key, force, host, guest){
     if(!details||rendered?.scope!==scope||rendered.payload!==cached||!el.querySelector('.rp-meta'))draw(cached);
   }else{
     detailsRendered_.delete(el);
+    globalThis.CardsCharts?.unbind?.(el);
     el.innerHTML=reportWait(host==='#dayMonth'?'dayres':dl?'dl':key,'Проверяем доступ и загружаем лист…');
   }
   const done=force&&cached?globalThis.SiteBootLoader?.track?.(el,dl?'dl':key,'Обновляем отчёт…'):null;
@@ -6870,7 +6873,7 @@ async function rpLoad(key, force, host, guest){
     if(details){
       const liveCache=reportReadSnapshot(scope)===cached&&!!cached;
       const at=liveCache?reportReadCache.get(scope)?.at:0;
-      if(!liveCache){el.replaceChildren();detailsRendered_.delete(el);}
+      if(!liveCache){globalThis.CardsCharts?.unbind?.(el);el.replaceChildren();detailsRendered_.delete(el);}
       let note=el.querySelector('[data-rp-network]');
       if(!note){
         note=document.createElement('div');note.className='rp-note';
@@ -6901,6 +6904,7 @@ async function rpLoad(key, force, host, guest){
       if(r.error==='auth')return showLogin('Сессия истекла. Войдите снова.');
       if(r.error==='forbidden'||details&&r.error==='report_rejected'||!details&&!cached){
         detailsRendered_.delete(el);
+        globalThis.CardsCharts?.unbind?.(el);
         el.innerHTML='<div class="card empty">Не удалось загрузить лист ('+esc(r.error)+').</div>';return;
       }
       transientNote();return;
@@ -7086,6 +7090,7 @@ function rpBindDensity(root){
 }
 function rpDraw(key, r, host){
   const el = $(host||'#rpBody'); if (!el) return;
+  globalThis.CardsCharts?.unbind?.(el);
   if (r.missing){ el.innerHTML = `<div class="card empty">Лист «${esc(r.name)}» не найден в таблице. Как только он появится, страница заполнится автоматически.</div>`; return; }
   let html;
   try{ const g = rpClean(r.grid); html = key==='details' ? rpDetails(g) : key==='dl' ? rpDLView(g, r.calc) : key==='summary' ? drTableHtml(g) : key==='fact' ? drTableHtml(g, '<div class="note-s" style="margin-top:10px">Факт продаж на сегодня по салонам и направлениям. «%» — выполнение плана.</div>') : rpGrid(g, {}); }
@@ -7282,8 +7287,8 @@ function reconLoad(el, force){
   return loadScopedReport({
     el,force,id:'recon',kind:'сопоставления',scope:()=>scopedReportKey('recon'),
     action:{action:'recon_get',token:store.get('token'),fresh:!!force},
-    valid:r=>scopedReportValid('recon',r),draw:r=>reconDraw(el,r),
-    pending:()=>{el.innerHTML=reportWait('recon','Загружаем сопоставления…');},clear:()=>el.replaceChildren(),
+    valid:r=>scopedReportValid('recon',r),draw:r=>{globalThis.CardsCharts?.unbind?.(el);reconDraw(el,r);},
+    pending:()=>{globalThis.CardsCharts?.unbind?.(el);el.innerHTML=reportWait('recon','Загружаем сопоставления…');},clear:()=>{globalThis.CardsCharts?.unbind?.(el);el.replaceChildren();},
     current:()=>el.id!=='rpBody'||RPT==='recon',retry:()=>reconLoad(el,true)
   });
 }
@@ -7636,6 +7641,7 @@ async function cardsLoad(el, force){
   const draw = r => {
     const focused=el.contains(document.activeElement)?document.activeElement:null;
     const focusedMode=focused?.dataset?.cpg||'';
+    globalThis.CardsCharts?.unbind?.(el);
     el.innerHTML=seg+rpCardsHTML(r);
     bind();decorate(el);rpBindDensity(el);globalThis.CardsCharts?.bind(el);
     if(focusedMode)el.querySelector('[data-cpg="'+focusedMode+'"]')?.focus({preventScroll:true});
@@ -7643,6 +7649,7 @@ async function cardsLoad(el, force){
   };
   const shell=html=>{
     const focus=el.contains(document.activeElement)?document.activeElement?.dataset?.cpg:'';
+    globalThis.CardsCharts?.unbind?.(el);
     el.innerHTML=seg+html;
     bind();if(focus)el.querySelector('[data-cpg="'+focus+'"]')?.focus({preventScroll:true});
   };

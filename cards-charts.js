@@ -207,28 +207,42 @@
       const s=charts.get(host)||charts.get(host.querySelector?.('[data-cards-chart]'));if(s)paint(s);
     }
   }):null;
+  function unbind(report){
+    for(const host of report?._cardsCharts||[]){
+      const s=charts.get(host);
+      if(!s)continue;
+      cancelHover(s);
+      for(const [type,handler] of s.listeners)s.svg.removeEventListener(type,handler);
+      ro?.unobserve(host);if(s.parent)ro?.unobserve(s.parent);
+      charts.delete(host);
+    }
+    if(report)report._cardsCharts=[];
+  }
   function bind(report){
     if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')))return;
-    for(const host of report._cardsCharts||[]){
-      const previous=charts.get(host);if(previous)cancelHover(previous);
-      ro?.unobserve(host);if(host.parentElement)ro?.unobserve(host.parentElement);
-    }
-    const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
+    const hosts=Array.from(report.querySelectorAll('[data-cards-chart]')), previous=report._cardsCharts||[];
+    // Re-decoration of unchanged DOM must not reset a pinned date or attach duplicate handlers.
+    if(hosts.length===previous.length&&hosts.every((host,i)=>{
+      const s=charts.get(host);
+      return host===previous[i]&&s?.svg===host.querySelector('.cc-plot')&&s.parent===host.parentElement&&s.payload===host.dataset.cardsChart;
+    }))return;
+    unbind(report);report._cardsCharts=hosts;
     for(const host of hosts){
-      const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot');
-      const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null,hoverFrame:null,hoverPoint:null};
-      charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
-      svg.addEventListener('click',e=>{cancelHover(s);const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
-      svg.addEventListener('pointermove',e=>{
+      const payload=host.dataset.cardsChart,d=JSON.parse(payload),svg=host.querySelector('.cc-plot');
+      const s={d,host,svg,payload,parent:host.parentElement,listeners:[],i:Math.max(0,d.recent),pinned:false,focusI:null,hoverFrame:null,hoverPoint:null};
+      const listen=(type,handler)=>{s.listeners.push([type,handler]);svg.addEventListener(type,handler);};
+      charts.set(host,s);paint(s);ro?.observe(host);if(s.parent)ro?.observe(s.parent);
+      listen('click',e=>{cancelHover(s);const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
+      listen('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;
         s.focusI=null;
         queueHover(s,e);
       });
       const rest=()=>{cancelHover(s);s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else hideTip(s);};
-      svg.addEventListener('pointerleave',rest);
+      listen('pointerleave',rest);
       svg.setAttribute('tabindex','0');
-      svg.addEventListener('blur',rest);
-      svg.addEventListener('keydown',e=>{
+      listen('blur',rest);
+      listen('keydown',e=>{
         if(e.key==='Escape'){cancelHover(s);clearPin(s);return;}
         if(e.key==='Enter'||e.key===' '){cancelHover(s);e.preventDefault();pin(s,s.focusI??s.i);return;}
         if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -239,5 +253,5 @@
       });
     }
   }
-  root.CardsCharts={render,bind,unit,value,trend};
+  root.CardsCharts={render,bind,unbind,unit,value,trend};
 })(globalThis);
