@@ -28,3 +28,5 @@ P3-p4: isolated same-session grant bridge, code/test/CI checkpoint 4bb2cc16, 110
 P3-p5: mounted same-session grant editor and native SQLite composition, code/test/CI checkpoint 8382ab08, 384/384 saved diagnostic assertions, native SQLite syntax only, CI 48856313222 queued. 78.50%, 17 open. Next P3-p6 authorized reconciliation/history and actual staging acceptance.
 
 P3-p6: own-only authenticated local reconciliation server/client source path, SIM 1C matched observations only; traffic/operator/date/identity blockers remain, no plan/near/export. Code/test/CI checkpoint c719d265, 115/115 saved diagnostics, CI 48858645427 queued. 78.50%, 17 open. Next P3-p7 traffic/operator and historical parity.
+
+P3-p7: dated traffic integrated into own-only reconciliation candidate; real read-only parser 7/11 shops, 63/110 cells at cutoff 10, 47 unknown; operator October withheld. Code/test/CI checkpoint de7cf917, 156/156 saved diagnostics, CI 48863516777 queued. 78.50%, 17 open. Next P3-p8 historical parity and operator identity/date blocker.
