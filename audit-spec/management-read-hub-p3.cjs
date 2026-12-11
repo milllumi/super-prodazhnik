@@ -60,10 +60,15 @@ function createHub(host,access,system,summary,journal,provider,bonus,reports){
    if(id==="summary"){if(!exact(params,[])&&!exact(params,["selection"]))return deny();selection=params.selection??"all";if(selection!=="all"&&!s.shops.some(z=>z.code===selection))return deny()}
    else if(id==="tmBonus"){if(!exact(params,[])&&!exact(params,["tab"]))return deny();tab=params.tab??"all";if(!["all","vmr","operator"].includes(tab))return deny()}
    else{if(!exact(params,[])&&!exact(params,["filter","page"]))return deny();filter=params.filter??"all";page=params.page??1;if(!["all",...journal.reasons].includes(filter)||!Number.isSafeInteger(page)||page<1||page>1200)return deny()}
-   const packet=await host.readReport(id),last=await scoped();
-   if(JSON.stringify(s)!==JSON.stringify(last))return deny();
-   const x=id==="summary"?summary.build(last,packet,selection):id==="tmBonus"?bonus.model(last,packet,tab):journal.build(last,packet,filter,page);
-   if(!x||!current()||ticket!==requestSerial)return deny();return copy(id==="tmBonus"?{...x,sourceComplete:false,payrollConfirmed:false,productionReady:false}:x);
+   // Capture immediately and require two identical scoped source reads, as for selected reports.
+   const project=(scope,packet)=>id==="summary"?summary.build(scope,packet,selection):id==="tmBonus"?bonus.model(scope,packet,tab):journal.build(scope,packet,filter,page);
+   const a=reports.snapshot(await host.readReport(id)),middle=await scoped();
+   if(JSON.stringify(s)!==JSON.stringify(middle)||ticket!==requestSerial||!current())return deny();
+   const first=project(middle,a);if(!first)return deny();
+   const b=reports.snapshot(await host.readReport(id)),last=await scoped();
+   if(JSON.stringify(s)!==JSON.stringify(last)||JSON.stringify(a)!==JSON.stringify(b)||ticket!==requestSerial||!current())return deny();
+   const x=project(last,b);
+   if(!x||JSON.stringify(first)!==JSON.stringify(x)||!current()||ticket!==requestSerial)return deny();return copy(id==="tmBonus"?{...x,sourceComplete:false,payrollConfirmed:false,productionReady:false}:x);
   }});
  }
  return Object.freeze({open,cancel(){serial++},close(){dead=true;serial++}});
