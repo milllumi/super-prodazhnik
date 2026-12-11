@@ -93,6 +93,7 @@ jobs:
         if: always()
         run: |
           failed=0
+          node staging/backend-parity.test.cjs || failed=1
           node staging/reconciliation.test.cjs || failed=1
           node staging/console.test.cjs || failed=1
           node staging/access.test.cjs || failed=1

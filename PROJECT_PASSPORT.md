@@ -1,14 +1,36 @@
 # SUPER PROдажник — постоянный паспорт проекта
 
-> **Актуальная контрольная точка 12.12.2026 — STAGING-3g:** код b58aa0a4, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3h. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+> **12.12.2026 · STAGING-3h · текущая точка** — [проверки, ошибки H1–H5 и продолжение STAGING-3i](STAGING-3H.md). Готовность 78,50%, 92/109, открыто 17, условия выпуска 1/8. Не публиковать.
 
-> **Актуальная контрольная точка 12.12.2026 — STAGING-3f:** код c7447dba, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3g. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+## Действующая редакция и приоритет решений
 
-> **Актуальная контрольная точка 12.12.2026 — STAGING-3e:** код 5806e930, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3f. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+Единая точка входа для отдельного сайта SUPER PROдажник — отчёты о продажах, KPI, мотивация и управление с разграничением по роли и территории. Полное ТЗ, история исключений и формулы включены по ссылкам в разделе «Канонические разделы». Читать их вместе с [условиями интеграции](STAGING-INTEGRATION.md), [источниками](STAGING-SOURCE-REMEDIATION.md) и [реестром дефектов](STAGING-3H.md). Ранее записанные статусы сохраняются как история. Прямой перенос переписки не подтверждён.
 
-> **Актуальная контрольная точка 12.12.2026 — STAGING-3d:** код 7b8725df, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3e. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+- Последнее явное решение владельца имеет приоритет. Не менять формулы, источники, дизайн, роли, тестовые требования и согласованные ограничения. Не возвращать отклонённое. Не считать макеты и планы внедрением.
+- Ветка audit-integration-staging-20261212. Только закрытая интеграция. Действующие сайт, main, исходные ветки, таблицы и Apps Script не трогать. Не публиковать сайт или API. Не помещать в открытый GitHub реальные данные, адреса закрытых подключений и секреты.
+- «Дальше» означает выполнить следующий пакет по зависимостям, исправить обнаруженные дефекты, проверить по конкретным критериям и обновить паспорт, реестр, дорожную карту и историю. Отчёт включает фактические изменения, проверки, остаток, обе оценки и обоснование. Приоритеты по убыванию — решения владельца, корректность, реализация, отсутствие регрессий, качество, скорость, минимум повторов.
 
-> **Актуальная контрольная точка 12.12.2026 — STAGING-3c:** код 36c31004, 78.50%, 92/109, 17 открытых, gates 1/8. Рабочий контур audit-integration-staging-20261212. STAGING одобрен, не опубликован; 8 частных копий в карантине. Последняя запись в конце файла имеет приоритет над историческими состояниями ниже. Далее STAGING-3d. 
+### Матрица проверенного локального контура
+
+| Роль | Доступ в консоли staging | Граница |
+|---|---|---|
+| СП, ПТТ, НОВИЧОК | Тестовый вход и сессия | Управленческие чтения и тестовые разрешения запрещены |
+| РТТ, УТТ | Сопоставления по закреплённым салонам | Нет прав ТМ, личные продажи только итогом |
+| ТМ | Месяц, детали, SIM, свод, тестовые выдача и отзыв с подтверждением | Нет локального отчёта РТТ/УТТ и реальных записей |
+
+Матрица описывает проверенный поднабор. Остальные права определяются [каноническим паспортом](AUDIT-PASSPORT.md) и применимыми решениями по разделам. Синтетическая проверка не подтверждает права реальной учётной записи.
+
+## История и опорные документы
+
+> **Архивная контрольная точка 12.12.2026 — STAGING-3g:** код b58aa0a4, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3h. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+
+> **Архивная контрольная точка 12.12.2026 — STAGING-3f:** код c7447dba, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3g. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+
+> **Архивная контрольная точка 12.12.2026 — STAGING-3e:** код 5806e930, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3f. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+
+> **Архивная контрольная точка 12.12.2026 — STAGING-3d:** код 7b8725df, 78.50%, 92/109, 17 открытых, gates 1/8; далее STAGING-3e. Последняя запись в конце имеет приоритет над прежними состояниями. Не публиковать.
+
+> **Архивная контрольная точка 12.12.2026 — STAGING-3c:** код 36c31004, 78.50%, 92/109, 17 открытых, gates 1/8. Рабочий контур audit-integration-staging-20261212. STAGING одобрен, не опубликован; 8 частных копий в карантине. Последняя запись в конце файла имеет приоритет над историческими состояниями ниже. Далее STAGING-3d.
 Контрольная точка 11.12.2026, P3-p/P1-p (в работе). Этот документ — стабильная точка входа для переноса между чатами, **не сокращённая замена** полного паспорта. Каноническое содержание и вся история решений: [AUDIT-PASSPORT.md](AUDIT-PASSPORT.md). При противоречии действует последнее явно утверждённое владельцем решение. Обновлять канонический паспорт и реестр после каждого существенного рабочего цикла, сохранять историю.
  
 ## Проект и ограничения
@@ -123,3 +145,7 @@ Owner explicitly approved all five changes: (1) create a CLOSED test site, isola
 - Native final targeted 112/112 distinct assertions: 32 SQLite (10 new), 42 persistent HTTP, 38 independent-process HTTP (new); 48 added assertions. Concurrent scenario passed five consecutive runs plus final repeat, counted once. One winning issue, exactly one revision, no unintended lease after stale contender, process kill/restart restores record, invalidates both prior tokens and confirmations, fresh revoke succeeds and persists. Existing uncertain lease remains blocked after restart in original persistence test. No production authorization or source mutation. Physical power loss, actual full dependency closure, memory-suite final rerun and independently verified administrative recovery still not confirmed.
 - Direct V8 full exact Code.gs blob 73fb0d117352ba0b82f94c538aa021699afaa0e5, historical baseline blob 7f66c2787cafec6d7a0979e7c67e46c1a9b7741d; executed existing backend hash guard with SHA-256 implementation self-tested against known abc and empty vectors, recording all results rather than stopping at first failure. 13/17 match. Four mismatches: dlBonusCompute_ actual f42827b9aa50128de64138a437607794c60ef0c51675d8deef8b96458689c9ad vs d0c9e34219f2a383d8ab4bf7fd1eae7ee503c892f75a494cd7e41fd26925daa0; salonResults_ actual db4b319546fe34b07996fead90d52e23d1f28768bea2346f991bc15ec5450d89 vs af337ad0bc967d990750ec04bb2029bcd53ab20c1c73ed86a9d4e3ab81dedd65; salaryBook_ actual fef7239e18ca07b2a7226397d95e5399eb05c343f2480b7668c8c8defb6fbd0e vs 689a3fdd847dfeae8b9da6f104e66ace9956a8eb061f45666cb5c39d99f9c3ae; sellerData_ actual 1ff778b31c5da50a27fc2cab58e8d5121fd85161da2617ac67239a59fa29e787 vs 450793fa40f207c69861b8740f9dcc4c9c059a8440c3a376f5d2adf99d28bc94. Legacy SEASON_ line absent; newer bonusSeason_/bonusSeasonConfig_ source-driven policy must be checked against approved Q25/economic-only/date-specific rules. Initial full guard threw on missing SEASON_ match; isolated hash pass subsequently enumerated all 17. No baseline edit, no formula change, no waiver. Distinguish design branch native 47/47 from integration backend.
 - CI code runs 48892910100/48892910055 queued at read. Main b93562f63dd2eff5879985c866fafa9b21ed2990, functional f8de1f5874f3d7da0c1a2e48022365aee74d0f66, design 4c7336fc24006f0bf296174153de97c534d26523 verified unchanged this cycle. No production/source writes, 8 copies remain quarantined. 78.50→78.50%, 92/109, 17 open, release gates 1/8; progress T09/T11 and exact T01 blocker inventory, no full binary closure. Next STAGING-3h: map four backend deltas and season guard to explicit approvals and actual numeric cases (no blind rebaseline), complete native full-source report/HTTP/browser evidence and independent recovery, private source/hosting blockers. No extra new features ahead of acceptance.
+
+## STAGING-3h · 12.12.2026
+
+[Результаты и дорожная карта STAGING-3i](STAGING-3H.md). 78,50% → 78,50%. Полная числовая приёмка, независимое восстановление и обе серии CI не закрыты.

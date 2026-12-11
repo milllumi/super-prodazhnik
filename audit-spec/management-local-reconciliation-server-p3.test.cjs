@@ -24,6 +24,10 @@ async function run(make){
  {cases++;const f=fixture('РТТ','traffic-drift');eq(f.api.route(f.request).error,'source_changed','raw traffic drift rejects entire packet')}
  return {checks,cases};
 }
-function native(io){const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),c=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'..','Code.gs'),'utf8'),c);Object.assign(c,io);return {route:r=>c.q34ReconciliationRoute_(r)}}
+function native(io){
+ // Keep synthetic packets and the server's strict Object.prototype checks in the same realm.
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8');
+ return new Function('io',src+'\n'+Object.keys(io).map(k=>k+'=io.'+k+';').join('')+'return {route:q34ReconciliationRoute_}')(io);
+}
 if(require.main===module)run(native).then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
 module.exports={run};

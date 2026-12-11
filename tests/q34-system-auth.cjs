@@ -245,7 +245,65 @@ const dispatchSource=src.slice(src.indexOf('function doPost('),src.indexOf('func
 const found=new Set([...dispatchSource.matchAll(/req\.action\s*===\s*'([^']+)'/g)].map(m=>m[1]));
 for(const match of dispatchSource.matchAll(/\[([^\]]+)\]\.includes\(req\.action\)/g))for(const m of match[1].matchAll(/'([^']+)'/g))found.add(m[1]);
 const strictActions=JSON.parse(src.match(/function q34SessionRouteAllowed_\(action\)\{\s*return (\[[^\n]+\])\.includes\(action\);/)[1]);
-eq(strictActions.length,49);eq(new Set(strictActions).size,strictActions.length);
+// 403387c plus the five scoped P3 readers. Check identity as well as count.
+const expectedActions = [
+  'q34_session_login',
+  'q34_session_logout',
+  'q34_session_revoke_all',
+  'q34_news_get',
+  'q34_news_mark_read',
+  'q34_notification_get',
+  'q34_avatar_self_get',
+  'q34_avatar_rating_get',
+  'q34_avatar_admin_get',
+  'q34_avatar_admin_list',
+  'q34_avatar_set',
+  'q34_avatar_delete',
+  'q34_source_registry_get',
+  'q34_pulse_get',
+  'q34_auth_activity_get',
+  'q34_scope_get',
+  'q34_daily_get',
+  'q34_kpi_get',
+  'q34_team_get',
+  'q34_data_get',
+  'q34_rating_get',
+  'q34_seller_rating_get',
+  'q34_seller_rating_photos_get',
+  'q34_personal_get',
+  'q34_point_get',
+  'q34_motivation_get',
+  'q34_grant_get',
+  'q34_grant_issue',
+  'q34_grant_revoke',
+  'q34_vmr_get',
+  'q34_vmr_manual_get',
+  'q34_vmr_manual_save',
+  'q34_vmr_coach_get',
+  'q34_vmr_coach_assign',
+  'q34_vmr_inbox_get',
+  'q34_vmr_analytics_get',
+  'q34_receipt_analytics_get',
+  'q34_receipt_tasks_get',
+  'q34_receipt_history_get',
+  'q34_receipt_inbox_get',
+  'q34_receipt_comment_save',
+  'q34_receipt_decision_save',
+  'q34_tariff_catalog_get',
+  'rut_calculator_get',
+  'rut_calculator_scenario',
+  'sp_dov_get',
+  'sp_dov_save',
+  'sp_dov_history',
+  'q34_manager_roster_get',
+  'q34_discrepancy_get',
+  'q34_management_month_get',
+  'q34_selected_report_get',
+  'q34_reconciliation_get'
+];
+eq(strictActions.length,53);
+eq([...strictActions].sort().join(','),expectedActions.sort().join(','));
+eq(new Set(strictActions).size,strictActions.length);
 for(const action of strictActions){eq(found.has(action),true);eq(gateVM.q34SessionRouteAllowed_(action),true);}
 for(const action of found)if(!strictActions.includes(action))eq(gateVM.q34SessionRouteAllowed_(action),false);
 eq(gateVM.q34SessionRouteAllowed_('q34_future_route'),false);

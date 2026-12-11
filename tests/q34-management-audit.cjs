@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const src=read('Code.gs'),a=read('audit-spec/management-source-b1d.cjs'),b=read('audit-spec/management-snapshot-b1c.cjs');
 const api=new Function('DriveApp','SpreadsheetApp','Utilities',src+`
-return {q34ManagementBuildPair_,q34ManagementProject_,q34ManagementOrchestrate_,q34ManagementAuditRead_,q34ManagementMonthAuditRead_,q34SessionRouteAllowed_,
+return {q34ManagementBuildPair_,q34ManagementProject_,q34ManagementOrchestrate_,q34ManagementAuditRead_,q34ManagementMonthAuditRead_,q34SessionRouteAllowed_,q34ManagementMonthRoute_,
  setup(o){q34SessionMode_=o.mode;sessionUser_=o.session;kpiSpreadsheetIdRaw_=o.link;readScheduleRaw_=o.schedule;}}
 `);
 let checks=0;
@@ -100,7 +100,10 @@ function exercise(p,scope){
  for(const [kind,error,actor] of [['legacy-mode','scope_unavailable'],['reset','scope_unavailable'],['duplicate-user','scope_unavailable'],['ok','scope_unavailable',seller],['revoked','scope_changed'],['assignment-drift','scope_changed',local],['mode-change','scope_changed'],['link-change','source_unavailable'],['receipt-drift','source_changed'],['sheet-replaced','source_changed'],['source-revision','source_changed'],['duplicate-sheet','source_unavailable'],['same-sheet-id','source_unavailable'],['raw-over-limit','source_unavailable'],['wrong-tz','source_unavailable']]){
   ck(scenario(kind,actor,true).result.error===error,'monthly '+kind);
  }
- ck(!pure.q34SessionRouteAllowed_('q34_management_month_get')&&!pure.q34SessionRouteAllowed_('q34_management_month_audit_get'),'monthly not routable');
+ ck(pure.q34SessionRouteAllowed_('q34_management_month_get'),'P3-n monthly session route');
+ ck(!pure.q34SessionRouteAllowed_('q34_management_month_audit_get'),'monthly audit helper stays private');
+ ck(pure.q34ManagementMonthRoute_({action:'q34_management_month_get'}).error==='auth','missing session');
+ ck(pure.q34ManagementMonthRoute_({action:'q34_management_month_get',token:'fixture',selection:'999'}).error==='bad_request','no client territory override');
 
  ck(!pure.q34SessionRouteAllowed_('q34_management_get')&&!pure.q34SessionRouteAllowed_('q34_management_audit_get'),'not routable');
 }

@@ -6,8 +6,8 @@ async function run(){
  const eq=(a,b)=>{assert.deepEqual(a,b);n++};
  try{
   Access.provision(directory);app=create({password,accessDirectory:directory});const origin=await app.listen();browser=await chromium.launch({headless:true});await fs.mkdir(out,{recursive:true});
-  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['touch',{width:390,height:844}]]){
-   const context=await browser.newContext({viewport,isMobile:name==='touch',hasTouch:name==='touch',httpCredentials:{username:'staging',password}}),page=await context.newPage(),errors=[],external=[];
+  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['touch',{width:390,height:844}],['narrow',{width:320,height:640}]]){
+   const context=await browser.newContext({viewport,isMobile:name!=='desktop',hasTouch:name!=='desktop',httpCredentials:{username:'staging',password}}),page=await context.newPage(),errors=[],external=[];
    page.on('pageerror',e=>errors.push(e.message));page.on('request',req=>{if(!req.url().startsWith(origin+'/'))external.push(req.url())});
    const $=id=>page.locator('#'+id),waitEnabled=async id=>{await page.waitForFunction(id=>!document.getElementById(id).disabled,id);eq(await $(id).isEnabled(),true)};
    const status=async text=>{await page.waitForFunction(t=>document.getElementById('status').textContent.includes(t),text);n++};
@@ -23,9 +23,17 @@ async function run(){
     await login('demo-tm','ТМ');await empty('report');eq(await $('reportLoad').isDisabled(),true);await waitEnabled('monthLoad');await $('monthLoad').click();await waitEnabled('monthShop');eq(await $('monthReport').locator('tbody tr').count(),4);await $('monthShop').selectOption('201');await waitEnabled('monthShop');eq(await $('monthReport').locator('tbody tr').count(),3);
     await $('selectedLoad').click();await waitEnabled('selectedTab');eq(await $('selectedReport').locator('table').count(),11);eq(await $('selectedShop').locator('option').evaluateAll(a=>a.map(x=>x.value)),['','301','302']);
     await $('selectedShop').selectOption('302');await waitEnabled('selectedShop');eq(await $('selectedReport').locator('table').first().locator('tbody tr').count(),2);await $('selectedTab').selectOption('sim');await waitEnabled('selectedTab');eq(await $('selectedReport').locator('table').count(),5);eq(await $('selectedShop').inputValue(),'');
+    eq(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+    eq(await page.locator('button,select,input').evaluateAll(nodes=>nodes.every(el=>el.offsetHeight>=44&&el.offsetWidth>=44)),true);
     await page.screenshot({path:path.join(out,name+'-sim.png'),fullPage:true});
-    await $('selectedTab').selectOption('summary');await waitEnabled('selectedTab');eq(await $('selectedReport').locator('table').count(),1);eq(await $('selectedReport').locator('tbody tr').count(),15);eq(await $('selectedShop').locator('option').evaluateAll(a=>a.map(x=>x.value)),['','401','402']);await $('selectedShop').selectOption('402');await waitEnabled('selectedShop');eq(await $('selectedReport').locator('tbody tr').count(),10);await page.screenshot({path:path.join(out,name+'-summary.png'),fullPage:true});
-    await $('accessRead').click();await waitEnabled('accessIssue');await $('accessSection').selectOption('dayres');await $('accessShop').selectOption('fixture-a');await $('accessIssue').click();await waitEnabled('accessConfirm');eq(await $('monthLoad').isDisabled(),true);eq(await $('selectedLoad').isDisabled(),true);eq(await $('accessSummary').textContent().then(s=>s.includes('Тестовый сотрудник СП')),true);
+    await $('selectedTab').selectOption('summary');await waitEnabled('selectedTab');eq(await $('selectedReport').locator('table').count(),1);eq(await $('selectedReport').locator('tbody tr').count(),15);eq(await $('selectedShop').locator('option').evaluateAll(a=>a.map(x=>x.value)),['','401','402']);await $('selectedShop').selectOption('402');await waitEnabled('selectedShop');eq(await $('selectedReport').locator('tbody tr').count(),10);eq(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+    eq(await page.locator('button,select,input').evaluateAll(nodes=>nodes.every(el=>el.offsetHeight>=44&&el.offsetWidth>=44)),true);
+    await page.screenshot({path:path.join(out,name+'-summary.png'),fullPage:true});
+    const readButton=$('accessRead');
+    await readButton.focus();
+    eq(await readButton.evaluate(el=>document.activeElement===el),true);
+    if(name==='desktop')await page.keyboard.press('Enter');else await readButton.tap();
+    await waitEnabled('accessIssue');await $('accessSection').selectOption('dayres');await $('accessShop').selectOption('fixture-a');await $('accessIssue').click();await waitEnabled('accessConfirm');eq(await $('monthLoad').isDisabled(),true);eq(await $('selectedLoad').isDisabled(),true);eq(await $('accessSummary').textContent().then(s=>s.includes('Тестовый сотрудник СП')),true);
     await $('accessCancel').click();await status('Подготовка отменена');eq(await $('accessConfirm').isDisabled(),true);
     await $('accessRead').click();await waitEnabled('accessIssue');await $('accessSection').selectOption('dayres');await $('accessShop').selectOption('fixture-a');await $('accessIssue').click();await waitEnabled('accessConfirm');await $('accessConfirm').click();await status('Тестовая запись подтверждена сервером');
     await $('accessRead').click();await waitEnabled('accessRevoke');await $('accessRevoke').click();await waitEnabled('accessConfirm');await $('accessConfirm').click();await status('Тестовая запись подтверждена сервером');await $('accessRead').click();await waitEnabled('accessIssue');eq(await $('accessRevoke').isDisabled(),true);

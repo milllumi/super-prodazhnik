@@ -1,0 +1,9 @@
+/* Keep wide synthetic reports scrollable without scaling the entire mobile page. */
+main { overflow-wrap: anywhere; }
+#report, #monthReport, #selectedReport, #accessData { overflow-x: auto; }
+button, select, input {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+}
