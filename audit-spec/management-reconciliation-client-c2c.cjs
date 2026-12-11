@@ -16,8 +16,13 @@ const copy=x=>JSON.parse(JSON.stringify(x));
 const sum=a=>{const b=a.filter(x=>x!==null);if(!b.length)return null;const t=b.reduce((s,x)=>s+x,0);if(!number(t))throw Error("overflow");return t};
 const ratio=(a,b,scale=100)=>{if(a===null||b===null||b<=0)return null;const v=a/b*scale;if(!number(v))throw Error("overflow");return v};
 const fields=e=>[...base,...(e.canPlan?["plan"]:[])],refs=e=>["traffic",...(e.canPlan?["plan","planConv"]:[])];
+function monthDays(period){
+ if(typeof period!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))return 0;
+ const year=Number(period.slice(0,4)),month=Number(period.slice(5));
+ return [31,year%4===0&&(year%100!==0||year%400===0)?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+}
 function scope(e){
- if(!exact(e,["role","period","cutoff","canPlan","own","near","actions"])||!["TM","RTT","UTT"].includes(e.role)||e.period!=="2026-12"||!count(e.cutoff)||e.cutoff>31||typeof e.canPlan!=="boolean"||
+ if(!exact(e,["role","period","cutoff","canPlan","own","near","actions"])||!["TM","RTT","UTT"].includes(e.role)||!monthDays(e.period)||!count(e.cutoff)||e.cutoff>monthDays(e.period)||typeof e.canPlan!=="boolean"||
  !dense(e.own)||!e.own.length||e.own.length>2000||!dense(e.near)||e.near.length>2000||e.role==="TM"&&e.near.length||!exact(e.actions,["chart","card","text","xlsx"])||!Object.values(e.actions).every(x=>typeof x==="boolean"))return false;
  if(e.own.some(x=>!exact(x,["code","label"])||!code(x.code)||!text(x.label))||e.near.some(x=>!exact(x,["code","label","parent"])||!code(x.code)||!text(x.label)||!e.own.some(y=>y.code===x.parent)))return false;
  const all=[...e.own,...e.near];return new Set(all.map(x=>x.code)).size===all.length;
@@ -77,7 +82,7 @@ function read(bundle,e){try{return readUnsafe(bundle,e)}catch{return null}}
 const labels={sim1c:"SIM 1С",traffic:"Трафик",plan:"План SIM",planConv:"План конверсии, %",simOp:"Регистрации оператора",inactive:"Не актив",active:"Актив",conversion:"Конверсия, %",trafficPlan:"План трафика",trafficPct:"Трафик к плану, %",trafficDev:"Трафик к плану, чел.",convPct:"Конверсия к плану, %",operatorTotal:"Всего у оператора",operatorPct:"У оператора от 1С, %"};
 function viewUnsafe(bundle,e,selection="all"){
  const map=read(bundle,e);if(!map||!map.has(selection))return null;
- const p=map.get(selection),m=p.selectedTotals,r=p.selectedLegacyReferences,n=selection==="all"?e.own.length:1,days=Array.from({length:e.cutoff},(_,i)=>String(i+1).padStart(2,"0")+".12.2026");
+ const p=map.get(selection),m=p.selectedTotals,r=p.selectedLegacyReferences,n=selection==="all"?e.own.length:1,days=Array.from({length:e.cutoff},(_,i)=>String(i+1).padStart(2,"0")+"."+e.period.slice(5)+"."+e.period.slice(0,4));
  const series={};
  for(const k of fields(e))series[k]=m[k].days.map((d,i)=>({value:r[k]?r[k].value[i]:d.observedSubtotal,observedSubtotal:d.observedSubtotal,observed:d.observed,unknown:d.unknown,sourceStatus:m[k].sourceStatus,basis:r[k]?.basis||"sum-observed-shops",confirmed:null}));
  const daily=(k,i)=>series[k][i].value;
