@@ -88,3 +88,6 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **P3-n / P1-n (11.12.2026):** protected TM month server-to-renderer candidate chain, existing six-source reader and formulas; 40/40 end-to-end synthetic checks plus 25/25 new unified session checks, additive CI 48846902406 queued. No actual staging/browser/source completeness or export grant. 78.50%, 17 open, gates 1/8. Next P3-o/P1-o selected report server chain (sales/SIM), historical/write parity; explicit authority/environment unresolved. No publication.
 
 **P3-o / P1-o (11.12.2026):** sales details + SIM protected server-to-renderer candidates, actual formula source parity, 104/104 end-to-end checks (+64), 24/24 new unified, CI 48848875601 queued. Real recon source authority, actual staging/menu wiring, exports and historical/write parity open. 78.50%, 17 open, gates 1/8. Next P3-p/P1-p prioritize independently proven recon adapter and safe historical/write integration. No publication.
+
+
+**P3-p / P1-p (11.12.2026, in progress):** fixed local own-only reconciliation raw snapshot drift before normalization, 56/56 direct saved-code checks across 17 cases, old negative control fails. CI 48851253219 queued; real authority/history/write and source decisions open. 78.50%, 17 open, gates 1/8. Continue P3-p, no publication.
