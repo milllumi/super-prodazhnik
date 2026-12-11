@@ -100,3 +100,32 @@ assert.equal(D.matrixSelection(view,'day',y,clock).date,y);
   assert.equal(D.matrix(shops,{...selected,pastLoaded:false,mode:'day',sheetPlan}).rows[1].values.phones.fact,null);
 }
 console.log('PASS matrix: leap month, sheet plan and prior month isolation, true zeros, fallback plan, totals, all groups and export');
+
+
+/* Regression: filter-dependent matrix widths must never shift, including missing,
+   negative, decimal and large amounts. Only the displayed rows enter the export. */
+{
+ const values=[null,0,-12.5,9,100.5,111111111.25,1e12], date='11.12.2026';
+ const widths=rendered=>rendered.content.match(/--dm-value-ch:\d+;--dm-share-ch:\d+/)?.[0];
+ let cases=0;
+ for(let i=0;i<values.length;i++)for(let j=0;j<values.length;j++)for(const mode of ['plan','day']){
+  const shops=[0,1,2].map(k=>({name:'Салон '+k,dirs:D.keys.map((key,m)=>({key,plan:values[(i+k+m)%7],days:[{d:date,v:values[(j+k+m)%7]}]}))}));
+  const sheetPlan={period:'12.2026',shops:shops.map((s,k)=>({name:s.name,directions:Object.fromEntries(D.keys.map((key,m)=>[key,Array.from({length:31},()=>({value:values[(i+k+m)%7],verified:(k+m)%2===0}))]))}))};
+  const state={date,mode,sheetPlan},full=D.renderMatrix(D.matrix(shops,state));
+  assert.ok(widths(full));
+  for(const salon of [undefined,...shops.map(s=>s.name)]){
+   const matrix=D.matrix(shops,{...state,salon}),rendered=D.renderMatrix(matrix);
+   assert.equal(widths(rendered),widths(full));
+   const authorized=shops.filter(s=>!salon||s.name===salon);
+   const scoped=D.matrix(authorized,state),expected=D.renderMatrix(scoped);
+   assert.deepEqual(matrix.rows,scoped.rows);
+   assert.deepEqual(matrix.total,scoped.total);
+   assert.equal(rendered.text(),expected.text());
+   assert.equal(rendered.copyable,expected.copyable);
+   for(const shop of shops.filter(s=>!authorized.includes(s)))assert.ok(!rendered.text().includes(shop.name));
+   cases++;
+  }
+ }
+ assert.equal(cases,392);
+ console.log('PASS 392 matrix geometry, visible scope, totals, exact text export and copyability cases');
+}
