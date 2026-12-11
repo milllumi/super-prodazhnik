@@ -12,7 +12,7 @@
   d.body.append(tip,line,announcement);
   const title=d.createElement('b'),body=d.createElement('div'),locked=d.createElement('small');
   locked.textContent='Данные закреплены';tip.append(title,body,locked);
-  let hover=null,pin=null,paintFrame=0,lastText='',focused=null;
+  let hover=null,pin=null,paintFrame=0,lastText='',focused=null,scrollCheck=false;
   function inView(e){return e?.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';}
   function groupOf(el){return el?.closest(grouped)||el?.closest('.card,.rp-dir,section')||el;}
   function pointOf(target){
@@ -63,6 +63,18 @@
   }
   function draw(){
     paintFrame=0;
+    // Scroll events can arrive after pointermove (e.g. scrollIntoView or a layout shift).
+    // Revalidate the actual hit instead of discarding a still-hovered chart point.
+    if(scrollCheck){
+      scrollCheck=false;
+      if(!pin&&hover?.source==='pointer'){
+        const {x,y,group}=hover;
+        const el=pointOf(d.elementFromPoint(x,y));
+        if(el&&groupOf(el)===group&&inView(el)){
+          if(el!==hover.element){classes(hover,'act',false);hover={...datum(el),x,y,source:'pointer'};classes(hover,'act',true);}
+        }else{classes(hover,'act',false);hover=null;}
+      }
+    }
     let item=pin||hover;
     if(item&&!inView(item.element)){
       if(pin)setPin(null);else setHover(null);
@@ -78,7 +90,10 @@
     mount(item);setContent(item.value(),!!pin);tip.classList.add('on');
     const box=tip.getBoundingClientRect(),point=pin?position(rect):item;
     const left=Math.max(8,Math.min(innerWidth-box.width-8,point.x+14+box.width>innerWidth-8?point.x-box.width-14:point.x+14));
-    const top=Math.max(8,Math.min(innerHeight-box.height-8,point.y+14+box.height>innerHeight-8?point.y-box.height-14:point.y+14));
+    // Hover follows Y continuously; only the pinned tooltip uses a point-relative
+    // above/below preference. Keep both modes within viewport bounds.
+    const preferredTop=pin?(point.y+14+box.height>innerHeight-8?point.y-box.height-14:point.y+14):point.y-box.height/2;
+    const top=Math.max(8,Math.min(innerHeight-box.height-8,preferredTop));
     tip.style.left=left+'px';tip.style.top=top+'px';
     line.hidden=!item.cross;
     if(item.cross){
@@ -99,7 +114,7 @@
   d.addEventListener('pointermove',e=>{
     if(pin||e.pointerType==='touch')return;
     const el=eventPoint(e);
-    if(el){const next=hover?.element===el?hover:datum(el);next.x=e.clientX;next.y=e.clientY;setHover(next);}
+    if(el){const next=hover?.element===el?hover:datum(el);next.x=e.clientX;next.y=e.clientY;next.source='pointer';setHover(next);}
     else if(hover)setHover(null);
   },{passive:true});
   // Chart.js forwards clicks from the canvas; native form controls keep their own events.
@@ -112,7 +127,7 @@
     }else if(pin&&!e.target?.closest?.('[data-chart-copy-control],.xt,[data-cp-keep]'))setPin(null);
   },true);
   d.addEventListener('pointerleave',()=>{if(!pin&&hover)setHover(null);});
-  d.addEventListener('scroll',()=>{if(pin)schedule();else if(hover)setHover(null);},true);
+  d.addEventListener('scroll',()=>{if(pin)schedule();else if(hover?.source==='pointer'){scrollCheck=true;schedule();}else if(hover)setHover(null);},true);
   root.addEventListener('resize',schedule,{passive:true});
   d.addEventListener('focusin',e=>{
     if(pin)return;
