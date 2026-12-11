@@ -1,6 +1,6 @@
 'use strict';
 // Isolated grant workflow only; no live provider, UI hookup, or policy changes.
-const {validate}=require('./management-access-tariffs-p2.cjs');
+const {validate,scopeOK}=require('./management-access-tariffs-p2.cjs');
 function createGrantWriter(providers, validate) {
   const copy=x=>JSON.parse(JSON.stringify(x)), sig=x=>JSON.stringify(x), eq=(a,b)=>sig(a)===sig(b);
   const exact=(o,keys)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
@@ -12,7 +12,7 @@ function createGrantWriter(providers, validate) {
   const deny=status=>({status});
   async function snapshot(target,previous=null) {
     if(!live())return null;
-    const s=copy(await providers.readScope());if(!live()||!validTime(s?.now)||previous&&(stable(s)!==stable(previous)||s.now<previous.now))return null;
+    const s=copy(await providers.readScope());if(!live()||!scopeOK(s)||previous&&(stable(s)!==stable(previous)||s.now<previous.now))return null;
     if(s.role!=="TM"||s.canSystem!==true||s.period!=="2026-12"||!Array.isArray(s.targets)||s.targets.filter(t=>t.key===target&&t.role==="СП").length!==1)return null;
     const x=copy(await providers.read({action:"q34_grant_get",target}));if(!live())return null;
     const last=copy(await providers.readScope());if(!live()||stable(s)!==stable(last)||!validTime(last.now)||last.now<s.now||!validate("access",last,x,target))return null;
@@ -60,12 +60,14 @@ function createGrantWriter(providers, validate) {
       const fresh=await snapshot(d.req.target,d.s);
       if(!fresh||!eq(comparable(fresh.x),comparable(d.x))||!eq(intent(d.requested,fresh.s,fresh.x),d.req))return deny("conflict");
       if(!live())return deny("denied");
+      let lease=null;if(providers.journal){try{lease=await providers.journal.reserve(copy(d.req))}catch{}if(!lease||typeof lease.verified!=="function"||!live()){uncertain=true;return deny("unverified")}}
       dispatched=true;let ack=null;
       try{ack=copy(await providers.write(copy(d.req)))}catch{}
       if(!live()){uncertain=true;return deny("unverified")}
       const readback=await snapshot(d.req.target,fresh.s);
       if(!readback||!matches(fresh.x,readback.x,d.req,readback.s,fresh.s.now)){uncertain=true;return deny("unverified")}
       if(!ack||!validate("access",readback.s,ack,d.req.target)||!eq(comparable(ack),comparable(readback.x))){uncertain=true;return deny("observed_unattributed")}
+      if(lease){let released=false;try{released=await lease.verified()}catch{}if(released!==true||!live()){uncertain=true;return deny("unverified")}}
       return {status:"verified",revision:readback.x.revision};
     }catch{if(dispatched){uncertain=true;return deny("unverified")}return deny("denied")}finally{busy=false}
   }
