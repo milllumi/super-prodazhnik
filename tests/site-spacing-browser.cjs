@@ -104,7 +104,23 @@ const cases=[
     }
     const checks=rows.flatMap(r=>r.measure.map(x=>x[0]));
     if(role==='tm')assert.ok(checks.includes('tm-month-near'),'month nearby actually present in fixture');
-    if(role!=='seller'&&layout)assert.ok(checks.includes('forecast-insight'),'forecast diagnostic actually present');
+    if(role!=='seller'&&layout){
+      // Forecast was moved into Analytics before this design branch.
+      // Keep the old spacing checks for any extant cards and require the
+      // current diagnostic's actual route, panel and nonoverlapping sections.
+      await p.evaluate(()=>setTab('forecast'));
+      assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'analytics');
+      assert.equal(await p.locator('#an4-tab-risk').getAttribute('aria-selected'),'true');
+      const risk=p.locator('#anRisk .an-risk');await risk.waitFor({state:'visible'});
+      const layout=await risk.evaluate(el=>{
+        const parts=['.ar-head','.ar-totals','.ar-tools','.ar-data','.ar-note'].map(s=>el.querySelector(s));
+        const r=el.getBoundingClientRect(),boxes=parts.map(e=>e.getBoundingClientRect());
+        const gaps=boxes.slice(1).map((b,i)=>b.top-boxes[i].bottom);
+        return {parts:parts.length,inside:boxes.every(b=>b.left>=r.left-1&&b.right<=r.right+1),gaps,fit:el.scrollWidth<=el.clientWidth+1};
+      });
+      assert.equal(layout.parts,5,'forecast diagnostic sections actually present');
+      assert.ok(layout.inside&&layout.fit&&layout.gaps.every(g=>g>=7),JSON.stringify(layout));
+    }
     if(role==='seller'&&layout)assert.ok(checks.includes('seller-leaders'),'rating leaders actually present');
   }
   results.push({role,width,preset,scheme,layout,error,bad,rows});await c.close();

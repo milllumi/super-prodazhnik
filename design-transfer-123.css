@@ -591,3 +591,7 @@ html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-vari
 #wrap #app .rdash .person .flag{white-space:nowrap;font-variant-numeric:tabular-nums}
 #wrap #app .rdash .rd-promo-table td{white-space:nowrap;font-variant-numeric:tabular-nums}
 #wrap #app .rdash .rd-promo-table th[scope=row]{min-inline-size:8ch;overflow-wrap:anywhere}
+
+/* Monthly risks render metric values as td>b, not td>.num. Keep the actual
+   amount, unit and threshold text together at the table/card breakpoint. */
+#wrap #app #m-analytics .ar-data td>b{display:block;min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;overflow-x:auto;font-variant-numeric:tabular-nums}

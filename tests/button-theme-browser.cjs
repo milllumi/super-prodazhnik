@@ -84,7 +84,11 @@ const expected={
    await route('attach');await p.locator('[data-att-filter-open]').waitFor();await click('[data-att-filter-open]');
    const att=p.locator('[data-att-filter-dialog]');await att.waitFor();skin(await style(att.locator('button[type=submit]')),'action');skin(await style(att.locator('select').first()),'field');await click('[data-att-filter-close]');
   }else{
-   await route('forecast');const filter=p.locator('#anRisk select[data-ar-state]');await filter.waitFor();
+   // Forecast is a retained legacy entry point to Analytics / Monthly risks.
+   await p.evaluate(()=>setTab('forecast'));
+   assert.equal(await p.locator('#wrap').getAttribute('data-tab'),'analytics');
+   assert.equal(await p.locator('#an4-tab-risk').getAttribute('aria-selected'),'true');
+   const filter=p.locator('#anRisk select[data-ar-state]');await filter.waitFor();
    skin(await style(filter),'field');await filter.selectOption('none');assert.equal(await filter.inputValue(),'none');
    await filter.focus();await p.keyboard.press('Tab');await p.keyboard.press('Shift+Tab');assert.equal((await style(filter)).outline,'2px');
    await route('dayres');const day=p.locator('[data-dy-export]');await day.waitFor();skin(await style(day),'action');await day.click();

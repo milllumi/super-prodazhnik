@@ -364,6 +364,29 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      opened++;
      const geom=await p.evaluate(()=>({w:document.documentElement.scrollWidth,inner:innerWidth,main:document.querySelector('#workMain').getBoundingClientRect().width,active:[...document.querySelectorAll('#mnav [aria-current=page],#tabnav [aria-current=page],#attachSellerNav [aria-current=page]')].filter(el=>el.getClientRects().length).length}));
      assert.ok(geom.w<=geom.inner+1&&geom.main>0&&geom.active>=1,JSON.stringify(geom));
+     // The former Forecast screen is now the actual Analytics risk chapter.
+     // Preserve the main Analytics capture; inspect the real second chapter too.
+     if(route==='analytics'&&role!=='seller'){
+       await p.locator('#an4-tab-risk').click();
+       assert.equal(await p.locator('#an4-tab-risk').getAttribute('aria-selected'),'true');
+       const risk=p.locator('#anRisk .an-risk');await risk.waitFor({state:'visible'});
+       const riskValues=await risk.evaluate(el=>{
+         const table=el.querySelector('.ar-data table');
+         const missing=el.querySelector('.ar-empty');
+         if(!table)return {present:!!missing,values:0,valid:!!missing};
+         const nodes=[...table.querySelectorAll('td>b')];
+         const valid=nodes.length>0&&nodes.every(n=>{
+           const c=n.parentElement.getBoundingClientRect(),r=n.getBoundingClientRect(),s=getComputedStyle(n);
+           return n.textContent.trim()!==''&&s.whiteSpace==='nowrap'&&r.left>=c.left-1&&r.right<=c.right+1&&(n.scrollWidth<=n.clientWidth+1||s.overflowX==='auto'||s.overflowX==='scroll');
+         });
+         return {present:true,values:nodes.length,valid};
+       });
+       assert.ok(riskValues.present&&riskValues.valid,JSON.stringify(riskValues));
+       await p.screenshot({path:path.join(output,name+'-analytics-risk.png')});
+       console.log('RISK',name,JSON.stringify(riskValues));
+       await p.locator('#an4-tab-pace').click();
+       assert.equal(await p.locator('#an4-tab-pace').getAttribute('aria-selected'),'true');
+     }
      // Exercise the real rating renderer across all presets and schemes.
      if(role==='seller'&&(route==='rating'||(route==='main'&&await p.evaluate(()=>sellerDesktop.matches)))){
        const card=p.locator('#ratingCard');
