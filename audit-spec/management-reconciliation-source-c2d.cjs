@@ -69,7 +69,10 @@ function adapt(scope,authority,revisions,evidence){
     // Optional additional proof can only veto an existing trusted claim, never grant it.
     if(k==="plan"&&own(evidence,"planFormulaProof")){
      const proof=evidence.planFormulaProof,inspection=inspectPlanFormula(scope,revisions,proof);
-     if(!inspection?.fullPopulation||a.state!=="verified"||!proof.rows.every((row,i)=>i>=src.throughDay||row.reported===a.values[i]))return [k,withheld()];
+     if(!inspection?.fullPopulation||a.state!=="verified"||!proof.rows.every((row,i)=>i>=src.throughDay||row.reported===a.values[i]&&proof.columns.every((column,j)=>{
+      const bound=src.rows.find(z=>z.code===column.code);
+      return bound?.identity==="exact"&&row.values[j]!==null&&row.values[j]===bound.values[i];
+     })))return [k,withheld()];
     }
     return [k,{state:a.state,period:a.period,asOf:a.asOf,revision:a.revision,coveredCodes:a.coveredCodes.slice(),values:a.values===null?null:a.values.map((v,i)=>k==="planConv"||i<src.throughDay?v:null)}];
    }));
