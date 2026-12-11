@@ -50,3 +50,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **P2-c:** journal + auth activity + source registry interactive candidates, 119752/119752 targeted assertions, 76.83%, 26/30 interactive. Next access/tariffs and TM bonus/combined reports; P1 live proof open. CI 48801436363 queued; no deploy.
 
 **P2-d:** access + tariff catalog read-only interactive candidates, 119834/119834 targeted assertions, 77.67%, 28/30 interactive. Next TM bonus and combined reports; source proof and safe writes remain open. CI 48802802250 queued; no deploy.
+
+**P2-e:** TM bonus + combined report interactive read candidates, 127416/127416 targeted assertions, 78.50%, 30/30 interactive candidate milestones. Continue P1 actual source evidence, P2 historical parity/safe writes, P3 provider integration; all open release gates retained. CI 48805100824 queued; no deploy.
