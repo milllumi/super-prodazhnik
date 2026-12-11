@@ -10988,11 +10988,11 @@ function q34SelectedReportRoute_(req){
   const b=context();if(!b||JSON.stringify(a)!==JSON.stringify(b))return {error:'scope_changed'};
   const y=read(b);if(!y||JSON.stringify(x)!==JSON.stringify(y))return {error:'source_changed'};
   const entry=q34SelectedReportEntry_(x.packet,a.scope,req.tab,today);if(!entry)return {error:'source_unavailable'};
-  const c=context();if(!c||JSON.stringify(a)!==JSON.stringify(c))return {error:'scope_changed'};
   const tabs={sales:req.tab==='sales',sim:req.tab==='sim',recon:false},actions=Object.fromEntries(Object.keys(tabs).map(k=>[k,{text:false,xlsx:false}]));
   const scope={role:'TM',period:a.scope.period,shops:a.scope.shops,canPlan:req.tab==='sales',tabs,actions};
   const report=q34SelectedReportKernel_(scope,entry,req.tab,req.selection);
   if(!report)return {error:'source_unavailable'};
+  const c=context();if(!c||JSON.stringify(a)!==JSON.stringify(c))return {error:'scope_changed'};
   const last=q34SystemActor_(ss,req.token);if(last.error)return last;
   if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};
   if(!enabled())return {error:'feature_disabled'};
