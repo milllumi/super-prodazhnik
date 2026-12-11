@@ -102,3 +102,40 @@
 @container(max-width:420px){
   #wrap #app #m-cards .cc-card .rp-dh{grid-template-columns:minmax(0,1fr)}
 }
+/* ROADMAP 06–07: the narrow rating rail and the bottom navigation must keep
+   names and controls inside their own tracks, including long Russian labels. */
+#wrap #app #ratingCard .rr-board .rlist li>.nm{
+  min-inline-size:0;max-inline-size:100%;
+}
+#wrap #app #ratingCard .rr-board .rlist li>.rating-avatar{
+  flex:none;justify-self:start;align-self:start;
+}
+#wrap #app #ratingCard .rr-board .rr-awards{
+  display:flex;flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+}
+#wrap #app #ratingCard .rr-board .rr-awards .lead{
+  max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+@media not all and (min-width:901px) and (hover:hover) and (pointer:fine){
+ #wrap #app #mnav:not([hidden]) .mn-i{
+   min-inline-size:0;min-block-size:44px;
+ }
+ #wrap #app #mnav .mn-l{
+   display:block;max-inline-size:100%;text-align:center;white-space:normal;
+   overflow-wrap:normal;line-height:1.15;
+ }
+ #wrap #app #msheet .ms-g{
+   grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+ #wrap #app #msheet .ms-t{
+   min-inline-size:0;max-inline-size:100%;
+ }
+ #wrap #app #msheet .ms-n{
+   max-inline-size:100%;overflow-wrap:anywhere;
+ }
+}
+@media(max-height:350px) and (min-width:500px) and (max-width:900px){
+ #wrap #app #mnav:not([hidden]) .mn-i{min-inline-size:74px}
+ #wrap #app #mnav .mn-l{white-space:nowrap}
+ #wrap #app #msheet .ms-g{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+}
