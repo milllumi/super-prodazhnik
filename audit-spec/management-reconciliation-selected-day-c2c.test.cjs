@@ -15,7 +15,7 @@ const fs=require('node:fs'),path=require('node:path'),chart=require('./managemen
  }
 function run(chart,adapter,client,fixture,shared,css){
  let checks=0,cases=0,exports=0,minContrast=Infinity;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(checks+" "+m)},ok=(a,m)=>eq(!!a,true,m);
- function doc(){return {createElement(){const canvas={width:0,height:0,draws:[],getContext(){return c}},c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text bounds");canvas.draws.push(["text",s])},beginPath(){},moveTo(){},lineTo(){},stroke(){},setLineDash(){},arc(){},fill(){}};return canvas}}}
+ function doc(){return {createElement(){const canvas={width:0,height:0,draws:[],getContext(){return c}},c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text bounds");canvas.draws.push(["text",s])},beginPath(){},moveTo(){},lineTo(){},bezierCurveTo(){},stroke(){},setLineDash(){},arc(){},fill(){}};return canvas}}}
  for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"]){
   const {bundle:b,e}=fixture(role,canPlan,cutoff,mode,1);const before=JSON.stringify([b,e]);
   for(const s of b.projections.map(p=>p.selection)){
@@ -62,3 +62,24 @@ function run(chart,adapter,client,fixture,shared,css){
  return {checks,cases,exports,minContrast:Number(minContrast.toFixed(3))};
 }
 console.log(run(chart,adapter,client,fixture,fs.readFileSync(path.join(__dirname,'..','q34-preview.css'),'utf8'),fs.readFileSync(path.join(__dirname,'management-reconciliation-preview-c2c.css'),'utf8')));
+
+ // Independent cubic-control and missing-run check; does not replace any existing tests.
+function checkSmoothGeometry(chart){
+ let checks=0,cases=0,segments=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m)};
+ for(let n=1;n<=31;n++)for(let seed=0;seed<256;seed++){
+  const values=(shift,scale)=>Array.from({length:n},(_,i)=>(i*13+seed+shift)%7===0?null:((i*17+seed*3+shift)%19)*scale);
+  const model={labels:Array.from({length:n},(_,i)=>String(i+1)),series:[{key:"traffic",axis:"count",style:"bar",values:values(0,100)},{key:"sim1c",axis:"count",style:"bar",values:values(1,10)},{key:"conversion",axis:"percent",style:"line",values:values(2,5)},{key:"plan",axis:"count",style:"dashed",values:values(3,10)},{key:"planConv",axis:"percent",style:"dashed",values:values(4,5)}]};
+  const g=chart.geometry(model);cases++;
+  for(const s of g.series){eq(s.points.map(p=>p?.value??null),s.values,"exact original values");
+   if(s.style==="bar"){eq(s.paths.length,0,"bar no line");eq(s.rects.length,s.values.filter(x=>x!==null).length,"bar count");continue}
+   const runs=[];let current=null;for(const p of s.points){if(!p){current=null;continue}if(!current){current=[];runs.push(current)}current.push(p)}
+   eq(s.paths.length,runs.length,"gap count");for(let j=0;j<runs.length;j++){
+    const run=runs[j],ops=[...s.paths[j].matchAll(/([MC])([0-9.e+-]+) ([0-9.e+-]+)(?: ([0-9.e+-]+) ([0-9.e+-]+) ([0-9.e+-]+) ([0-9.e+-]+))?/g)];
+    eq(ops.length,run.length,"point count");eq([ops[0][1],+ops[0][2],+ops[0][3]],["M",run[0].x,run[0].y],"initial");
+    for(let i=1;i<run.length;i++){const a=run[i-1],b=run[i],mid=(a.x+b.x)/2;segments++;eq(ops[i][1],"C","cubic");eq(ops[i].slice(2,8).map(Number),[mid,a.y,mid,b.y,b.x,b.y],"control points and endpoint");}
+   }
+  }
+ }
+ return {checks,cases,segments};
+}
+console.log("smooth geometry",checkSmoothGeometry(chart));
