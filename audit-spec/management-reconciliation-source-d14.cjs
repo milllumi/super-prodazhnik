@@ -67,4 +67,27 @@ function adapt(snapshot,config,binding,evidence){
   return {book:snapshot.book,revision:snapshot.revision,packet,aggregates:s.role==="TM"?aggregates:null};
  }catch{return null}
 }
-module.exports={registry,adapt,metrics};
+
+// Metadata/title check is deliberately independent per slot. Never asserts data freshness or actual schema.
+function kpiPeriodStatus(target,links,metadata){
+ const fail={current:"unverified",previous:"unverified"};
+ try{
+  if(!period(target)||!exact(links,["current","previous"])||!exact(metadata,["current","previous"]))return fail;
+  const months=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+  const year=Number(target.slice(0,4)),month=Number(target.slice(5));
+  const previousYear=month===1?year-1:year,previousMonth=month===1?12:month-1;
+  if(year<1000||year>9999||previousYear<1000)return fail;
+  const previous=String(previousYear).padStart(4,"0")+"-"+String(previousMonth).padStart(2,"0");
+  if(book(links.current)&&links.current===links.previous)return {current:"ambiguous",previous:"ambiguous"};
+  const classify=(slot,want)=>{
+   const id=links[slot],m=metadata[slot];if(!book(id)||!exact(m,["id","title"])||m.id!==id||!text(m.title))return "unverified";
+   const match=/^kpi\s+осс\s+([а-яё]+)\s+(\d{2}|\d{4})(?:\s*\([^()]*\))?$/i.exec(m.title);
+   if(!match)return "unverified";
+   const i=months.indexOf(match[1].toLowerCase()),y=match[2].length===2?2000+Number(match[2]):Number(match[2]);
+   if(i<0)return "unverified";
+   return String(y).padStart(4,"0")+"-"+String(i+1).padStart(2,"0")===want?"title_matches_period":"period_mismatch";
+  };
+  return {current:classify("current",target),previous:classify("previous",previous)};
+ }catch{return fail}
+}
+module.exports={registry,adapt,metrics,kpiPeriodStatus};
