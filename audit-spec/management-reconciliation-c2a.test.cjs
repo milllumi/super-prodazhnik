@@ -369,3 +369,39 @@ function kpiPeriodRegression(adapter){
  return {checks,cases};
 }
 console.log("KPI link period guard",kpiPeriodRegression(require('./management-reconciliation-source-d14.cjs')));
+
+// Separate diagnostic; exact signed minor-unit conservation and source-line duplicate rejection.
+function shiftAttributionRegression(diag){
+ let checks=0,cases=0,denials=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m),copy=x=>JSON.parse(JSON.stringify(x));
+ for(const role of ["TM","RTT","UTT"])for(const [period,dim] of [["2027-02",28],["2028-02",29],["2027-04",30],["2027-12",31]])for(const cutoff of [0,1,7,dim])for(const amount of [-100,0,100,Number.MAX_SAFE_INTEGER])for(const selection of ["all","X","Y"]){
+  const scope={period,role,own:["X","Y"],staff:[{id:"employee-a",shops:["X","Y"]},{id:"employee-b",shops:["X","Y"]},{id:"employee-c",shops:["X"]},{id:"employee-d",shops:["X"]}],canDiagnose:true};
+  const day=Math.max(1,cutoff),request={selection},packet={period,asOf:period+"-"+String(day).padStart(2,"0"),receiptCutoff:cutoff,scheduleBeforeDay:day,sourceComplete:false,
+   shifts:[{employee:"employee-a",shop:"X",day:1},{employee:"employee-a",shop:"Y",day:1},{employee:"employee-a",shop:"X",day:dim},{employee:"employee-b",shop:"X",day:1}],
+   primaryHours:[{employee:"employee-a",shop:"X",minutes:60},{employee:"employee-a",shop:"Y",minutes:120},{employee:"employee-b",shop:"X",minutes:60},{employee:"employee-b",shop:"Y",minutes:60},{employee:"employee-d",shop:"Y",minutes:60}],
+   observations:[]};
+  const rows=[["employee-a","X","phones",amount,"1"],["employee-a","Y","acc",-10,"2"],["employee-b","X","serv",0,"3"],["employee-c","X","sim",2,"4"],["employee-d","X","ins",-5,"5"],[null,"Y","serv",3,"6"],["employee-c","Y","ins",7,"7"]];
+  if(cutoff)packet.observations=rows.map(([employee,shop,metric,value,lineId])=>({employee,shop,metric,value,lineId,day:cutoff}));
+  const r=diag(scope,packet,request);ok(r,"valid diagnostic");cases++;
+  eq(r.auditOnly,true,"audit only");eq(r.payrollConfirmed,false,"not payroll");eq(r.shift.confirmedWorkedShifts,null,"attendance unknown");eq(r.receiptCutoff,cutoff,"receipt cutoff");eq(r.scheduleBeforeDay,day,"schedule cutoff");
+  const chosen=selection==="all"?["X","Y"]:[selection];eq(r.cells.map(x=>x.shop),chosen,"scope");
+  const selected=packet.observations.filter(x=>chosen.includes(x.shop));
+  for(const t of r.totals){const q=selected.filter(x=>x.metric===t.metric);eq(t.receiptLocal,q.length?q.reduce((n,x)=>n+x.value,0):null,"local source total");eq(t.observations,q.length,"observation count");eq(BigInt(t.receiptLocal??0).toString(),(BigInt(t.primaryWithinSelection??0)+BigInt(t.unresolved??0)).toString(),"exact conservation");
+   const cs=r.cells.map(c=>c.metrics.find(m=>m.metric===t.metric));eq(cs.flatMap(c=>c.states).reduce((n,x)=>n+x.count,0),q.length,"state count");
+   for(const c of cs){eq(BigInt(c.receiptLocal??0).toString(),c.states.reduce((n,x)=>n+BigInt(x.value??0),0n).toString(),"state conservation")}
+  }
+  if(cutoff&&chosen.includes("X")){const x=r.cells.find(x=>x.shop==="X"),phones=x.metrics[0];eq(phones.states.find(s=>s.state=== (selection==="X"?"outside_selection":"moved")).count,1,"cross-salon allocation");eq(x.metrics[2].states.find(s=>s.state==="ambiguous_primary").count,1,"tie");eq(x.metrics[3].states.find(s=>s.state==="missing_primary").count,1,"missing primary");eq(x.metrics[4].states.find(s=>s.state==="unverified_roster").count,1,"unverified destination")}
+  if(cutoff&&chosen.includes("Y")){const y=r.cells.find(x=>x.shop==="Y");eq(y.metrics[2].states.find(s=>s.state==="missing_identity").count,1,"missing identity");eq(y.metrics[4].states.find(s=>s.state==="unverified_roster").count,1,"unverified origin")}
+  eq(r.shift.plannedEntries,selection==="all"?4:selection==="X"?3:1,"entry count");eq(r.shift.plannedDates,selection==="all"?3:selection==="X"?3:1,"unique days");eq(r.shift.duplicatePastDateEmployees,selection==="all"&&day>1?1:0,"duplicate day");
+  const txt=JSON.stringify(r);for(const n of ["employee-a","employee-b","employee-c","employee-d","lineId","minutes"])eq(txt.includes(n),false,"redacted output");
+  const reversed=copy(packet);for(const k of ["shifts","primaryHours","observations"])reversed[k].reverse();eq(diag(scope,reversed,request),r,"order independent");
+  const deny=(idx,fn)=>{const a=copy([scope,packet,request]);fn(a[idx]);eq(diag(...a),null,"deny malformed "+idx);denials++};
+  deny(0,x=>x.canDiagnose=false);deny(0,x=>x.own.push("X"));deny(0,x=>x.staff.push(copy(x.staff[0])));deny(1,x=>x.sourceComplete=true);deny(1,x=>x.period="2025-01");deny(1,x=>x.receiptCutoff=day+1);deny(1,x=>x.scheduleBeforeDay=0);deny(1,x=>x.shifts[0].day=dim+1);deny(1,x=>x.shifts.push(copy(x.shifts[0])));deny(1,x=>x.primaryHours.push(copy(x.primaryHours[0])));deny(2,x=>x.selection="foreign");
+  if(cutoff){deny(1,x=>x.observations.push(copy(x.observations[0])));deny(1,x=>x.observations[0].value=0.1);deny(1,x=>x.observations[0].employee="foreign");deny(1,x=>x.observations[0].shop="foreign");deny(1,x=>x.observations[0].day=cutoff+1);deny(1,x=>x.observations.push({...x.observations[0],metric:"sim",shop:"Y"}));}
+ }
+ const scope={period:"2027-12",role:"TM",own:["X"],staff:[{id:"e",shops:["X"]}],canDiagnose:true},packet={period:scope.period,asOf:"2027-12-01",receiptCutoff:1,scheduleBeforeDay:1,sourceComplete:false,shifts:[],primaryHours:[{employee:"e",shop:"X",minutes:1}],observations:[{lineId:"a",employee:"e",shop:"X",day:1,metric:"phones",value:Number.MAX_SAFE_INTEGER},{lineId:"b",employee:"e",shop:"X",day:1,metric:"phones",value:1}]};
+ eq(diag(scope,packet,{selection:"all"}),null,"overflow rejected");
+ packet.observations.push({...packet.observations[1],lineId:"c",value:-1});ok(diag(scope,packet,{selection:"all"}),"exact cancellation without intermediate rounding");
+ packet.observations.push({...packet.observations[0],metric:"acc",value:1});ok(diag(scope,packet,{selection:"all"}),"same source line distinct legitimate direction");
+ return {checks,cases,denials};
+}
+console.log("shift attribution diagnostic",shiftAttributionRegression(require('./management-shift-attribution-d18.cjs').diagnose));
