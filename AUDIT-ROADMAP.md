@@ -46,3 +46,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **P1/P2-a:** summary candidate and normalized reconciliation evidence adapter added, 110250/110250 isolated checks; readiness 74.75, one milestone closed; next summary interactive + discrepancy journal, real source proof open. CI 48797741581 queued. No deploy.
 
 **P2-b:** journal candidate + summary interactive with text/XLSX, 119657/119657 targeted saved-code assertions; 75.58%, 30/30 candidates, 23/30 interactive. Next journal interactive/system registries and source proof. CI 48799349520 queued; no deploy.
+
+**P2-c:** journal + auth activity + source registry interactive candidates, 119752/119752 targeted assertions, 76.83%, 26/30 interactive. Next access/tariffs and TM bonus/combined reports; P1 live proof open. CI 48801436363 queued; no deploy.
