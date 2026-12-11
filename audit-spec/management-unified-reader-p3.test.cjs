@@ -1,0 +1,51 @@
+'use strict';
+const {create}=require('./management-unified-reader-p3.cjs');
+async function runTests(createUnified){
+ let checks=0,cases=0;const ck=(b,m)=>{checks++;if(!b)throw Error(checks+" "+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),copy=x=>JSON.parse(JSON.stringify(x));
+ const now=Date.parse("2026-12-10T12:00:00Z"),period="2026-12",token="12345678-1234-1234-1234-123456789abc",token2="abcdefab-1234-1234-1234-123456789abc",shop={name:"Демо А",code:"001",brand:"блн"};
+ const reject=async(f,m)=>{let denied=false;try{await f()}catch{denied=true}ck(denied,m)};
+ function fixture(title="ТМ"){
+  let calls=[],purges=[],clears=0,clock=now,contextReads=0,reportReads=0,grantReads=0;const pending={};
+  const context={role:"TM",actor:"Демо ТМ",period,now,access:{role:"TM",canSystem:true,period,actor:"Демо ТМ",now,targets:[{key:"fixture-sp",label:"Продавец",role:"СП",salons:[{key:"fixture-shop",name:shop.name,code:shop.code,brand:shop.brand}]}]},system:{role:"TM",canSystem:true,period,asOf:"2026-12-10T12:00:00.000Z",people:[{name:"Продавец",role:"СП"}]},summary:{role:"TM",period,asOf:"2026-12-10",cutoff:1,shops:[{code:shop.code,label:shop.name}],canPlan:true},discrepancy:null};
+  const tm={ok:true,format:"q34-data-v1",period,profile:{name:"Демо ТМ",role:"ТМ",manager:true},shops:[shop],incomplete:true,payrollConfirmed:false};
+  const team={ok:true,format:"q34-team-v1",period,payrollConfirmed:false,rows:[]};
+  const auth={ok:true,format:"q34-auth-activity-v1",period,scope:"current_team_only",historicalMembershipVerified:false,incomplete:true,sourceIssues:false,sourceWindowTruncated:false,total:1,page:1,pages:1,rows:[{at:"2026-12-10T09:00:00.000Z",name:"Продавец",role:"СП",event:"login"}]};
+  const links={ok:true,format:"q34-source-registry-v1",state:"unconfigured",environment:null,period:null,slots:["DATA","SYSTEM","BONUS","KPI"].map(name=>({name,configured:false,connectionVerified:false,writeAllowed:false,period:null})),legacyKpi:{current:"valid_unique_link",previous:"invalid_or_missing",distinct:null,matchesCandidate:null},activeSourceChanged:false,globalWriteAllowed:false};
+  const tariff={ok:true,format:"q34-tariff-catalog-v1",period:null,effectiveDateVerified:false,payrollConfirmed:false,writeAllowed:false,sourceStatus:"observed_configuration",categories:["Стандарт","Дота1","Дота2"],rateGroups:[],seasonSource:{raw:"",applied:false,scope:"economic_only"},total:0,issues:0,page:1,pages:1,rows:[],revision:"a".repeat(64)};
+  let nextToken=token,forced=null;
+  const transport=async b=>{calls.push(copy(b));if(pending[b.action])await pending[b.action]();if(forced?.action===b.action)return copy(forced.value);switch(b.action){
+   case "q34_session_login":return {ok:true,token:nextToken,role:["ТМ","РТТ","УТТ"].includes(title)?"manager":"seller",roleTitle:title,expires:new Date(clock+3600000).toISOString()};
+   case "q34_session_logout":return {ok:true,allSessions:false};
+   case "q34_session_revoke_all":return {ok:true,allSessions:true};
+   case "q34_data_get":return copy(tm);
+   case "q34_team_get":return copy(team);
+   case "q34_auth_activity_get":return copy(auth);
+   case "q34_source_registry_get":return copy(links);
+   case "q34_tariff_catalog_get":return copy(tariff);
+   default:return {error:"feature_disabled"}}
+  };
+  const options={isolatedReadBridge:true,now:()=>clock,purge:r=>{purges.push(r)},clearView:()=>{clears++},readContext:async()=>{contextReads++;return copy(context)},readGrant:async()=>{grantReads++;return {ok:true,target:"fixture-sp",period,revision:0,availableSalons:copy(context.access.targets[0].salons),grant:null,history:[],historyLimit:40}},readReport:async()=>{reportReads++;return {period,cutoff:1,horizon:20,cumulative:.1,sourceComplete:false,rows:[{code:"001",directions:Object.fromEntries(["sim","phones","acc","serv","ins"].map(k=>[k,{monthly:10,baseDay:1,daily:[0]}]))}]}}};
+  const c=createUnified(transport,options);
+  return {c,context,calls,purges,pending,options,transport,force:(action,value)=>forced={action,value},next:()=>{nextToken=token2},advance:n=>clock+=n,get contextReads(){return contextReads},get reportReads(){return reportReads},get grantReads(){return grantReads},get clears(){return clears}};
+ }
+ const login=async f=>eq((await f.c.login("Демо ТМ","1234")).state,"active","login");
+ {cases++;const f=fixture();await reject(()=>f.c.open("auth"),"signed out");eq(f.contextReads,0,"no context before login");await login(f);
+  const a=await f.c.open("auth");eq((await a.read({action:"q34_auth_activity_get",page:1})).total,1,"typed auth");eq(f.calls.at(-1).token,token,"same session token");await reject(()=>a.read({action:"q34_source_registry_get"}),"cross route");
+  const t=await f.c.load("team",period);eq(t.state,"partial","existing reader");eq(t.data.rows,[],"team data");ck(!a.capture()(),"switch invalidates hub");await reject(()=>a.read({action:"q34_auth_activity_get",page:1}),"old hub read");
+  const l=await f.c.open("links");eq((await l.read({action:"q34_source_registry_get"})).globalWriteAllowed,false,"source readonly");ck(!Object.hasOwn(l,"write"),"no write");
+  const v=await f.c.open("tariffs");eq((await v.read({action:"q34_tariff_catalog_get",page:1})).total,0,"tariff");
+  const g=await f.c.open("access");ck(!Object.hasOwn(g,"write")&&!Object.hasOwn(g,"journal"),"grant read only");eq((await g.read({action:"q34_grant_get",target:"fixture-sp"})).revision,0,"isolated grant");eq(f.grantReads,1,"one trusted fixture read");
+  const s=await f.c.open("summary");eq((await s.load({selection:"001"})).rows[0].directions.sim.observedSubtotal,0,"summary zero");eq(f.reportReads,1,"one report read");ck(f.c.read===undefined&&f.c.write===undefined,"no public raw session");
+  await f.c.logout();ck(!s.capture()(),"logout guard");await reject(()=>s.load(),"old summary");
+  f.next();await login(f);const a2=await f.c.open("auth");await a2.read({action:"q34_auth_activity_get",page:1});eq(f.calls.at(-1).token,token2,"fresh token");ck(!a.capture()(),"old generation never revives")}
+ for(const title of ["СП","ПТТ","РТТ","УТТ","НОВИЧОК"]){cases++;const f=fixture(title);await login(f);for(const id of ["auth","links","access","tariffs","summary","discrepancy"])await reject(()=>f.c.open(id),"no manager system access");eq(f.contextReads,0,"no context");eq(f.calls.length,1,"no protected transport");}
+ {cases++;const f=fixture();await login(f);f.context.actor="foreign";await reject(()=>f.c.open("auth"),"wrong actor");eq(f.c.status().state,"signed_out","discard session");eq(f.calls.length,1,"no data read")}
+ {cases++;const f=fixture();await login(f);const a=await f.c.open("auth");f.force("q34_auth_activity_get",{error:"auth"});await reject(()=>a.read({action:"q34_auth_activity_get",page:1}),"server revocation");eq(f.c.status().state,"signed_out","shared session revoked");ck(!a.capture()(),"hub revoked");eq((await f.c.load("team",period)).state,"signed_out","core revoked")}
+ {cases++;const f=fixture();await login(f);const a=await f.c.open("auth");let start,release;const begun=new Promise(r=>start=r),hold=new Promise(r=>release=r);f.pending.q34_auth_activity_get=async()=>{start();await hold};const old=a.read({action:"q34_auth_activity_get",page:1});await begun;const t=await f.c.load("team",period);eq(t.state,"partial","new reader");release();await reject(()=>old,"late auth");ck(!a.capture()(),"old view invalid")}
+ {cases++;const f=fixture();await login(f);const a=await f.c.open("auth");f.advance(3600001);ck(!f.c.checkSession(),"expiry");ck(!a.capture()(),"expired view");await reject(()=>a.read({action:"q34_auth_activity_get",page:1}),"expired denied");eq(f.calls.length,1,"no expired transport")}
+ {cases++;const f=fixture();await login(f);await reject(()=>f.c.open("q34_data_get"),"raw route denied");await reject(()=>f.c.open("auth","2026-11"),"period denied");eq(f.contextReads,0,"no context for bad route");ck(f.c.menu(true).productionReady===false,"no production claim")}
+ return {checks,cases};
+}
+const run=()=>runTests(create);
+if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={run};
