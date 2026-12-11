@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_manager_roster_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -159,6 +159,7 @@ function doPost(e) {
     else if (req.action === 'news_moderate') out = newsModerate_(req);
     else if (req.action === 'links_set') out = linksSet_(req);
     else if (req.action === 'q34_auth_activity_get') out = q34AuthLogRoute_(req);
+    else if (req.action === 'q34_manager_roster_get') out = q34ManagerRosterRoute_(req);
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
@@ -7808,6 +7809,34 @@ function q34AuthLogScope_(ss,token){
  if(!roster||!roster.some(r=>r.key===ctx.user.key)||kpiSpreadsheetIdRaw_(ss)!==ctx.bookId)return {error:'scope_unavailable'};
  const scope=q34UserScope_(ctx.index,ctx.access,ctx.user,null);
  return {period:ctx.period,roster,signature:JSON.stringify([q34SystemActorFingerprint_(actor),q34ScopeFingerprint_(ctx,{...scope,section:'auth_activity',until:null,revision:null}),roster])};
+}
+// Read-only current local-manager roster proof for TM, off by default.
+// Reuses the existing authenticated territorial/assignment roster, not the login log.
+function q34ManagerRosterProject_(ctx){
+ if(!ctx||ctx.period!=='2026-12'||!Array.isArray(ctx.roster)||ctx.roster.length>20000)return null;
+ const names=new Set();let actor=null;const people=[];
+ for(const p of ctx.roster){
+  if(!p||typeof p.name!=='string'||!p.name.trim()||p.name!==p.name.trim()||p.name.length>200||/[\x00-\x1f]/.test(p.name)||p.key!==norm_(p.name)||names.has(p.key)||!['ТМ','РТТ','УТТ','СП','ПТТ'].includes(p.role))return null;
+  names.add(p.key);
+  if(p.role==='ТМ'){if(actor!==null)return null;actor=p.name}
+  else if(['РТТ','УТТ'].includes(p.role))people.push({name:p.name,role:p.role});
+ }
+ return actor===null?null:{ok:true,period:ctx.period,scopeOnly:true,actor,people,rosterCompletenessConfirmed:false};
+}
+function q34ManagerRosterRoute_(req){
+ try{
+  if(req?.action!=='q34_manager_roster_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>['Q34_GUEST_ENABLED','Q34_SYSTEM_ENABLED','Q34_AUTH_ACTIVITY_ENABLED','Q34_MANAGER_ROSTER_ENABLED'].every(k=>props.getProperty(k)==='1');
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34AuthLogScope_(ss,req.token);if(first.error)return {error:first.error};
+  const a=q34ManagerRosterProject_(first);if(!a)return {error:'scope_unavailable'};
+  const last=q34AuthLogScope_(ss,req.token);if(last.error)return {error:last.error};
+  if(!enabled())return {error:'feature_disabled'};
+  const b=q34ManagerRosterProject_(last);
+  if(!b||first.signature!==last.signature||JSON.stringify(a)!==JSON.stringify(b))return {error:'scope_changed'};
+  return b;
+ }catch(e){return {error:'source_unavailable'};}
 }
 function q34AuthLogProject_(ctx,header,rows,now,page,truncated){
  if(!ctx||!Array.isArray(ctx.roster)||!Array.isArray(header)||header.map(kpiHeaderKey_).join('|')!=='время|сотрудник|роль|событие'||!Array.isArray(rows)||rows.length>4000||!Number.isFinite(now)||!Number.isSafeInteger(page)||page<1||page>80)return null;
