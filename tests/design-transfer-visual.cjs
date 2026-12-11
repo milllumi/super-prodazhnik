@@ -30,6 +30,19 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    await p.evaluate(({preset,scheme})=>{store.set(themeKey(),JSON.stringify({pre:preset,scheme,layout:true}));themeLoad();},{preset,scheme});
    assert.equal(await p.locator('html').getAttribute('data-pre'),preset);
    assert.equal(await p.locator('html').getAttribute('data-theme'),scheme);
+   const unchangedTheme=await p.evaluate(()=>{
+     const de=document.documentElement,style=document.getElementById('themeCss');
+     const obs=new MutationObserver(()=>{});
+     obs.observe(de,{attributes:true,attributeFilter:['data-pre','data-theme','data-design','data-ios']});
+     obs.observe(style,{childList:true,subtree:true,characterData:true});
+     const before=style.textContent;
+     try{
+       themeLoad();
+       return {mutations:obs.takeRecords().length,same:before===style.textContent};
+     }finally{obs.disconnect();}
+   });
+   assert.equal(unchangedTheme.mutations,0,'same theme must not invalidate palette CSS or root theme attributes');
+   assert.equal(unchangedTheme.same,true);
    const routes=await p.evaluate(()=>tabsFor(ROLE,DATA).map(x=>x[0]).filter(id=>!(ROLE==='seller'&&sellerDesktop.matches&&id==='rating')));
    assert.ok(routes.length>=5,'role menu unexpectedly empty');
    for(const route of routes){
