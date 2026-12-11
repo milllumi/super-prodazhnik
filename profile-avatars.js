@@ -64,7 +64,11 @@
    const value=(n.hasAttribute('data-avatar-own')&&ownPhoto?ownPhoto.v:photos.get(n.dataset.avatarKey)?.v)||'',old=n.querySelector('img');
    if(!value){old?.remove();n.classList.remove('has-photo');return;}
    const uri=src(value);
-   if(old?.getAttribute('src')===uri)return;
+   if(old?.getAttribute('src')===uri){
+    // A cached image may already be decoded when the rating is repainted.
+    if(old.complete&&old.naturalWidth)n.classList.add('has-photo');
+    return;
+   }
    old?.remove();n.classList.remove('has-photo');
    const im=document.createElement('img');im.alt='';im.decoding='async';
    im.addEventListener('load',()=>{if(im.isConnected&&im.parentElement===n)n.classList.add('has-photo');},{once:true});
@@ -109,8 +113,11 @@
 
  try{channel=typeof BroadcastChannel==='function'?new BroadcastChannel('suprod-avatar-invalidation'):null;}catch(_){}
  async function refresh(container,fresh=false){
-  const c=credentials();if(c?.role!=='seller'||navigator.onLine===false||!ratingVisible(container)||!check(c))return;
+  const c=credentials();if(c?.role!=='seller'||!ratingVisible(container)||!check(c))return;
+  // Painting session-scoped memory does not require network access. Demo
+  // requests also use only samplePhotos; keep real remote reads offline-safe.
   paint(container);
+  if(!c.demo&&navigator.onLine===false)return;
   const age=fresh?3000:45000;
   const nodes=[...container.querySelectorAll('[data-avatar-key]')], keyNodes=nodes.filter(e=>KEY.test(e.dataset.avatarKey));
   const keys=[...new Set(keyNodes.map(e=>e.dataset.avatarKey))].filter(k=>expired(photos.get(k),age));
