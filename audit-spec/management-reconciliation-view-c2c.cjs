@@ -1,41 +1,12 @@
 'use strict';
 // Isolated DOM audit view; no live routes, shared layout classes and trusted expected scope.
-const client=require('./management-reconciliation-client-c2c.cjs'),adapter=require('./management-reconciliation-export-c2c.cjs');
+const client=require('./management-reconciliation-client-c2c.cjs'),adapter=require('./management-reconciliation-combined-export-c2c.cjs');
 function makeView(client,adapter){
  const panels=["alert","main","operator"],titles={alert:"Трафик есть — продаж нет",main:"SIM 1С, трафик и конверсия",operator:"SIM у оператора"},actions={chart:"График",card:"Карточка",text:"Текст",xlsx:"Excel"};
  const statuses={dated:"Даты периода распознаны",stale:"Устаревший источник",undated:"Период не подтверждён",missing:"Источник отсутствует",ambiguous:"Неоднозначный источник"};
  const bases={"withheld-unverified-aggregate":"Итоговая строка не подтверждена","verified-manager-row":"Проверенная строка ТМ · справочно","sum-observed-shops":"Сумма наблюдений","individual-conversion-row":"Строка салона","weighted-observed-traffic":"Взвешенная оценка","partial-or-unknown-operator":"Частичные или неизвестные регистрации","legacy-active-inactive-or-registration":"Актив + не актив или регистрации","derived-observed":"Расчёт по наблюдениям"};
  const fmt=x=>x===null?"—":statuses[x]||bases[x]||String(x);
- function chartModel(v,panel){
-  const n=v.days.length;if(!n||panel==="alert")return null;
-  const make=(key,label,axis,style,values)=>({key,label,axis,style,values});
-  const get=k=>v.series[k]?v.series[k].map(d=>d.value):v.derived[k];
-  const series=panel==="main"?[make("traffic","Трафик, чел.","count","bar",get("traffic")),make("sim1c","SIM 1С, шт.","count","bar",get("sim1c")),make("conversion","Конверсия, %","percent","line",get("conversion")),...(v.series.plan?[make("plan","План SIM, шт.","count","dashed",get("plan")),make("planConv","План конверсии, %","percent","dashed",get("planConv"))]:[])]:[make("active","Актив, шт.","count","stack",get("active")),make("inactive","Не актив, шт.","count","stack",get("inactive")),make("operatorTotal","Всего у оператора, шт.","count","line",get("operatorTotal"))];
-  const detail=panel==="main"?[...series,...(v.series.plan?[make("trafficPlan","План трафика, чел.","count","detail",get("trafficPlan")),make("trafficPct","Трафик к плану, %","percent","detail",get("trafficPct"))]:[])]:[...series,make("simOp","Регистрации оператора, шт.","count","detail",get("simOp")),make("sim1c","SIM 1С, шт.","count","detail",get("sim1c"))];
-  return {labels:v.days.slice(),series,detail};
- }
- function geometry(m){
-  if(!m)return null;
-  const left=64,right=576,top=20,bottom=204,n=m.labels.length,step=(right-left)/n,center=i=>left+step*(i+.5);
-  const known=m.series.flatMap(s=>s.values.filter(x=>x!==null));
-  const axis={};
-  for(const a of ["count","percent"]){
-   const series=m.series.filter(s=>s.axis===a);if(!series.length)continue;
-   const vals=series.flatMap(s=>s.values.filter(x=>x!==null));
-   const stacked=series.filter(s=>s.style==="stack");if(stacked.length)for(let i=0;i<n;i++)vals.push(stacked.reduce((t,s)=>t+(s.values[i]??0),0));
-   let lo=Math.min(0,...vals),hi=Math.max(0,...vals);if(hi===lo)hi=lo+1;
-   axis[a]={lo,hi,y:x=>bottom-(x-lo)/(hi-lo)*(bottom-top)};
-  }
-  const bars=m.series.filter(s=>s.style==="bar"),stack=m.series.filter(s=>s.style==="stack"),out=m.series.map(s=>{
-   const y=axis[s.axis].y,points=s.values.map((v,i)=>v===null?null:{x:center(i),y:y(v),index:i,value:v}),rects=[],paths=[];
-   if(s.style==="bar"||s.style==="stack")for(const q of points.filter(Boolean)){
-    const i=q.index,w=step*.65/(s.style==="bar"?bars.length:1),j=bars.indexOf(s),offset=s.style==="stack"?stack.slice(0,stack.indexOf(s)).reduce((t,z)=>t+(z.values[i]??0),0):0;
-    const start=y(offset),end=y(offset+q.value);rects.push({index:i,value:q.value,x:center(i)+(s.style==="bar"?(j-(bars.length-1)/2)*w:0)-w/2,y:Math.min(start,end),width:w*.9,height:Math.abs(start-end)});
-   }else{let path="";for(const q of points){if(!q){if(path)paths.push(path);path="";continue;}path+=(path?" L":"M")+q.x+" "+q.y;}if(path)paths.push(path);}
-   return {...s,points,rects,paths};
-  });
-  return {left,right,top,bottom,step,axes:Object.fromEntries(Object.entries(axis).map(([k,a])=>[k,{lo:a.lo,hi:a.hi,zero:a.y(0)}])),series:out,hasData:known.length>0};
- }
+ const {chartModel,geometry}=require('./management-reconciliation-chart-c2c.cjs');
  function mount(root,b,e,selection,callbacks){
   const fail=()=>{root?.replaceChildren?.();return null};
   try{
