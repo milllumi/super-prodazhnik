@@ -173,3 +173,30 @@ function checkFullMonth(chart,adapter,client,reconcile,engine){
  return {checks,scenarios,draws,curves,books,rows,labels};
 }
 console.log("full month and canvas parity",checkFullMonth(chart,adapter,client,reconcile,require('../q34-preview-export.js')));
+
+ // Boundary geometry and export permission regression. Synthetic input, not authorization integration.
+function checkExtremeGeometryAndRights(chart,adapter,client,fixture){
+ let checks=0,geometryCases=0,denials=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,150))},ok=(a,m)=>eq(!!a,true,m);
+ const max=Number.MAX_SAFE_INTEGER;
+ const cases=[null,0,1,-1,max,-max,Number.MIN_VALUE,-Number.MIN_VALUE,1e-200,-1e-200];
+ for(let n=1;n<=31;n++)for(const a of cases)for(const b of cases){
+  const values=Array.from({length:n},(_,i)=>i%3===0?a:i%3===1?b:null),nonneg=values.map(x=>x===null?null:Math.abs(x));
+  const m={labels:Array.from({length:n},(_,i)=>String(i+1)),series:[{key:"sim1c",axis:"count",style:"bar",values},{key:"plan",axis:"count",style:"dashed",values:nonneg},{key:"conversion",axis:"percent",style:"line",values}]};
+  const g=chart.geometry(m);geometryCases++;
+  for(const axis of Object.values(g.axes)){ok([axis.lo,axis.hi,axis.zero].every(Number.isFinite),"finite axis");ok(axis.lo<axis.hi,"ordered axis");ok(axis.zero>=g.top-1e-8&&axis.zero<=g.bottom+1e-8,"zero within bounds")}
+  for(const s of g.series){eq(s.points.map(p=>p?.value??null),s.values,"exact values");for(const p of s.points.filter(Boolean))ok(Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.y>=g.top-1e-8&&p.y<=g.bottom+1e-8,"point bounds");
+   for(const r of s.rects)ok([r.x,r.y,r.width,r.height].every(Number.isFinite)&&r.width>=0&&r.height>=0&&r.y>=g.top-1e-8&&r.y+r.height<=g.bottom+1e-8,"rectangle bounds");
+   ok(s.paths.every(p=>!/NaN|Infinity/.test(p)),"finite path");
+  }
+ }
+ for(const role of ["TM","RTT","UTT"])for(const plan of [true,false])for(const mode of ["named","partial","stale"])for(const kind of ["chart","card","text","xlsx"]){
+  const actions={chart:true,card:true,text:true,xlsx:true,[kind]:false},f=fixture(role,plan,10,mode,1,actions);
+  for(const p of f.bundle.projections)for(const panel of ["main","operator","alert"]){
+   const page=["chart","card"].includes(kind)?0:null;
+   eq(adapter.exportFor(f.bundle,f.e,p.selection,panel,kind,page,null,null,null),null,"denied export");denials++;
+   eq(client.view(f.bundle,f.e,"foreign"),null,"foreign selection");denials++;
+  }
+ }
+ return {checks,geometryCases,denials};
+}
+console.log("extreme geometry and permissions",checkExtremeGeometryAndRights(chart,adapter,client,fixture));
