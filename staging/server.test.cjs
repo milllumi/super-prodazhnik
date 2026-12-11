@@ -10,5 +10,23 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   eq((await post({action:'reconciliation',token:s.token,selection:'all',role:'РТТ'})).status,400);
   await post({action:'logout',token:s.token});eq((await q('all')).status,401);
  }
+ for(const [login,role] of Object.entries(roles)){
+  const s=await (await post({action:'login',login,pin:'0000'})).json();
+  eq((await post({action:'access_read',token:s.token})).status,role==='ТМ'?200:403);
+  eq((await post({action:'access_prepare',token:s.token,input:{action:'revoke',target:'fixture-sp'}})).status,role==='ТМ'?200:403);
+  await post({action:'logout',token:s.token});eq((await post({action:'access_read',token:s.token})).status,401);
+ }
+ const tm=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json(),tm2=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
+ const call=async(action,extra={},token=tm.token)=>{const r=await post({action,token,...extra});eq(r.status,200);return (await r.json()).data;};
+ eq((await call('access_read')).revision,0);
+ const draft=await call('access_prepare',{input:{action:'issue',target:'fixture-sp',until:now+86400000,sections:['dayres'],shopKeys:['fixture-a']}});
+ eq(draft.status,'confirmation_required');eq((await call('access_read')).revision,0);
+ eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true},tm2.token)).status,'confirmation_required');
+ eq((await call('access_commit',{confirmation:draft.confirmation,confirm:false})).status,'confirmation_required');
+ eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true})).status,'verified');eq((await call('access_read')).revision,1);
+ eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true})).status,'confirmation_required');
+ const revoke=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}});
+ eq((await call('access_commit',{confirmation:revoke.confirmation,confirm:true})).status,'verified');eq((await call('access_read')).grant.revoked,true);
+ await post({action:'logout',token:tm.token});await post({action:'logout',token:tm2.token});
  const a=await (await post({action:'login',login:'demo-sp',pin:'0000'})).json();now+=1800001;eq((await post({action:'session',token:a.token})).status,401);eq((await post({action:'write',token:'fake'})).status,400);console.log('PASS '+checks+' native HTTP staging checks, 6 synthetic roles');
  }finally{if(app)await app.close();await fs.rm(root,{recursive:true,force:true})}})().catch(e=>{console.error(e);process.exitCode=1});

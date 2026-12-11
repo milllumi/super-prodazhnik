@@ -95,6 +95,7 @@ jobs:
           failed=0
           node staging/reconciliation.test.cjs || failed=1
           node staging/console.test.cjs || failed=1
+          node staging/access.test.cjs || failed=1
           node staging/server.test.cjs || failed=1
           exit "$failed"
   browsers:
