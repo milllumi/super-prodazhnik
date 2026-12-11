@@ -44,3 +44,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 Реестр [AUDIT-READINESS.md](AUDIT-READINESS.md) заменяет устаревшие указатели текущего этапа выше, не отменяет их требования и историю. Исторические 72%/14119 не пересчитывать по числу тестов. Новый рабочий индекс 74.3%, отдельный допуск 1/8. Текущие пакеты P1 (источники/решения) и P2 (недостающие функции); далее P3 (интеграция/безопасность), P4 (приёмка), P5 (отдельная миграция/откат/согласование). Запрет публикации сохраняется. Полный latest CI пока queued.
 
 **P1/P2-a:** summary candidate and normalized reconciliation evidence adapter added, 110250/110250 isolated checks; readiness 74.75, one milestone closed; next summary interactive + discrepancy journal, real source proof open. CI 48797741581 queued. No deploy.
+
+**P2-b:** journal candidate + summary interactive with text/XLSX, 119657/119657 targeted saved-code assertions; 75.58%, 30/30 candidates, 23/30 interactive. Next journal interactive/system registries and source proof. CI 48799349520 queued; no deploy.
