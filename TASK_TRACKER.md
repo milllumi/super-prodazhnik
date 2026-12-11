@@ -2,7 +2,7 @@
 Снимок на 11.12.2026 P3-p/P1-p (в работе). Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
  
 ## Текущая оценка
-78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code/test/CI checkpoint 4bb2cc16, [CI 48855162477](https://github.com/milllumi/super-prodazhnik/actions/runs/48855162477) queued. P3-p local raw drift fix: 56/56 direct saved-code assertions, 17 cases; full native and optional unified scenarios not verified. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
+78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code/test/CI checkpoint 8382ab08, [CI 48856313222](https://github.com/milllumi/super-prodazhnik/actions/runs/48856313222) queued. P3-p local raw drift fix: 56/56 direct saved-code assertions, 17 cases; full native and optional unified scenarios not verified. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
  
 | ID | Веха | Статус / следующий критерий |
 |---|---|---|
@@ -38,3 +38,5 @@
 - P3-p3: actual server route issue/revoke with persisted readback and renewed authority; 59/59 new exact saved-code assertions, 73/73 existing provider regression, three old negative controls. Native/staging/same-session browser and physical storage acceptance still open. T09 not closed. Next P3-p4 isolated authorized grant/reconciliation provider.
 
 - P3-p4: isolated same-session grant dispatch, 53/53 + 57/57 saved-code targeted V8 assertions. Default read-only; explicit confirmation, role, territory, retained CAS lane, readback. T09 not closed; real physical storage/server, UI and native CI open. Next P3-p5.
+
+- P3-p5: same-session grant UI mounted, displayed record verified, stale cleanup fixed; 384/384 saved diagnostics. Native SQLite composition and physical tests added, syntax only, CI queued. T09 not closed; real environment/physical/browser/native acceptance open. Next P3-p6 authorized reconciliation and history parity.
