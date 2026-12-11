@@ -24,3 +24,5 @@ P3-p2: checkpoint 75020b4d, CI 48852326824 queued; boundary 5276/5276, hub 85/85
 P3-p3: server grant persisted readback and renewed authority, code/test/CI checkpoint 532db161, 59/59 server chain and 73/73 provider; CI 48853242142 queued. No live grant or same-session browser write acceptance. 78.50%, 17 open; P3-p4 continues actual authorized provider/write wiring.
 
 P3-p4: isolated same-session grant bridge, code/test/CI checkpoint 4bb2cc16, 110/110 targeted assertions in 25 cases; CI 48855162477 queued. Default read-only, real grant/browser/physical CAS not accepted. 78.50%, 17 open; P3-p5 isolated UI and physical composition/authorized reconciliation.
+
+P3-p5: mounted same-session grant editor and native SQLite composition, code/test/CI checkpoint 8382ab08, 384/384 saved diagnostic assertions, native SQLite syntax only, CI 48856313222 queued. 78.50%, 17 open. Next P3-p6 authorized reconciliation/history and actual staging acceptance.
