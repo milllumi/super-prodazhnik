@@ -15,10 +15,10 @@
   q34_news_get:'q34-news-v1',q34_notification_get:'q34-notification-v1',q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
  });
  const sectionRoutes=Object.freeze({q34_scope_get:'scope',q34_daily_get:'daily'});
- const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history',q34_grant_get:'grant'});
+ const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history',q34_grant_get:'grant',q34_manager_roster_get:'manager_roster'});
  const sectionOK=v=>v==='dayres'||v==='dayplan';
  const allowed=Object.freeze({
-  q34_grant_get:['target'],rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
+  q34_manager_roster_get:[],q34_grant_get:['target'],rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
   q34_scope_get:['section'],q34_daily_get:['section'],
   q34_data_get:[],q34_rating_get:[],q34_seller_rating_get:[],q34_seller_rating_photos_get:['nomination'],q34_personal_get:[],q34_point_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
   q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
@@ -54,7 +54,14 @@
    }else if(response.status!=='ok'||response.format!==(params.section==='dayplan'?'q34-plan-v1':'q34-results-v1'))return failure('invalid_response','Ответ не соответствует контракту');
   }else if(snapshot){
    if(own(response,'format'))return failure('invalid_response','Ответ не соответствует контракту');
-   if(action==='q34_grant_get'){
+   if(action==='q34_manager_roster_get'){
+    const exact=(v,k)=>obj(v)&&Object.keys(v).length===k.length&&k.every(x=>own(v,x));
+    const validName=v=>typeof v==='string'&&v.length<=200&&!/[\x00-\x1f]/.test(v)&&v===v.trim()&&v.length>0;
+    const norm=v=>v.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+    if(!exact(response,['ok','period','scopeOnly','actor','people','rosterCompletenessConfirmed'])||response.ok!==true||response.period!=='2026-12'||response.scopeOnly!==true||response.rosterCompletenessConfirmed!==false||!validName(response.actor)||!Array.isArray(response.people)||response.people.length>20000)return failure('invalid_response','Ответ не соответствует контракту');
+    const seen=new Set([norm(response.actor)]);
+    for(const p of response.people){if(!exact(p,['name','role'])||!validName(p.name)||!['РТТ','УТТ'].includes(p.role)||seen.has(norm(p.name)))return failure('invalid_response','Ответ не соответствует контракту');seen.add(norm(p.name));}
+   }else if(action==='q34_grant_get'){
     const keys=['ok','target','period','revision','availableSalons','grant','history','historyLimit'];
     if(!obj(params)||!grantTarget(params.target)||Object.keys(response).length!==keys.length||keys.some(k=>!own(response,k))||response.ok!==true||response.target!==params.target||response.period!=='2026-12'||!Number.isSafeInteger(response.revision)||response.revision<0||response.revision>40||response.historyLimit!==40||!Array.isArray(response.availableSalons)||!response.availableSalons.length||response.availableSalons.length>2000||!Array.isArray(response.history)||response.history.length>40||!(response.grant===null||obj(response.grant)))return failure('invalid_response','Ответ не соответствует контракту');
    }else if(action==='rut_calculator_get'||action==='rut_calculator_scenario'){
