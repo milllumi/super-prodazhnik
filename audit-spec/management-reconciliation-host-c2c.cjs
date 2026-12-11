@@ -11,7 +11,7 @@ function makeHost(client,view,adapter){
   if(Object.getPrototypeOf(x)!==Object.prototype||keys.some(k=>typeof k!=="string"))throw Error("object");return Object.fromEntries(keys.map(k=>[k,read(k)]));
   }finally{seen.delete(x)}
  }
- const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),state=x=>({state:x}),kinds=["chart","card","text","xlsx"],panels=["alert","main","operator"];
+ const same=(a,b)=>a===b||Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>same(x,b[i]))||a!==null&&b!==null&&typeof a==="object"&&typeof b==="object"&&!Array.isArray(a)&&!Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&same(a[k],b[k])),state=x=>({state:x}),kinds=["chart","card","text","xlsx"],panels=["alert","main","operator"];
  function mount(root,providers,engine,geometry,deliver,loader=null){
   if(!root?.ownerDocument||!providers||!["capture","readScope","readReport","current"].every(k=>typeof providers[k]==="function")||typeof deliver!=="function"||typeof geometry!=="function")throw Error("host");
   const doc=root.ownerDocument,content=doc.createElement("div"),status=doc.createElement("p"),retry=doc.createElement("button");
