@@ -25,7 +25,7 @@
    if(s.style==="bar"||s.style==="stack")for(const q of points.filter(Boolean)){
     const i=q.index,w=step*.65/(s.style==="bar"?bars.length:1),j=bars.indexOf(s),offset=s.style==="stack"?stack.slice(0,stack.indexOf(s)).reduce((t,z)=>t+(z.values[i]??0),0):0;
     const start=y(offset),end=y(offset+q.value);rects.push({index:i,value:q.value,x:center(i)+(s.style==="bar"?(j-(bars.length-1)/2)*w:0)-w/2,y:Math.min(start,end),width:w*.9,height:Math.abs(start-end)});
-   }else{let path="";for(const q of points){if(!q){if(path)paths.push(path);path="";continue;}path+=(path?" L":"M")+q.x+" "+q.y;}if(path)paths.push(path);}
+   }else{let path="",prev=null;for(const q of points){if(!q){if(path)paths.push(path);path="";prev=null;continue;}if(prev){const mid=(prev.x+q.x)/2;path+=" C"+mid+" "+prev.y+" "+mid+" "+q.y+" "+q.x+" "+q.y;}else path="M"+q.x+" "+q.y;prev=q;}if(path)paths.push(path);}
    return {...s,points,rects,paths};
   });
   return {left,right,top,bottom,step,axes:Object.fromEntries(Object.entries(axis).map(([k,a])=>[k,{lo:a.lo,hi:a.hi,zero:a.y(0)}])),series:out,hasData:known.length>0};
@@ -61,7 +61,7 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null
   for(const r of s.rects)c.fillRect(px(r.x),py(r.y),r.width*sx,r.height===0?2:r.height*sy);
   if(!["bar","stack"].includes(s.style)){
    c.setLineDash(s.style==="dashed"?[8,6]:[]);let prev=null;
-   for(const q of s.points){if(!q){prev=null;continue}if(prev)line(px(prev.x),py(prev.y),px(q.x),py(q.y));prev=q}
+   for(const q of s.points){if(!q){prev=null;continue}if(prev){const mid=(prev.x+q.x)/2;c.beginPath();c.moveTo(px(prev.x),py(prev.y));c.bezierCurveTo(px(mid),py(prev.y),px(mid),py(q.y),px(q.x),py(q.y));c.stroke()}prev=q}
    c.setLineDash([]);for(const q of s.points.filter(Boolean)){c.beginPath();c.arc(px(q.x),py(q.y),4,0,Math.PI*2);c.fill()}
   }
  }
