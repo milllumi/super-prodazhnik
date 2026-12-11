@@ -63,9 +63,10 @@ function makeHost(client,view,adapter){
    if(!scope.actions[kind]||panel==="alert"&&kind==="chart")return state("forbidden");
    const pages=["chart","card"].includes(kind)?adapter.pageInfo(bundle,scope,s,panel,kind):null;
    if(pages?!Number.isSafeInteger(page)||page<0||page>=pages.total:page!==null)return state("invalid_request");
+   const interaction=ui?.state()?.[panel]?.chart??null;
    lock(true);status.textContent="Подготовка…";
    try{
-    const out=adapter.exportFor(bundle,scope,s,panel,kind,page,engine,geometry,doc);
+    const out=adapter.exportFor(bundle,scope,s,panel,kind,page,engine,geometry,doc,interaction);
     if(!still())return stop("scope_changed",gen);
     if(kind==="text"?typeof out!=="string":out?.state!=="ready"){const code=out?.state||"unavailable";status.textContent=code==="size_limit"?"Размер превышен. Доступны Excel и текст.":"Экспорт недоступен";return state(code)}
     // The host transport must recheck still immediately before the side effect and delayed PNG completion.
