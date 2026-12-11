@@ -90,4 +90,15 @@ function kpiPeriodStatus(target,links,metadata){
   return {current:classify("current",target),previous:classify("previous",previous)};
  }catch{return fail}
 }
-module.exports={registry,adapt,metrics,kpiPeriodStatus};
+
+// Guarded entry point for the current period. The current link must be independently read
+// from the audit environment, and identify the same registry KPI workbook as its metadata.
+// A bad historical link is not a license to read historical data, nor a reason to block current-only data.
+function adaptPeriodBound(snapshot,rawRegistry,excludedBooks,binding,evidence,links,metadata){
+ try{
+  const config=registry(rawRegistry,excludedBooks);
+  if(!config||!exact(snapshot,["book","revision","scope"])||!exact(links,["current","previous"])||links.current!==config.sources.KPI||snapshot.book!==links.current||kpiPeriodStatus(config.period,links,metadata).current!=="title_matches_period")return null;
+  return adapt(snapshot,config,binding,evidence);
+ }catch{return null}
+}
+module.exports={registry,adapt,metrics,kpiPeriodStatus,adaptPeriodBound};
