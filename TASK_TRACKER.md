@@ -1,8 +1,8 @@
 # SUPER PROдажник — реестр задач
-Снимок на 11.12.2026 P3-o/P1-o. Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
+Снимок на 11.12.2026 P3-p/P1-p (в работе). Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
  
 ## Текущая оценка
-78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code checkpoint f0fcb38, [CI 48848875601](https://github.com/milllumi/super-prodazhnik/actions/runs/48848875601) queued. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
+78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code/test checkpoint d7d45a68, [CI 48851253219](https://github.com/milllumi/super-prodazhnik/actions/runs/48851253219) queued. P3-p local raw drift fix: 56/56 direct saved-code assertions, 17 cases; full native and optional unified scenarios not verified. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
  
 | ID | Веха | Статус / следующий критерий |
 |---|---|---|
@@ -30,3 +30,5 @@
 - В работе: P3-p/P1-p real reconciliation adapter where authority proven, historical/write parity; local near/plan, export and orphan authority require independent proof; source corrections only with owner approval; P2 исторические поля/записи параллельно.
 - Не выполнено / заблокировано / отложено: вехи T01–T17 выше; детальные подэтапы в [ROADMAP](AUDIT-ROADMAP.md), [READINESS](AUDIT-READINESS.md).
 - Дизайн-ветку не объединять самовольно; P4 native и независимая visual приёмка, P5 отдельная миграция. Не запускать повторные CI ради числа, не уменьшать тесты. Публикация/merge/main/production/source writes запрещены.
+
+- P3-p: исправлено сравнение сырых снимков до нормализации и ложное расхождение от порядка ключей объекта. 3 новых сценария, 4 утверждения, отрицательный контроль воспроизвёл дефект. Реальный источник и полномочия не подтверждены; P3-p продолжается, вехи не закрыты.
