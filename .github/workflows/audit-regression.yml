@@ -79,7 +79,7 @@ jobs:
         shell: bash
         run: |
           failed=0
-          for suite in management-reconciliation-c2a management-reconciliation-refs-c2a management-reconciliation-client-c2c management-reconciliation-export-c2c management-reconciliation-view-c2c management-reconciliation-host-c2c management-reconciliation-delivery-c2c management-reconciliation-combined-export-c2c management-reconciliation-selected-day-c2c management-reconciliation-boundary-c2d; do
+          for suite in management-reconciliation-c2a management-reconciliation-refs-c2a management-reconciliation-client-c2c management-reconciliation-export-c2c management-reconciliation-view-c2c management-reconciliation-host-c2c management-reconciliation-delivery-c2c management-reconciliation-combined-export-c2c management-reconciliation-selected-day-c2c management-reconciliation-boundary-c2d management-reconciliation-source-c2d management-summary-p2; do
             echo "::group::$suite"
             node "audit-spec/$suite.test.cjs" || failed=1
             echo "::endgroup::"
