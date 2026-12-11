@@ -16,6 +16,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   eq((await post({action:'access_prepare',token:s.token,input:{action:'revoke',target:'fixture-sp'}})).status,role==='ТМ'?200:403);
   await post({action:'logout',token:s.token});eq((await post({action:'access_read',token:s.token})).status,401);
  }
+ for(const [login,role] of Object.entries(roles)){
+  const s=await (await post({action:'login',login,pin:'0000'})).json(),q=(selection,metric='phones')=>post({action:'month',token:s.token,selection,metric});
+  const response=await q(null);eq(response.status,role==='ТМ'?200:403);
+  if(role==='ТМ'){const v=(await response.json()).report;eq(v.rows.map(z=>z.code),['201','202','203']);eq(v.rows.map(z=>z.metric.observedSubtotal),[0,-1,null]);eq(v.territoryTotal.fact,null);eq((await q('001')).status,403);eq((await q('201','sim')).status,200);eq((await q(null,'other')).status,403)}
+  await post({action:'logout',token:s.token});eq((await q(null)).status,401);
+ }
  const tm=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json(),tm2=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
  const call=async(action,extra={},token=tm.token)=>{const r=await post({action,token,...extra});eq(r.status,200);return (await r.json()).data;};
  eq((await call('access_read')).revision,0);
