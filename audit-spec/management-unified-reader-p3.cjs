@@ -111,6 +111,14 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
   // UI owns confirmation token; callers can only check/close the mounted view.
   return Object.freeze({checkSession:()=>editor===m&&m.checkSession(),destroy(){if(editor===m)editor=null;m.destroy()}});
  }
+ async function mountLocalReconciliation(root,period="2026-12"){
+  if(options.isolatedServerReconciliation!==true)return deny();
+  const v=await open("reconciliation",period);
+  if(!v.capture()())return deny();
+  const m=v.mount(root);editor=m;
+  if(!await m.load()||editor!==m||!m.checkSession()){m.destroy();if(editor===m)editor=null;return deny()}
+  return Object.freeze({checkSession:()=>editor===m&&m.checkSession(),destroy(){if(editor===m)editor=null;m.destroy()}});
+ }
  async function open(id,period="2026-12"){
   const seq=switchView();if(!core.cancel())return deny();
   if(id==="accessWrite"){
@@ -138,6 +146,6 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
   if(r.data!==null&&!current(seq))return {state:"stale",report:null,data:null,productionReady:false};
   return r;
  }
- return Object.freeze({status:core.status,menu:core.menu,login:core.login,logout:core.logout,revokeAll:core.revokeAll,load,open,...(grantEnabled?{mountAccessEditor}:{}),cancel(){switchView();return core.cancel()},checkSession:()=>active()});
+ return Object.freeze({status:core.status,menu:core.menu,login:core.login,logout:core.logout,revokeAll:core.revokeAll,load,open,...(grantEnabled?{mountAccessEditor}:{}),...(options.isolatedServerReconciliation===true?{mountLocalReconciliation}:{}),cancel(){switchView();return core.cancel()},checkSession:()=>active()});
 }
 module.exports={create:(transport,options)=>createUnified(transport,options,Coordinator,Hub,Reports,Operational,LocalRecon)};
