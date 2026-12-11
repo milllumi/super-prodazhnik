@@ -44,3 +44,5 @@
 - P3-p6: local reconciliation protected server path and same-session provider, 115/115 saved diagnostic checks (29 cases). Matched SIM 1C only, four sources withheld, no plan/near/export; T07 not closed. Next P3-p7 actual traffic/operator source identity/date and historical parity.
 
 - P3-p7: dated traffic protected source and existing conversion, real read-only snapshot 7/11, 63/110, 47 unknown. 156/156 saved diagnostic checks (50 cases). Operator October withheld. T03/T04/T05/T07 remain open; next P3-p8 historical parity/operator blocker.
+
+- P3-p8: restored explicit report and traffic source/effective dates plus selected-scope coverage in actual isolated local provider notice; 90/90 exact saved direct checks, 24 cases (+14/+3), negative control fails old code. CI 48878074760 queued; optional unified/native/browser not run. December Beeline candidate 11/11 structural name/owner, 105/121 numeric cells, 16 unknown, 0/11 direct Amdox↔territorial code matches; no independent ID bridge or metric equivalence. T03/T04/T07/T11 remain open; no source substitution. Next P3-p9, 78.50%, 92/109, 17 open, gates 1/8. No publication.
