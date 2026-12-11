@@ -208,3 +208,6 @@
 
 ## P3-p / P1-p — 11.12.2026 (in progress)
 - Local reconciliation raw drift fix 01a752b6, regressions d7d45a68: 52/52 baseline, old code negative control fails #53, 56/56 direct checks (17 cases), saved readback identical, V8 diagnostic with unused report shell stub, optional unified scenarios not run locally. Native suite unchanged; CI 48851253219 queued. No live source/auth/browser acceptance or source/role/formula changes. 78.50→78.50, 92/109, 17 open, gates 1/8. P3-p remains open for actual authorized reconciliation and history/write parity. No publication.
+
+
+**P3-p2 / P1-p (11.12.2026):** strict reconciliation snapshot and raw shared-hub context validation, b195823b/8c1c572d/8ef1b5b3/75020b4d; 5276/5276 boundary exact readback, 85/85 hub and 132/132 selected reports pre-commit V8 (hub readback execution unavailable); both negative controls reproduce defects; +27 assertions/+16 cases. CI 48852326824 queued, no native/live acceptance. 78.50%, 92/109, 17 open, gates 1/8. Actual authorized source and history/write parity open. No publication.
