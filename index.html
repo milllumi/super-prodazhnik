@@ -9557,20 +9557,60 @@ const THEME_PRE = [
 const THEME_DEF = Object.assign({bg:'', bgi:'', pre:'classic',scheme:'system',layout:false}, THEME_PRE[0]);
 
 /* «Стиль»: живой фон из точек (как в «Бонус-калькуляторе») */
-const BKD = {on:false, raf:0, P:[], W:0, H:0, mx:-9999, my:-9999, col:'rgba(91,61,245,.3)', f:0, dpr:1};
-function bkDotsSize(){ const cv = $('#bkDots'); if (!cv) return; const d = BKD; d.dpr = Math.min(2, devicePixelRatio||1); d.W = innerWidth; d.H = innerHeight; cv.width = d.W*d.dpr; cv.height = d.H*d.dpr; cv.getContext('2d').setTransform(d.dpr,0,0,d.dpr,0,0);
-  const n = Math.min(170, Math.round(d.W*d.H/9000)); d.P = []; for (let i=0;i<n;i++) d.P.push({x:Math.random()*d.W, y:Math.random()*d.H, r:1+Math.random()*1.6, v:.25+Math.random()*.5, dx:0, dy:0}); }
-function bkDotsTick(){ const d = BKD, cv = $('#bkDots'); if (!d.on || !cv) return; const ctx = cv.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (d.f++%40===0) d.col = getComputedStyle(document.documentElement).getPropertyValue('--bk-dot').trim() || d.col;
-  ctx.clearRect(0,0,d.W,d.H); ctx.fillStyle = d.col; const R = 130;
-  for (const p of d.P){ if (!still){ p.x += p.v; p.y += p.v; if (p.x>d.W+10) p.x = -10; if (p.y>d.H+10) p.y = -10; }
-    const ddx = p.x+p.dx-d.mx, ddy = p.y+p.dy-d.my, dist = Math.hypot(ddx,ddy);
-    if (dist<R && dist>.1){ const k = (1-dist/R)*4; p.dx += ddx/dist*k; p.dy += ddy/dist*k; }
-    p.dx *= .93; p.dy *= .93; ctx.beginPath(); ctx.arc(p.x+p.dx, p.y+p.dy, p.r, 0, 6.2832); ctx.fill(); }
-  if (!still) d.raf = requestAnimationFrame(bkDotsTick); }
-function bkDotsSync(){ const on = document.documentElement.dataset.ios==='bk', d = BKD; if (on===d.on) return; d.on = on; cancelAnimationFrame(d.raf);
-  if (on){ if (!bkDotsSync.bound){ bkDotsSync.bound = true; addEventListener('pointermove', e=>{ BKD.mx = e.clientX; BKD.my = e.clientY; }, {passive:true}); addEventListener('pointerleave', ()=>{ BKD.mx = BKD.my = -9999; }); addEventListener('resize', ()=>{ if (BKD.on) bkDotsSize(); }); }
-    bkDotsSize(); bkDotsTick(); } }
+const BKD = {on:false, raf:null, P:[], W:0, H:0, mx:-9999, my:-9999, col:'rgba(91,61,245,.3)', f:0, dpr:1};
+const bkDotsMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function bkDotsSize(){
+  const cv=$('#bkDots');if(!cv)return false;
+  const d=BKD,w=innerWidth,h=innerHeight,dpr=Math.min(2,devicePixelRatio||1);
+  if(w===d.W&&h===d.H&&dpr===d.dpr)return false;
+  d.W=w;d.H=h;d.dpr=dpr;cv.width=w*dpr;cv.height=h*dpr;
+  cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+  const n=Math.min(170,Math.round(w*h/9000));
+  d.P=[];for(let i=0;i<n;i++)d.P.push({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*1.6,v:.25+Math.random()*.5,dx:0,dy:0});
+  return true;
+}
+function bkDotsStop(){
+  const d=BKD;if(d.raf!==null)cancelAnimationFrame(d.raf);d.raf=null;
+}
+function bkDotsSchedule(){
+  const d=BKD;if(d.on&&!document.hidden&&d.raf===null)d.raf=requestAnimationFrame(bkDotsTick);
+}
+function bkDotsTick(){
+  const d=BKD,cv=$('#bkDots');d.raf=null;
+  if(!d.on||!cv||document.hidden)return;
+  bkDotsSize();
+  const ctx=cv.getContext('2d'),still=bkDotsMotion.matches;
+  if(d.f++%40===0||still)d.col=getComputedStyle(document.documentElement).getPropertyValue('--bk-dot').trim()||d.col;
+  ctx.clearRect(0,0,d.W,d.H);ctx.fillStyle=d.col;const R=130;
+  for(const p of d.P){
+    if(!still){
+      p.x+=p.v;p.y+=p.v;if(p.x>d.W+10)p.x=-10;if(p.y>d.H+10)p.y=-10;
+      const ddx=p.x+p.dx-d.mx,ddy=p.y+p.dy-d.my,dist=Math.hypot(ddx,ddy);
+      if(dist<R&&dist>.1){const k=(1-dist/R)*4;p.dx+=ddx/dist*k;p.dy+=ddy/dist*k;}
+      p.dx*=.93;p.dy*=.93;
+    }
+    ctx.beginPath();ctx.arc(p.x+p.dx,p.y+p.dy,p.r,0,6.2832);ctx.fill();
+  }
+  if(!still)bkDotsSchedule();
+}
+function bkDotsSync(){
+  const on=document.documentElement.dataset.ios==='bk',d=BKD;
+  if(!on){d.on=false;bkDotsStop();return;}
+  if(!bkDotsSync.bound){
+    bkDotsSync.bound=true;
+    addEventListener('pointermove',e=>{if(BKD.on&&!document.hidden&&e.pointerType!=='touch'){BKD.mx=e.clientX;BKD.my=e.clientY;}},{passive:true});
+    addEventListener('pointerleave',()=>{BKD.mx=BKD.my=-9999;});
+    addEventListener('resize',bkDotsSchedule,{passive:true});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){bkDotsStop();d.mx=d.my=-9999;}
+      else if(d.on){d.f=0;bkDotsSchedule();}
+    });
+    const motionChanged=()=>{bkDotsStop();d.mx=d.my=-9999;d.f=0;bkDotsSchedule();};
+    if(bkDotsMotion.addEventListener)bkDotsMotion.addEventListener('change',motionChanged);
+    else bkDotsMotion.addListener?.(motionChanged);
+  }
+  d.on=true;d.f=0;bkDotsSchedule();
+}
 const THEME_PIXEL = {a:'#1a73e8', b:'#0b57d0', lo:'#d93025', mid:'#f9ab00', hi:'#1e8e3e', amb:false, bg:'', bgi:'', ios:'px'};
 const THEME_BK = {a:'#5B3DF5', b:'#8E78FF', lo:'#D6383D', mid:'#C96A00', hi:'#1E8E55', amb:false, bg:'', bgi:'', ios:'bk'};
 const THEME_IOS16 = {a:'#007aff', b:'#5856d6', lo:'#ff3b30', mid:'#ff9500', hi:'#34c759', amb:false, bg:'', bgi:'', ios:16};
