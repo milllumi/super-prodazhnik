@@ -116,7 +116,7 @@ function q34LegacyReportBlocked_(action){
 }
 // v58h2h: strict-session dispatch is deny by default, not a feature readiness claim.
 function q34SessionRouteAllowed_(action){
- return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_manager_roster_get","q34_discrepancy_get","q34_management_month_get","q34_selected_report_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
+ return ["q34_session_login","q34_session_logout","q34_session_revoke_all","q34_news_get","q34_news_mark_read","q34_notification_get","q34_avatar_self_get","q34_avatar_rating_get","q34_avatar_admin_get","q34_avatar_admin_list","q34_avatar_set","q34_avatar_delete","q34_source_registry_get","q34_pulse_get","q34_auth_activity_get","q34_manager_roster_get","q34_discrepancy_get","q34_management_month_get","q34_selected_report_get","q34_reconciliation_get","q34_scope_get","q34_daily_get","q34_kpi_get","q34_team_get","q34_data_get","q34_rating_get","q34_seller_rating_get","q34_seller_rating_photos_get","q34_personal_get","q34_point_get","q34_motivation_get","q34_grant_get","q34_grant_issue","q34_grant_revoke","q34_vmr_get","q34_vmr_manual_get","q34_vmr_manual_save","q34_vmr_coach_get","q34_vmr_coach_assign","q34_vmr_inbox_get","q34_vmr_analytics_get","q34_receipt_analytics_get","q34_receipt_tasks_get","q34_receipt_history_get","q34_receipt_inbox_get","q34_receipt_comment_save","q34_receipt_decision_save","q34_tariff_catalog_get","rut_calculator_get","rut_calculator_scenario","sp_dov_get","sp_dov_save","sp_dov_history"].includes(action);
 }
 function doPost(e) {
   let out;
@@ -163,6 +163,7 @@ function doPost(e) {
     else if (req.action === 'q34_discrepancy_get') out = q34DiscrepancyRoute_(req);
     else if (req.action === 'q34_management_month_get') out = q34ManagementMonthRoute_(req);
     else if (req.action === 'q34_selected_report_get') out = q34SelectedReportRoute_(req);
+    else if (req.action === 'q34_reconciliation_get') out = q34ReconciliationRoute_(req);
     else if (req.action === 'auth_log') out = authLogGet_(req);
     else if (req.action === 'grants_get') out = grantsGet_(req);
     else if (req.action === 'q34_scope_get') out = q34ScopeRoute_(req);
@@ -11011,5 +11012,51 @@ function q34SelectedReportRoute_(req){
   if(!enabled())return {error:'feature_disabled'};
   if(Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd')!==today)return {error:'source_changed'};
   return {ok:true,actor:last.user.name,report:{...report,sourceComplete:false,payrollConfirmed:false,productionReady:false}};
+ }catch(e){return {error:'source_unavailable'};}
+}
+
+ // Own-only reconciliation candidate: SIM 1C observed only when independently paired
+ // raw and historical pivot series agree. Other legacy sources withheld pending dated
+ // identity evidence. No near/plan/export grant.
+function q34ReconciliationProject_(snapshot,scope,today){
+ if(!snapshot||snapshot.format!=='management-snapshot-audit-v1'||snapshot.period!=='2026-12'||snapshot.role!==scope.role||!['РТТ','УТТ'].includes(scope.role)||snapshot.sourceComplete!==false||snapshot.payrollConfirmed!==false||snapshot.productionReady!==false||snapshot.servingReady!==false||snapshot.auditOnly!==true||!Array.isArray(scope.shops)||!scope.shops.length||scope.shops.length>2000||!Array.isArray(snapshot.shops)||snapshot.shops.length!==scope.shops.length)return null;
+ const day=snapshot.day,date=q34SelectedDate_(snapshot.asOf);
+ if(!Number.isSafeInteger(day)||day<1||day>31||!date||!date.startsWith('2026-12-')||+date.slice(-2)!==day||date>today||q34VmrDate_(today)!==today)return null;
+ const ids=new Set(),rows=[];
+ for(const shop of scope.shops){
+  if(typeof shop.code!=='string'||!shop.code.trim()||shop.code.length>200||['all','__proto__','constructor','prototype'].includes(shop.code)||ids.has(shop.code))return null;
+  ids.add(shop.code);const hits=snapshot.shops.filter(x=>x.shop?.code===shop.code&&x.shop?.name===shop.name&&x.shop?.brand===shop.brand);
+  if(hits.length!==1)return null;
+  const s=hits[0].directions?.sim;
+  if(s?.unit!=='count'||s.complete!==false||!Array.isArray(s.days)||s.days.length!==day)return null;
+  const values=[];for(let i=0;i<day;i++){const d=s.days[i];
+   if(!d||d.day!==i+1||!['matched','different','raw_only','pivot_only','both_absent'].includes(d.comparison)||!['observed_raw','unknown'].includes(d.observation)||!(d.value===null||Number.isFinite(d.value)&&Math.abs(d.value)<=Number.MAX_SAFE_INTEGER))return null;
+   if(d.comparison==='matched'&&(d.observation!=='observed_raw'||d.value===null))return null;
+   values.push(d.comparison==='matched'?d.value:null);
+  }
+  rows.push({code:shop.code,name:shop.name,brand:shop.brand,values});
+ }
+ return {format:'q34-local-reconciliation-v1',period:'2026-12',role:scope.role,asOf:date,cutoff:day,shops:rows,withheld:['traffic','simOp','inactive','active'],canPlan:false,near:[],actions:{chart:false,card:false,text:false,xlsx:false},auditOnly:true,sourceComplete:false,servingReady:false,productionReady:false,payrollConfirmed:false};
+}
+function q34ReconciliationRoute_(req){
+ try{
+  if(req?.action!=='q34_reconciliation_get'||typeof req.token!=='string'||!req.token)return {error:'auth'};
+  if(Object.keys(req).length!==2||Object.keys(req).some(k=>!['action','token'].includes(k)))return {error:'bad_request'};
+  const props=PropertiesService.getScriptProperties(),enabled=()=>q34SessionEnabled_(props)&&props.getProperty('Q34_RECONCILIATION_ENABLED')==='1';
+  if(!enabled())return {error:'feature_disabled'};
+  const ss=ss_(),first=q34SystemActor_(ss,req.token);if(first.error)return first;
+  if(first.user.manager!==true||!['РТТ','УТТ'].includes(first.user.roleTitle))return {error:'forbidden'};
+  const fp=q34SystemActorFingerprint_(first),today=Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd');
+  const context=()=>{if(!enabled())return null;const c=q34ManagementContext_(ss,req.token);return c?.scope?.role===first.user.roleTitle&&c.scope.actor===first.user.key&&c.scope.actor!==c.scope.owner?c:null;};
+  const report=q34ManagementOrchestrate_(context,c=>q34ManagementPacket_(ss,c),q34ManagementBuildPair_,(a,b,before,after,last)=>{
+   const snapshot=q34ManagementProject_(a,b,before,after,last);
+   return snapshot?q34ReconciliationProject_(snapshot,before,today):null;
+  });
+  const last=q34SystemActor_(ss,req.token);if(last.error)return last;
+  if(q34SystemActorFingerprint_(last)!==fp)return {error:'scope_changed'};
+  if(!enabled())return {error:'feature_disabled'};
+  if(Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd')!==today)return {error:'source_changed'};
+  if(!report||report.error)return report||{error:'source_unavailable'};
+  return {ok:true,actor:last.user.name,report};
  }catch(e){return {error:'source_unavailable'};}
 }
