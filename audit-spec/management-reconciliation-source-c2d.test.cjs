@@ -1,5 +1,5 @@
 'use strict';
-const {adapt}=require('./management-reconciliation-source-c2d.cjs'),{reconcile}=require('./management-reconciliation-refs-c2a.cjs'),{readAudit}=require('./management-reconciliation-boundary-c2d.cjs');
+const {adapt,inspectPlanFormula}=require('./management-reconciliation-source-c2d.cjs'),{reconcile}=require('./management-reconciliation-refs-c2a.cjs'),{readAudit}=require('./management-reconciliation-boundary-c2d.cjs');
 async function run(){
  let checks=0,cases=0;const ck=(v,m)=>{checks++;if(!v)throw Error(checks+" "+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),clone=x=>JSON.parse(JSON.stringify(x));
  function fixture(role,plan,cutoff,mode){
@@ -27,6 +27,24 @@ async function run(){
  }
  const f=fixture("TM",true,10,"full");for(const edit of [x=>x.evidence.mappingRevision="old",x=>x.evidence.sources.sim1c.rows[0].code="FOREIGN",x=>x.evidence.sources.sim1c.rows[0].values[0]="0",x=>delete x.evidence.sources.sim1c.rows[0].values[0],x=>x.evidence.sources.plan.rows[0].values[0]=-1,x=>x.evidence.sources.planConv.rows[0].values[0]=101,x=>x.evidence.aggregates.plan.coveredCodes.push("FOREIGN"),x=>x.authority.own.pop(),x=>x.evidence.sources.extra={},x=>x.evidence.sources.sim1c.extra="private"]){const a=clone(f);edit(a);eq(adapt(a.scope,a.authority,a.revisions,a.evidence),null,"malformed");}
  const a=clone(f);a.evidence.sources.sim1c.throughDay=3;const v=adapt(a.scope,a.authority,a.revisions,a.evidence);ck(v.packet.series.sim1c.rows.every(r=>r.values.slice(3).every(x=>x===null)),"future withheld");
+ // Formula population regression: same 11-column structure as the bounded source,
+ // only synthetic values and anonymous independently bound codes in the fixture.
+ const p=fixture("TM",true,10,"full"),proof={mappingRevision:p.revisions.mapping,mainRevision:p.revisions.main,columns:p.scope.own.map((code,i)=>({column:String.fromCharCode(70+i),code})),rows:Array.from({length:10},(_,i)=>({row:32+i,formula:"=SUM(F"+(32+i)+":N"+(32+i)+")",values:Array(11).fill(1),reported:9}))};
+ p.evidence.aggregates.plan.values=Array(10).fill(9);p.evidence.planFormulaProof=proof;
+ cases++;const partial=inspectPlanFormula(p.scope,p.revisions,proof);
+ ck(partial?.rows.length===10,"formula population available");ck(partial.rows.every(r=>r.covered===9&&r.expected===11&&r.formulaMatches&&!r.fullMatches),"9/11 not 11/11");ck(!partial.fullPopulation,"not complete");
+ const incomplete=adapt(p.scope,p.authority,p.revisions,p.evidence);
+ eq(incomplete?.aggregates.plan.state,"unverified","incorrect full population claim withheld");
+ eq(incomplete?.aggregates.traffic.state,"verified","other metric unaffected");eq(incomplete?.aggregates.planConv.state,"verified","conversion unaffected");
+ const same=clone(p);same.evidence.planFormulaProof.rows.forEach(x=>{x.values[9]=x.values[10]=0});const equalSum=inspectPlanFormula(same.scope,same.revisions,same.evidence.planFormulaProof);
+ ck(equalSum.rows.every(r=>r.fullMatches)&&!equalSum.fullPopulation,"zero omitted cannot prove coverage");eq(adapt(same.scope,same.authority,same.revisions,same.evidence).aggregates.plan.state,"unverified","zero omitted withheld");
+ const full=clone(p);full.evidence.planFormulaProof.rows.forEach(x=>{x.formula="=SUM($F$"+x.row+":$P$"+x.row+")";x.reported=11});full.evidence.aggregates.plan.values.fill(11);
+ ck(inspectPlanFormula(full.scope,full.revisions,full.evidence.planFormulaProof).fullPopulation,"full range");eq(adapt(full.scope,full.authority,full.revisions,full.evidence).aggregates.plan.state,"verified","existing independent valid claim preserved");
+ for(const edit of [x=>x.evidence.planFormulaProof.mappingRevision="old",x=>x.evidence.planFormulaProof.mainRevision="old",x=>x.evidence.planFormulaProof.columns[0].code="FOREIGN",x=>x.evidence.planFormulaProof.columns[0].column="G",x=>x.evidence.planFormulaProof.rows[0].formula="=SUM(F31:P31)",x=>x.evidence.planFormulaProof.rows[0].formula="=SUM(F32:Q32)",x=>x.evidence.planFormulaProof.rows[0].formula="=SUM(F32:P32)+1",x=>x.evidence.planFormulaProof.rows[0].values[0]=null,x=>x.evidence.planFormulaProof.rows[0].reported=12,x=>x.evidence.planFormulaProof.rows[1].row=40,x=>x.evidence.aggregates.plan.values[0]=12,x=>x.evidence.aggregates.plan.populationVerified=false,x=>x.evidence.aggregates.plan.coveredCodes.pop()]){
+  cases++;const x=clone(full);edit(x);const result=adapt(x.scope,x.authority,x.revisions,x.evidence);eq(result?.aggregates.plan.state,"unverified","proof cannot enlarge authority");
+ }
+ const noPlan=fixture("RTT",false,10,"full");noPlan.evidence.planFormulaProof=proof;eq(adapt(noPlan.scope,noPlan.authority,noPlan.revisions,noPlan.evidence),null,"plan data not allowed");
+ const original=JSON.stringify(full);adapt(full.scope,full.authority,full.revisions,full.evidence);eq(JSON.stringify(full),original,"proof immutable");
  return {checks,cases};
 }
 if(require.main===module)run().then(console.log).catch(e=>{console.error(e);process.exitCode=1;});
