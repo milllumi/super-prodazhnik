@@ -40,7 +40,7 @@ function mount(root,providers,create,validate,scopeOK){
    if(providers.isolatedWriteTest!==true)return clear();
    if(!guard)guard=providers.capture();
    if(!live())return clear();
-   if(!writer)writer=create({isolatedWriteTest:true,capture:()=>live,readScope:async()=>{const s=clone(await providers.readScope());if(!live()||!scope||sig(s)!==sig(scope)||s.now<scope.now)throw Error("scope");return s},read:async req=>{const x=clone(await providers.read(req));if(reviewBase!==null&&compare(x)!==reviewBase)throw Error("view changed");return x},write:async req=>{if(!live()||providers.isolatedWriteTest!==true)throw Error("disabled");return providers.write(req)}});
+   if(!writer)writer=create({isolatedWriteTest:true,capture:()=>live,...(providers.journal?{journal:providers.journal}:{}),readScope:async()=>{const s=clone(await providers.readScope());if(!live()||!scope||sig(s)!==sig(scope)||s.now<scope.now)throw Error("scope");return s},read:async req=>{const x=clone(await providers.read(req));if(reviewBase!==null&&compare(x)!==reviewBase)throw Error("view changed");return x},write:async req=>{if(!live()||providers.isolatedWriteTest!==true)throw Error("disabled");return providers.write(req)}});
    reset();status="";if(!await refresh(next))return false;
    busy=false;return render("[data-p2-target]");
   }catch{return clear()}finally{busy=false}
