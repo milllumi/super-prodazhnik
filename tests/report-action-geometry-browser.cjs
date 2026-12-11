@@ -78,6 +78,24 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
     },{mobile:width<600});
     if(result.fail.length)console.log('FAIL',width,scheme,preset,stage,JSON.stringify(result.fail));
     if(!process.env.AUDIT_ONLY)assert.deepEqual(result.fail,[],JSON.stringify({width,scheme,preset,stage,result}));
+    if(stage==='days'&&width===1440){
+      const kpi=panel.locator('.tp-stat').filter({has:panel.locator('.xt[data-rb-tools] button[data-x=img]')}).first();
+      await kpi.waitFor({state:'visible'});
+      const narrow=await kpi.evaluate(card=>{
+        const prior=card.getAttribute('style'), button=card.querySelector('.xt[data-rb-tools] button[data-x=img]');
+        const label=button.querySelector('.copy-card-label'), icon=button.querySelector('svg');
+        const name=button.getAttribute('aria-label'), count=card.querySelectorAll('button[data-x]').length;
+        try{
+          card.style.setProperty('inline-size','94px','important');
+          const q=button.getBoundingClientRect(), l=label.getBoundingClientRect(), c=card.getBoundingClientRect();
+          return {fit:button.scrollWidth<=button.clientWidth+1&&l.left>=q.left-1&&l.right<=q.right+1&&q.left>=c.left-1&&q.right<=c.right+1,
+            target:q.width>=43.8&&q.height>=33.8,icon:getComputedStyle(icon).display!=='none',
+            clipped:getComputedStyle(label).clipPath!=='none',name:!!name&&button.getAttribute('aria-label')===name,
+            count:card.querySelectorAll('button[data-x]').length===count};
+        }finally{if(prior===null)card.removeAttribute('style');else card.setAttribute('style',prior);}
+      });
+      assert.deepEqual(narrow,{fit:true,target:true,icon:true,clipped:true,name:true,count:true},'KPI action fits a narrow card independently of viewport');
+    }
     if(stage==='dl'){
       const dl=panel.locator('#dlBody .hx').first();
       const copy=dl.getByRole('button',{name:'Копировать карточку целиком как изображение'});
