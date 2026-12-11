@@ -488,3 +488,26 @@ html[data-pre=comic]:not([data-theme=light]) :is(#m-dl,#m-cards,#m-analytics,#m-
  #wrap #app #m-pivot .pv-layout{grid-template-columns:minmax(0,1fr)}
  #wrap #app #m-pivot .pv-save{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ROADMAP 20: receipt actions — centered labels and safe narrow controls.
+   Only presentation; no changes to receipt data, state, roles or handlers. */
+html[data-design="renewed"] #wrap #app .att-renewed :is(.att-action,.att-control),
+html[data-design="renewed"] #wrap #app .att-card .att-tasks-note button,
+html[data-design="renewed"] #wrap #app .rd-comment-action button,
+html[data-design="renewed"] #tasksModal .tk-receipt-action {
+  justify-content:center;
+  text-align:center;
+  min-block-size:44px;
+  max-inline-size:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+html[data-design="renewed"] #tasksModal .tk-actions {
+  min-inline-size:0;
+}
+@container sp-tasks (max-width:350px) {
+  html[data-design="renewed"] #tasksModal .tk-actions .tk-receipt-action {
+    flex:1 1 130px;
+    min-inline-size:0;
+  }
+}
