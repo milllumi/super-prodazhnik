@@ -63,6 +63,13 @@
   let serial=0,readers=null;
   function cancelReaders(){serial++;if(readers)for(const r of Object.values(readers))r.cancel();}
   const session=Session.create(transport,{now:options.now,purge:reason=>{cancelReaders();return options.purge(reason);}});
+  // Trusted audit assembly only: expose a narrow session-bound read capability, never token or writes.
+  if(options.bindIsolatedReadBridge!==undefined){
+   if(options.isolatedReadBridge!==true||typeof options.bindIsolatedReadBridge!=='function')throw new TypeError('Explicit isolated read bridge required');
+   const allowed=new Set(['q34_auth_activity_get','q34_source_registry_get','q34_tariff_catalog_get']);
+   options.bindIsolatedReadBridge(Object.freeze({status:session.status,capture:session.capture,matchesActor:session.matchesActor,discardScope:session.discardScope,
+    readSystem:(action,params)=>allowed.has(action)?session.read(action,params,'isolated-system-'+action):Promise.resolve(fail('invalid_request'))}));
+  }
   // One coordinator owns view clearing; readers remain isolated and never render directly.
   const noop=()=>true;
   readers={reports:Reports.create(session,noop),personal:Personal.create(session,noop),operational:Operational.create(session,noop),rut:Rut.create(session,noop),rating:Rating.create(session,noop),receipts:Receipts.create(session,noop),news:News.create(session,noop,options.now??Date.now),notification:Notification.create(session,noop,options.now??Date.now)};
