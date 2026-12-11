@@ -30,6 +30,26 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    await p.evaluate(({preset,scheme})=>{store.set(themeKey(),JSON.stringify({pre:preset,scheme,layout:true}));themeLoad();},{preset,scheme});
    assert.equal(await p.locator('html').getAttribute('data-pre'),preset);
    assert.equal(await p.locator('html').getAttribute('data-theme'),scheme);
+   if(preset==='comic'&&scheme==='dark'){
+     const surfaces=await p.evaluate(()=>{
+       // Isolated UI-only fixtures, using the full running site's CSS cascade.
+       const sample=document.createElement('div');
+       sample.style.cssText='position:fixed;left:-10000px;top:0;width:320px';
+       sample.innerHTML='<div class="ncard" data-check="news">Новости</div><div class="ncard tm" data-check="important"><h3>Важные новости</h3></div><div class="nt-toast" data-check="toast"><b>Уведомление</b><span>Текст</span></div><div class="nt-pan"><div class="nt-gr"><button data-check="filter" aria-pressed="false">Новости</button><button data-check="active" aria-pressed="true">Все</button></div><button class="btn ghost" data-check="ghost">Прочитать</button><button class="nt-i"><span class="nt-k" data-check="icon">🚀</span></button></div>';
+       document.body.append(sample);
+       const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+       const lum=value=>{
+         ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);
+         return Array.from(ctx.getImageData(0,0,1,1).data.slice(0,3)).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+       };
+       try{return [...sample.querySelectorAll('[data-check]')].map(e=>{
+         const s=getComputedStyle(e),bg=lum(s.backgroundColor),fg=lum(s.color);
+         return {name:e.dataset.check,bg,contrast:(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)};
+       });}finally{sample.remove();}
+     });
+     assert.equal(surfaces.length,7);
+     assert.ok(surfaces.every(x=>x.bg<.20&&x.contrast>=4.5),JSON.stringify(surfaces));
+   }
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});

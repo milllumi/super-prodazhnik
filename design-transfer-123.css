@@ -511,3 +511,16 @@ html[data-design="renewed"] #tasksModal .tk-actions {
     min-inline-size:0;
   }
 }
+
+/* Finish the existing dark Comic palette for news and notification surfaces.
+   Important news retains its golden accent; active filters retain the red fill. */
+html[data-pre=comic][data-theme=dark] :is(.ncard,.nt-toast){background:var(--cm-night-panel)!important;color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] .ncard.tm{background:color-mix(in srgb,#ffd21f 12%,var(--cm-night-panel))!important;border-color:#ffd21f}
+html[data-pre=comic][data-theme=dark] .nt-pan :is(.nt-gr button:not([aria-pressed=true]),.btn.ghost){background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] .nt-pan .nt-i:not(.new) .nt-k{background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+@media(prefers-color-scheme:dark){
+html[data-pre=comic]:not([data-theme=light]) :is(.ncard,.nt-toast){background:var(--cm-night-panel)!important;color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) .ncard.tm{background:color-mix(in srgb,#ffd21f 12%,var(--cm-night-panel))!important;border-color:#ffd21f}
+html[data-pre=comic]:not([data-theme=light]) .nt-pan :is(.nt-gr button:not([aria-pressed=true]),.btn.ghost){background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) .nt-pan .nt-i:not(.new) .nt-k{background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+}
