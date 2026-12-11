@@ -4681,7 +4681,7 @@ window.TMBonus={
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=design123-1">
 <link rel="stylesheet" href="card-layout.css?v=design123-2">
-<link rel="stylesheet" href="design-transfer-123.css?v=design123-10">
+<link rel="stylesheet" href="design-transfer-123.css?v=design123-11">
 <script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -10755,7 +10755,7 @@ async function loadAttachmentComments(host){
    }).join('')||'<div class="card empty">В этой выборке пока нет отправленных комментариев.</div>'}</div>
    ${shown.length>limit?'<button class="chipb" type="button" data-rc-more>Показать ещё</button>':''}</section>`;
   host.querySelector('[data-rc-refresh]').onclick=()=>loadAttachmentComments(host);
-  host.querySelector('[data-rc-more]')?.addEventListener('click',()=>{limit+=30;draw();});
+  host.querySelector('[data-rc-more]')?.addEventListener('click',()=>{const first=limit;limit+=30;draw();host.querySelectorAll('[data-rc-open]')[first]?.focus({preventScroll:true});});
   host.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>{selected=b.dataset.rc;limit=30;draw();host.querySelector('[aria-pressed=true]')?.focus();});
   host.querySelectorAll('[data-rc-open]').forEach(b=>b.onclick=()=>{
    const row=shown.find(c=>c.id===b.dataset.rcOpen);if(row)attQuick(row,draw,data,b);
@@ -10796,10 +10796,10 @@ async function tasksBodyAtt(host, limit = 80, reuse = false){
   };
   host.innerHTML = receiptFilters + `<div class="tk-summary"><h3>Только телефон в чеке</h3><div class="sub" role="status">Найдено: <b>${fmt(checks.length)}</b> · ждут комментария: ${fmt(checks.filter(c=>receiptStatus(c)==='pending').length)}${scopeLbl}</div></div><div class="tk-receipts">${checks.length?checks.slice(0,limit).map(ck).join(''):'<div class="tk-empty">'+(d.taskChecks.length?'По выбранным фильтрам чеков нет.':'Чеков, в которых проданы только телефоны, нет.')+'</div>'}</div>${checks.length>limit?`<button type="button" class="chipb" data-att-more>Показать ещё · ${fmt(limit)} из ${fmt(checks.length)}</button>`:''}`;
   host.scrollTop = scroll;
-  const applyReceipt=(state,focus)=>{SLICE_RECEIPTS=state;tasksBodyAtt(host,80,true);host.querySelector(focus)?.focus({preventScroll:true});};
+  const applyReceipt=async(state,focus)=>{SLICE_RECEIPTS=state;await tasksBodyAtt(host,80,true);if(taskActive(host,'att',token))host.querySelector(focus)?.focus({preventScroll:true});};
   host.querySelectorAll('[data-slice-receipt]').forEach(x=>x.onchange=()=>applyReceipt({...view,[x.dataset.sliceReceipt]:x.value},'[data-slice-receipt="'+x.dataset.sliceReceipt+'"]'));
   SavedSlices.addUI(host.querySelector('[data-receipt-slices]'),'receipts',{storage:localStorage,account:sliceIdentity(),get:()=>view,apply:state=>applyReceipt(state,'[data-receipt-slices] summary')});
-  host.querySelector('[data-att-more]')?.addEventListener('click',()=>tasksBodyAtt(host,limit+80,true));
+  host.querySelector('[data-att-more]')?.addEventListener('click',async()=>{await tasksBodyAtt(host,limit+80,true);if(taskActive(host,'att',token))host.querySelectorAll('[data-at-row]')[limit]?.focus({preventScroll:true});});
   host.querySelectorAll('[data-at-row]').forEach(b=>b.onclick=()=>attQuick(checks[Number(b.dataset.atRow)],()=>{ if (taskActive(host,'att',token)) tasksBodyAtt(host,limit,true); },d,b));
 }
 function taskReviewCache(){
