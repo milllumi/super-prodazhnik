@@ -1,0 +1,598 @@
+/* Chat 123 / DESIGN-2–4 visual integration. Real site selectors, no demo data or routing. */
+#wrap #app {--sp-ui-control:var(--ct-action-r,12px);--sp-ui-focus:var(--ct-focus,var(--accent,var(--blue)));--sp-ui-muted:color-mix(in srgb,var(--muted) 65%,var(--text))}
+#wrap #app #workMain,#wrap #app :is(.pane,[data-report-motion],.seller-workspace){min-inline-size:0;max-inline-size:100%}
+#wrap #app [data-report-motion] :is(.card,.stack,.an4-grid,.an4-aside,.rp-dir,.rp-emp,.rp-tb,.hero-row,.tma-tablewrap,.rc-table){min-inline-size:0;max-inline-size:100%}
+#wrap #app [data-report-motion] :is(.an4-cardhead,.rp-dh,.an4-filter,.dy-controls,.dm-toolbar){min-inline-size:0}
+#wrap #app [data-report-motion] :is(.an4-filter,.dy-controls,.dm-toolbar) select{max-inline-size:100%;min-inline-size:0;text-align:center}
+#wrap #app [data-report-motion] :is(.an4-muted,.note-s,.eyebrow){color:var(--sp-ui-muted)}
+#wrap #app [data-report-motion] :is(.num,[data-xl-number]){font-variant-numeric:tabular-nums;white-space:nowrap;word-break:normal;overflow-wrap:normal}
+#wrap #app [data-report-motion] :is(div.tbl,.tma-tablewrap,.rc-table){max-inline-size:100%;min-inline-size:0;overscroll-behavior-x:contain}
+#wrap #app [data-report-motion] :is(.tma-tablewrap,.rc-table,.rp-gridw){overflow-x:auto}
+#wrap #app [data-report-motion] :is(button,select,input):focus-visible,#wrap #app :is(#mnav button,#msheet button):focus-visible{outline:2px solid var(--sp-ui-focus);outline-offset:2px}
+/* Keep the compact Cards empty-state contract owned by cards-compact.css. */
+#wrap #app [data-report-motion] .card.empty:not(#m-cards > .card.empty){border:1px dashed var(--line);border-radius:var(--sp-ui-control);padding:14px;background:var(--card);color:var(--sp-ui-muted);overflow-wrap:anywhere;line-height:1.45}
+#wrap #app [data-report-motion] .card.empty>button{min-block-size:44px;white-space:normal;margin-block-start:6px}
+#wrap #app [data-report-motion] .an4-cardhead>div{min-inline-size:0}
+#wrap #app [data-report-motion] :is(.an4-cardhead,.dm-toolbar,.dy-controls) :is(select,button){min-block-size:44px}
+#wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs){min-inline-size:0;max-inline-size:100%}
+#wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs) button{min-block-size:44px}
+#wrap #app #ratingCard :is(.rating-display,.rr-winner-copy){min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #ratingCard .rr-leaders li[data-rank="1"]{border-width:2px}
+#wrap #app #ratingCard .rr-select select{min-block-size:44px;max-inline-size:100%}
+@media(min-width:1024px),(min-width:901px) and (hover:hover) and (pointer:fine){
+ #wrap.role-seller #sellerRail #ratingCard .rr-board .rlist li{padding-block:5px}
+ #wrap.role-seller #sellerRail #ratingCard .rr-board .rlist{gap:4px}
+}
+@media(max-width:500px){
+ #wrap #app [data-report-motion] .an4-cardhead{gap:8px;flex-wrap:wrap}
+ #wrap #app [data-report-motion] :is(.an4-filter,.an4-weekfilter){min-inline-size:0;max-inline-size:100%}
+ #wrap #app [data-report-motion] :is(.an4-filter,.an4-weekfilter) select{min-block-size:44px;font-size:13px}
+ #wrap #app [data-report-motion] .card.empty:not(#m-cards > .card.empty){padding:10px}
+ #wrap #app [data-report-motion] .card.empty>button{max-inline-size:100%}
+}
+@media(max-height:350px) and (min-width:500px) and (max-width:900px){
+ #wrap #app .top-in{padding-block:6px;gap:6px;flex-wrap:nowrap}
+ #wrap #app .top-in .brand{min-inline-size:0}
+ #wrap #app .top-in .icon-btn{min-block-size:44px;min-inline-size:44px;flex-shrink:0}
+ #wrap #app #mnav:not([hidden]){height:auto;min-block-size:54px;padding:4px;gap:4px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
+ #wrap #app #mnav .mn-i{flex:1 0 auto;min-inline-size:74px;min-block-size:44px;flex-direction:row;gap:5px;padding-inline:6px}
+ #wrap #app #mnav .mn-l{font-size:12px;white-space:nowrap}
+ #wrap #app #mnav .mn-ic svg{width:20px;height:20px}
+ #wrap #app #msheet .ms-p{max-height:calc(100dvh - 16px)}
+ #wrap #app #msheet .ms-g{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+ #wrap #app #msheet .ms-t{min-block-size:44px;flex-direction:row;align-items:center;padding:6px}
+ #wrap #app #msheet .ms-ic{width:32px;height:32px;flex:none}
+ #wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs){display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
+ #wrap #app [data-report-motion] :is(.an4-tabs,.rr-tabs,.att-receipt-tabs,.rt-tabs) button{flex:0 0 auto;white-space:nowrap}
+ html[data-entry] #login .login-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);width:min(100%,760px);max-width:760px;padding:12px;min-height:0;gap:12px;align-items:center}
+ html[data-entry] #login .entry-brand,html[data-entry] #login .entry-access{display:flex;flex-direction:column;justify-content:center;min-inline-size:0;padding:4px}
+ html[data-entry] #login .entry-brand .logo.entry-lockup,html[data-entry] #login .entry-brand .logo>svg{width:54px;height:54px}
+ html[data-entry] #login .entry-brand .wm-h .wm{font-size:clamp(18px,3vw,24px)}
+ html[data-entry] #login .entry-brand .lg-tag{font-size:12px;margin:6px 0}
+ html[data-entry] #login .login-card #loginLead[hidden]+#stepName{margin-top:0}
+ html[data-entry] #login .login-card .entry-input .field,html[data-entry] #login .login-card button{min-block-size:44px}
+}
+@media(prefers-reduced-motion:reduce){#wrap #app #mnav .mn-i{transition:none}}
+
+/* ROADMAP 01–03: keep the header, figures and export rail in separate tracks.
+   Older report-density rules reserve chart-local rows even after chart-copy.js
+   moves those controls into the shared toolbar. Clear only the obsolete space
+   on a card that actually owns the shared rail. */
+#wrap #app #m-cards .rp-dir:has(>.xt[data-rb-tools])>.rp-chart>.rp-svg,
+#wrap #app #m-cards .rp-dir:has(>.xt[data-rb-tools])>.rp-chart+.rp-sal{
+  margin-block-start:0;
+}
+/* .rp-big also carries .num: the amount stays intact, but its caption does
+   not consume the same unbreakable line. Give the amount its intrinsic width
+   instead of the legacy 110–150px slot. */
+#wrap #app #m-cards .rp-dir .rp-dh{
+  grid-template-columns:minmax(0,1fr) minmax(0,max-content);
+  align-items:start;
+}
+#wrap #app #m-cards .rp-dir .rp-dh>.rp-big{
+  min-inline-size:0;max-inline-size:100%;margin-inline-start:0;
+  white-space:nowrap;overflow-x:auto;overflow-wrap:normal;word-break:normal;
+}
+#wrap #app #m-cards .rp-dir .rp-dh>.rp-big small{
+  display:block;margin-inline-start:0;white-space:normal;overflow-wrap:anywhere;
+}
+/* On phones the rail occupies its own row. Do not let the desktop max-content
+   track or an older fixed-square control force the whole card wider. */
+@media(max-width:680px),(pointer:coarse){
+  #wrap #app #m-cards .rp-dir .rp-dh{
+    grid-template-columns:minmax(0,1fr);
+  }
+  #wrap #app :is(#m-cards,#m-reports) .hx.rd-with-toolbar>.xt[data-rb-tools]{
+    grid-column:1/-1;grid-row:2;justify-self:start;
+    justify-content:flex-start;flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+  }
+  html[data-pre]:root #wrap #app :is(#m-cards,#m-reports) .xt[data-rb-tools]>.chart-copy-actions{
+    flex:0 1 auto;min-inline-size:0;max-inline-size:100%;
+  }
+  html[data-pre]:root #wrap #app :is(#m-cards,#m-reports) .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn{
+    min-inline-size:44px;min-block-size:44px!important;max-inline-size:100%;
+    white-space:normal;
+  }
+  #wrap #app :is(#m-cards,#m-reports) .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn>span{
+    min-inline-size:0;overflow-wrap:anywhere;
+  }
+}
+/* Card width may be narrower than the viewport (desktop rail or a split
+   report). The chart card already establishes an inline-size container. */
+@container(max-width:420px){
+  #wrap #app #m-cards .cc-card .rp-dh{grid-template-columns:minmax(0,1fr)}
+}
+/* ROADMAP 06–07: the narrow rating rail and the bottom navigation must keep
+   names and controls inside their own tracks, including long Russian labels. */
+#wrap #app #ratingCard .rr-board .rlist li>.nm{
+  min-inline-size:0;max-inline-size:100%;
+}
+#wrap #app #ratingCard .rr-board .rlist li>.rating-avatar{
+  flex:none;justify-self:start;align-self:start;
+}
+#wrap #app #ratingCard .rr-board .rr-awards{
+  display:flex;flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+}
+#wrap #app #ratingCard .rr-board .rr-awards .lead{
+  max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+@media not all and (min-width:901px) and (hover:hover) and (pointer:fine){
+ #wrap #app #mnav:not([hidden]) .mn-i{
+   min-inline-size:0;min-block-size:44px;
+ }
+ #wrap #app #mnav .mn-l{
+   display:block;max-inline-size:100%;text-align:center;white-space:normal;
+   overflow-wrap:normal;line-height:1.15;
+ }
+ #wrap #app #msheet .ms-g{
+   grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+ #wrap #app #msheet .ms-t{
+   min-inline-size:0;max-inline-size:100%;
+ }
+ #wrap #app #msheet .ms-n{
+   max-inline-size:100%;overflow-wrap:anywhere;
+ }
+}
+@media(max-height:350px) and (min-width:500px) and (max-width:900px){
+ #wrap #app #mnav:not([hidden]) .mn-i{min-inline-size:74px}
+ #wrap #app #mnav .mn-l{white-space:nowrap}
+ #wrap #app #msheet .ms-g{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+}
+
+/* ROADMAP 08–09: notification sheet must stay usable in short viewports,
+   including landscape and the mobile browser's changing visible viewport. */
+#notifPanel .nt-list{
+  min-inline-size:0;overscroll-behavior:contain;
+}
+#notifPanel .nt-i>span:last-child{
+  flex:1;min-inline-size:0;overflow-wrap:anywhere;
+}
+#notifPanel .nt-k{flex:none}
+#notifPanel .nt-gr{flex-wrap:wrap}
+@media(max-width:640px),(max-height:480px){
+  #notifPanel{
+    box-sizing:border-box;max-block-size:calc(100dvh - 16px - env(safe-area-inset-top));
+    overscroll-behavior:contain;
+  }
+  #notifPanel .nt-list{max-block-size:min(52vh,48dvh)}
+  #notifPanel :is(.nt-gr button,#ntRead,#ntPerm){min-block-size:44px}
+}
+@media(max-width:640px){
+  #notifPanel{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+}
+/* Keep the single login form reachable even when additional PIN fields or
+   error messages make it taller than a short phone viewport. */
+@media(max-height:500px){
+  html[data-entry] #login:not([hidden]){
+    overflow-x:hidden;overflow-y:auto;
+    padding-block-start:max(10px,env(safe-area-inset-top));
+    padding-block-end:max(10px,env(safe-area-inset-bottom));
+  }
+  html[data-entry] #login .login-card{flex-shrink:0;min-block-size:0}
+}
+
+/* ROADMAP 10: keep native controls and semantic surfaces consistent with the
+   actual palette. Comic uses a night-print treatment; bright award panels
+   remain deliberate paper inserts with their own dark ink. */
+html[data-pre=classic]{--sp-theme-control-radius:12px}
+html[data-pre=pixel]{--sp-theme-control-radius:20px}
+html[data-pre=style]{--sp-theme-control-radius:10px}
+html[data-pre=comic]{--sp-theme-control-radius:5px}
+#wrap #app{--sp-ui-control:var(--ct-action-r,var(--sp-theme-control-radius,12px))}
+html[data-pre=style] #msheet .ms-b h3{color:var(--ct-focus,var(--accent))}
+html[data-pre=pixel] #msheet .ms-t.on{color:var(--ct-selected-ink);background:var(--ct-selected)}
+
+html[data-pre=comic][data-theme=dark]{
+ color-scheme:dark;
+ --bg:#17151e;--card:#24212d;--text:#f7f1e7;--muted:#c3b9cb;
+ --line:#a9a0b7;--track:#353040;--blur:#17151e;
+ --g-bg:#24212d;--g-bg2:#302a3a;--g-bd:#a9a0b7;
+ --cm-outline:#b9afc5;--cm-night-panel:#302a3a;
+ --ct-neutral-ink:var(--text);--ct-neutral-stroke:var(--cm-outline);
+ --ct-menu-surface:var(--card);--ct-focus:#b9d4ff;
+}
+html[data-pre=comic][data-theme=dark] body{
+ color:var(--text);background-color:var(--bg);
+ background-image:radial-gradient(circle,#d46d8e26 1.5px,transparent 2.1px),radial-gradient(circle,#7099ed26 1.4px,transparent 1.9px);
+}
+html[data-pre=comic][data-theme=dark] :is(#app .top,#app .tabbar,#app .mnav,#app .card:not(.hero),#msheet .ms-p,#notifPanel,#themePanel){
+ background-color:var(--card)!important;color:var(--text);
+ border-color:var(--cm-outline);
+}
+html[data-pre=comic][data-theme=dark] #app .brand .wm{text-shadow:2px 2px 0 #000}
+html[data-pre=comic][data-theme=dark] #app :is(.note-s,.cap,small):not(.hero *,.rr-winner *,.rr-leaders *){color:var(--muted)}
+html[data-pre=comic][data-theme=dark] #app :is(.m,.vm-k,.dr-t,.rc-kp>div,.atq-k>div,.bnc,.dlc,.kpi:not(.main)){
+ background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic][data-theme=dark] #app :is(.tbl,.mtable) tbody tr:nth-child(even):not(.tot)>:is(td,th){
+ background:var(--cm-night-panel);color:var(--text);
+}
+html[data-pre=comic][data-theme=dark] #app :is(.tbl,.mtable) tr.tot>:is(td,th){color:var(--cm-ink)}
+html[data-pre=comic][data-theme=dark] #app :is(.an-svg,.rp-svg) text,html[data-pre=comic][data-theme=dark] #app .rp-ax{fill:var(--text)}
+html[data-pre=comic][data-theme=dark] #app :is(.an-svg,.rp-svg,.vm-svg,.dl-svg,.chart-svg) :is(rect,path.area,circle){stroke:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] #app :is(.an-svg line[stroke-dasharray],.rp-svg line){stroke:var(--cm-outline)!important}
+html[data-pre=comic][data-theme=dark] :is(#app,#themePanel,#profileAvatarDialog,#notifPanel,#msheet) :is(.icon-btn,.btn.ghost,.chipb,select,input,textarea,.vm-sel,.dd-btn):not([aria-pressed=true],[aria-current],.on){
+ background-color:var(--card);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic][data-theme=dark] #msheet .ms-t:not(.on){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] #msheet .ms-b h3{color:#ff9d9f}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i:not(.new){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i:not(.new) small,html[data-pre=comic][data-theme=dark] #notifPanel .th-h small{color:var(--muted)}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i.new{color:var(--cm-ink)}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i em{color:#ff9d9f}
+html[data-pre=comic][data-theme=dark] #notifPanel .nt-i.new em{color:#a52029}
+html[data-pre=comic][data-theme=dark] #ratingCard :is(.rr-winner,.rr-leaders,.rtop){--rr-note:#594c40;--muted:#594c40}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-leaders .rating-avatar{color:var(--cm-ink)}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-rest .rating-avatar{color:var(--text)}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-rest li .rating-display{color:var(--text)}
+html[data-pre=comic][data-theme=dark] #ratingCard .rr-guide{color:var(--text)}
+html[data-pre=comic][data-theme=dark] :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres){
+ --rb-line:var(--cm-outline);--rb-focus:#b9d4ff;--rb-selected-ink:var(--cm-ink)
+}
+@media(prefers-color-scheme:dark){
+
+html[data-pre=comic]:not([data-theme=light]){
+ color-scheme:dark;
+ --bg:#17151e;--card:#24212d;--text:#f7f1e7;--muted:#c3b9cb;
+ --line:#a9a0b7;--track:#353040;--blur:#17151e;
+ --g-bg:#24212d;--g-bg2:#302a3a;--g-bd:#a9a0b7;
+ --cm-outline:#b9afc5;--cm-night-panel:#302a3a;
+ --ct-neutral-ink:var(--text);--ct-neutral-stroke:var(--cm-outline);
+ --ct-menu-surface:var(--card);--ct-focus:#b9d4ff;
+}
+html[data-pre=comic]:not([data-theme=light]) body{
+ color:var(--text);background-color:var(--bg);
+ background-image:radial-gradient(circle,#d46d8e26 1.5px,transparent 2.1px),radial-gradient(circle,#7099ed26 1.4px,transparent 1.9px);
+}
+html[data-pre=comic]:not([data-theme=light]) :is(#app .top,#app .tabbar,#app .mnav,#app .card:not(.hero),#msheet .ms-p,#notifPanel,#themePanel){
+ background-color:var(--card)!important;color:var(--text);
+ border-color:var(--cm-outline);
+}
+html[data-pre=comic]:not([data-theme=light]) #app .brand .wm{text-shadow:2px 2px 0 #000}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.note-s,.cap,small):not(.hero *,.rr-winner *,.rr-leaders *){color:var(--muted)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.m,.vm-k,.dr-t,.rc-kp>div,.atq-k>div,.bnc,.dlc,.kpi:not(.main)){
+ background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.tbl,.mtable) tbody tr:nth-child(even):not(.tot)>:is(td,th){
+ background:var(--cm-night-panel);color:var(--text);
+}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.tbl,.mtable) tr.tot>:is(td,th){color:var(--cm-ink)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.an-svg,.rp-svg) text,html[data-pre=comic]:not([data-theme=light]) #app .rp-ax{fill:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.an-svg,.rp-svg,.vm-svg,.dl-svg,.chart-svg) :is(rect,path.area,circle){stroke:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) #app :is(.an-svg line[stroke-dasharray],.rp-svg line){stroke:var(--cm-outline)!important}
+html[data-pre=comic]:not([data-theme=light]) :is(#app,#themePanel,#profileAvatarDialog,#notifPanel,#msheet) :is(.icon-btn,.btn.ghost,.chipb,select,input,textarea,.vm-sel,.dd-btn):not([aria-pressed=true],[aria-current],.on){
+ background-color:var(--card);color:var(--text);border-color:var(--cm-outline);
+}
+html[data-pre=comic]:not([data-theme=light]) #msheet .ms-t:not(.on){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) #msheet .ms-b h3{color:#ff9d9f}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i:not(.new){background:var(--cm-night-panel);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i:not(.new) small,html[data-pre=comic]:not([data-theme=light]) #notifPanel .th-h small{color:var(--muted)}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i.new{color:var(--cm-ink)}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i em{color:#ff9d9f}
+html[data-pre=comic]:not([data-theme=light]) #notifPanel .nt-i.new em{color:#a52029}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard :is(.rr-winner,.rr-leaders,.rtop){--rr-note:#594c40;--muted:#594c40}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-leaders .rating-avatar{color:var(--cm-ink)}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-rest .rating-avatar{color:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-rest li .rating-display{color:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) #ratingCard .rr-guide{color:var(--text)}
+html[data-pre=comic]:not([data-theme=light]) :is(#m-dl,#m-cards,#m-analytics,#m-reports,#m-forecast,#m-results,#m-days,#m-dayres){
+ --rb-line:var(--cm-outline);--rb-focus:#b9d4ff;--rb-selected-ink:var(--cm-ink)
+}
+}
+
+/* ROADMAP 11–12: adapt to the actual report area, not the browser width.
+   Desktop side rails can leave less space than a phone landscape viewport. */
+#wrap #app .salon2{container:sp-salon / inline-size}
+#wrap #app .salon2-intro>div{min-inline-size:0}
+#wrap #app .salon2-intro h1{overflow-wrap:anywhere}
+#wrap #app .salon2-table{min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#wrap #app .salon2-table td{white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+#wrap #app .salon2-needs button>span:first-child{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app .salon2-needs .salon2-cue{flex:none}
+@container sp-salon (max-width:740px){
+ #wrap #app .salon2-grid:not([hidden]){grid-template-columns:minmax(0,1fr);gap:7px}
+ #wrap #app .salon2 .salon2-needs{grid-area:1/1}
+ #wrap #app .salon2 .salon2-report{grid-area:2/1}
+}
+@container sp-salon (max-width:360px){
+ #wrap #app .salon2-intro{flex-wrap:wrap;align-items:start}
+ #wrap #app .salon2-intro>div:last-child{text-align:start}
+}
+#wrap #app .home-focus .home-row-value em{display:block;white-space:normal;overflow-wrap:anywhere}
+@container (max-width:390px){
+ #wrap #app .home-focus .home-row:has(>.home-action){
+   display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px 8px
+ }
+ #wrap #app .home-focus .home-row>.home-action{grid-column:1/-1;justify-self:start}
+ #wrap #app .home-focus .home-row-value{max-inline-size:130px}
+}
+#wrap #app #m-analytics .an4{container:sp-analytics / inline-size}
+@container sp-analytics (max-width:850px){
+ #wrap #app #m-analytics .an4-grid{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #m-analytics .an4-aside{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+}
+@container sp-analytics (max-width:440px){
+ #wrap #app #m-analytics .an4-headline:not([hidden]){grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+ #wrap #app #m-analytics .an4-headline dd{font-size:clamp(16px,5cqi,23px)}
+ #wrap #app #m-analytics .an4-tabs{flex-wrap:wrap}
+}
+#wrap #app #m-analytics .ar-data td{overflow-wrap:normal;word-break:normal}
+#wrap #app #m-analytics .ar-data td>.num{white-space:nowrap}
+#wrap #app #m-analytics .ar-result{white-space:normal}
+#wrap #app #m-pulse .wp-c{min-inline-size:0;max-inline-size:100%}
+#wrap #app #m-pulse :is(.wp-pre,.wp-act,.wp-b){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#wrap #app #m-pulse :is(.wp-pre,.wp-act,.wp-b) button{min-block-size:44px;max-inline-size:100%;white-space:normal}
+#wrap #app #m-pulse .wp-i{min-block-size:44px;align-items:center}
+#wrap #app #m-pulse .wp-i>span{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #m-pulse :is(summary,button,input):focus-visible{outline:2px solid var(--sp-ui-focus);outline-offset:2px}
+
+/* ROADMAP 13–14: preserve report figures and let the actual work area
+   determine the number of columns. Keep data/export contracts intact. */
+@media(min-width:1330px) and (hover:hover) and (pointer:fine){
+ #wrap #app #m-cards:has(>.rp-emp){
+   grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));
+ }
+}
+#wrap #app #m-cards .rp-emp>.tbl{
+ min-inline-size:0;max-inline-size:100%;overflow-x:auto;overscroll-behavior-x:contain;
+}
+#wrap #app #m-cards .rp-et{table-layout:auto}
+#wrap #app #m-cards .rp-et :is(th,td).num{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+#wrap #app #m-reports .sd-card .cc-shops .rp-sv{
+ white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;
+}
+#wrap #app #m-reports .sd-card .sd-shops-head{flex-wrap:wrap}
+#wrap #app #m-reports .sd-card .rp-dh>div:first-child{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #m-reports .sd-card .rp-dh>.rp-big{max-inline-size:100%;min-inline-size:0;overflow-x:auto}
+#wrap #app #m-reports .sd-card .rp-dh>.rp-big small{display:block;white-space:normal;margin-inline-start:0}
+@container(max-width:420px){
+ #wrap #app #m-reports .sd-card .rp-dh{display:flex;flex-direction:column;align-items:flex-start}
+}
+#wrap #app .recon-view{container:sp-recon / inline-size}
+#wrap #app .recon-view .rc-table{overscroll-behavior-x:contain}
+#wrap #app .recon-view .rc-kp>div>b{
+ white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;
+}
+@container sp-recon (max-width:620px){
+ #wrap #app .recon-view .rc-head{display:grid;grid-template-columns:minmax(0,1fr)}
+ #wrap #app .recon-view .rc-salon{width:100%;grid-template-columns:minmax(0,1fr)}
+ #wrap #app .recon-view .rc-panel>.rp-dh{grid-column:1/-1;grid-row:1}
+ #wrap #app .recon-view .rc-panel>.xt{grid-column:1/-1;grid-row:2;justify-self:start}
+ #wrap #app .recon-view .rc-kp{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:5px}
+ #wrap #app .recon-view .rc-kp>div>b{font-size:clamp(16px,4cqi,22px)}
+}
+/* Preserve the table's available width when a salon filter removes vertical overflow. */
+#wrap #app #m-dayres .dm-scroll{overscroll-behavior:contain;scrollbar-gutter:stable}
+#wrap #app #m-dayres .dm-table td[data-xl-number]{
+ white-space:nowrap;overflow-wrap:normal;word-break:normal;
+}
+#wrap #app #m-dayres .dm-table thead th[rowspan]{z-index:4}
+
+/* ROADMAP 15–16: attachment, receipt comments, Tasks and VMR. */
+#wrap #app .att-renewed{container:sp-att / inline-size}
+@container sp-att (max-width:670px){
+ #wrap #app .att-workspace{grid-template-columns:minmax(0,1fr);gap:8px}
+ #wrap #app .att-card[data-att-receipts] .at-ck summary{grid-template-columns:auto minmax(0,1fr);gap:3px 6px}
+ #wrap #app .att-card[data-att-receipts] .at-cc{grid-column:2;justify-self:start}
+}
+#wrap #app .att-extra [data-att-table]{max-inline-size:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#wrap #app .att-extra table.dg-t{table-layout:auto}
+#wrap #app .att-extra table.dg-t tr>td:not(:first-child){
+ white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums
+}
+#wrap #app .at-list-filters{display:flex;flex-wrap:wrap;gap:6px 10px}
+#wrap #app .at-list-filters>label{flex:1 1 140px;min-inline-size:0;max-inline-size:100%}
+#wrap #app .at-list-filters select{min-block-size:44px;width:100%;min-inline-size:0}
+#wrap #app .att-receipt-tabs{flex-wrap:wrap}
+#wrap #app .at-comment-action{max-inline-size:100%;white-space:normal;min-block-size:44px}
+#wrap #app .rdash{container:sp-receipts / inline-size}
+#wrap #app .rd-comment-row>div:first-child{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app .rdash .tag.pending{background:#fff0d4;color:#744600}
+@container sp-receipts (max-width:700px){
+ #wrap #app .rdash :is(.major,.minor,.rd-promo-grid){grid-template-columns:minmax(0,1fr)}
+ #wrap #app .rdash .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wrap #app .rdash .rd-comment-row{display:grid;grid-template-columns:minmax(0,1fr)}
+ #wrap #app .rd-comment-action{justify-items:start;max-inline-size:100%}
+}
+#tasksModal .tk-mc{container:sp-tasks / inline-size}
+@container sp-tasks (max-width:640px){
+ #tasksModal .tk-receipt{grid-template-columns:30px minmax(0,1fr) max-content;gap:5px 8px}
+ #tasksModal .tk-actions{grid-column:2/-1}
+ #tasksModal .tk-receipt-action{white-space:normal;max-inline-size:100%}
+}
+@container sp-tasks (max-width:350px){
+ #tasksModal .tk-receipt{grid-template-columns:30px minmax(0,1fr)}
+ #tasksModal .tk-price{grid-column:2;justify-self:start}
+ #tasksModal .tk-actions{grid-column:1/-1}
+}
+#atq .rd-receipt-facts>div:first-child dd{white-space:nowrap;overflow-wrap:normal;overflow-x:auto}
+#atq .rd-receipt-body{min-block-size:0;scroll-padding-block-end:20px}
+#wrap #app #anVmr{container:sp-vmr / inline-size}
+@container sp-vmr (max-width:640px){
+ #wrap #app #anVmr .vmr-feature{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #anVmr .vmr-main-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #wrap #app #anVmr .vmr-main-kpis>.vm-k:first-child{grid-column:1/-1}
+ #wrap #app #anVmr .vmr-main-kpis .vm-k{padding:10px 13px}
+ #wrap #app #anVmr .vmr-list-table{display:block}
+ #wrap #app #anVmr .vmr-list-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #wrap #app #anVmr .vmr-list-table tbody{display:block}
+ #wrap #app #anVmr .vmr-list-table tr{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:0 8px;border-bottom:1px solid var(--vmr-edge);padding:7px 0}
+ #wrap #app #anVmr .vmr-list-table td{padding:3px 0;border:0}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(2){grid-column:1;grid-row:2}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(3){grid-column:2;grid-row:1}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(4){grid-column:2;grid-row:2}
+ #wrap #app #anVmr .vmr-list-table td:nth-child(5){grid-column:1/-1}
+}
+.mvm-cm-full,.mvm-cm{overflow-wrap:anywhere;min-inline-size:0}
+@media(max-height:500px){
+ #atq .rd-receipt-dialog,#tasksModal .tk-mc,.vm-modal .vm-mc{max-block-size:calc(100dvh - 12px)}
+}
+
+/* ROADMAP 17–19: finance and administration. Keep calculation and
+   permission controls untouched; adapt the visual tracks to available space. */
+#wrap #app #calc{container:sp-calc / inline-size;min-inline-size:0}
+#wrap #app #calc :is(.ov,.sgrid){
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))
+}
+#wrap #app #calc .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+#wrap #app #calc :is(.card,.f,.inp,.cv){min-inline-size:0}
+#wrap #app #calc .f>span{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app #calc .inp :is(input,select){box-sizing:border-box;min-inline-size:0;max-inline-size:100%}
+#wrap #app #calc .kpi .v{overflow-x:auto;overflow-wrap:normal;white-space:nowrap}
+@container sp-calc (max-width:620px){
+ #wrap #app #calc .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #wrap #app #calc .calc-top{flex-wrap:wrap}
+ #wrap #app #calc .calc-top .dl{max-inline-size:100%;white-space:normal;min-block-size:44px}
+}
+@container sp-calc (max-width:290px){
+ #wrap #app #calc .kpis{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #calc .f{grid-template-columns:minmax(0,1fr);gap:4px}
+}
+#wrap #app #tmb .tmb-pay-value{white-space:nowrap;overflow-wrap:normal;overflow-x:auto;font-variant-numeric:tabular-nums}
+#wrap #app #tmb .tmb-controls{flex-wrap:wrap;max-inline-size:100%}
+#wrap #app #tmb .tmb-details .row .v{white-space:nowrap}
+@container(max-width:500px){
+ #wrap #app #tmb .tmb-pay{grid-template-columns:minmax(0,1fr);align-items:start}
+ #wrap #app #tmb .tmb-pay-detail{border-inline-start:0;padding-inline-start:0;border-block-start:1px solid var(--tbline);padding-block-start:8px}
+}
+#wrap #app .sellerBonus{container:sp-sellerbonus / inline-size}
+#wrap #app .sellerBonus .hero-total strong{white-space:nowrap;overflow-x:auto}
+#wrap #app .sellerBonus .list :is(td,th):last-child{white-space:nowrap}
+#wrap #app .sellerBonus .controls{flex-wrap:wrap}
+@container sp-sellerbonus (max-width:980px){
+ #wrap #app .sellerBonus .shell{grid-template-columns:minmax(0,1fr)}
+ #wrap #app .sellerBonus .nav{display:none}
+}
+@container sp-sellerbonus (max-width:680px){
+ #wrap #app .sellerBonus :is(.sb-hero,.decks){grid-template-columns:minmax(0,1fr)}
+ #wrap #app .sellerBonus .hero-total strong{font-size:clamp(28px,9cqi,49px)}
+}
+#wrap #app #m-dl .bpg-table .bpg-money :is(b,.bpg-result){white-space:nowrap;overflow-wrap:normal}
+#wrap #app #m-access{container:sp-access / inline-size}
+#wrap #app #m-access .grc-row-actions{min-inline-size:0;max-inline-size:100%}
+@container sp-access (max-width:980px){
+ #wrap #app #m-access .grc-grid{grid-template-columns:minmax(0,1fr)}
+}
+@container sp-access (max-width:560px){
+ #wrap #app #m-access .grc-row{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #m-access .grc-row-actions{justify-content:flex-start}
+}
+@container sp-access (max-width:350px){
+ #wrap #app #m-access .grc-form fieldset{grid-template-columns:minmax(0,1fr)}
+}
+#wrap #app #m-auth :is(.tma-tablewrap,.tma-events){overscroll-behavior:contain}
+#wrap #app #m-auth .tma-event>div{min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app :is(#m-pivot,#m-tariffs) .pv-table-wrap{overscroll-behavior-x:contain}
+#wrap #app #m-pivot{container:sp-pivot / inline-size}
+@container sp-pivot (max-width:700px){
+ #wrap #app #m-pivot .pv-layout{grid-template-columns:minmax(0,1fr)}
+ #wrap #app #m-pivot .pv-save{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ROADMAP 20: receipt actions — centered labels and safe narrow controls.
+   Only presentation; no changes to receipt data, state, roles or handlers. */
+html[data-design="renewed"] #wrap #app .att-renewed :is(.att-action,.att-control),
+html[data-design="renewed"] #wrap #app .att-card .att-tasks-note button,
+html[data-design="renewed"] #wrap #app .rd-comment-action button,
+html[data-design="renewed"] #tasksModal .tk-receipt-action {
+  justify-content:center;
+  text-align:center;
+  min-block-size:44px;
+  max-inline-size:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+html[data-design="renewed"] #tasksModal .tk-actions {
+  min-inline-size:0;
+}
+@container sp-tasks (max-width:350px) {
+  html[data-design="renewed"] #tasksModal .tk-actions .tk-receipt-action {
+    flex:1 1 130px;
+    min-inline-size:0;
+  }
+}
+
+/* Finish the existing dark Comic palette for news and notification surfaces.
+   Important news retains its golden accent; active filters retain the red fill. */
+html[data-pre=comic][data-theme=dark] :is(.ncard,.nt-toast){background:var(--cm-night-panel)!important;color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] .ncard.tm{background:color-mix(in srgb,#ffd21f 12%,var(--cm-night-panel))!important;border-color:#ffd21f}
+html[data-pre=comic][data-theme=dark] .nt-pan :is(.nt-gr button:not([aria-pressed=true]),.btn.ghost){background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic][data-theme=dark] .nt-pan .nt-i:not(.new) .nt-k{background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+@media(prefers-color-scheme:dark){
+html[data-pre=comic]:not([data-theme=light]) :is(.ncard,.nt-toast){background:var(--cm-night-panel)!important;color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) .ncard.tm{background:color-mix(in srgb,#ffd21f 12%,var(--cm-night-panel))!important;border-color:#ffd21f}
+html[data-pre=comic]:not([data-theme=light]) .nt-pan :is(.nt-gr button:not([aria-pressed=true]),.btn.ghost){background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+html[data-pre=comic]:not([data-theme=light]) .nt-pan .nt-i:not(.new) .nt-k{background:var(--card);color:var(--text);border-color:var(--cm-outline)}
+}
+
+/* Analytics headline: keep complete numeric amounts inside their own tile.
+   Rare oversized amounts can scroll locally; captions may wrap instead. */
+#wrap #app #m-analytics .an4-headline :is(dt,small){min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+#wrap #app #m-analytics .an4-headline dd.num{min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;overflow-x:auto;scrollbar-width:thin}
+
+/* Keep the selected Comic filter red; the counter needs its own opaque ink surface. */
+html[data-pre=comic] #notifPanel .nt-gr button[aria-pressed=true] b{background:#86151c;color:#fff}
+html[data-pre=comic] #notifPanel .nt-gr button:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:3px}
+
+/* Notification panel: retain compact two-action footer; give explanatory status
+   its own row instead of squeezing it beside a full-width primary action. */
+#notifPanel .nt-gr button{min-block-size:44px;max-inline-size:100%;justify-content:center}
+#notifPanel .nt-gr button b{flex:none;white-space:nowrap}
+#notifPanel .th-f:has(>small){display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
+#notifPanel .th-f :is(button,small){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+#notifPanel .th-f button{min-block-size:44px;white-space:normal;text-align:center}
+#notifPanel .th-f small{text-align:start}
+
+/* Custom dropdowns: complete option names, without widening the list or
+   losing the selected checkmark / numeric metadata. Closed labels unchanged. */
+html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt){min-inline-size:0;max-inline-size:100%;white-space:normal;height:auto}
+html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt)>span{min-inline-size:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-overflow:clip;overflow:visible}
+html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Theme and avatar headers: allow long identity text to wrap without stealing
+   the close control's track; the panel itself remains the scrolling owner. */
+#themePanel .th-h>div,#profileAvatarDialog header>div{min-inline-size:0;overflow-wrap:anywhere}
+#themePanel #thX{--rb-managed-min:44px;inline-size:44px;block-size:44px;flex:0 0 44px}
+#themePanel .th-pre2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#themePanel .th-pre2 button{min-inline-size:0;max-inline-size:100%}
+#themePanel .th-pre2 button b,#themePanel .th-layout-add>span{min-inline-size:0;overflow-wrap:anywhere}
+#themePanel .th-scheme label{min-inline-size:0;overflow-wrap:anywhere}
+#themePanel .th-scheme select{min-inline-size:0;max-inline-size:100%}
+#themePanel{overscroll-behavior:contain}
+@media(max-height:500px){#themePanel{max-block-size:calc(100dvh - 80px - env(safe-area-inset-top))}}
+@media(max-height:500px) and (max-width:640px){#themePanel{max-block-size:calc(100dvh - 16px - env(safe-area-inset-top))}}
+
+/* Keep modal text from escaping its track, and reserve the close control. */
+#tasksModal .tk-h>div,.vm-modal .vm-mh>div{min-inline-size:0;overflow-wrap:anywhere}
+#tasksModal #tkX,.vm-modal .vm-mh .icon-btn{flex:0 0 44px;inline-size:44px;block-size:44px;min-block-size:44px}
+.vm-modal .vm-mh>span{min-inline-size:0;max-inline-size:100%}
+.vm-modal .vm-mh>span>.btn{min-inline-size:0;min-block-size:44px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:500px){.vm-modal .vm-mh:has(>span>#mvmCopy){display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}.vm-modal .vm-mh:has(>span>#mvmCopy)>span{grid-column:1/-1;justify-content:flex-end}.vm-modal .vm-mh:has(>span>#mvmCopy)>span>.btn{width:auto;flex:0 1 auto}}
+@media(max-height:500px){#tasksModal,.vm-modal{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding-block:6px}#tasksModal .tk-mc,.vm-modal .vm-mc{max-block-size:100%;min-block-size:0;overflow:auto;overscroll-behavior:contain}#tasksModal :is(.tk-h,.tk-tabs,.tk-b),.vm-modal :is(.vm-mh,.vm-mb){flex:none}#tasksModal .tk-b,.vm-modal .vm-mb{overflow:visible}}
+
+/* Receipt form: keep messages in the form track and the invalid field geometry stable. */
+#atq .rd-receipt-body,#atq :is(.rd-receipt-comment,.rd-receipt-decision){grid-template-columns:minmax(0,1fr)}
+#atq .rd-receipt-message{min-inline-size:0;overflow-wrap:anywhere}
+#atq .rd-receipt-decision textarea{box-sizing:border-box;min-inline-size:0;max-inline-size:100%}
+#atq .rd-receipt-decision textarea[aria-invalid=true]{border-width:1px;outline:1px solid var(--pink);outline-offset:-2px}
+#atq .rd-receipt-verdicts button[data-att-verdict]{min-inline-size:0;overflow-wrap:anywhere}
+#atq .rd-receipt-verdicts button[data-att-verdict]:disabled{opacity:.55;cursor:not-allowed;filter:none}
+#atq .rd-receipt-verdicts button[data-att-verdict]:enabled:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}
+
+/* Receipt dashboards: preserve complete numeric values; constrain text tracks.
+   Oversize values remain locally scrollable, not clipped or abbreviated. */
+#wrap #app .rdash .kpi>b{display:block;min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-x:auto;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .kpi>:is(span,small){overflow-wrap:anywhere}
+#wrap #app .rdash :is(.salon,.bars button)>span{flex-wrap:wrap;column-gap:8px;row-gap:2px}
+#wrap #app .rdash :is(.salon,.bars button)>span>b{flex:1 1 8rem;min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app .rdash :is(.salon,.bars button)>span>small{flex:0 1 auto;min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-x:auto;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .person{grid-template-columns:minmax(0,1fr) auto}
+#wrap #app .rdash .person button{min-inline-size:0;overflow-wrap:anywhere;min-block-size:44px}
+#wrap #app .rdash .person .flag{white-space:nowrap;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .rd-promo-table td{white-space:nowrap;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .rd-promo-table th[scope=row]{min-inline-size:8ch;overflow-wrap:anywhere}
+
+/* Monthly risks render metric values as td>b, not td>.num. Keep the actual
+   amount, unit and threshold text together at the table/card breakpoint. */
+#wrap #app #m-analytics .ar-data td>b{display:block;min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;overflow-x:auto;font-variant-numeric:tabular-nums}

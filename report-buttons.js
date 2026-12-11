@@ -29,27 +29,70 @@
     compact(tools);
   }
   const states=new WeakMap();
-  let active=null, uid=0;
+  let active=null, uid=0, lifecycle=null;
   const moreGlyph='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
   function close(state=active,restore=false){
     if(!state||active!==state)return;
     const {trigger,panel}=state;
     active=null;
+    lifecycle?.disconnect();lifecycle=null;
     if(panel.hidePopover&&panel.matches(':popover-open'))panel.hidePopover();
     panel.hidden=true;trigger.setAttribute('aria-expanded','false');
     if(restore&&trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
   }
-  function position({trigger,panel}){
-    const viewport=window.visualViewport;
+  function available(state){
+    const {trigger,panel}=state;
+    return trigger.isConnected&&panel.isConnected&&!trigger.disabled&&
+      !trigger.closest('[hidden],[inert]')&&!panel.closest('[hidden],[inert]')&&
+      !!trigger.getClientRects().length&&getComputedStyle(trigger).visibility==='visible'&&
+      (!panel.showPopover||panel.matches(':popover-open'))&&
+      state.choices().some(button=>button.getClientRects().length&&getComputedStyle(button).visibility==='visible');
+  }
+  function watch(state){
+    lifecycle?.disconnect();
+    function ancestors(){
+      const nodes=new Set();
+      for(const start of [state.trigger,state.panel])for(let n=start;n;n=n.parentElement)nodes.add(n);
+      return [...nodes];
+    }
+    const nodes=ancestors();
+    const observer=new MutationObserver(()=>{
+      if(active!==state)return;
+      const current=ancestors();
+      // A remount is a new menu context; don't leave a stale top-layer panel.
+      if(!available(state)||current.length!==nodes.length||current.some((n,i)=>n!==nodes[i])){close(state);return;}
+      position(state);
+    });
+    lifecycle=observer;
+    for(const n of nodes)observer.observe(n,{childList:true,attributes:true,attributeFilter:['hidden','inert','disabled','class','style']});
+    observer.observe(state.panel,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','disabled','inert','class']});
+  }
+  function position(state){
+    const {trigger,panel}=state, viewport=window.visualViewport;
     const left=viewport?.offsetLeft||0, top=viewport?.offsetTop||0;
-    const right=left+(viewport?.width||document.documentElement.clientWidth);
-    const bottom=top+(viewport?.height||innerHeight);
-    const r=trigger.getBoundingClientRect();
-    const below=bottom-r.bottom-12,above=r.top-top-12;
+    const width=viewport?.width||document.documentElement.clientWidth, height=viewport?.height||innerHeight;
+    const right=left+width, bottom=top+height, r=trigger.getBoundingClientRect();
+    if(!available(state)||r.bottom<=top||r.top>=bottom||r.right<=left||r.left>=right){close(state);return false;}
+    const pad=Math.min(8,width/4,height/4);
+    panel.style.maxWidth=Math.max(0,width-2*pad)+'px';
+    const below=Math.max(0,bottom-pad-r.bottom-5), above=Math.max(0,r.top-top-pad-5);
     const useTop=panel.scrollHeight>below&&above>below;
-    panel.style.maxHeight=Math.max(24,useTop?above:below)+'px';
-    panel.style.left=Math.max(left+8,Math.min(right-panel.offsetWidth-8,r.right-panel.offsetWidth))+'px';
-    panel.style.top=(useTop?Math.max(top+8,r.top-panel.offsetHeight-5):r.bottom+5)+'px';
+    const room=useTop?above:below;
+    // At extreme zoom there may be no usable side of the anchor. Keep the
+    // scrollable menu inside the visual viewport even if it overlaps the anchor.
+    panel.style.maxHeight=Math.max(0,room<44?height-2*pad:room)+'px';
+    panel.style.left=Math.max(left+pad,Math.min(right-panel.offsetWidth-pad,r.right-panel.offsetWidth))+'px';
+    const proposed=useTop?r.top-panel.offsetHeight-5:r.bottom+5;
+    panel.style.top=Math.max(top+pad,Math.min(bottom-pad-panel.offsetHeight,proposed))+'px';
+    return true;
+  }
+  function focusChoice(state,item){
+    if(!item)return;
+    item.focus({preventScroll:true});
+    const p=state.panel, r=p.getBoundingClientRect(), b=item.getBoundingClientRect();
+    const top=r.top+p.clientTop, bottom=top+p.clientHeight;
+    if(b.top<top)p.scrollTop+=b.top-top;
+    else if(b.bottom>bottom)p.scrollTop+=b.bottom-bottom;
   }
   function register(trigger,panel,ready=()=>true){
     panel.classList.add('rb-overflow-panel');panel.setAttribute('popover','manual');panel.hidden=true;
@@ -65,8 +108,10 @@
       if(active===state){close(state,true);return;}
       close();active=state;panel.hidden=false;
       if(panel.showPopover){try{panel.showPopover();}catch(_){close(state);return;}}
-      position(state);trigger.setAttribute('aria-expanded','true');
-      if(e.detail===0)choices()[0]?.focus({preventScroll:true});
+      if(!position(state))return;
+      trigger.setAttribute('aria-expanded','true');
+      watch(state);
+      if(e.detail===0)focusChoice(state,choices()[0]);
     });
     return state;
   }
@@ -123,17 +168,16 @@
       const items=active.choices();if(!items.length)return;
       e.preventDefault();const i=items.indexOf(e.target);
       const n=e.key==='Home'?0:e.key==='End'?items.length-1:(i+items.length+(e.key==='ArrowDown'?1:-1))%items.length;
-      items[n].focus({preventScroll:true});
+      focusChoice(active,items[n]);
     }
   },true);
   window.addEventListener('scroll',e=>{
-    if(!active||active.panel.contains(e.target))return;
-    const r=active.trigger.getBoundingClientRect();
-    if(r.bottom<0||r.top>innerHeight)close();
-    else position(active);
+    if(!active||(e.target instanceof Node&&active.panel.contains(e.target)))return;
+    position(active);
   },true);
   const reposition=()=>{if(active)position(active);};
   window.addEventListener('resize',reposition);window.visualViewport?.addEventListener('resize',reposition);
+  window.visualViewport?.addEventListener('scroll',reposition);
   const glyphs={
     table:'M4 5h16v14H4zM4 10h16M9 10v9',
     bonus:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M10 17V7h3a2.5 2.5 0 0 1 0 5H8m0 2.5h8',

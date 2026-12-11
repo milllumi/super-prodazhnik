@@ -64,7 +64,11 @@
    const value=(n.hasAttribute('data-avatar-own')&&ownPhoto?ownPhoto.v:photos.get(n.dataset.avatarKey)?.v)||'',old=n.querySelector('img');
    if(!value){old?.remove();n.classList.remove('has-photo');return;}
    const uri=src(value);
-   if(old?.getAttribute('src')===uri)return;
+   if(old?.getAttribute('src')===uri){
+    // A cached image may already be decoded when the rating is repainted.
+    if(old.complete&&old.naturalWidth)n.classList.add('has-photo');
+    return;
+   }
    old?.remove();n.classList.remove('has-photo');
    const im=document.createElement('img');im.alt='';im.decoding='async';
    im.addEventListener('load',()=>{if(im.isConnected&&im.parentElement===n)n.classList.add('has-photo');},{once:true});
@@ -109,35 +113,45 @@
 
  try{channel=typeof BroadcastChannel==='function'?new BroadcastChannel('suprod-avatar-invalidation'):null;}catch(_){}
  async function refresh(container,fresh=false){
-  const c=credentials();if(c?.role!=='seller'||navigator.onLine===false||!ratingVisible(container)||!check(c))return;
+  const c=credentials();if(c?.role!=='seller'||!ratingVisible(container)||!check(c))return;
+  // Painting session-scoped memory does not require network access. Demo
+  // requests also use only samplePhotos; keep real remote reads offline-safe.
   paint(container);
+  if(!c.demo&&navigator.onLine===false)return;
   const age=fresh?3000:45000;
   const nodes=[...container.querySelectorAll('[data-avatar-key]')], keyNodes=nodes.filter(e=>KEY.test(e.dataset.avatarKey));
-  const keys=[...new Set(keyNodes.map(e=>e.dataset.avatarKey))].filter(k=>expired(photos.get(k),age));
+  const visibleKeys=[...new Set(keyNodes.map(e=>e.dataset.avatarKey))];
+  const scope=JSON.stringify([...visibleKeys].sort());
+  const keys=visibleKeys.filter(k=>expired(photos.get(k),age));
   const own=container.querySelector('[data-avatar-own]');
   const ownKey=own?.dataset.avatarKey;
   // A pre-upgrade rating may not carry the logged-in seller's opaque key.
   const needOwn=!!(own&&!KEY.test(ownKey||'')&&typeof GATE_DONE!=='undefined'&&GATE_DONE&&!document.querySelector('#newsGate')&&expired(ownPhoto,age));
-  const sig=JSON.stringify([keys,needOwn,ownKey]);
-  if((!keys.length&&!needOwn)||activeRefresh?.sig===sig)return;
+  if(!keys.length&&!needOwn)return;
+  // After earlier batches complete, the remaining key set is a subset of
+  // the active request. A redraw must not restart that pending batch.
+  if(activeRefresh&&activeRefresh.scope===scope&&activeRefresh.ownKey===ownKey&&(!needOwn||activeRefresh.needOwn)&&keys.every(k=>activeRefresh.pending.has(k)))return;
   const g=generation, requestId=++inflight;
-  activeRefresh={sig,id:requestId};
+  activeRefresh={id:requestId,scope,ownKey,needOwn,pending:new Set(keys)};
   const valid=()=>live(c,g)&&requestId===inflight;
   const draw=()=>{const current=document.querySelector('#ratingCard');if(ratingVisible(current))paint(current);};
   try{
    if(needOwn){
     let r;try{r=await request(c,{action:'avatar_self'});}catch(_){}
     if(!valid())return;
+    activeRefresh.needOwn=false;
     if(r?.ok){ownPhoto={v:photo(r.avatar),at:now()};draw();}
    }
    for(let i=0;i<keys.length;i+=24){
-    if(!valid()||!ratingVisible(container))return;
+    // The rating may be remounted during a same-signature refresh. Keep
+    // reading its remaining authorized keys while the current card is visible.
+    if(!valid()||!ratingVisible(document.querySelector('#ratingCard'))||(!c.demo&&navigator.onLine===false))return;
     const batch=keys.slice(i,i+24);
     let r;try{r=await request(c,{action:'avatar_list',keys:batch});}catch(_){return;}
     if(!valid()||!r?.ok)return;
     for(const k of batch){
      const record={v:photo(r.avatars?.[k]),at:now()};
-     photos.set(k,record);
+     photos.set(k,record);activeRefresh.pending.delete(k);
      if(k===ownKey)ownPhoto=record;
     }
     draw();

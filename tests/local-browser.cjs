@@ -35,12 +35,17 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       const p=await ctx.newPage(); p.setDefaultTimeout(7500); const errors=[];
       p.on('pageerror',err=>errors.push(err.message));
       await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
-      assert.equal(await p.locator('html').getAttribute('data-pre'),'classic');
-      bg[colorScheme]=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+      // The approved entry screen is intentionally independent of the saved workspace theme.
+      assert.equal(await p.locator('html').getAttribute('data-entry'),'');
+      for(const attr of ['data-pre','data-theme','data-design','data-ios']) assert.equal(await p.locator('html').getAttribute(attr),null,attr+' must not leak into login');
+      assert.equal(await p.locator('#themeCss').count(),0,'no saved palette on entry');
+      assert.ok(await p.locator('link[data-renewed-style]').evaluateAll(els=>els.length>0&&els.every(e=>e.media==='not all')),'renewed styles stay disabled on entry');
       await p.locator('#btnIntranet').click();
       await p.locator('[data-demo="tm"]').click();
       await p.locator('#app').waitFor({state:'visible',timeout:10000});
-      assert.equal(await p.locator('html').getAttribute('data-pre'),'classic');
+      await p.waitForFunction(()=>!document.documentElement.hasAttribute('data-entry')&&document.documentElement.dataset.pre==='classic');
+      assert.equal(await p.locator('html').getAttribute('data-pre'),'classic','legacy preset falls back to Classic in the workspace');
+      bg[colorScheme]=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
       if (await p.locator('#newsGate').isVisible()) {
         const unread = p.locator('#newsGate [data-read]:enabled');
         while (await unread.count()) await unread.first().click();

@@ -95,8 +95,52 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     assert.equal(await p.locator('#sb-day-detail').isVisible(),false);
     await visit('main');await p.waitForFunction(()=>!document.querySelector('#tip.on'));
   }
+  // Geometry-only synthetic title fixture, kept separate from report data.
+  const titleGeometry=await p.evaluate(()=>{
+    const source=document.querySelector('#tip.chart-pointer-tooltip');
+    const copy=source.cloneNode(false);copy.classList.add('on');
+    copy.style.left='8px';copy.style.top='8px';copy.style.transition='none';
+    const title=document.createElement('b');copy.append(title);document.body.append(copy);
+    try{
+      title.textContent='11 декабря';const short={width:title.clientWidth,scroll:title.scrollWidth,height:title.clientHeight,line:parseFloat(getComputedStyle(title).lineHeight)};
+      title.textContent='СверхдлинноеНаименованиеТорговойТочкиБезРазделителей'.repeat(2);
+      return {short,long:{width:title.clientWidth,scroll:title.scrollWidth,right:copy.getBoundingClientRect().right},viewport:innerWidth};
+    }finally{copy.remove();}
+  });
+  assert.ok(titleGeometry.short.scroll<=titleGeometry.short.width+1&&titleGeometry.short.height<=titleGeometry.short.line+1,'short tooltip title remains one line');
+  assert.ok(titleGeometry.long.scroll<=titleGeometry.long.width+1&&titleGeometry.long.right<=titleGeometry.viewport-7,'long tooltip title does not clip');
+  // Exercise the real pointer controller with a many-series synthetic point.
+  const priorViewport=p.viewportSize();
+  await p.setViewportSize({width:priorViewport.width,height:320});
+  try{
+    await p.evaluate(()=>{
+      const fixture=document.createElement('div');fixture.id='chart-scroll-fixture';
+      fixture.setAttribute('data-chart-pointer','');fixture.setAttribute('data-chart-pointer-keyboard','');fixture.tabIndex=0;
+      fixture.style.cssText='position:fixed;top:80px;left:12px;width:100px;height:40px;z-index:2147481900;background:var(--card);';
+      const mark=document.createElement('div');mark.style.cssText='width:100%;height:100%;background:var(--blue)';
+      mark.setAttribute('data-tip',['11 декабря',...Array.from({length:24},(_,i)=>'Длинное направление '+(i+1)+': '+(i+1)*1234+' ₽')].join('\n'));
+      fixture.append(mark);document.body.append(fixture);
+    });
+    const target=p.locator('#chart-scroll-fixture [data-tip]');
+    await target.click();await openTip();
+    await p.waitForFunction(()=>document.querySelector('#tip[data-scrollable]')?.getAttribute('aria-hidden')==='false');
+    assert.equal(await tip.getAttribute('tabindex'),'0');
+    assert.equal(await tip.locator('div > span').count(),24);
+    await tip.focus();await p.keyboard.press('End');
+    await p.waitForFunction(()=>{const t=document.querySelector('#tip');return t.scrollTop>0&&t.scrollTop+t.clientHeight>=t.scrollHeight-2;});
+    await tip.click({position:{x:10,y:15}});
+    assert.ok(await p.evaluate(()=>ChartPointer.pinnedFor(document.querySelector('#chart-scroll-fixture'))));
+    await tip.focus();await p.keyboard.press('Escape');
+    await p.waitForFunction(()=>!document.querySelector('#tip.on'));
+    assert.equal(await tip.getAttribute('aria-hidden'),'true');
+    assert.equal(await tip.getAttribute('tabindex'),null);
+    assert.equal(await p.evaluate(()=>document.activeElement?.id),'chart-scroll-fixture');
+  }finally{
+    await p.evaluate(()=>document.querySelector('#chart-scroll-fixture')?.remove());
+    await p.setViewportSize(priorViewport);
+  }
   assert.deepEqual(errors,[]);
-  console.log('PASS',role,width,pre,scheme,'real charts, tracking, fixation, keyboard/touch, no stale floating detail');
+  console.log('PASS',role,width,pre,scheme,'real charts, tracking, fixation, keyboard/touch, oversized pinned tooltip, no stale floating detail');
   await c.close();
  }
  }finally{await browser.close();await new Promise(r=>server.close(r));}

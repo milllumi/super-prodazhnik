@@ -126,8 +126,11 @@
       const base=Math.floor(low/step)*step, max=Math.ceil(high/step)*step;
       const ticks=Math.round((max-base)/step), y=v=>pos((v-base)/(max-base)*100||0);
       const axis=v=>model.all?fmt(v,1)+'%':Math.abs(v)>=1000?fmt(v/1000,1)+'к':fmt(v,2);
+      // Reserve space for the displayed tick text without changing tick values or chart data.
+      const axisLabels=Array.from({length:ticks+1},(_,i)=>axis(base+i*step));
+      const axisSpace=Math.max(39,10+7*Math.max(0,...axisLabels.map(label=>label.length)));
       host.innerHTML=`<div class="tp-figure" data-copy-chart-graphic="${esc(model.all?'Выполнение плана по дням':'Продажи по дням · '+model.name)}">
-        <div class="tp-plot" data-chart-pointer><div class="tp-lanes" aria-hidden="true">${Array.from({length:ticks+1},(_,i)=>`<div class="tp-gridline" style="bottom:${y(base+i*step)}%"><span>${axis(base+i*step)}</span></div>`).join('')}
+        <div class="tp-plot" data-chart-pointer style="--tp-axis-space:${axisSpace}px"><div class="tp-lanes" aria-hidden="true">${axisLabels.map((label,i)=>`<div class="tp-gridline" style="bottom:${y(base+i*step)}%"><span>${label}</span></div>`).join('')}
         ${plan>0?`<div class="tp-plan" style="bottom:${y(plan)}%"></div>`:''}</div>
         <div class="tp-points" role="group" aria-label="Выбор дня на диаграмме" style="grid-template-columns:repeat(${visible.length},minmax(0,1fr))">${visible.map((p,i)=>{
           const on=p.date===dateKey, has=Number.isFinite(p.value);

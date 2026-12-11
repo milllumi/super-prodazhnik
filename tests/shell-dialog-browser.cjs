@@ -50,6 +50,22 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    assert.equal(await more.getAttribute('aria-expanded'),'true');
    assert.ok(await p.locator('#workMain').evaluate(el=>!!el.closest('[inert]')));
    const tiles=p.locator('#msheet .ms-t'), close=p.locator('[data-ms-close]');
+   // An interrupted or secondary-pointer gesture must not dismiss the sheet.
+   const gesture=await p.evaluate(()=>{
+     const h=document.querySelector('#msheet .ms-h'),panel=h.closest('.ms-p');
+     const send=(type,id,y,primary=true,button=0)=>h.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:id,clientY:y,isPrimary:primary,button,pointerType:'touch'}));
+     send('pointerdown',7,20);send('pointermove',7,150);
+     const dragged=panel.style.transform==='translateY(130px)';
+     send('pointercancel',7,150);const cancelled=MN_OPEN&&panel.style.transform==='';
+     send('pointerdown',8,20);send('pointermove',9,150,false);send('pointerup',9,150,false);
+     const isolated=MN_OPEN&&panel.style.transform==='';
+     send('pointermove',8,130);send('lostpointercapture',8,130);
+     const lost=MN_OPEN&&panel.style.transform==='';
+     return {dragged,cancelled,isolated,lost};
+   });
+   assert.deepEqual(gesture,{dragged:true,cancelled:true,isolated:true,lost:true});
+   assert.ok(await p.locator('#workMain').evaluate(el=>!!el.closest('[inert]')));
+   assert.equal(await more.getAttribute('aria-expanded'),'true');
    await close.focus();await p.keyboard.press('Shift+Tab');
    assert.ok(await tiles.last().evaluate(e=>e===document.activeElement));
    await p.keyboard.press('Tab');assert.ok(await focusIs('[data-ms-close]'));
@@ -60,6 +76,16 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    assert.equal(await p.locator('#wrap').getAttribute('data-tab'),route.replace(/^g_/,''));
    assert.ok(await focusIs('#workMain, #workMain h1, #workMain h2'));
    assert.equal(await more.getAttribute('aria-expanded'),'false');
+   await more.focus();await p.evaluate(()=>mnavBuild(tabsFor(ROLE,DATA),ROLE));
+   assert.ok(await focusIs('#mnav [data-mt="__more"]'),'navigation rebuild retains focused control');
+   const stable=await p.evaluate(async()=>{
+     const nav=document.querySelector('#mnav');let changes=0;
+     const observer=new MutationObserver(records=>{changes+=records.length;});
+     observer.observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current','class']});
+     try{mnavSync(WRAP.dataset.tab);mnavSync(WRAP.dataset.tab);await new Promise(r=>setTimeout(r,0));return changes;}
+     finally{observer.disconnect();}
+   });
+   assert.equal(stable,0,'same-route synchronization does not rewrite navigation state');
   }
   for(const [label,trigger,panel,close] of [['theme','#btnTheme','#themePanel','#thX'],['bell','#btnBell','#notifPanel','#ntX']]){
    const btn=p.locator(trigger);if(!await btn.isVisible())continue;

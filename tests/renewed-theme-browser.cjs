@@ -29,7 +29,10 @@ try {
   assert.equal(await p.locator('html').getAttribute('data-design'),null);
   assert.ok(await p.locator('[data-renewed-style]').evaluateAll(ar=>ar.length>=3&&ar.every(l=>l.media==='not all')));
   assert.equal(await p.locator('#mnav [data-mt="__tasks"]').count(),0);
-  assert.equal(await p.locator('.home-focus').count(),0);
+  // The pre-existing TM month dashboard includes its risk focus in both layouts.
+   const tmFocus=role==='tm';
+   assert.equal(await p.locator('.home-focus').count(),tmFocus?1:0);
+   assert.equal(await p.locator('#m-results .tp-month .home-focus[data-home="tm"]').count(),tmFocus?1:0);
  };
  await legacy();
  await p.evaluate(()=>setTab('vmr'));

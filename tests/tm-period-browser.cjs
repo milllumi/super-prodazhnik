@@ -77,7 +77,17 @@ const root=path.resolve(__dirname,'..');
   assert.match(await day.locator('h2').textContent(),/Продажи по дням/);
   assert.ok(await p.locator('#m-days table').isVisible());
   assert.ok(await day.locator('.chart-copy-btn').isVisible());
-  await day.locator('.copy-card-action[data-x=img]').waitFor();
+  const cardCopy=day.locator('.copy-card-action[data-x=img]');
+  // Secondary export actions live in the approved compact overflow menu.
+  if(!await cardCopy.isVisible()){
+    const more=day.locator('.xt .rb-more:not([hidden])');
+    await more.click();
+    await cardCopy.waitFor({state:'visible'});
+    assert.equal(await more.getAttribute('aria-expanded'),'true');
+    await p.keyboard.press('Escape');
+    await day.locator('.xt .rb-overflow-panel').waitFor({state:'hidden'});
+    assert.equal(await more.getAttribute('aria-expanded'),'false');
+  }else await cardCopy.waitFor();
   if(width===1440){
    await p.screenshot({path:'/tmp/tm-period-live-days.png'});
    await day.locator('.chart-copy-btn').click();await p.getByText('Диаграмма скопирована',{exact:true}).waitFor();
@@ -91,6 +101,22 @@ const root=path.resolve(__dirname,'..');
     return [...detached.querySelectorAll('[data-tp-day]')].slice(0,4).map(n=>n.getAttribute('data-tip'));
   });
   assert.deepEqual(finiteMissing,['01.12.2026\nФакт: 0 шт.\nПлан: 4 шт.','02.12.2026\nФакт: —\nПлан: 4 шт.',null,'04.12.2026\nФакт: 4 шт.\nПлан: 4 шт.']);
+  // Geometry-only fixtures exercise the real renderer and actual loaded theme CSS.
+  const scales=await p.evaluate(()=>{
+    const fixture=document.createElement('div');
+    document.querySelector('#m-days').append(fixture);
+    try{
+      return [true,false].map(all=>{
+        const model={all,name:'Проверка геометрии',period:'Декабрь 2026',dim:31,plan:1000000,f:String,stats:[],recent:'',points:[{date:'01.12.2026',value:-1250000},{date:'02.12.2026',value:1250000}]};
+        fixture.innerHTML=TMPeriod.daily(model);TMPeriod.bindDay(fixture);
+        const card=fixture.querySelector('.tp-day-card').getBoundingClientRect(),plot=fixture.querySelector('.tp-plot').getBoundingClientRect();
+        const labels=[...fixture.querySelectorAll('.tp-gridline span')];
+        return {all,labels:labels.map(n=>n.textContent),width:plot.width,contained:labels.every(n=>{const r=n.getBoundingClientRect();return r.left>=plot.right-1&&r.right<=card.right-2;})};
+      });
+    }finally{fixture.remove();}
+  });
+  assert.equal(scales.length,2);
+  assert.ok(scales.every(s=>s.labels.length>=2&&s.contained&&s.width>0),JSON.stringify(scales));
   assert.deepEqual(error,[]);
   console.log('PASS',width,'TM: salon, month/days, detail table, period, keyboard, copy, no overflow');
   await c.close();

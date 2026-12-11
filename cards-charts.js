@@ -101,7 +101,8 @@
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     select(state,state.i);
-    if(state.pinned)showTip(state,state.i,null,true);
+    if(state.focusI!==null&&document.activeElement===svg)showTip(state,state.focusI,null,state.pinned&&state.focusI===state.i);
+    else if(state.pinned)showTip(state,state.i,null,true);
   }
   function select(s,i){
     const {d,host,svg}=s;
@@ -109,7 +110,7 @@
     const fact=value(d.actual[i],d.unit),plan=d.plan?value(d.plan[i],d.unit):null;
     svg.dataset.ccDate=d.labels[i];
     svg.dataset.ccFact=fact;
-    if(plan!==null)svg.dataset.ccPlan=plan;
+    if(plan!==null)svg.dataset.ccPlan=plan;else delete svg.dataset.ccPlan;
     if(Array.isArray(d.outletActual)){
       const shops=host.parentElement?.querySelector('.cc-shops');
       const date=shops?.querySelector('[data-cc-shop-date]');
@@ -136,7 +137,9 @@
     const {d,host,svg,geo}=s;
     if(!geo)return;
     const tip=host.querySelector('[data-cc-tooltip]'),guide=svg.querySelector('[data-cc-crosshair]');
-    if(tip.dataset.ccIndex!==String(i)||tip.dataset.ccPinned!==String(pinned)){
+    const contentKey=i+':'+pinned;
+    if(s.tipKey!==contentKey){
+      s.tipKey=contentKey;
       const {fact,plan,closure}=info(s,i);
       tip.dataset.ccIndex=String(i);tip.dataset.ccPinned=String(pinned);
       tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${plan===null?'':`<span>План: ${esc(plan)}</span>`}${closure===null?'':`<span>Выполнение: ${esc(closure)}</span>`}${pinned?'<small>День закреплён</small>':''}`;
@@ -156,7 +159,10 @@
     const preferRight=cx+gap+w<=frame.clientWidth-pad;
     const preferBelow=cy+gap+h<=frame.clientHeight-pad;
     tip.style.left=clamp(preferRight?cx+gap:cx-gap-w,frame.clientWidth-w)+'px';
-    tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    // A hovering tooltip is horizontally offset and follows pointer Y continuously.
+    // Do not flip above/below at the fit boundary: that can cancel a vertical movement.
+    // Pinned and keyboard-triggered tips keep their data-point placement.
+    tip.style.top=clamp(event?cy-gap-h:(preferBelow?cy+gap:cy-gap-h),frame.clientHeight-h)+'px';
   }
   function hideTip(s){
     s.host.querySelector('[data-cc-tooltip]').hidden=true;
@@ -180,41 +186,85 @@
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse()),i=Math.floor((p.x-s.geo.l)/s.geo.dx);
     return i>=0&&i<s.d.labels.length?i:-1;
   }
+  // A burst of pointer events needs at most one layout read and tooltip paint per frame.
+  // Clicks, touch, keyboard and pointerleave must never be overwritten by queued hover.
+  function cancelHover(s){
+    if(s.hoverFrame!==null)cancelAnimationFrame(s.hoverFrame);
+    s.hoverFrame=null;s.hoverPoint=null;
+  }
+  function queueHover(s,e){
+    s.hoverPoint={clientX:e.clientX,clientY:e.clientY};
+    if(s.hoverFrame!==null)return;
+    s.hoverFrame=requestAnimationFrame(()=>{
+      s.hoverFrame=null;
+      const point=s.hoverPoint;s.hoverPoint=null;
+      if(!point||s.pinned||!s.host.isConnected||charts.get(s.host)!==s)return;
+      const i=cellOf(s,point);
+      if(i>=0)showTip(s,i,point);else hideTip(s);
+    });
+  }
+  const byParent=new WeakMap();
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
     for(const entry of entries){
       const host=entry.target;
       if(!host.isConnected){ro.unobserve(host);continue;}
-      const s=charts.get(host)||charts.get(host.querySelector?.('[data-cards-chart]'));if(s)paint(s);
+      const states=new Set(byParent.get(host)||[]);const own=charts.get(host);if(own)states.add(own);
+      for(const s of states)if(s.host.isConnected&&charts.get(s.host)===s)paint(s);
     }
   }):null;
+  function unbind(report){
+    for(const host of report?._cardsCharts||[]){
+      const s=charts.get(host);
+      if(!s)continue;
+      cancelHover(s);
+      for(const [type,handler] of s.listeners)s.svg.removeEventListener(type,handler);
+      if(s.geo&&host.contains(s.svg)&&host.querySelector('[data-cc-tooltip]')){clearPin(s);const status=host.querySelector('[data-cc-status]');if(status)status.textContent='';}
+      else host.removeAttribute?.('data-cc-pinned');
+      ro?.unobserve(host);if(s.parent){const states=byParent.get(s.parent);states?.delete(s);if(!states?.size){byParent.delete(s.parent);ro?.unobserve(s.parent);}}
+      charts.delete(host);
+    }
+    if(report)report._cardsCharts=[];
+  }
   function bind(report){
     if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')))return;
-    if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
-    const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
+    const hosts=Array.from(report.querySelectorAll('[data-cards-chart]')), previous=report._cardsCharts||[];
+    // Re-decoration of unchanged DOM must not reset a pinned date or attach duplicate handlers.
+    if(hosts.length===previous.length&&hosts.every((host,i)=>{
+      const s=charts.get(host);
+      return host===previous[i]&&s?.svg===host.querySelector('.cc-plot')&&s.parent===host.parentElement&&s.payload===host.dataset.cardsChart;
+    }))return;
+    const retained=new Map();
+    for(const host of hosts){const s=charts.get(host);if(s?.pinned)retained.set(host,{d:s.d,label:s.d.labels[s.i]});}
+    unbind(report);report._cardsCharts=hosts;
     for(const host of hosts){
-      const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot');
-      const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null};
-      charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
-      svg.addEventListener('click',e=>{const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
-      svg.addEventListener('pointermove',e=>{
+      const payload=host.dataset.cardsChart,d=JSON.parse(payload),svg=host.querySelector('.cc-plot');
+      const old=retained.get(host);
+      const sameSeries=old&&old.d.title===d.title&&old.d.unit===d.unit&&JSON.stringify(old.d.labels)===JSON.stringify(d.labels);
+      const i=sameSeries?d.labels.indexOf(old.label):-1;
+      const s={d,host,svg,payload,parent:host.parentElement,listeners:[],i:i>=0?i:Math.max(0,d.recent),pinned:i>=0,focusI:null,hoverFrame:null,hoverPoint:null,tipKey:null};
+      if(s.pinned)host.setAttribute('data-cc-pinned','');
+      const listen=(type,handler)=>{s.listeners.push([type,handler]);svg.addEventListener(type,handler);};
+      charts.set(host,s);paint(s);ro?.observe(host);if(s.parent){let states=byParent.get(s.parent);if(!states){states=new Set();byParent.set(s.parent,states);ro?.observe(s.parent);}states.add(s);}
+      listen('click',e=>{cancelHover(s);const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
+      listen('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;
         s.focusI=null;
-        const i=cellOf(s,e);if(i>=0)showTip(s,i,e);else hideTip(s);
+        queueHover(s,e);
       });
-      const rest=()=>{s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else hideTip(s);};
-      svg.addEventListener('pointerleave',rest);
+      const rest=()=>{cancelHover(s);s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else hideTip(s);};
+      listen('pointerleave',rest);
       svg.setAttribute('tabindex','0');
-      svg.addEventListener('blur',rest);
-      svg.addEventListener('keydown',e=>{
-        if(e.key==='Escape'){clearPin(s);return;}
-        if(e.key==='Enter'||e.key===' '){e.preventDefault();pin(s,s.focusI??s.i);return;}
+      listen('blur',rest);
+      listen('keydown',e=>{
+        if(e.key==='Escape'){cancelHover(s);clearPin(s);return;}
+        if(e.key==='Enter'||e.key===' '){cancelHover(s);e.preventDefault();pin(s,s.focusI??s.i);return;}
         if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
-        e.preventDefault();
+        cancelHover(s);e.preventDefault();
         const i=e.key==='Home'?0:e.key==='End'?d.labels.length-1:(s.focusI??s.i)+(e.key==='ArrowRight'?1:-1);
         s.focusI=Math.max(0,Math.min(d.labels.length-1,i));
         showTip(s,s.focusI);announce(s,info(s,s.focusI).text);
       });
     }
   }
-  root.CardsCharts={render,bind,unit,value,trend};
+  root.CardsCharts={render,bind,unbind,unit,value,trend};
 })(globalThis);

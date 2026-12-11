@@ -57,10 +57,29 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   assert.deepEqual(await sig(),first,'title, figures and text metrics stay stable across tool mount, font load, and hover');
   assert.match(first[1][0],/system-ui/);
   assert.equal(await day.getByRole('button',{name:'Подробно по дням'}).count(),0);
-  const header=day.locator('.rp-grid thead th[title]');
-  assert.deepEqual(await header.evaluateAll(x=>x.map(y=>y.title)),['План на день','Астра','Бриз','Долина','Ритм','Факел','Баланс','Кварц']);
-  assert.deepEqual(await day.locator('.rp-grid tbody th').allTextContents(),['01','02','03']);
-  assert.deepEqual(await day.locator('.rp-grid tbody tr').first().locator('td').allTextContents(),['2','7','5','1','0','-1','','']);
+  // The approved compact design stores the export grid in an inert JSON marker.
+  // Inspect the same detached template the real Excel exporter uses, without mounting it.
+  const grid=await day.evaluate(el=>{
+    const host=el.querySelector('[data-card-export-data]');
+    const marker=host?.querySelector('[data-rp-lazy-grid]');
+    const table=marker?rpLazyTemplate(marker).content.querySelector('.rp-grid'):null;
+    if(!table)return null;
+    const rows=tableGrid(table);
+    return {hidden:host.hidden,live:host.querySelectorAll('table').length,
+      headers:[...table.querySelectorAll('thead th[title]')].map(e=>e.title),
+      dates:[...table.querySelectorAll('tbody th')].map(e=>e.textContent),
+      first:[...table.querySelectorAll('tbody tr:first-child td')].map(e=>e.textContent),
+      workbook:cardSheets(el).some(s=>JSON.stringify(s.rows)===JSON.stringify(rows)),
+      numeric:rows[1].slice(1)};
+  });
+  assert.ok(grid,'detached export table exists');
+  assert.equal(grid.hidden,true);
+  assert.equal(grid.live,0,'export must not mount the grid in the visible card');
+  assert.deepEqual(grid.headers,['План на день','Астра','Бриз','Долина','Ритм','Факел','Баланс','Кварц']);
+  assert.deepEqual(grid.dates,['01','02','03']);
+  assert.deepEqual(grid.first,['2','7','5','1','0','-1','','']);
+  assert.equal(grid.workbook,true,'actual workbook contains the complete detached table');
+  assert.deepEqual(grid.numeric,[2,7,5,1,0,-1,'',''],'Excel retains numeric cells, zero, negatives and missing values');
   assert.match(await day.evaluate(el=>cardText(el)),/Последний день: 03\.12/);
   await p.evaluate(async()=>{window.__daily.sums[0].vals[0]=22;await cardsLoad(document.getElementById('m-cards'),true);});
   assert.equal(await day.locator('[data-card-export-data]').isVisible(),false);

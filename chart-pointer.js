@@ -12,8 +12,22 @@
   d.body.append(tip,line,announcement);
   const title=d.createElement('b'),body=d.createElement('div'),locked=d.createElement('small');
   locked.textContent='Данные закреплены';tip.append(title,body,locked);
-  let hover=null,pin=null,paintFrame=0,lastText='',focused=null;
+  let hover=null,pin=null,paintFrame=0,lastText='',focused=null,scrollCheck=false;
+  let contextObserver=null,contextNodes=[];
   function inView(e){return e?.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';}
+  function valid(item){
+    return !!item&&inView(item.element)&&item.group.isConnected&&item.group.contains(item.element)&&
+      (item.key!=null||groupOf(item.element)===item.group)&&!!item.value();
+  }
+  function watchContext(item){
+    const nodes=[];
+    for(let n=item?.element;n;n=n.parentElement)nodes.push(n);
+    if(nodes.length===contextNodes.length&&nodes.every((n,i)=>n===contextNodes[i]))return;
+    contextObserver?.disconnect();contextObserver=null;contextNodes=nodes;
+    if(!nodes.length)return;
+    contextObserver=new MutationObserver(schedule);
+    for(const n of nodes)contextObserver.observe(n,{childList:true,attributes:true,attributeFilter:['class','style','hidden','inert','open','data-tip']});
+  }
   function groupOf(el){return el?.closest(grouped)||el?.closest('.card,.rp-dir,section')||el;}
   function pointOf(target){
     const e=target?.closest?.(points);
@@ -41,6 +55,7 @@
     }
     classes(hover,'act',false);hover=null;
     pin=next;
+    tip.scrollTop=0;
     if(next){
       classes(next,'chart-pointer-pinned',true);classes(next,'act',true);next.group.classList.add('chart-pointer-lock');next.notify?.(true);
       announcement.textContent='Закреплено. '+next.value().replace(/\n/g,'. ')+'. Escape — снять фиксацию.';
@@ -60,25 +75,54 @@
     const rows=rest.map(value=>{const el=d.createElement('span');el.textContent=value;return el;});
     body.replaceChildren(...rows);
     locked.hidden=!pinned;
+    tip.scrollTop=0;
   }
+  // Long pinned detail scrolls; transient hover remains transparent to input.
+  function syncScroll(enabled){
+    const active=tip.hasAttribute('data-scrollable');
+    if(active===enabled)return;
+    if(!enabled&&tip.contains(d.activeElement))d.activeElement.blur?.();
+    tip.toggleAttribute('data-scrollable',enabled);
+    tip.setAttribute('aria-hidden',String(!enabled));
+    if(enabled){tip.tabIndex=0;tip.setAttribute('role','region');tip.setAttribute('aria-label','Закреплённые данные графика');}
+    else{tip.removeAttribute('tabindex');tip.removeAttribute('role');tip.removeAttribute('aria-label');tip.scrollTop=0;}
+  }
+  function hideTip(){syncScroll(false);tip.classList.remove('on');line.hidden=true;}
   function draw(){
     paintFrame=0;
+    // Scroll events can arrive after pointermove (e.g. scrollIntoView or a layout shift).
+    // Revalidate the actual hit instead of discarding a still-hovered chart point.
+    if(scrollCheck){
+      scrollCheck=false;
+      if(!pin&&hover?.source==='pointer'){
+        const {x,y,group}=hover;
+        const el=pointOf(d.elementFromPoint(x,y));
+        if(el&&groupOf(el)===group&&inView(el)){
+          if(el!==hover.element){classes(hover,'act',false);hover={...datum(el),x,y,source:'pointer'};classes(hover,'act',true);}
+        }else{classes(hover,'act',false);hover=null;}
+      }
+    }
     let item=pin||hover;
-    if(item&&!inView(item.element)){
+    if(item&&!valid(item)){
       if(pin)setPin(null);else setHover(null);
       item=null;
     }
-    if(!item||!item.value()){
-      tip.classList.remove('on');line.hidden=true;return;
+    watchContext(item);
+    if(!item){
+      hideTip();return;
     }
     const rect=item.rect();
     if(pin&&(!rect||rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)){
-      tip.classList.remove('on');line.hidden=true;return;
+      hideTip();return;
     }
     mount(item);setContent(item.value(),!!pin);tip.classList.add('on');
+    syncScroll(!!pin&&tip.scrollHeight>tip.clientHeight+1);
     const box=tip.getBoundingClientRect(),point=pin?position(rect):item;
     const left=Math.max(8,Math.min(innerWidth-box.width-8,point.x+14+box.width>innerWidth-8?point.x-box.width-14:point.x+14));
-    const top=Math.max(8,Math.min(innerHeight-box.height-8,point.y+14+box.height>innerHeight-8?point.y-box.height-14:point.y+14));
+    // Hover follows Y continuously; only the pinned tooltip uses a point-relative
+    // above/below preference. Keep both modes within viewport bounds.
+    const preferredTop=pin?(point.y+14+box.height>innerHeight-8?point.y-box.height-14:point.y+14):point.y-box.height/2;
+    const top=Math.max(8,Math.min(innerHeight-box.height-8,preferredTop));
     tip.style.left=left+'px';tip.style.top=top+'px';
     line.hidden=!item.cross;
     if(item.cross){
@@ -99,12 +143,12 @@
   d.addEventListener('pointermove',e=>{
     if(pin||e.pointerType==='touch')return;
     const el=eventPoint(e);
-    if(el){const next=hover?.element===el?hover:datum(el);next.x=e.clientX;next.y=e.clientY;setHover(next);}
+    if(el){const next=hover?.element===el?hover:datum(el);next.x=e.clientX;next.y=e.clientY;next.source='pointer';setHover(next);}
     else if(hover)setHover(null);
   },{passive:true});
   // Chart.js forwards clicks from the canvas; native form controls keep their own events.
   d.addEventListener('click',e=>{
-    if(e.target instanceof HTMLCanvasElement)return;
+    if(e.target instanceof HTMLCanvasElement||tip.hasAttribute('data-scrollable')&&tip.contains(e.target))return;
     const el=eventPoint(e);
     if(el){
       const next=datum(el);
@@ -112,7 +156,7 @@
     }else if(pin&&!e.target?.closest?.('[data-chart-copy-control],.xt,[data-cp-keep]'))setPin(null);
   },true);
   d.addEventListener('pointerleave',()=>{if(!pin&&hover)setHover(null);});
-  d.addEventListener('scroll',()=>{if(pin)schedule();else if(hover)setHover(null);},true);
+  d.addEventListener('scroll',()=>{if(pin)schedule();else if(hover?.source==='pointer'){scrollCheck=true;schedule();}else if(hover)setHover(null);},true);
   root.addEventListener('resize',schedule,{passive:true});
   d.addEventListener('focusin',e=>{
     if(pin)return;
@@ -123,7 +167,14 @@
   d.addEventListener('focusout',e=>{if(!pin&&focused&&!groupOf(focused)?.contains(e.relatedTarget)){focused=null;setHover(null);}});
   d.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
-      if(pin){e.preventDefault();setPin(null);}
+      if(pin){
+        e.preventDefault();
+        if(tip.contains(d.activeElement)){
+          const target=pin.group.matches('[data-chart-pointer-keyboard],[tabindex="0"]')?pin.group:pin.element.matches('button,a,input,select,[tabindex="0"]')?pin.element:null;
+          target?.focus({preventScroll:true});
+        }
+        setPin(null);
+      }
       else if(hover)setHover(null);
       return;
     }
@@ -168,7 +219,7 @@
   }
   root.ChartPointer={
     external,
-    pinnedFor:el=>!!pin&&(pin.group===el||el.contains(pin.element)),
-    linesFor:el=>pin&&(pin.group===el||el.contains(pin.element))?pin.value().split('\n').filter(Boolean):null
+    pinnedFor:el=>valid(pin)&&(pin.group===el||el.contains(pin.element)),
+    linesFor:el=>valid(pin)&&(pin.group===el||el.contains(pin.element))?pin.value().split('\n').filter(Boolean):null
   };
 })(globalThis);

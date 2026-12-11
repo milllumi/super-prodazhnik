@@ -84,17 +84,60 @@ try {
   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const screen=await plot.evaluate(e=>{const bar=e.querySelector('[data-cc-bar="3"]'),b=bar.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];});
   if(!touch){
+    const nextPaint=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
     await p.mouse.move(...screen);
+    await nextPaint();
     assert.match(clean(await tooltip.innerText()),/04\.12.*Факт: 4 шт/);
     const pt1=await tooltip.boundingBox(),x=await guide.getAttribute('x1');
     await p.mouse.move(screen[0],screen[1]-45);
+    await nextPaint();
     const pt2=await tooltip.boundingBox();
     assert.ok(Math.abs(pt2.y-pt1.y)>20,'tooltip follows cursor Y even on same date');
     assert.equal(await guide.getAttribute('x1'),x,'crosshair snaps to date');
+    // Reverse the pointer movement on the same date; the tip must not get stuck at a side-flip boundary.
+    await p.mouse.move(screen[0],screen[1]);
+    await nextPaint();
+    const ptBack=await tooltip.boundingBox();
+    assert.ok(Math.abs(ptBack.y-pt1.y)<=2,'tooltip position is reversible for the same pointer coordinates');
+    await p.mouse.move(screen[0],screen[1]-45);
     assert.equal(await plot.getAttribute('data-cc-date'),'26.12','hover does not change export context');
     assert.equal(await a.locator('[data-cc-shop-date]').innerText(),'26.12','hover does not change salon context');
     const frame=await a.locator('.cc-frame').boundingBox();
     assert.ok(pt2.x>=frame.x&&pt2.x+pt2.width<=frame.x+frame.width+1&&pt2.y>=frame.y&&pt2.y+pt2.height<=frame.y+frame.height+1);
+    await nextPaint();
+    // A synchronous burst must use the final coordinates once, and stale work
+    // must not reopen a tooltip after leave or replace a keyboard preview.
+    const burst=await plot.evaluate(async(svg,[x,y])=>{
+      const tip=svg.parentElement.querySelector('[data-cc-tooltip]');
+      const original=svg.getScreenCTM;
+      let reads=0;
+      const frame=()=>new Promise(r=>requestAnimationFrame(r));
+      const move=(a,b)=>svg.dispatchEvent(new PointerEvent('pointermove',{clientX:a,clientY:b,pointerType:'mouse',bubbles:true}));
+      svg.getScreenCTM=function(){reads++;return original.call(this);};
+      try{
+        for(let i=0;i<12;i++)move(x,y-i);
+        const immediate=reads;
+        await frame();
+        const painted=reads,last=tip.textContent;
+        move(x,y);
+        svg.dispatchEvent(new PointerEvent('pointerleave',{pointerType:'mouse'}));
+        await frame();
+        const afterLeave=reads,hidden=tip.hidden;
+        move(x,y);
+        svg.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));
+        await frame();
+        const afterKeyboard=reads,keyboard=tip.textContent;
+        svg.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+        return {immediate,painted,last,afterLeave,hidden,afterKeyboard,keyboard};
+      }finally{delete svg.getScreenCTM;}
+    },screen);
+    assert.equal(burst.immediate,0,'hover burst defers geometry to the next frame');
+    assert.equal(burst.painted,1,'twelve pointer events resolve geometry only once');
+    assert.match(clean(burst.last),/04\.12.*Факт: 4 шт/);
+    assert.equal(burst.afterLeave,1,'pointerleave cancels pending geometry');
+    assert.equal(burst.hidden,true,'pointerleave cannot reopen a stale tooltip');
+    assert.equal(burst.afterKeyboard,1,'keyboard cancels queued hover');
+    assert.match(clean(burst.keyboard),/31\.12.*Факт: —/);
   }
   if(touch)await p.touchscreen.tap(...screen);else await p.mouse.click(...screen);
   assert.equal(await plot.getAttribute('data-cc-date'),'04.12');

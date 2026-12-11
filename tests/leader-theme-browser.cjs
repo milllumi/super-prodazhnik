@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const {chromium}=require('playwright');
-const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,'candidate');
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 (async()=>{
  const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://127.0.0.1'), f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+'/'))throw Error();
@@ -61,7 +61,7 @@ const root=process.argv[2]?path.resolve(process.argv[2]):path.resolve(__dirname,
      assert.notDeepEqual(metrics.colors[5],metrics.rest);
      assert.ok(metrics.portrait>=88);
      assert.equal(metrics.ownOutline,'solid');
-     if(preset==='comic')assert.equal(metrics.dark,'light','Comic stays true to actual paper theme');
+     if(preset==='comic')assert.equal(metrics.dark,scheme==='light'?'light':'dark','Comic honors the explicit scheme or this dark system context; retain paper award contrast checks');
      const picture=process.env.SCREENSHOT_DIR;
      if(picture&&scheme!=='system'&&w!==320)await card.locator('.rr-overview').evaluate(el=>el.scrollIntoView({block:'center'}));
      if(picture&&scheme!=='system'&&w!==320)await card.locator('.rr-content').screenshot({path:path.join(picture,'rating-'+preset+'-'+scheme+'-'+w+'.png')});

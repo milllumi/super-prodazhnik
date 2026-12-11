@@ -14,6 +14,7 @@ const ctx=vm.createContext({renewedDesign:()=>true,
   store:{get:()=>''}, DATA:{roleTitle:'ТМ'}, ROLE:'manager', DEMO:false, DEMO_TM:()=>false
 });
 vm.runInContext(
+  source.match(/^const tipA = .*$/m)[0]+'\n'+
   range('const VMR_CR =','function demoVmrGrid()')+
   range('const rvD =','async function loadMyVmr('),ctx);
 const official=[{tt:'Тест А',dt:new Date(Date.UTC(2025,11,30)),w:1,scen:'Продажа',tm:'ТМ 1',fio:'Первый',s:40,cr:{1:0},combo:true,inst:false},{tt:'Тест А',dt:new Date(Date.UTC(2026,0,2)),w:1,scen:'Продажа',tm:'ТМ 1',fio:'Первый',s:100,cr:{1:1},combo:true,inst:true}];

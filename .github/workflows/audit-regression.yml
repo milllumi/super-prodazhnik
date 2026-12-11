@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Superseded push runs in this isolated integration branch only; manual runs are independent.
+concurrency:
+  group: audit-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: ${{ github.ref_name == 'audit-integration-staging-20261212' && github.event_name == 'push' }}
 jobs:
   calculations:
     runs-on: ubuntu-24.04
