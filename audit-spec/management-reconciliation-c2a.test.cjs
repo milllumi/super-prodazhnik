@@ -225,7 +225,7 @@ function authorityRegression(auth,reconcile,client){
   deny(2,x=>x.actor="foreign");deny(2,x=>x.role="SP");deny(2,x=>x.book="other");deny(2,x=>x.period="2025-01");deny(2,x=>x.revision="changed");deny(2,x=>x.shops.push(copy(x.shops[0])));deny(2,x=>x.shops[1].label="test x");deny(2,x=>x.shops[0].code="");
   deny(3,x=>x.actor="foreign");deny(3,x=>x.role="SP");deny(3,x=>x.sessionRevision="other");deny(3,x=>x.assignmentRevision="other");deny(3,x=>x.book="other");deny(3,x=>x.period="2025-01");deny(3,x=>x.expiresAt=now);deny(3,x=>x.canPlan="true");deny(3,x=>x.actions.text="true");deny(3,x=>x.actions.extra=true);
   deny(4,x=>x.period="2027-13");deny(4,x=>x.asOf=period+"-"+(day+1));deny(4,x=>x.cutoff=day+1);deny(4,x=>x.book="other");
-  if(nearEnabled){deny(3,x=>x.near[0].allowed=false);deny(3,x=>x.near[0].parent="foreign");deny(3,x=>x.near[0].brand="B1");deny(3,x=>x.near[0].relation="same-name");deny(3,x=>x.near[0].code="X");deny(3,x=>x.near.push(copy(x.near[0])))}
+  if(nearEnabled){deny(3,x=>x.near[0].allowed=false);deny(3,x=>x.near[0].parent="foreign");deny(3,x=>x.near[0].brand="B1");deny(3,x=>x.near[0].brand="b1");deny(3,x=>x.near[0].relation="same-name");deny(3,x=>x.near[0].code="X");deny(3,x=>x.near.push(copy(x.near[0])))}
   else {deny(0,x=>x.selection="N");if(role==="TM")deny(3,x=>x.near=[{code:"N",label:"Test N",brand:"B3",parent:"X",relation:"same-address-other-brand",allowed:true}])}
   eq(auth.resolve(...args).scope,r.scope,"no mutation");
  }
