@@ -1,9 +1,9 @@
 'use strict';
 // Isolated composition root, not browser deployment or permission grant.
-const Coordinator=require('../q34-client-coordinator.js'),Hub=require('./management-read-hub-p3.cjs'),Reports=require('../q34-client-reports.js');
-function createUnified(transport,options,Coordinator,Hub,Reports){
+const Coordinator=require('../q34-client-coordinator.js'),Hub=require('./management-read-hub-p3.cjs'),Reports=require('../q34-client-reports.js'),Operational=require('../q34-client-operational.js');
+function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
  const deny=()=>{throw Error("isolated_scope_denied")};
- if(options?.isolatedReadBridge!==true||typeof transport!=="function"||!["purge","clearView","readContext","readReport","readGrant"].every(k=>typeof options[k]==="function"))throw TypeError("explicit isolated host required");
+ if(options?.isolatedReadBridge!==true||typeof transport!=="function"||!["purge","clearView","readContext","readReport"].every(k=>typeof options[k]==="function"))throw TypeError("explicit isolated host required");
  let session=null,hub=null,sessionGuard=null,serial=0;
  const invalidate=()=>{serial++;hub?.close();hub=null;sessionGuard=null};
  const core=Coordinator.create(transport,{now:options.now,clearView:options.clearView,purge:reason=>{invalidate();return options.purge(reason)},isolatedReadBridge:true,bindIsolatedReadBridge:s=>{session=s}});
@@ -20,7 +20,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports){
  };
  function getHub(){
   if(hub&&sessionGuard?.())return hub;
-  hub?.close();sessionGuard=session.capture();const guard=sessionGuard;let territory=null;
+  hub?.close();sessionGuard=session.capture();const guard=sessionGuard;let territory=null,membership=null;
   hub=Hub.create({isolatedWriteTest:true,capture:()=>guard,readContext:async()=>{
    if(!guard()||session.status().roleTitle!=="ТМ")return deny();
    const seq=serial,c=await options.readContext();
@@ -40,11 +40,25 @@ function createUnified(transport,options,Coordinator,Hub,Reports){
       c.discrepancy!==null&&(!Array.isArray(c.discrepancy?.shops)||!c.discrepancy.shops.every(z=>list.some(s=>s.code===z)))){
     session.discardScope();return deny()
    }
+   // q34_team_get is the observed worked roster, not historical or complete staffing.
+   if(c.access!==null||c.system!==null){
+    const t=await session.readSystem("q34_team_get",{});
+    if(!guard()||seq!==serial)return deny();
+    if(!t||!["ready","partial"].includes(t.state)||!t.data)return deny();
+    const team=Operational.team(t.data,{...v.data,role:"ТМ"});
+    if(team.state!=="partial"||!team.data){session.discardScope();return deny()}
+    const norm=s=>typeof s==="string"?s.toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim():"";
+    const rows=team.data.rows,stamp=JSON.stringify(rows.map(z=>[norm(z.name),z.name,z.role,z.code]).sort((a,b)=>a[0].localeCompare(b[0])));
+    const seller=(name,role)=>rows.some(z=>z.name===name&&z.role===role);
+    const validTargets=c.access===null||c.access.targets.every(z=>z.key===norm(z.label)&&seller(z.label,"СП")&&z.salons.length===list.length&&new Set(z.salons.map(q=>q.code)).size===list.length&&z.salons.every(q=>q.key===norm(q.name)));
+    const validPeople=c.system===null||Array.isArray(c.system?.people)&&c.system.people.every(z=>z?.role==="ТМ"?session.matchesActor(z.name):["СП","ПТТ"].includes(z?.role)?seller(z.name,z.role):["РТТ","УТТ"].includes(z?.role));
+    if(membership!==null&&membership!==stamp||!validTargets||!validPeople){session.discardScope();return deny()}
+    membership=stamp;
+   }
    territory=signature;return c;
   },read:async request=>{
    if(!guard())return deny();
-   if(request.action==="q34_grant_get"){const r=await options.readGrant(request);if(!guard())return deny();return r}
-   const {action,...params}=request;if(!['q34_auth_activity_get','q34_source_registry_get','q34_tariff_catalog_get'].includes(action))return deny();const r=await session.readSystem(action,params);
+   const {action,...params}=request;if(!['q34_auth_activity_get','q34_source_registry_get','q34_tariff_catalog_get','q34_grant_get'].includes(action))return deny();const r=await session.readSystem(action,params);
    if(!guard()||!r||!["ready","partial"].includes(r.state)||!r.data)return deny();
    return r.data;
   },readReport:async id=>{if(!guard())return deny();const r=await options.readReport(id);if(!guard())return deny();return r},
@@ -63,4 +77,4 @@ function createUnified(transport,options,Coordinator,Hub,Reports){
  }
  return Object.freeze({status:core.status,menu:core.menu,login:core.login,logout:core.logout,revokeAll:core.revokeAll,load,open,cancel(){switchView();return core.cancel()},checkSession:()=>active()});
 }
-module.exports={create:(transport,options)=>createUnified(transport,options,Coordinator,Hub,Reports)};
+module.exports={create:(transport,options)=>createUnified(transport,options,Coordinator,Hub,Reports,Operational)};
