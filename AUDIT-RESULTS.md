@@ -201,3 +201,6 @@
 
 
 **P3-p5 / P1-p (11.12.2026):** mounted same-session confirmed grant UI, full displayed snapshot check, cancellation and idempotent cleanup; unified 82/82, confirmed UI 46/46, legacy UI 71/71, writer 185/185 exact saved diagnostic (384/384, 66 cases, +71/+10). Native SQLite composition implemented with physical integration suite, syntax verified only. CI 8382ab08 additive, 38 jobs unchanged, 48856313222 queued. Synthetic DOM/transport/CAS, no browser/physical acceptance; guardian checks pending native/visual. 78.50%, 92/109, 17 open, gates 1/8. Next P3-p6 authorized reconciliation/history and actual staging acceptance. No publication.
+
+
+**P3-p6 / P1-q (11.12.2026):** own-only RTT/UTT q34_reconciliation_get disabled by default, existing paired six-source projection, matched SIM 1C observations only (zero preserved, other cells null), other four sources explicitly withheld, no near/plan/export or TM grant. Same-session opt-in and existing reconciliation formulas/view; independent own scope before/after. 43/43 server + 72/72 client exact saved diagnostics (115/115, 29 cases); synthetic I/O/prebuilt bundle and unused stubs disclosed, actual live sources/native/browser not accepted. CI c719d265 additive, 38 jobs unchanged, 48858645427 queued. 78.50%, 92/109, 17 open, gates 1/8. Next P3-p7 traffic/operator identity/date and history parity. No publication.
