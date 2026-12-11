@@ -195,3 +195,6 @@
 
 
 **P3-p3 / P1-p (11.12.2026):** actual grant issue/revoke route verifies persisted bytes and renewed authority under lock, exact request, unknown outcome on post-dispatch errors (7fbc97fd); new actual-server/provider/writer synthetic I/O suite badc11ec 59/59 (11 cases), exact saved readback same; previous provider 73/73 (11 cases). Three independent negative controls fail old code. CI registration 532db161 additive, 38 jobs unchanged, 48853242142 queued. Native/staging/same-session browser grant and durable store integration not accepted; 78.50%, 92/109, 17 open, gates 1/8. No publication. Next P3-p4 actual authority and isolated grant/reconciliation wiring.
+
+
+**P3-p4 / P1-p (11.12.2026):** private isolated grant session transport ee35fc38, coordinator d20630e7, unified accessWrite facade 7f9e1e22. Normal access read-only; opt-in trusted CAS and explicit confirmation; same token, guarded scope and readback. 53/53 transport + 57/57 unified (25 cases), saved V8 reruns; disclosed unused stubs, synthetic I/O. CI 4bb2cc16 adds two suites, 38 jobs unchanged, 48855162477 queued. No live grants/native browser/physical CAS acceptance. 78.50%, 92/109, 17 open, gates 1/8. Next P3-p5 isolated UI/physical server composition or independently authorized reconciliation. No publication.
