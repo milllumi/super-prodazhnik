@@ -754,10 +754,18 @@ const TM_SHEETS = [['Экономические KPI', 400, 116], ['я ЛИСТ',
 // Only a requested RDO forecast gets its raw ratio; displayed metadata and old clients are unchanged.
 function tmRawForecastCells_(range, display) {
   const clean=function(v){return String(v==null?'':v).trim();};
-  const header=display.findIndex(function(r){
-    return clean(r[0]).toUpperCase()==='ТМ' && /оператор/i.test(clean(r[2])) && /код тт/i.test(clean(r[3])) && /название тт/i.test(clean(r[4]));
+  // Accept the two observed RDO header layouts. This only selects percentage
+  // columns for raw precision; it does not establish row identity or source dates.
+  const headers=[];
+  display.forEach(function(r,i){
+    if(!Array.isArray(r))return;
+    const legacy=clean(r[0]).toUpperCase()==='ТМ' && /оператор/i.test(clean(r[2])) && /код тт/i.test(clean(r[3])) && /название тт/i.test(clean(r[4]));
+    const count=function(re){return r.filter(function(v){return re.test(clean(v));}).length;};
+    const current=count(/^Салоны$/i)===1 && count(/^Прогноз GI$/i)===1 && count(/^(?:%\s*прогноз|прогноз\s*%)$/i)>0;
+    if(legacy||current)headers.push(i);
   });
-  if(header<0)return display;
+  if(headers.length!==1)return display;
+  const header=headers[0];
   const cols=[];
   display[header].forEach(function(v,i){if(/^(?:%\s*прогноз|прогноз\s*%)$/i.test(clean(v)))cols.push(i);});
   if(!cols.length)return display;
