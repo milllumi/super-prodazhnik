@@ -68,7 +68,7 @@ run_job() {
         bash /qa/design-transfer-regression.sh || rc=$?
         cp -a audit-transfer-results/. /out/ || exit 125
       else
-        node tests/design-transfer-visual.cjs || rc=$?
+        (node .github/scripts/design-qa-visual-evidence.test.cjs && node tests/design-transfer-visual.cjs) || rc=$?
         cp -a audit-transfer-visual/. /out/ || exit 125
       fi
       exit "$rc"
