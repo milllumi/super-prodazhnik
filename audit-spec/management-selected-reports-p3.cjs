@@ -8,6 +8,20 @@ const norm=x=>x.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
 const tabs=['sales','sim','recon'];
 const date=x=>typeof x==='string'&&/^2026-12-(0[1-9]|[12][0-9]|3[01])$/.test(x);
 const copy=x=>JSON.parse(JSON.stringify(x));
+// Capture each source response immediately, without normalizing missing/non-finite values.
+function snapshot(input){
+ let count=0;const seen=new Set();
+ const walk=(x,depth)=>{
+  if(++count>3000000||depth>32)throw Error('bounded snapshot');
+  if(x===null||typeof x==='boolean'||typeof x==='string'||typeof x==='number'&&Number.isFinite(x))return x;
+  if(!x||typeof x!=='object'||seen.has(x)||Object.getOwnPropertySymbols(x).length)throw Error('invalid source');
+  seen.add(x);let out;
+  const read=k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!Object.hasOwn(d,'value')||!d.enumerable)throw Error('source property');return walk(d.value,depth+1)};
+  if(Array.isArray(x)){if(x.length>200000||Object.keys(x).length!==x.length||Object.getOwnPropertyNames(x).length!==x.length+1)throw Error('array shape');out=Array.from({length:x.length},(_,i)=>read(String(i)))}
+  else{if(Object.getPrototypeOf(x)!==Object.prototype||Object.keys(x).length!==Object.getOwnPropertyNames(x).length)throw Error('object shape');out={};for(const k of Object.keys(x)){if(['__proto__','constructor','prototype'].includes(k))throw Error('source key');out[k]=read(k)}}
+  seen.delete(x);return out;
+ };return walk(input,0);
+}
 function scopeOK(s){
  try{return exact(s,['scope','ownerTag','asOf'])&&shell.scopeOK(s.scope)&&s.scope.role==='TM'&&str(s.ownerTag)&&norm(s.ownerTag)===s.ownerTag&&date(s.asOf)}catch{return false}
 }
@@ -42,4 +56,4 @@ function project(s,p,params){
  return v?copy({...v,sourceComplete:false,payrollConfirmed:false,productionReady:false}):null;
  }catch{return null}
 }
-module.exports={scopeOK,select,project};
+module.exports={scopeOK,select,project,snapshot};
