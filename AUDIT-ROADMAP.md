@@ -91,3 +91,6 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 
 
 **P3-p / P1-p (11.12.2026, in progress):** fixed local own-only reconciliation raw snapshot drift before normalization, 56/56 direct saved-code checks across 17 cases, old negative control fails. CI 48851253219 queued; real authority/history/write and source decisions open. 78.50%, 17 open, gates 1/8. Continue P3-p, no publication.
+
+
+**P3-p2 / P1-p (11.12.2026):** strict reconciliation snapshot and raw shared-hub context validation, b195823b/8c1c572d/8ef1b5b3/75020b4d; 5276/5276 boundary exact readback, 85/85 hub and 132/132 selected reports pre-commit V8 (hub readback execution unavailable); both negative controls reproduce defects; +27 assertions/+16 cases. CI 48852326824 queued, no native/live acceptance. 78.50%, 92/109, 17 open, gates 1/8. Actual authorized source and history/write parity open. No publication.
