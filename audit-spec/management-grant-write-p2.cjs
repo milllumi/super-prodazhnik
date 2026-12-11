@@ -37,14 +37,15 @@ function createGrantWriter(providers, validate) {
     const want=issue?req:old;
     return !!want&&g.until===want.until&&eq(g.sections,want.sections)&&eq(g.shopKeys,want.shopKeys)&&g.revoked===!issue;
   }
-  async function prepare(input){
+  async function prepare(input,expected=null){
     if(dead||uncertain||busy)return deny("unavailable");
     draft=null;busy=true;
     try{
       if(providers.isolatedWriteTest!==true)return deny("disabled");
       if(!guard)guard=providers.capture();
       if(!live()||!input||typeof input.target!=="string")return deny("denied");
-      const requested=copy(input),s=await snapshot(requested.target);if(!s)return deny("denied");
+      const requested=copy(input),view=expected===null?null:copy(expected),s=await snapshot(requested.target);if(!s)return deny("denied");
+      if(view!==null&&(!exact(view,['scope','record'])||!scopeOK(view.scope)||!validate('access',view.scope,view.record,requested.target)||stable(view.scope)!==stable(s.s)||s.s.now<view.scope.now||!eq(comparable(view.record),comparable(s.x))))return deny('conflict');
       const req=intent(requested,s.s,s.x);if(!req)return deny("denied");
       const token=Object.freeze({}),person=s.s.targets.find(t=>t.key===requested.target);
       draft={token,requested,req,...s};
@@ -71,6 +72,6 @@ function createGrantWriter(providers, validate) {
       return {status:"verified",revision:readback.x.revision};
     }catch{if(dispatched){uncertain=true;return deny("unverified")}return deny("denied")}finally{busy=false}
   }
-  return {prepare,commit,cancel(){dead=true;draft=null},state(){return {busy,closed:dead,uncertain}}};
+  return {prepare,commit,discard(){if(!busy)draft=null},cancel(){dead=true;draft=null},state(){return {busy,closed:dead,uncertain}}};
 }
 module.exports={create:providers=>createGrantWriter(providers,validate)};
