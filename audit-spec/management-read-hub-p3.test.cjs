@@ -23,6 +23,22 @@ async function runTests(createHub,access,system,summary,journal,provider){
  {cases++;const f=fixture(),h=hub(f),v=await h.open("auth");f.context.system.people=[];await reject(()=>v.read({action:"q34_auth_activity_get",page:1}),"scope drift");eq(f.trace.length,0,"no transport on drift");ck(!v.capture()(),"invalidated")}
  {cases++;const f=fixture();let start,release;const pending=new Promise(r=>release=r),started=new Promise(r=>start=r),base=f.host.read;f.host.read=async r=>{start();await pending;return base(r)};const h=hub(f),v=await h.open("auth"),work=v.read({action:"q34_auth_activity_get",page:1});await started;await h.open("links");release();await reject(()=>work,"late response");ck(!v.capture()(),"stale view")}
  {cases++;const f=fixture();let start,release,first=true;const pending=new Promise(r=>release=r),started=new Promise(r=>start=r),base=f.host.readReport;f.host.readReport=async id=>{if(first){first=false;start();await pending}return base(id)};const h=hub(f),v=await h.open("summary"),old=v.load();await started;const latest=await v.load({selection:"001"});eq(latest.selection,"001","latest selection");release();await reject(()=>old,"superseded report");}
+ for(const id of ["summary","discrepancy"]){cases++;const f=fixture(),v=await hub(f).open(id),original=f.host.readReport;let reads=0;
+  f.host.readReport=async k=>{reads++;return original(k)};await v.load();eq(reads,2,"paired stable "+id);
+  reads=0;f.host.readReport=async k=>{const p=await original(k);if(++reads===2){if(id==="summary")p.rows[0].directions.sim.daily[0]=1;else p.rows[0].amount=1}return p};
+  await reject(()=>v.load(),"changed packet "+id);eq(reads,2,"both observed "+id);
+  reads=0;f.host.readReport=async k=>{reads++;const p=await original(k);if(id==="summary")p.rows[0].directions.sim.daily[0]=NaN;else p.rows[0].amount=Infinity;return p};
+  await reject(()=>v.load(),"invalid packet "+id);eq(reads,1,"no second invalid read "+id);
+ }
+ {cases++;const f=fixture(),v=await hub(f).open("summary");let reads=0;
+  f.host.readReport=async()=>{reads++;f.revoke();return f.sum};
+  await reject(()=>v.load(),"revocation after first packet");eq(reads,1,"no read after revoke");
+ }
+ {cases++;const f=fixture(),v=await hub(f).open("summary"),base=f.host.readContext;let reads=0,armed=false;
+  f.host.readReport=async()=>{reads++;armed=true;return f.sum};
+  f.host.readContext=async()=>{if(armed){f.sum.rows[0].directions.sim.daily[0]=5;armed=false}return base()};
+  await reject(()=>v.load(),"mutable packet captured before await");eq(reads,2,"mutation compared with original");
+ }
  {cases++;const f=fixture(),h=hub(f),a=await h.open("auth"),dom=()=>({innerHTML:"",contains:()=>true,replaceChildren(){this.innerHTML=""},addEventListener(){},removeEventListener(){},querySelector(){return {focus(){}}}}),r=dom(),m=mountSystem(r,"auth",a);ck(await m.load()&&r.innerHTML.includes("Страница 1 из 2"),"mounted auth");ck(await m.load(2)&&r.innerHTML.includes("Страница 2 из 2"),"mounted page 2");const l=await h.open("links");ck(!m.checkSession()&&!r.innerHTML,"previous view purged");const r2=dom(),m2=mountSystem(r2,"links",l);ck(await m2.load()&&r2.innerHTML.includes("Подключение и право записи не подтверждены"),"mounted registry");f.revoke();ck(!m2.checkSession()&&!r2.innerHTML,"logout clears registry");m.destroy();m2.destroy();}
  {cases++;const f=fixture();f.context.tmBonus={role:"TM",period:"2026-12",asOf:"2026-12-11",canBonus:true,shops:[{code:"001",label:"Салон",brand:"bln"}]};
  const keys=["t2.dig","t2.sub","t2.ftp","t2.shpd","mts.abon","mts.disc","mts.vt","mts.tnps","mf.abon","mf.rev","mf.ftp","bln.act","bln.rev","bln.hb"];
@@ -30,6 +46,10 @@ async function runTests(createHub,access,system,summary,journal,provider){
  const original=f.host.readReport;f.host.readReport=async id=>id==="tmBonus"?copy(packet):original(id);const h=hub(f),b=await h.open("tmBonus"),v=await b.load({tab:"vmr"});
  eq(v.tables[0].rows.find(r=>r[0]==="ВМР ≥80%")[1],1,"80 threshold");ck(v.productionReady===false&&v.payrollConfirmed===false&&v.sourceComplete===false,"unconfirmed");
  const o=await b.load({tab:"operator"});eq(o.tables[0].rows.find(r=>r[0]==="bln.rev").at(-1),null,"missing not zero");await reject(()=>b.load({tab:"invalid"}),"tab deny");
+ let pairedReads=0;f.host.readReport=async id=>{if(id!=="tmBonus")return original(id);const p=copy(packet);if(++pairedReads===2)p.operator.rows[0].values["bln.hb"]=1;return p};
+ await reject(()=>b.load({tab:"operator"}),"changed bonus packet");eq(pairedReads,2,"paired bonus reads");
+ pairedReads=0;f.host.readReport=async id=>{if(id!=="tmBonus")return original(id);pairedReads++;return copy(packet)};
+ await b.load({tab:"operator"});eq(pairedReads,2,"stable bonus packet");
  packet.officialVmr.manualIncluded=true;await reject(()=>b.load(),"manual cannot enter bonus");h.cancel();ck(!b.capture()(),"cancel bonus");}
  {cases++;const f=fixture();await reject(()=>hub(f).open("tmBonus"),"missing entitlement");eq(f.trace.length,0,"no report read")}
  return {checks,cases};
