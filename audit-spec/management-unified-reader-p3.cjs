@@ -22,7 +22,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
     const q={filter:params.filter??"all",page:params.page??1},r=await session.readSystem("q34_discrepancy_get",q);
     if(!live()||n!==ticket||!r||r.state!=="ready"||!r.data)return deny();
     if(!session.matchesActor(r.data.actor)){session.discardScope();return deny()}
-    return r.data.report;
+    return {...r.data.report,scopePolicy:"matched-territory-period-only"};
    })});
   }
   if(id==="summary"||id==="tmBonus"||id==="reports")return Object.freeze({capture:()=>live,load:guarded(v.load)});
