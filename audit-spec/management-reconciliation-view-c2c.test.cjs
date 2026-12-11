@@ -1,6 +1,6 @@
 'use strict';
 const view=require('./management-reconciliation-view-c2c.cjs'),client=require('./management-reconciliation-client-c2c.cjs'),adapter=require('./management-reconciliation-export-c2c.cjs'),{reconcile}=require('./management-reconciliation-refs-c2a.cjs');
- function fixture(role,canPlan,cutoff,mode,seed,actions={chart:true,card:true,text:true,xlsx:true}){
+ function fixture(role,canPlan,cutoff,mode,seed,actions={chart:true,card:true,text:true,xlsx:true},override=null){
   const own=[{code:"A",label:"Тест А"},{code:"B",label:"Тест Б"}],near=role==="TM"?[]:[{code:"C",label:"Тест В",parent:"A"}];
   const e={role,period:"2026-12",cutoff,canPlan,own,near,actions};
   const s={role,period:e.period,asOf:"2026-12-11",cutoff,canPlan,own:own.map(x=>x.code),near:near.map(({code,parent})=>({code,parent}))};
@@ -9,6 +9,7 @@ const view=require('./management-reconciliation-view-c2c.cjs'),client=require('.
   const source=(k,scalar=false)=>{const status=mode==="stale"&&["traffic","simOp","inactive","active","planConv"].includes(k)?k==="traffic"||scalar?"undated":"stale":"dated";return {status,period:status==="dated"?s.period:status==="stale"?"2026-10":null,asOf:status==="dated"?s.asOf:null,throughDay:status==="dated"?cutoff:0,revision:"private-test-revision",rows:codes.map((code,j)=>({code,identity:"exact",values:Array.from({length:scalar?1:cutoff},(_,i)=>status!=="dated"?null:mode==="partial"&&(i+j+seed)%4===0?null:scalar?seed%2===0?0:10: k==="traffic"?10+j: k==="sim1c"?(i+seed)%3===0?0:2+j:k==="plan"?4+j:k==="active"?3:k==="inactive"?0:5)}))}};
   const fields=["sim1c","traffic","simOp","inactive","active",...(canPlan?["plan"]:[])],packet={period:s.period,cutoff,sourceComplete:false,series:Object.fromEntries(fields.map(k=>[k,source(k)])),...(canPlan?{conversion:source("planConv",true)}:{})};
   const agg=k=>mode==="stale"||mode==="partial"?{state:"unverified",period:null,asOf:null,revision:null,coveredCodes:null,values:null}:{state:mode==="named"?"verified":"absent",period:s.period,asOf:s.asOf,revision:"private-test-revision",coveredCodes:s.own,values:mode==="named"?Array.from({length:k==="planConv"?1:cutoff},(_,i)=>k==="planConv"?5:k==="traffic"?21:i===0?null:11):null};
+  if(override)for(const [k,src] of Object.entries(packet.series))src.rows.forEach((row,j)=>{row.values=row.values.map((x,i)=>override(k,j,i,x))});
   const a=role==="TM"?Object.fromEntries(["traffic",...(canPlan?["plan","planConv"]:[])].map(k=>[k,agg(k)])):null;
   const bundle={format:"reconciliation-audit-bundle-v1",projections:["all",...codes].map(k=>reconcile(s,packet,auth,a,k))};
   return {e,bundle};
@@ -34,6 +35,31 @@ function run(view,client,adapter,fixture){
    eq(all(root).filter(x=>x.tag==="option").map(x=>x.value),v.filters.map(x=>x.code),"options");eq(all(root).filter(x=>x.tag==="optgroup").length,role==="TM"?1:2,"groups");
    ck(all(root).some(x=>x.textContent.includes("полнота не подтверждена")),"audit notice");
    ck(all(root).some(x=>x.textContent==="Тест <script> & А"),"literal label");ck(!all(root).some(x=>x.tag==="script"),"no HTML injection");
+   const panelNode=id=>find("data-recon-panel",id);
+   for(const [id,kinds] of [["alert",["alert-summary","alert-hits"]],["main",["daily","coverage"]],["operator",["daily","coverage"]]]){
+    const model=client.exportModel(b,{...e,actions:{chart:false,card:false,text:true,xlsx:false}},s,id,"text");
+    const wraps=all(panelNode(id)).filter(x=>Object.hasOwn(x.attrs,"data-recon-table-kind"));
+    eq(wraps.map(x=>x.attrs["data-recon-table-kind"]),kinds,"table roles");
+    const models=id==="alert"?[model.summary,model.table]:[model.chart,model.table];
+    wraps.forEach((w,i)=>{
+     const rows=all(w).filter(x=>x.tag==="tr"),m=models[i];
+     eq(rows.length,m.rows.length+1,"all table rows preserved");
+     eq(rows[0].children.map(x=>x.textContent),m.headers,"all table headers preserved");
+     m.rows.forEach((r,j)=>{
+      eq(rows[j+1].children.length,r.length,"all columns preserved");
+      r.forEach((value,k)=>{
+       const cell=rows[j+1].children[k];
+       if(typeof value==="number"){
+        eq(cell.attrs.title,"Исходное значение: "+String(value),"raw numeric tooltip");
+        if(value===0)eq(cell.textContent,"0","real zero");
+        else ck(cell.textContent!=="0"&&cell.textContent!=="—","nonzero remains nonzero");
+       }else if(value===null)eq(cell.textContent,"—","missing remains missing");
+      });
+     });
+    });
+   }
+   const alertCell=all(panelNode("alert")).find(x=>x.attrs["data-recon-table-kind"]==="alert-summary").children[0].children[1].children[0].children[0];
+   eq(alertCell.textContent,({unknown:"Недостаточно данных","observed-hits":"Есть наблюдаемые случаи","no-observed-hits":"Нет наблюдаемых случаев"})[v.alert.state],"translated alert state");
    if(s==="C")ck(all(root).some(x=>x.textContent.includes("не входит в итог территории")),"near context");
    if(mode==="stale"&&cutoff)ck(all(root).some(x=>x.textContent.includes("Выгрузка оператора за прошлый период")),"stale");
    if(mode==="stale")ck(all(root).some(x=>x.textContent==="Недостаточно данных для оценки"),"no false all clear");
@@ -65,6 +91,12 @@ function run(view,client,adapter,fixture){
    ctl.destroy();eq(root.children.length,0,"destroy");select.events.change();eq(calls.length,count,"destroy ignores");
   }
  }
+ const edge=fixture("RTT",true,4,"named",1,activeRights,(k,j,i,x)=>k==="sim1c"&&j===0?[14.000000000000002,1.23456789,-1e-10,0][i]:x),edgeDom=dom();
+ const edgeRaw=client.exportModel(edge.bundle,edge.e,"A","main","text"),edgeBefore=JSON.stringify(edgeRaw);
+ ck(!!view.mount(edgeDom.root,edge.bundle,edge.e,"A",{select(){},exportAction(){},checkCurrent:()=>true}),"numeric edge mount");
+ const edgeCells=edgeDom.all(edgeDom.root).filter(x=>x.tag==="td"&&x.attrs.title);
+ for(const [raw,shown] of [[14.000000000000002,"14"],[1.23456789,"1,23"],[-1e-10,"-1,00e-10"],[0,"0"]])ck(edgeCells.some(x=>x.attrs.title==="Исходное значение: "+String(raw)&&x.textContent===shown),"numeric edge "+raw);
+ eq(JSON.stringify(client.exportModel(edge.bundle,edge.e,"A","main","text")),edgeBefore,"exact export untouched");
  const f=fixture("TM",true,10,"named",1),d=dom();f.bundle.projections.pop();eq(view.mount(d.root,f.bundle,f.e,"all",{select(){},exportAction(){},checkCurrent:()=>true}),null,"invalid DTO");eq(d.root.children.length,0,"invalid clear");
  return {checks,cases,panels,actions};
 }

@@ -41,3 +41,12 @@
 [data-reconciliation-audit] .rc-key[data-series="active"]{background:var(--recon-active)}
 [data-reconciliation-audit] .rc-key[data-series="inactive"]{background:var(--recon-inactive)}
 [data-reconciliation-audit] .rc-key[data-series="operatorTotal"]{background:var(--recon-operatorTotal)}
+
+/* Audit-only compact rows: keep every column, avoid broken header words; wide detail remains locally scrollable. */
+[data-reconciliation-audit] .rc-table th,[data-reconciliation-audit] .rc-table td{padding:6px 8px;line-height:1.35}
+[data-reconciliation-audit] .rc-table th[scope="col"]{white-space:nowrap;overflow-wrap:normal;word-break:normal;min-width:0;max-width:none}
+[data-reconciliation-audit] .rc-table[data-recon-table-kind="alert-summary"] table{min-width:100%;width:100%}
+[data-reconciliation-audit] .rc-table[data-recon-table-kind="alert-summary"] th[scope="row"]{min-width:90px;overflow-wrap:normal;word-break:normal}
+[data-reconciliation-audit] .rc-table[data-recon-table-kind="daily"] th[scope="row"],[data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] th[scope="row"]{white-space:nowrap;overflow-wrap:normal;min-width:94px}
+[data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] td:nth-child(2){min-width:140px;overflow-wrap:normal;word-break:normal}
+[data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] td:nth-child(7),[data-reconciliation-audit] .rc-table[data-recon-table-kind="coverage"] td:nth-child(8){min-width:160px;overflow-wrap:normal;word-break:normal}

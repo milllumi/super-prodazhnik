@@ -25,7 +25,7 @@ async function run(){
  const assets={"/":["text/html; charset=utf-8",html],"/preview.css":["text/css",await fs.readFile(path.join(root,"q34-preview.css"))],"/recon.css":["text/css",await fs.readFile(path.join(root,"audit-spec/management-reconciliation-preview-c2c.css"))],"/charts.js":["application/javascript",await fs.readFile(path.join(root,"q34-preview-charts.js"))],"/engine.js":["application/javascript",await fs.readFile(path.join(root,"q34-preview-export.js"))],"/bundle.js":["application/javascript",bundle],"/icons/apple-touch-icon.png":["image/png",await fs.readFile(path.join(root,"icons/apple-touch-icon.png"))]};
  const server=http.createServer((req,res)=>{const a=assets[req.url];if(!a){res.statusCode=404;res.end();return}res.setHeader("content-type",a[0]);res.end(a[1])});
  await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
- const counts={contexts:0,views:0,downloads:0,png:0,textCopies:0,pngCopies:0,races:0,denials:0,loader:0,fullPages:0};let browser;
+ const counts={contexts:0,views:0,downloads:0,png:0,textCopies:0,pngCopies:0,races:0,denials:0,loader:0,fullPages:0,presentation:0};let browser;
  try{
  browser=await chromium.launch({args:["--no-sandbox"]});
  for(const role of ["TM","RTT","UTT"]){
@@ -62,8 +62,12 @@ async function run(){
        cards:[...page.querySelectorAll("article")].every(c=>{const r=c.getBoundingClientRect(),body=c.firstElementChild,rail=c.lastElementChild;return inside(r,pr)&&inside(body.getBoundingClientRect(),r)&&(getComputedStyle(rail).display==="none"||inside(rail.getBoundingClientRect(),r)&&rail.getBoundingClientRect().top>=body.getBoundingClientRect().bottom-1)}),
        controls:[...page.querySelectorAll("button,select")].filter(x=>x.getClientRects().length).every(x=>{const r=x.getBoundingClientRect();return r.height>=44&&inside(r,pr)&&getComputedStyle(x).textAlign==="center"}),
        tables:[...page.querySelectorAll(".rc-table")].every(x=>getComputedStyle(x).overflowX==="auto"&&inside(x.getBoundingClientRect(),pr)),
-       numbers:[...page.querySelectorAll("td.num")].every(x=>getComputedStyle(x).whiteSpace==="nowrap")};
+       numbers:[...page.querySelectorAll("td.num")].every(x=>getComputedStyle(x).whiteSpace==="nowrap"),
+       headerWords:[...page.querySelectorAll(".rc-table th[scope=col]")].every(x=>getComputedStyle(x).whiteSpace==="nowrap"&&getComputedStyle(x).overflowWrap==="normal"&&x.scrollWidth<=x.clientWidth+1),
+       exactValues:[...page.querySelectorAll(".rc-table td.num,.rc-kp b[title]")].every(x=>{const title=x.getAttribute("title")||"",raw=Number(title.slice("Исходное значение: ".length));return title.startsWith("Исходное значение: ")&&Number.isFinite(raw)&&(raw===0?x.textContent==="0":!["0","—"].includes(x.textContent))}),
+       alertLocalized:["Недостаточно данных","Есть наблюдаемые случаи","Нет наблюдаемых случаев"].includes(page.querySelector("[data-recon-table-kind=alert-summary] tbody th")?.textContent)};
      });assert.ok(Object.values(geo).every(Boolean),JSON.stringify({role,width,theme,dark,mode,geo}));
+     counts.presentation++;
      const expected=packets[mode].scope;assert.equal(await select.locator("option").count(),1+expected.own.length+expected.near.length);
      if(!expected.canPlan)assert.doesNotMatch(await p.locator("[data-reconciliation-audit]").innerText(),/План SIM|План конверсии|План трафика/);
      if(mode==="stale")assert.match(await panel("operator").innerText(),/Выгрузка оператора за прошлый период/);

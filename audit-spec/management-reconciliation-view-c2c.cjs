@@ -5,7 +5,11 @@ function makeView(client,adapter){
  const panels=["alert","main","operator"],titles={alert:"Трафик есть — продаж нет",main:"SIM 1С, трафик и конверсия",operator:"SIM у оператора"},actions={chart:"График",card:"Карточка",text:"Текст",xlsx:"Excel"};
  const statuses={dated:"Даты периода распознаны",stale:"Устаревший источник",undated:"Период не подтверждён",missing:"Источник отсутствует",ambiguous:"Неоднозначный источник"};
  const bases={"withheld-unverified-aggregate":"Итоговая строка не подтверждена","verified-manager-row":"Проверенная строка ТМ · справочно","sum-observed-shops":"Сумма наблюдений","individual-conversion-row":"Строка салона","weighted-observed-traffic":"Взвешенная оценка","partial-or-unknown-operator":"Частичные или неизвестные регистрации","legacy-active-inactive-or-registration":"Актив + не актив или регистрации","derived-observed":"Расчёт по наблюдениям"};
- const fmt=x=>x===null?"—":statuses[x]||bases[x]||String(x);
+ // Display only; preserve exact projection, chart geometry and export values.
+ const numberFormat=new Intl.NumberFormat("ru-RU",{useGrouping:false,maximumFractionDigits:2});
+ const screenNumber=x=>x===0?"0":Number.isInteger(x)?String(x):Math.abs(x)<0.005?x.toExponential(2).replace(".",","):numberFormat.format(x);
+ const alertStatuses={unknown:"Недостаточно данных","observed-hits":"Есть наблюдаемые случаи","no-observed-hits":"Нет наблюдаемых случаев"};
+ const fmt=x=>x===null?"—":typeof x==="number"?screenNumber(x):statuses[x]||bases[x]||String(x);
  const {chartModel,geometry}=require('./management-reconciliation-chart-c2c.cjs');
  function mount(root,b,e,selection,callbacks){
   const fail=()=>{root?.replaceChildren?.();return null};
@@ -26,8 +30,9 @@ function makeView(client,adapter){
    if(v.selectionKind==="near-shop"){const parent=v.filters.find(f=>f.code===v.filters.find(f=>f.code===selection).parent);label.append(el("small","rc-near-tip","Рядом: "+parent.label+" · не входит в итог территории"))}
    head.append(label);page.append(head);
    const displayScope={...e,actions:{chart:false,card:false,text:true,xlsx:false}};
-   function table(t){const wrap=el("div","tbl mtable rc-table");wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label",t.title);const a=el("table","rc-t"),h=el("thead"),tr=el("tr"),body=el("tbody");for(const x of t.headers){const th=el("th","",x);th.setAttribute("scope","col");tr.append(th)}h.append(tr);
-    for(const row of t.rows){const r=el("tr");row.forEach((x,i)=>{const c=el(i===0?"th":"td",typeof x==="number"?"num":x===null?"muted":"",fmt(x));if(i===0)c.setAttribute("scope","row");r.append(c)});body.append(r)}a.append(h,body);wrap.append(a);return wrap;}
+   const exactNumber=(node,value)=>{if(typeof value==="number")node.setAttribute("title","Исходное значение: "+String(value));return node};
+   function table(t,kind){const wrap=el("div","tbl mtable rc-table");wrap.setAttribute("data-recon-table-kind",kind);wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label",t.title);const a=el("table","rc-t"),h=el("thead"),tr=el("tr"),body=el("tbody");for(const x of t.headers){const th=el("th","",x);th.setAttribute("scope","col");tr.append(th)}h.append(tr);
+    for(const row of t.rows){const r=el("tr");row.forEach((x,i)=>{const c=exactNumber(el(i===0?"th":"td",typeof x==="number"?"num":x===null?"muted":"",kind==="alert-summary"&&i===0?alertStatuses[x]||fmt(x):fmt(x)),x);if(i===0)c.setAttribute("scope","row");r.append(c)});body.append(r)}a.append(h,body);wrap.append(a);return wrap;}
    function chart(card,panel){
     const m=chartModel(v,panel),g=geometry(m);if(!g){card.append(el("p","muted","Нет дат для графика"));return null}
     const box=el("div","rp-chart chart"),legend=el("div","rp-cl rc-legend"),plot=el("div","rc-plot chart-plot"),svg=sv("svg",{viewBox:"0 0 640 224",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true"}),detail=el("output","chart-detail"),axis=el("div","chart-axis");
@@ -52,14 +57,14 @@ function makeView(client,adapter){
    }
    for(const panel of panels){
     const m=client.exportModel(b,displayScope,selection,panel,"text");if(!m)return fail();const card=el("article","card rp-dir rc-panel stack"),body=el("div","stack"),rail=el("div","report-controls export-controls");card.setAttribute("data-recon-panel",panel);rail.setAttribute("role","group");rail.setAttribute("aria-label","Экспорт · "+titles[panel]);body.append(el("h2","",titles[panel]),el("p","muted",panel==="alert"?"Закреплённая территория · последние 7 дней":v.selectionLabel));
-    if(panel==="alert"){body.append(el("p","rc-alert-copy",v.alert.state==="unknown"?"Недостаточно данных для оценки":v.alert.state==="observed-hits"?"Наблюдаемые случаи · полнота не подтверждена":"В наблюдаемой выборке случаев нет · полнота не подтверждена"),table(m.summary),table(m.table))}
+    if(panel==="alert"){body.append(el("p","rc-alert-copy",v.alert.state==="unknown"?"Недостаточно данных для оценки":v.alert.state==="observed-hits"?"Наблюдаемые случаи · полнота не подтверждена":"В наблюдаемой выборке случаев нет · полнота не подтверждена"),table(m.summary,"alert-summary"),table(m.table,"alert-hits"))}
     else{
-     const kp=el("div","rc-kp num");for(const [name,value] of m.summary.rows){const a=el("div");a.append(el("span","",name),el("b","",fmt(value)));kp.append(a)}body.append(kp);
+     const kp=el("div","rc-kp num");for(const [name,value] of m.summary.rows){const a=el("div");a.append(el("span","",name),exactNumber(el("b","",fmt(value)),value));kp.append(a)}body.append(kp);
      if(panel==="operator"&&["active","inactive","simOp"].some(k=>v.series[k].some(d=>d.sourceStatus==="stale")))body.append(el("p","rp-note","Выгрузка оператора за прошлый период; текущие регистрации не подтверждены."));
      if(panel==="main"&&v.selectedLegacyReferences.traffic.basis==="withheld-unverified-aggregate")body.append(el("p","rp-note","Итоговая строка трафика не подтверждена; наблюдения отдельно в таблице."));
      if(panel==="main"&&e.canPlan){const p=b.projections.find(x=>x.selection===selection).selectedTotals.planConv,r=v.selectedLegacyReferences.planConv;body.append(el("p","rp-note","План конверсии: "+fmt(r.basis)+" · "+fmt(p.sourceStatus)+" · наблюдаемая оценка "+fmt(p.observedWeightedReference)+" · салонов в оценке "+p.eligible+" / "+(p.eligible+p.unknown)))}
      const chartState=chart(body,panel);states[panel]={chart:chartState,pages:{}};
-     const group=el("div","stack"),toggle=button(body,"Таблица по датам","data-recon-table",panel,()=>{group.hidden=!group.hidden;toggle.setAttribute("aria-expanded",String(!group.hidden))});toggle.setAttribute("aria-expanded","true");group.append(table(m.chart),table(m.table));body.append(group);
+     const group=el("div","stack"),toggle=button(body,"Таблица по датам","data-recon-table",panel,()=>{group.hidden=!group.hidden;toggle.setAttribute("aria-expanded",String(!group.hidden))});toggle.setAttribute("aria-expanded","true");group.append(table(m.chart,"daily"),table(m.table,"coverage"));body.append(group);
     }
     states[panel]??={chart:null,pages:{}};
     for(const kind of ["chart","card","text","xlsx"]){
