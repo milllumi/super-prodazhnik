@@ -132,3 +132,68 @@ function boundaryRegression(project,reconcile,client){
  return checks;
 }
 console.log("numeric and calendar boundary checks",boundaryRegression(projectReconciliation,require('./management-reconciliation-refs-c2a.cjs').reconcile,require('./management-reconciliation-client-c2c.cjs')));
+
+ // Characterization of actual saved server functions with fake Apps Script services. No live session or permissions changed.
+function serverBoundaryRegression(code){
+ let checks=0,sessionCases=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};
+ const take=(a,b)=>{const start=code.indexOf("function "+a+"("),end=code.indexOf("function "+b+"(",start+1);if(start<0||end<0)throw Error("server anchor "+a);return code.slice(start,end)};
+ const session=take("q34SessionMode_","q34SessionPinMatch_");
+ const now=1000000000,ttl=3600,token="11111111-1111-1111-1111-111111111111",epoch="22222222-2222-2222-2222-222222222222";
+ const norm=x=>String(x??"").trim().toLowerCase().replace(/\s+/g," ");
+ for(const [roleTitle,manager] of [["ТМ",true],["РТТ",true],["УТТ",true],["СП",false],["ПТТ",false],["НОВИЧОК",false]])for(const mutation of ["none","duplicate","reset","role","row","epoch","pin","salt","cache","expired","future","invalidToken","sessionFlag","guestFlag","systemFlag"]){
+  const u={key:"test person",name:"Test Person",row:3,roleTitle,manager,reset:false};let access=[u],raw=null;
+  const props=new Map([["Q34_SESSION_ENABLED","1"],["Q34_GUEST_ENABLED","1"],["Q34_SYSTEM_ENABLED","1"],["q34:session-epoch:v1:"+u.key,epoch],["pin:"+u.key,"a".repeat(64)],["salt","test-salt"]]);
+  const stamps=new Map(),revision=x=>{const k=JSON.stringify(x);if(!stamps.has(k))stamps.set(k,String(stamps.size+1).padStart(64,"0"));return stamps.get(k)};
+  const property={getProperty:k=>props.get(k)??null},cache={get:()=>raw},ctx={};
+  const api=new Function("PropertiesService","CacheService","readAccessRaw_","norm_","tariffRevision_","CONFIG","Date", "let AUTH_LIVE_=false;"+session+";return {account:q34SessionAccount_,validate:q34SessionValidate_};")({getScriptProperties:()=>property},{getScriptCache:()=>cache},()=>access,norm,revision,{TOKEN_TTL:ttl},{now:()=>now});
+  const account=api.account({},property,u.key);eq(!!account,true,"valid account");
+  const rec={version:1,key:u.key,stamp:account.stamp,issued:now-1,expires:now-1+ttl*1000};
+  if(mutation==="duplicate")access=[u,{...u,row:4}];
+  if(mutation==="reset")access=[{...u,reset:true}];
+  if(mutation==="role")access=[{...u,roleTitle:manager?"СП":"ТМ",manager:!manager}];
+  if(mutation==="row")access=[{...u,row:4}];
+  if(mutation==="epoch")props.set("q34:session-epoch:v1:"+u.key,token);
+  if(mutation==="pin")props.set("pin:"+u.key,"b".repeat(64));
+  if(mutation==="salt")props.set("salt","changed");
+  if(mutation==="expired"){rec.expires=now;rec.issued=now-ttl*1000}
+  if(mutation==="future"){rec.issued=now+1;rec.expires=rec.issued+ttl*1000}
+  if(mutation==="sessionFlag")props.set("Q34_SESSION_ENABLED","0");
+  if(mutation==="guestFlag")props.set("Q34_GUEST_ENABLED","0");
+  if(mutation==="systemFlag")props.set("Q34_SYSTEM_ENABLED","0");
+  raw=mutation==="cache"?null:JSON.stringify(rec);
+  const out=api.validate({},mutation==="invalidToken"?"bad":token,ctx);sessionCases++;
+  eq(!!out,mutation==="none","session result "+mutation);eq(Object.hasOwn(ctx,"access"),mutation==="none","context after validation");
+ }
+ const route=take("q34LegacyReportBlocked_","doPost");
+ for(const enabled of [false,true]){const r=new Function("PropertiesService",route+";return {legacy:q34LegacyReportBlocked_,strict:q34SessionRouteAllowed_};")({getScriptProperties:()=>({getProperty:()=>enabled?"1":"0"})});
+  eq(r.legacy("recon_get"),enabled,"legacy quarantine");eq(r.strict("recon_get"),false,"legacy not strict");eq(r.strict("q34_recon_get"),false,"candidate route not registered");eq(r.strict("q34_scope_get"),true,"scope route registered");
+ }
+ const fresh=take("q34FreshContext_","q34Authorize_");
+ for(const [roleTitle,manager] of [["ТМ",true],["СП",false],["РТТ",true],["УТТ",true],["ПТТ",false]])for(const title of ["KPI ОСС декабрь 26","KPI ОСС январь 27"]){
+  const u={key:"test",roleTitle,manager};const fn=new Function("sessionUser_","kpiSpreadsheetIdRaw_","SpreadsheetApp","readScheduleRaw_","q34Territory_","rutFreshGrid_","sheetByName_",fresh+";return q34FreshContext_;")((ss,t,ctx)=>{ctx.access=[u];return u},()=>"synthetic-book",{openById:()=>({getName:()=>title})},()=>({cal:{year:2026,month:12}}),()=>{throw Error("reached territory")},()=>[],()=>null);
+  if(!["ТМ","СП"].includes(roleTitle))eq(fn({},"x"),{error:"forbidden"},"local role not integrated");
+  else if(title.includes("январь"))eq(fn({},"x"),{error:"source_unavailable"},"next month not integrated");
+  else{let reached=false;try{fn({},"x")}catch(e){reached=e.message==="reached territory"}eq(reached,true,"December reaches territory")}
+ }
+ // Legacy shift characterization: multiple salon entries on the same day are counted separately.
+ const schedule=take("readScheduleRaw_","sameSalon_");
+ const grid=Array.from({length:5},()=>Array(40).fill(""));
+ grid[0][4]="12";grid[0][7]="2026";grid[0][9]="1";grid[0][10]="2";
+ for(const [r,s] of [[1,"Test A"],[3,"Test B"]]){grid[r][0]=s;grid[r][2]="№";grid[r+1][2]="1";grid[r+1][4]="Test Person";grid[r+1][9]="I";grid[r+1][10]="I";}
+ const util={formatDate:(d,tz,k)=>({M:"12",yyyy:"2026",d:"2"})[k]};
+ const sched=new Function("CONFIG","Utilities","norm_",schedule+";return readScheduleRaw_;")({SHEET_SCHEDULE:"synthetic"},util,norm);
+ const result=sched({getSheetByName:()=>({getDataRange:()=>({getDisplayValues:()=>grid})}),getSpreadsheetTimeZone:()=>"Europe/Moscow"});
+ eq(result.people["test person"].planned,4,"legacy four planned entries");eq(result.people["test person"].done,2,"legacy same-day entries counted twice");eq(result.people["test person"].left,2,"today remains");
+ eq(Object.keys(result.people["test person"].days).length,2,"only two distinct days");
+ const card=take("cardsByEmp_","cardsModel_"),loose=take("looseName_","creditRows_");
+ const runCards=(ppl)=>new Function("salesModel_","readSchedule_","norm_","short_","EXTRA_CARDS_",loose+card+";return cardsByEmp_;")(()=>({empSalons:{"Test Person Third":{"Test A":true}},empDays:{"Test Person Third":{1:true}},ecards:{}}),()=>({people:ppl}),norm,x=>x,[{key:"test",title:"Test",dir:"test"}])({},{"test a":true})[0].rows[0].days;
+ eq(runCards({"test person first":{done:2},"test person second":{done:5}}),5,"legacy last alias wins");
+ eq(runCards({"test person second":{done:5},"test person first":{done:2}}),2,"legacy alias order dependence");
+ eq(runCards({"test person first":{done:2},"test person third":{done:7}}),7,"exact match first");
+ const plan=take("salonWord_","dlRankAvg_");
+ const runPlan=mp=>new Function("norm_","planMonthMerged_",plan+";return dlMonthPlanFor_;")(norm,()=>mp)({},"Test 99");
+ eq(runPlan({"test 1":{sim:10},"test 2":{sim:20}}).sim,10,"legacy first fuzzy salon");
+ eq(runPlan({"test 2":{sim:20},"test 1":{sim:10}}).sim,20,"legacy fuzzy salon order dependence");
+ return {checks,sessionCases};
+}
+console.log("server and legacy boundary characterization",serverBoundaryRegression(require('node:fs').readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8')));
