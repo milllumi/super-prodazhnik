@@ -83,3 +83,52 @@ function testProject(project) {
   return n;
 }
 console.log('PASS '+testProject(projectReconciliation)+' assertions');
+
+ // Independent boundary fixtures: no business formula change.
+function boundaryRegression(project,reconcile,client){
+ let checks=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};
+ const rejects=(fn,m)=>{let rejected=false;try{fn()}catch{rejected=true}eq(rejected,true,m)};
+ const max=Number.MAX_SAFE_INTEGER;
+ const fixture=(period,asOf,cutoff,own=["A","B"])=>{
+  const scope={role:"RTT",period,asOf,cutoff,own,near:[],canPlan:false};
+  const source=()=>({period,asOf,throughDay:cutoff,revision:"boundary-test",status:"dated",rows:own.map(code=>({code,identity:"exact",values:Array(cutoff).fill(0)}))});
+  const packet={period,cutoff,sourceComplete:false,series:Object.fromEntries(["sim1c","traffic","simOp","inactive","active"].map(k=>[k,source()]))};
+  const authority={role:scope.role,period,asOf,own,canPlan:false,nearGrants:[]};
+  const e={role:scope.role,period,cutoff,canPlan:false,own:own.map(code=>({code,label:"Test "+code})),near:[],actions:{chart:true,card:true,text:true,xlsx:true}};
+  return {scope,packet,authority,e};
+ };
+ for(const [period,day] of [["2026-02",28],["2028-02",29],["2100-02",28],["2000-02",29],["2027-04",30],["2027-12",31]]){
+  const asOf=period+"-"+day;
+  const {scope,packet}=fixture(period,asOf,day);
+  eq(project(scope,packet).cutoff,day,"last valid day");
+  rejects(()=>project({...scope,asOf:period+"-"+(day+1),cutoff:day+1},packet),"invalid date");
+  rejects(()=>project({...scope,cutoff:day+1},packet),"cutoff exceeds asOf");
+ }
+ for(const metric of ["sim1c","traffic","simOp","inactive","active"]){
+  for(const val of [NaN,Infinity,-Infinity,max+1,-max-1,"1",undefined]){
+   const {scope,packet}=fixture("2028-02","2028-02-29",1);
+   packet.series[metric].rows[0].values[0]=val;
+   rejects(()=>project(scope,packet),"invalid number "+metric);
+  }
+  for(const value of [0,1,max]){
+   const {scope,packet}=fixture("2028-02","2028-02-29",1);
+   packet.series[metric].rows[0].values[0]=value;
+   eq(project(scope,packet).ownTotals[metric].days[0].observedSubtotal,value,"valid boundary");
+   packet.series[metric].rows[1].values[0]=max;
+   if(value>0)rejects(()=>project(scope,packet),"subtotal overflow");
+  }
+  const {scope,packet}=fixture("2028-02","2028-02-29",1);
+  packet.series[metric].rows[0].values[0]=-1;
+  if(metric==="sim1c")eq(project(scope,packet).ownTotals.sim1c.days[0].observedSubtotal,-1,"signed actual preserved");
+  else rejects(()=>project(scope,packet),"negative count");
+ }
+ for(const metric of ["sim1c","traffic","simOp","inactive","active"]){
+  const {scope,packet,authority,e}=fixture("2028-02","2028-02-29",2,["A"]);
+  packet.series[metric].rows[0].values=[max,1];
+  const bundle={format:"reconciliation-audit-bundle-v1",projections:["all","A"].map(s=>reconcile(scope,packet,authority,null,s))};
+  eq(client.read(bundle,e)!==null,true,"daily totals valid");
+  eq(client.view(bundle,e,"A"),null,"monthly overflow rejected");
+ }
+ return checks;
+}
+console.log("numeric and calendar boundary checks",boundaryRegression(projectReconciliation,require('./management-reconciliation-refs-c2a.cjs').reconcile,require('./management-reconciliation-client-c2c.cjs')));
