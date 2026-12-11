@@ -62,7 +62,8 @@
   if(typeof transport!=='function'||typeof options?.purge!=='function'||typeof options?.clearView!=='function')throw new TypeError('Transport and synchronous purge/clearView required');
   let serial=0,readers=null;
   function cancelReaders(){serial++;if(readers)for(const r of Object.values(readers))r.cancel();}
-  const session=Session.create(transport,{now:options.now,purge:reason=>{cancelReaders();return options.purge(reason);}});
+  if(options.bindIsolatedGrantDispatch!==undefined&&(options.isolatedGrantWrite!==true||typeof options.bindIsolatedGrantDispatch!=='function'))throw new TypeError('Explicit isolated grant assembly required');
+  const session=Session.create(transport,{now:options.now,purge:reason=>{cancelReaders();return options.purge(reason);},...(options.bindIsolatedGrantDispatch===undefined?{}:{isolatedGrantWrite:true,bindIsolatedGrantDispatch:dispatch=>options.bindIsolatedGrantDispatch(req=>{cancelReaders();return dispatch(req)})})});
   // Trusted audit assembly only: expose a narrow session-bound read capability, never token or writes.
   if(options.bindIsolatedReadBridge!==undefined){
    if(options.isolatedReadBridge!==true||typeof options.bindIsolatedReadBridge!=='function')throw new TypeError('Explicit isolated read bridge required');
