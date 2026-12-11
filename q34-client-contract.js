@@ -15,10 +15,10 @@
   q34_news_get:'q34-news-v1',q34_notification_get:'q34-notification-v1',q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
  });
  const sectionRoutes=Object.freeze({q34_scope_get:'scope',q34_daily_get:'daily'});
- const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history',q34_grant_get:'grant',q34_manager_roster_get:'manager_roster',q34_discrepancy_get:'discrepancy',q34_management_month_get:'management_month'});
+ const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history',q34_grant_get:'grant',q34_manager_roster_get:'manager_roster',q34_discrepancy_get:'discrepancy',q34_management_month_get:'management_month',q34_selected_report_get:'selected_report'});
  const sectionOK=v=>v==='dayres'||v==='dayplan';
  const allowed=Object.freeze({
-  q34_management_month_get:[],q34_discrepancy_get:['filter','page'],q34_manager_roster_get:[],q34_grant_get:['target'],rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
+  q34_selected_report_get:['tab','selection'],q34_management_month_get:[],q34_discrepancy_get:['filter','page'],q34_manager_roster_get:[],q34_grant_get:['target'],rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
   q34_scope_get:['section'],q34_daily_get:['section'],
   q34_data_get:[],q34_rating_get:[],q34_seller_rating_get:[],q34_seller_rating_photos_get:['nomination'],q34_personal_get:[],q34_point_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
   q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
@@ -60,6 +60,7 @@
   }
   return true;
  }
+ const selectedReportParams=p=>obj(p)&&Object.keys(p).length===2&&['sales','sim'].includes(p.tab)&&(p.selection===null||typeof p.selection==='string'&&p.selection.trim()===p.selection&&p.selection.length>0&&p.selection.length<=200);
  function classify(action,response,params={}){
   const scoped=own(sectionRoutes,action),snapshot=own(snapshotRoutes,action);
   if((!own(route,action)&&!scoped&&!snapshot)||!obj(response))return failure('invalid_response','Ответ не соответствует контракту');
@@ -74,7 +75,10 @@
    }else if(response.status!=='ok'||response.format!==(params.section==='dayplan'?'q34-plan-v1':'q34-results-v1'))return failure('invalid_response','Ответ не соответствует контракту');
   }else if(snapshot){
    if(own(response,'format'))return failure('invalid_response','Ответ не соответствует контракту');
-   if(action==='q34_management_month_get'){
+   if(action==='q34_selected_report_get'){
+    const p=response.report;
+    if(!obj(params)||!selectedReportParams({tab:params.tab,selection:params.selection})||Object.keys(response).length!==3||!['ok','actor','report'].every(k=>own(response,k))||response.ok!==true||typeof response.actor!=='string'||!response.actor.trim()||response.actor.length>200||!obj(p)||p.tab!==params.tab||p.selection!==params.selection||p.period!=='2026-12'||p.sourceComplete!==false||p.productionReady!==false||p.payrollConfirmed!==false)return failure('invalid_response','Ответ не соответствует контракту');
+   }else if(action==='q34_management_month_get'){
     const p=response.report;
     if(Object.keys(response).length!==3||!['ok','actor','report'].every(k=>own(response,k))||response.ok!==true||typeof response.actor!=='string'||!response.actor.trim()||response.actor.length>200||!obj(p)||p.format!=='management-month-audit-v1'||p.period!=='2026-12'||p.role!=='ТМ'||p.selection!==null||p.auditOnly!==true||p.sourceComplete!==false||p.servingReady!==false||p.productionReady!==false||p.payrollConfirmed!==false)return failure('invalid_response','Ответ не соответствует контракту');
    }else if(action==='q34_discrepancy_get'){
@@ -108,7 +112,7 @@
   function clear(){token=null;epoch++;sequence.clear();}
   function start(value){clear();if(!tokenOK(value))return false;token=value;return true;}
   async function read(action,params={},channel=action){
-   if((!own(route,action)&&!own(sectionRoutes,action)&&!own(snapshotRoutes,action))||!obj(params)||(own(sectionRoutes,action)&&!sectionOK(params.section))||(own(snapshotRoutes,action)&&action.startsWith('sp_dov_')&&!dovParams(params))||(action==='q34_discrepancy_get'&&!discrepancyParams(params))||(action==='q34_grant_get'&&!grantTarget(params.target))||(action==='rut_calculator_scenario'&&!scenarioParams(params))||(action==='q34_seller_rating_photos_get'&&!['all','smart','acc','screen','serv','ins','sim'].includes(params.nomination))||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
+   if((!own(route,action)&&!own(sectionRoutes,action)&&!own(snapshotRoutes,action))||!obj(params)||(own(sectionRoutes,action)&&!sectionOK(params.section))||(own(snapshotRoutes,action)&&action.startsWith('sp_dov_')&&!dovParams(params))||(action==='q34_selected_report_get'&&!selectedReportParams(params))||(action==='q34_discrepancy_get'&&!discrepancyParams(params))||(action==='q34_grant_get'&&!grantTarget(params.target))||(action==='rut_calculator_scenario'&&!scenarioParams(params))||(action==='q34_seller_rating_photos_get'&&!['all','smart','acc','screen','serv','ins','sim'].includes(params.nomination))||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
    if(!token)return failure('signed_out','Войдите снова');
    let body;
    try{body=JSON.parse(JSON.stringify({...params,action,token}));}
