@@ -54,7 +54,8 @@
     return `${refresh?'':globalThis.SiteLoadingDecor.markup}<div class="sl-center"><div class="sl-art" aria-hidden="true"><span class="sl-ornament">${'<i></i>'.repeat(9)}</span><span class="sl-signal"></span><span class="sl-mark"><svg viewBox="0 0 64 64" focusable="false"><use href="#lg"></use></svg></span></div><strong class="sl-job">${label}</strong><span class="sl-status">${escape(text||caption)}</span><span class="sl-prog" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>`;
   }
   function mount(){
-    if(host)return screen;
+    if(host?.isConnected&&screen?.parentNode===host&&live?.parentNode===host)return screen;
+    host?.remove();
     host=document.createElement('div');host.id='siteBoot';host.innerHTML=markup;
     document.body.append(host); screen=host.querySelector('.sl-screen');live=host.querySelector('.sl-notification');
     return screen;
@@ -177,7 +178,7 @@
   function finish(){
     if(!active)return;
     const current=active;
-    active=null;clearTimeout(current.timer);clearTimeout(current.intro);clearTimeout(current.final);cancelAnimationFrame(current.frame);
+    active=null;current.observer?.disconnect();clearTimeout(current.timer);clearTimeout(current.intro);clearTimeout(current.final);cancelAnimationFrame(current.frame);
     screen.hidden=true;screen.classList.remove('sl-ready','sl5-running','sl5-entering','sl5-exiting','sl5-greeting');
     const white=screen.querySelector('.sl5-white');
     if(white){white.hidden=true;white.replaceChildren();}
@@ -195,6 +196,16 @@
     screen.hidden=false;
     screen.classList.add('sl5-running');
     const current=active;
+    if(typeof MutationObserver==='function'){
+      const chain=()=>{const nodes=[];for(let n=app?.parentNode;n;n=n.parentNode)nodes.push(n);return nodes;};
+      const parents=chain();
+      current.observer=new MutationObserver(()=>{
+        const now=chain();
+        if(active===current&&(!host.isConnected||screen.parentNode!==host||live.parentNode!==host||!screen.isConnected||screen.hidden||app&&!app.isConnected||now.length!==parents.length||now.some((n,i)=>n!==parents[i])))finish();
+      });
+      for(const node of new Set([document.body,host,...parents]))current.observer.observe(node,{childList:true});
+      current.observer.observe(screen,{attributes:true,attributeFilter:['hidden']});
+    }
     if(!reduced.matches){
       measureCover();stage(current,'entering');
       current.intro=setTimeout(()=>stage(current,'loop'),500);

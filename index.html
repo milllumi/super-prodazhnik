@@ -4675,7 +4675,7 @@ window.TMBonus={
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
 <link rel="stylesheet" href="site-loader.css?v=design123-2">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=design123-10"></script>
+<script src="site-loader.js?v=boot-owner1"></script>
 <link rel="stylesheet" href="cards-compact.css?v=design123-1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion5"></script>
@@ -10622,16 +10622,30 @@ function taskModalControls(modal, opener, onClose, focusAfter = ()=>opener){
   document.body.style.overflow='hidden';
   TASK_MODALS.push(modal);
   const close = ()=>{
-    if (!modal.isConnected || TASK_MODALS.at(-1)!==modal) return;
+    if (TASK_MODALS.at(-1)!==modal) return;
     TASK_MODALS.pop();
+    observer.disconnect();
     modal.remove();
     siblings.forEach(el=>{el.inert=false;});
     document.body.style.overflow=before;
     document.removeEventListener('keydown', onKey, true);
     onClose?.();
     const back=focusAfter();
-    if(back?.isConnected) back.focus({preventScroll:true});
+    if(!shellFocus(back)){
+      const top=TASK_MODALS.at(-1);
+      if(top)shellFocus(top,true);else shellFocusPage();
+    }
   };
+  const observer=new MutationObserver(()=>{
+    if(TASK_MODALS.at(-1)!==modal)return;
+    // Unwind descendants before releasing a removed parent dialog.
+    while(TASK_MODALS.some(item=>item.parentElement!==document.body)){
+      const top=TASK_MODALS.at(-1);
+      top.dispatchEvent(new Event('close'));
+      if(TASK_MODALS.at(-1)===top)break;
+    }
+  });
+  observer.observe(document.body,{childList:true});
   const onKey = e=>{
     if(TASK_MODALS.at(-1)!==modal) return;
     if(e.key==='Escape'){
@@ -10641,10 +10655,10 @@ function taskModalControls(modal, opener, onClose, focusAfter = ()=>opener){
       close();return;
     }
     if(e.key!=='Tab')return;
-    const items=Array.from(modal.querySelectorAll('button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]')).filter(el=>el.tabIndex>=0&&el.getClientRects().length&&!el.closest('[inert]'));
+    const items=Array.from(modal.querySelectorAll('button:not(:disabled),[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]')).filter(el=>el.tabIndex>=0&&!el.matches(':disabled')&&shellVisible(el));
     const outside=!items.includes(document.activeElement);
     if(!items.length||outside||(e.shiftKey?document.activeElement===items[0]:document.activeElement===items.at(-1))){
-      e.preventDefault(); (items[e.shiftKey?items.length-1:0]||modal).focus();
+      e.preventDefault(); shellFocus(items[e.shiftKey?items.length-1:0])||shellFocus(modal,true);
     }
   };
   modal.tabIndex=-1;
