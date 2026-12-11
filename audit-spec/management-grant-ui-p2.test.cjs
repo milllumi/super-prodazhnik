@@ -17,7 +17,7 @@ async function runTests(mount,create,validate){
  }
  for(const mode of ["normal","existing","lost","revoked","conflict","role","disabled","cancel","invalid","session"]){
   cases++;const f=fixture(mode),loaded=await f.m.load();
-  if(["role","disabled"].includes(mode)){ck(!loaded&&!f.root.innerHTML,"denied screen");eq(f.writes,0,"no write");continue}
+  if(["role","disabled"].includes(mode)){ck(!loaded&&!f.root.innerHTML,"denied screen");eq(f.writes,0,"no write");eq(f.trace.length,0,"no read before role/flag approval");continue}
   ck(loaded&&f.root.innerHTML.includes("Изолированный тестовый контур"),"read");ck(!f.root.innerHTML.includes("private-")&&!f.root.innerHTML.includes("<img>"),"escape and redaction");
   if(mode==="existing"){await f.click("revoke")}else{
    if(mode!=="invalid"){f.change("data-grant-section","dayres",true);f.change("data-grant-shop","0",true);f.change("data-grant-days","2")}
