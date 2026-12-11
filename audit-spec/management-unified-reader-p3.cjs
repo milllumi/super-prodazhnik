@@ -1,7 +1,7 @@
 'use strict';
 // Isolated composition root, not browser deployment or permission grant.
-const Coordinator=require('../q34-client-coordinator.js'),Hub=require('./management-read-hub-p3.cjs'),Reports=require('../q34-client-reports.js'),Operational=require('../q34-client-operational.js');
-function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
+const Coordinator=require('../q34-client-coordinator.js'),Hub=require('./management-read-hub-p3.cjs'),Reports=require('../q34-client-reports.js'),Operational=require('../q34-client-operational.js'),LocalRecon=require('./management-local-reconciliation-p3.cjs');
+function createUnified(transport,options,Coordinator,Hub,Reports,Operational,LocalRecon){
  const deny=()=>{throw Error("isolated_scope_denied")};
  if(options?.isolatedReadBridge!==true||typeof transport!=="function"||!["purge","clearView","readContext","readReport"].every(k=>typeof options[k]==="function"))throw TypeError("explicit isolated host required");
  let session=null,hub=null,sessionGuard=null,serial=0;
@@ -69,6 +69,11 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
  }
  async function open(id,period="2026-12"){
   const seq=switchView();if(!core.cancel())return deny();
+  if(id==="reconciliation"){
+   if(!current(seq)||period!=="2026-12"||!["РТТ","УТТ"].includes(session.status().roleTitle)||!core.menu().menu.some(x=>x.id==="recon"))return deny();
+   const v=await LocalRecon.open(session,options,()=>current(seq),period);
+   if(!current(seq)||!v.capture()())return deny();return v;
+  }
   if(!current(seq)||session.status().roleTitle!=="ТМ"||!Object.hasOwn(sections,id)||period!=="2026-12"||!core.menu().menu.some(x=>x.id===sections[id]))return deny();
   const v=await getHub().open(id);if(!current(seq)||!v.capture()())return deny();return wrap(v,seq,id);
  }
@@ -79,4 +84,4 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational){
  }
  return Object.freeze({status:core.status,menu:core.menu,login:core.login,logout:core.logout,revokeAll:core.revokeAll,load,open,cancel(){switchView();return core.cancel()},checkSession:()=>active()});
 }
-module.exports={create:(transport,options)=>createUnified(transport,options,Coordinator,Hub,Reports,Operational)};
+module.exports={create:(transport,options)=>createUnified(transport,options,Coordinator,Hub,Reports,Operational,LocalRecon)};
