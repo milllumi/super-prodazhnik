@@ -122,9 +122,12 @@
   }
   const reportPreset=()=>({px:'pixel',bk:'style',cm:'comic'})[document.documentElement.dataset.ios]||'classic';
   function syncReports(){
+    const darkMode=dark(document.documentElement.dataset.theme);
+    const className='sl-surface sl-report sl-'+reportPreset();
     for(const panel of document.querySelectorAll('[data-sl-report]')){
-      panel.classList.toggle('sl-dark',dark(document.documentElement.dataset.theme));
-      panel.firstElementChild.className='sl-surface sl-report sl-'+reportPreset();
+      if(panel.classList.contains('sl-dark')!==darkMode)panel.classList.toggle('sl-dark',darkMode);
+      const surface=panel.firstElementChild;
+      if(surface&&surface.className!==className)surface.className=className;
     }
   }
   systemDark.addEventListener?.('change',syncReports);
