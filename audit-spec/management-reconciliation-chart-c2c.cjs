@@ -32,10 +32,17 @@
  }
 
 const palette=Object.freeze({"traffic":"#65656b","sim1c":"#075dbb","conversion":"#a54b00","plan":"#b91c52","planConv":"#713ab1","active":"#16754a","inactive":"#a54b00","operatorTotal":"#075dbb"});
-function renderCombined(v,panel,doc,chartModel,geometry,palette){
+function interactionContext(v,panel,interaction){
+ if(interaction===null||interaction===undefined)return {lines:[],index:null};
+ if(panel==="alert"||!interaction||Object.getPrototypeOf(interaction)!==Object.prototype||Object.keys(interaction).length!==2||!Object.hasOwn(interaction,"index")||!Object.hasOwn(interaction,"locked")||!Number.isSafeInteger(interaction.index)||interaction.index<0||interaction.index>=v.days.length||typeof interaction.locked!=="boolean")return null;
+ const m=chartModel(v,panel),i=interaction.index;if(!m)return null;
+ return {index:i,lines:["Выбранная дата: "+v.days[i]+" · "+(interaction.locked?"День зафиксирован":"Без фиксации"),...m.detail.map(s=>s.label+": "+(s.values[i]===null?"—":String(s.values[i])))]};
+}
+function renderCombined(v,panel,doc,chartModel,geometry,palette,interaction=null){
  const m=chartModel(v,panel),g=geometry(m);if(!m||!g||!doc?.createElement)throw Error("chart");
+ const picked=interactionContext(v,panel,interaction);if(!picked)throw Error("chart");
  const w=1400,canvas=doc.createElement("canvas"),probe=canvas.getContext("2d");if(!probe)throw Error("canvas");
- const lines=["SUPER PROдажник · Сопоставления · аудит",v.notice,"Период: "+v.period+" · Роль: "+v.role,"Выбор: "+v.selectionLabel+" · "+v.selectionKind,panel==="main"?"SIM 1С, трафик и конверсия":"SIM у оператора",panel==="main"?"Левая шкала: количество (чел. и шт.) · Правая шкала: %":"Шкала: шт. · неполные регистрации отмечены в детализации",...(!g.hasData?["Нет наблюдаемых значений"]:[])];
+ const lines=["SUPER PROдажник · Сопоставления · аудит",v.notice,"Период: "+v.period+" · Роль: "+v.role,"Выбор: "+v.selectionLabel+" · "+v.selectionKind,panel==="main"?"SIM 1С, трафик и конверсия":"SIM у оператора",panel==="main"?"Левая шкала: количество (чел. и шт.) · Правая шкала: %":"Шкала: шт. · неполные регистрации отмечены в детализации",...(!g.hasData?["Нет наблюдаемых значений"]:[]),...picked.lines];
  const wrap=(t,limit)=>{const a=[];let line="";for(const ch of Array.from(t)){if(line&&probe.measureText(line+ch).width>limit){a.push(line);line=""}line+=ch}a.push(line);return a};
  probe.font="20px sans-serif";const context=lines.flatMap(x=>wrap(x,w-80)),h=40+context.length*30+500+g.series.length*30+80;
  if(h>8192||w*h>16000000)throw Error("size");
@@ -45,6 +52,7 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette){
  const x0=40,y0=y+10,sx=(w-80)/640,sy=1.9,px=x=>x0+x*sx,py=y=>y0+y*sy;
  const line=(x1,y1,x2,y2)=>{c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
  const fmt=x=>String(Number(x.toPrecision(4)));
+ if(picked.index!==null){c.fillStyle="#ededf1";c.fillRect(px(g.left+g.step*picked.index),py(g.top),g.step*sx,(g.bottom-g.top)*sy)}
  for(let i=0;i<5;i++){const gy=g.top+(g.bottom-g.top)*i/4;c.strokeStyle="#dedee4";c.lineWidth=1;line(px(g.left),py(gy),px(g.right),py(gy));c.fillStyle="#444";c.font="16px sans-serif";
   for(const [k,a] of Object.entries(g.axes)){c.textAlign=k==="count"?"right":"left";c.fillText(fmt(a.hi-(a.hi-a.lo)*i/4)+(k==="percent"?"%":""),px(k==="count"?g.left-5:g.right+5),py(gy)+5)}
  }
@@ -64,4 +72,4 @@ function renderCombined(v,panel,doc,chartModel,geometry,palette){
  c.fillStyle="#444";c.font="16px sans-serif";c.fillText("Пропуск — нет наблюдения; ноль — наблюдаемое значение. Полнота не подтверждена.",40,y+8);
  return canvas;
 }
-module.exports={chartModel,geometry,palette,render:(v,panel,doc)=>renderCombined(v,panel,doc,chartModel,geometry,palette)};
+module.exports={chartModel,geometry,palette,interactionContext,render:(v,panel,doc,interaction=null)=>renderCombined(v,panel,doc,chartModel,geometry,palette,interaction)};
