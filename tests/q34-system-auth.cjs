@@ -130,6 +130,19 @@ eq(lroute().ok,true);eq(logScopes,3);eq(logReads,2);eq(lroute('scope').error,'sc
 eq(lroute('forbidden').error,'forbidden');eq(logReads,0);eq(lroute('',{...lreq,owner:tm.key}).error,'bad_request');eq(lroute('',{...lreq,page:81}).error,'bad_request');logFlag='0';eq(lroute().error,'feature_disabled');eq(logScopes,0);logFlag='1';
 
 
+
+let rosterFlag='1',rosterMode='',rosterReads=0;
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_MANAGER_ROSTER_ENABLED'?rosterFlag:k==='Q34_AUTH_ACTIVITY_ENABLED'?logFlag:props2.getProperty(k)})};
+const managerCtx={period:'2026-12',signature:'scope',roster:[{key:tm.key,name:tm.name,role:'ТМ'},{key:rt.key,name:rt.name,role:'РТТ'},{key:sp.key,name:sp.name,role:'СП'}]};
+c.q34AuthLogScope_=()=>{rosterReads++;if(rosterMode==='forbidden')return {error:'forbidden'};if(rosterMode==='logout'&&rosterReads===2)return {error:'auth'};if(rosterMode==='disable'&&rosterReads===2)rosterFlag='0';return {...managerCtx,signature:rosterMode==='drift'&&rosterReads===2?'changed':'scope',roster:rosterMode==='changed'&&rosterReads===2?managerCtx.roster.slice(0,1):managerCtx.roster}};
+const mrreq={action:'q34_manager_roster_get',token},mrroute=(m='',r=mrreq)=>{rosterMode=m;rosterReads=0;return c.q34ManagerRosterRoute_(r);};
+let mr=mrroute();eq(mr.ok,true);eq(mr.actor,tm.name);eq(mr.people.length,1);eq(mr.people[0].name,rt.name);eq(mr.people[0].role,'РТТ');eq(mr.rosterCompletenessConfirmed,false);eq(rosterReads,2);eq(JSON.stringify(mr).includes(sp.name),false);eq(JSON.stringify(mr).includes('signature'),false);
+eq(mrroute('drift').error,'scope_changed');eq(mrroute('changed').error,'scope_changed');eq(mrroute('logout').error,'auth');eq(mrroute('disable').error,'feature_disabled');rosterFlag='1';eq(mrroute('forbidden').error,'forbidden');eq(rosterReads,1);
+eq(mrroute('',{...mrreq,actor:tm.name}).error,'bad_request');eq(rosterReads,0);rosterFlag='0';eq(mrroute().error,'feature_disabled');eq(rosterReads,0);rosterFlag='1';
+eq(c.q34ManagerRosterProject_({...managerCtx,roster:[...managerCtx.roster,managerCtx.roster[1]]}),null);eq(c.q34ManagerRosterProject_({...managerCtx,roster:managerCtx.roster.slice(1)}),null);
+eq(c.q34ManagerRosterProject_({...managerCtx,roster:[...managerCtx.roster,{key:foreignRt.key,name:foreignRt.name,role:'ТМ'}]}),null);
+eq(c.q34SessionRouteAllowed_('q34_manager_roster_get'),true);eq(src.includes("req.action === 'q34_manager_roster_get'"),true);
+
 const th=['Тарифы','Группа','Группа для абонемента'],rh=['','Стандарт','Дота1','Дота2','Коэфф сезонности'];
 const ratesFixture=[rh,['Экономический блок','','','','0,9'],['Тестовые услуги','0%','12,5%','20%',''],['Операторский блок','','','',''],['Тестовый тариф','40','50','60',''],['Тестовое исключение','-40','-50','-60',''],['Повтор','1','2','3',''],['Повтор','3','4','5',''],['Ошибка','#N/A','5','7','']];
 const tariffsFixture=[th,['Тариф А','Тестовый тариф',''],['Тариф Б','Тестовые услуги',''],['Тариф В','Неизвестный',''],['Тариф Г','Повтор',''],['Тариф Д','Ошибка',''],['Тариф Е','Тестовое исключение',''],['Тариф Е','Тестовый тариф',''],['Тариф Ж','тестовый тариф',''],['Тариф З','Тестовый тариф','Неизвестный'],['','Тестовый тариф','']];
