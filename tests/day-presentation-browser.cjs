@@ -172,6 +172,19 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await pane.getByRole('combobox',{name:'Салон',exact:true}).selectOption(shopOpt);
       assert.equal(await matrix.locator('tbody tr').count(),1);
       assert.deepEqual(await tableWidths(),allWidths,'filtering salons must not resize metric columns');
+      // A classic scrollbar must not consume extra column width when vertical overflow changes.
+      const gutter=await matrix.evaluate(el=>{
+        const sc=el.querySelector('.dm-scroll'), table=sc.querySelector('table');
+        const measure=()=>({port:sc.clientWidth,cols:[...table.querySelectorAll('col')].map(c=>c.getBoundingClientRect().width)});
+        const style=sc.getAttribute('style'), top=sc.scrollTop,left=sc.scrollLeft;
+        try{
+          const reserved=getComputedStyle(sc).scrollbarGutter, before=measure();
+          sc.style.overflowY='scroll';
+          return {reserved,before,forced:measure()};
+        }finally{if(style===null)sc.removeAttribute('style');else sc.setAttribute('style',style);sc.scrollTop=top;sc.scrollLeft=left;}
+      });
+      assert.equal(gutter.reserved,'stable','reserve the classic scrollbar gutter in every theme');
+      assert.deepEqual(gutter.forced,gutter.before,'forcing the vertical scrollbar must not shift metric columns');
       await pane.getByRole('button',{name:'За месяц'}).click();
       assert.equal(await pane.locator('.dy-desktop tbody tr').count(),1,'month does not broaden selected scope');
       if(role==='tm'){
