@@ -21,7 +21,7 @@
   const now=typeof options.now==='function'?options.now:Date.now,client=contract.create(transport);
   let current=null,phase='signed_out',generation=0,cleanupOK=true;
   // Disabled by default; coordinator never opts in. An unknown write locks this instance.
-  const writeEnabled=options.enableWrites===true;let writeLocked=false,writePending=false;
+  const writeEnabled=options.enableWrites===true;let writeLocked=false,writePending=false,grantPending=false;
   const norm=s=>typeof s==='string'?s.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim():'';
   function matchesActor(name){expire();return !!current&&phase==='active'&&!!norm(name)&&norm(name)===current.actorKey;}
   function invalidate(reason,next='signed_out'){
@@ -43,7 +43,7 @@
   function discardScope(){expire();return current&&phase==='active'?invalidate('scope_changed'):false;}
   async function login(login,pin){
    expire();
-   if(phase==='authenticating'||phase==='ending')return fail('busy','Дождитесь завершения операции');
+   if(grantPending||phase==='authenticating'||phase==='ending')return fail('busy','Дождитесь завершения операции');
    if(current)return fail('already_signed_in','Сначала завершите текущую сессию');
    if(typeof login!=='string'||!login.trim()||login.length>160||typeof pin!=='string'||!/^\d{4}$/.test(pin))return fail('invalid_request','Проверьте ФИО и PIN');
    if(!invalidate('before_login','authenticating'))return fail('cleanup_failed','Не удалось очистить данные предыдущего сеанса');
@@ -64,6 +64,7 @@
    return {state:'active',message:null,data:status()};
   }
   async function read(action,params={},channel=action){
+   if(grantPending)return fail('busy','Сохранение уже выполняется');
    expire();if(!current||phase!=='active')return fail('signed_out','Войдите снова');
    const g=generation,result=await client.read(action,params,channel);
    expire();
@@ -85,7 +86,7 @@
   async function write(id,input,confirmed){
    expire();
    if(!writeEnabled||!writes?.prepare||!writes?.acknowledge)return fail('unavailable','Сохранение ещё недоступно');
-   if(writePending)return fail('busy','Сохранение уже выполняется');
+   if(writePending||grantPending)return fail('busy','Сохранение уже выполняется');
    if(!current||phase!=='active')return fail('signed_out','Войдите снова');
    if(writeLocked)return fail('unknown_write','Результат предыдущего сохранения не подтверждён; требуется сверка');
    if(confirmed!==true)return fail('confirmation_required','Подтвердите сохранение');
@@ -111,6 +112,32 @@
    if(!client.start(active.token)){invalidate('write_session_invalid');return fail('signed_out','Войдите снова');}
    phase='active';
    return result;
+  }
+  // Private isolated grant transport; trusted writer owns confirmation, CAS and readback.
+  // Never expose this capability or the session token through the public object.
+  if(options.bindIsolatedGrantDispatch!==undefined){
+   if(options.isolatedGrantWrite!==true||typeof options.bindIsolatedGrantDispatch!=='function')throw new TypeError('Explicit isolated grant bridge required');
+   options.bindIsolatedGrantDispatch(async request=>{
+    expire();
+    if(grantPending||writePending||writeLocked||!current||phase!=='active'||current.role!=='manager'||current.roleTitle!=='ТМ')return null;
+    const exact=(x,k)=>x&&Object.getPrototypeOf(x)===Object.prototype&&Object.getOwnPropertySymbols(x).length===0&&Object.getOwnPropertyNames(x).length===k.length&&k.every(z=>{const p=Object.getOwnPropertyDescriptor(x,z);return p?.enumerable&&own(p,'value')});
+    const string=x=>typeof x==='string'&&x.length>0&&x.length<=200&&!/[\x00-\x1f]/.test(x)&&norm(x)===x;
+    const list=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length>0&&a.length<=2000&&Object.getOwnPropertySymbols(a).length===0&&Object.getOwnPropertyNames(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>{const p=Object.getOwnPropertyDescriptor(a,String(i));return p?.enumerable&&own(p,'value')&&string(p.value)}).every(Boolean)&&new Set(a).size===a.length;
+    const action=Object.getOwnPropertyDescriptor(request??{},'action')?.value,issue=action==='q34_grant_issue';
+    if(!(issue||action==='q34_grant_revoke')||!exact(request,issue?['action','target','revision','until','sections','shopKeys']:['action','target','revision'])||!string(request.target)||!Number.isSafeInteger(request.revision)||request.revision<(issue?0:1)||request.revision>=(issue?39:40))return null;
+    const stamp=now();
+    if(issue&&(!Number.isSafeInteger(request.until)||request.until<=stamp||request.until>stamp+60*86400000||!list(request.sections)||!request.sections.every(x=>['dayres','dayplan'].includes(x))||!list(request.shopKeys)))return null;
+    const req=JSON.parse(JSON.stringify(request)),active=current,g=generation;
+    grantPending=true;client.clear();
+    let response=null;
+    try{response=await transport({...req,token:active.token})}catch{}
+    finally{grantPending=false}
+    expire();
+    if(g!==generation||current!==active||phase!=='active')return null;
+    if(response&&['auth','forbidden','scope_changed'].includes(response.error)){invalidate('scope_changed');return null}
+    if(!client.start(active.token)){invalidate('write_session_invalid');return null}
+    return response;
+   });
   }
   async function end(all,confirmed){
    expire();
