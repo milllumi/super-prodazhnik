@@ -130,6 +130,25 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
          assert.equal(layout.grade,layout.expected);
        }
      }
+     if(route==='analytics'){
+       const summary=await p.evaluate(()=>{
+         const host=document.querySelector('#m-analytics .an4');
+         if(!host)return null;
+         const fixture=document.createElement('dl');
+         fixture.className='an4-headline';
+         fixture.innerHTML='<div><dt>Факт накоплением</dt><dd class="num">1 234 567 890 ₽</dd><small>Высокоприоритетные аксессуары</small></div><div><dt>План к дате</dt><dd class="num">987 654 321 ₽</dd><small>За 9 дн. месяца</small></div><div><dt>Выполнение к дате</dt><dd class="num">123 456,78%</dd><small>План к дате выполнен</small></div>';
+         host.append(fixture);
+         try{return [...fixture.children].map(c=>{
+           const box=c.getBoundingClientRect();
+           return [...c.children].map(e=>{
+             const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+             return {text:e.textContent,inside:r.left>=box.left-1&&r.right<=box.right+1,
+               readable:e.matches('dd')?s.whiteSpace==='nowrap'&&(e.scrollWidth<=e.clientWidth+1||s.overflowX==='auto'||s.overflowX==='scroll'):e.scrollWidth<=e.clientWidth+1};
+           });
+         }).flat();}finally{fixture.remove();}
+       });
+       if(summary){assert.equal(summary.length,9);assert.ok(summary.every(x=>x.inside&&x.readable),JSON.stringify(summary));}
+     }
      await p.screenshot({path:path.join(output,name+'-'+route+'.png')});
      opened++;
      const geom=await p.evaluate(()=>({w:document.documentElement.scrollWidth,inner:innerWidth,main:document.querySelector('#workMain').getBoundingClientRect().width,active:[...document.querySelectorAll('#mnav [aria-current=page],#tabnav [aria-current=page],#attachSellerNav [aria-current=page]')].filter(el=>el.getClientRects().length).length}));

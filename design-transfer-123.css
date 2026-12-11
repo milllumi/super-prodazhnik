@@ -524,3 +524,8 @@ html[data-pre=comic]:not([data-theme=light]) .ncard.tm{background:color-mix(in s
 html[data-pre=comic]:not([data-theme=light]) .nt-pan :is(.nt-gr button:not([aria-pressed=true]),.btn.ghost){background:var(--card);color:var(--text);border-color:var(--cm-outline)}
 html[data-pre=comic]:not([data-theme=light]) .nt-pan .nt-i:not(.new) .nt-k{background:var(--card);color:var(--text);border-color:var(--cm-outline)}
 }
+
+/* Analytics headline: keep complete numeric amounts inside their own tile.
+   Rare oversized amounts can scroll locally; captions may wrap instead. */
+#wrap #app #m-analytics .an4-headline :is(dt,small){min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+#wrap #app #m-analytics .an4-headline dd.num{min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;overflow-x:auto;scrollbar-width:thin}
