@@ -5,7 +5,7 @@ function mount(root,providers,create,validate,scopeOK,confirmedWriter=null){
  let guard=null,busy=false,closed=false,locked=false,scope=null,record=null,index=0,draft=null,status="",days="",sections=[],shops=[],writer=null,reviewBase=null;
  const live=()=>{try{return !closed&&typeof guard==="function"&&guard()===true}catch{return false}};
  const focus=selector=>root.querySelector?.(selector)?.focus({preventScroll:true});
- const clear=()=>{closed=true;draft=null;writer?.cancel();root.replaceChildren();return false};
+ const clear=()=>{if(closed)return false;closed=true;draft=null;writer?.cancel();root.replaceChildren();return false};
  const reset=()=>{draft=null;reviewBase=null;days="";sections=[];shops=[]};
  const compare=x=>{const y=clone(x);if(y.grant)delete y.grant.active;return JSON.stringify(y)};
  const attr=x=>x?" checked":"",disabled=x=>x?" disabled":"";
