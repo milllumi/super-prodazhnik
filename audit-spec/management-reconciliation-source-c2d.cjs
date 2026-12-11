@@ -12,9 +12,35 @@ const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinit
 const period=x=>typeof x==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x);
 const num=(v,k)=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=Number.MAX_SAFE_INTEGER&&(k==="sim1c"||v>=0)&&(k!=="planConv"||v<=100);
 const sameCodes=(a,b)=>dense(a)&&dense(b)&&a.length===b.length&&new Set(a).size===a.length&&a.every(x=>b.includes(x));
+// Diagnostic for the existing named daily SUM row. Column-to-code bindings must
+// already be independently established by the trusted provider; formula inspection
+// cannot establish identity, period, authorization or population on its own.
+function inspectPlanFormula(scope,revisions,proof){
+ try{
+  if(scope.role!=="TM"||scope.canPlan!==true||!exact(proof,["mappingRevision","mainRevision","columns","rows"])||proof.mappingRevision!==revisions.mapping||proof.mainRevision!==revisions.main||!dense(proof.columns)||!dense(proof.rows)||!scope.cutoff||proof.rows.length!==scope.cutoff)return null;
+  const col=x=>typeof x==="string"&&/^[A-Z]{1,2}$/.test(x)?[...x].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0):0;
+  if(!proof.columns.every(c=>exact(c,["column","code"])&&col(c.column)>0&&str(c.code))||!sameCodes(proof.columns.map(c=>c.code),scope.own)||new Set(proof.columns.map(c=>c.column)).size!==proof.columns.length)return null;
+  const columns=new Map(proof.columns.map((c,i)=>[col(c.column),i]));
+  const rows=[];let prior=0;
+  for(const x of proof.rows){
+   if(!exact(x,["row","formula","values","reported"])||!Number.isSafeInteger(x.row)||x.row<1||x.row>1000000||prior&&x.row!==prior+1||typeof x.formula!=="string"||!dense(x.values)||x.values.length!==proof.columns.length||!x.values.every(v=>v===null||num(v,"plan"))||!(x.reported===null||num(x.reported,"plan")))return null;
+   prior=x.row;
+   const m=/^=SUM\(\$?([A-Z]{1,2})\$?([1-9]\d*):\$?([A-Z]{1,2})\$?([1-9]\d*)\)$/i.exec(x.formula.trim());
+   if(!m||Number(m[2])!==x.row||Number(m[4])!==x.row)return null;
+   const lo=col(m[1].toUpperCase()),hi=col(m[3].toUpperCase());
+   if(!lo||hi<lo||hi-lo+1>columns.size)return null;
+   const indices=[];for(let i=lo;i<=hi;i++){if(!columns.has(i))return null;indices.push(columns.get(i))}
+   const sum=indices.every(i=>x.values[i]!==null)?indices.reduce((v,i)=>v+x.values[i],0):null;
+   const all=x.values.every(v=>v!==null)?x.values.reduce((a,b)=>a+b,0):null;
+   if(sum!==null&&!num(sum,"plan")||all!==null&&!num(all,"plan"))return null;
+   rows.push({row:x.row,covered:indices.length,expected:scope.own.length,formulaMatches:sum!==null&&x.reported!==null&&sum===x.reported,fullMatches:all!==null&&x.reported!==null&&all===x.reported});
+  }
+  return {rows,fullPopulation:rows.every(r=>r.covered===r.expected&&r.formulaMatches),auditOnly:true};
+ }catch{return null}
+}
 function adapt(scope,authority,revisions,evidence){
  try{
-  if(!exact(revisions,["main","mapping"])||!Object.values(revisions).every(str)||!exact(evidence,["mappingRevision","sources","aggregates"])||evidence.mappingRevision!==revisions.mapping)return null;
+  if(!exact(revisions,["main","mapping"])||!Object.values(revisions).every(str)||!(exact(evidence,["mappingRevision","sources","aggregates"])||scope.role==="TM"&&scope.canPlan&&exact(evidence,["mappingRevision","sources","aggregates","planFormulaProof"]))||evidence.mappingRevision!==revisions.mapping)return null;
   const codes=[...scope.own,...scope.near.map(x=>x.code)],fields=["sim1c","traffic","simOp","inactive","active",...(scope.canPlan?["plan","planConv"]:[])];
   if(!dense(codes)||!exact(evidence.sources,fields))return null;
   const read=k=>{
@@ -40,6 +66,11 @@ function adapt(scope,authority,revisions,evidence){
     if(a===null)return [k,withheld()];
     if(!exact(a,["state","period","asOf","revision","coveredCodes","populationVerified","values"])||!["verified","absent"].includes(a.state)||typeof a.populationVerified!=="boolean"||!dense(a.coveredCodes)||!a.coveredCodes.every(c=>scope.own.includes(c))||a.state==="absent"&&a.values!==null||a.state==="verified"&&(!dense(a.values)||a.values.length!==n||!a.values.every(v=>v===null||num(v,k))))throw Error("aggregate shape");
     if(!a.populationVerified||!sameCodes(a.coveredCodes,scope.own)||src.status!=="dated"||a.period!==src.period||a.asOf!==src.asOf||a.revision!==src.revision)return [k,withheld()];
+    // Optional additional proof can only veto an existing trusted claim, never grant it.
+    if(k==="plan"&&own(evidence,"planFormulaProof")){
+     const proof=evidence.planFormulaProof,inspection=inspectPlanFormula(scope,revisions,proof);
+     if(!inspection?.fullPopulation||a.state!=="verified"||!proof.rows.every((row,i)=>i>=src.throughDay||row.reported===a.values[i]))return [k,withheld()];
+    }
     return [k,{state:a.state,period:a.period,asOf:a.asOf,revision:a.revision,coveredCodes:a.coveredCodes.slice(),values:a.values===null?null:a.values.map((v,i)=>k==="planConv"||i<src.throughDay?v:null)}];
    }));
   }else if(evidence.aggregates!==null)return null;
@@ -48,4 +79,4 @@ function adapt(scope,authority,revisions,evidence){
   return {revisions:{...revisions},packet,aggregates};
  }catch{return null}
 }
-module.exports={adapt};
+module.exports={adapt,inspectPlanFormula};
