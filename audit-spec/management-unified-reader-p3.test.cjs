@@ -19,6 +19,7 @@ async function runTests(createUnified){
    case "q34_session_revoke_all":return {ok:true,allSessions:true};
    case "q34_data_get":return copy(tm);
    case "q34_team_get":return copy(team);
+   case "q34_manager_roster_get":return {ok:true,period,scopeOnly:true,actor:"Демо ТМ",people:[{name:"Руководитель",role:"РТТ"}],rosterCompletenessConfirmed:false};
    case "q34_grant_get":grantReads++;return {ok:true,target:"продавец",period,revision:0,availableSalons:copy(context.access.targets[0].salons),grant:null,history:[],historyLimit:40};
    case "q34_auth_activity_get":return copy(auth);
    case "q34_source_registry_get":return copy(links);
@@ -67,6 +68,11 @@ async function runTests(createUnified){
  await login(f);const v=await f.c.open("reports"),x=await v.load({tab:"sales"});eq(x.tables[0].rows.at(-1)[1],0,"real zero");eq(x.productionReady,false,"audit only");await reject(()=>v.load({tab:"sim"}),"disabled tab");await f.c.load("team",period);ck(!v.capture()(),"switch invalidates reports");}
  {cases++;const f=fixture();f.context.reports={ownerTag:"демо тм",asOf:"2026-12-10",scope:{role:"TM",period,shops:[{...shop,code:"999"}],canPlan:false,tabs:{sales:true,sim:false,recon:false},actions:{sales:{text:true,xlsx:false},sim:{text:false,xlsx:false},recon:{text:false,xlsx:false}}}};
  await login(f);await reject(()=>f.c.open("reports"),"foreign report territory");eq(f.c.status().state,"signed_out","foreign scope revoked");eq(f.reportReads,0,"no report read");}
+ {cases++;const f=fixture();f.context.system.people.push({name:"Руководитель",role:"РТТ"});await login(f);const v=await f.c.open("auth");ck(v.capture()(),"verified manager admitted");ck(f.calls.some(x=>x.action==="q34_manager_roster_get"&&x.token===token),"same session roster");
+ f.force("q34_manager_roster_get",{ok:true,period,scopeOnly:true,actor:"Демо ТМ",people:[],rosterCompletenessConfirmed:false});await reject(()=>v.read({action:"q34_auth_activity_get",page:1}),"manager removed");eq(f.c.status().state,"signed_out","manager drift purge");eq(f.calls.filter(x=>x.action==="q34_auth_activity_get").length,0,"no log after drift");}
+ for(const [name,role] of [["Чужой руководитель","РТТ"],["Руководитель","УТТ"]]){cases++;const f=fixture();f.context.system.people.push({name,role});await login(f);await reject(()=>f.c.open("auth"),"foreign manager or role");eq(f.c.status().state,"signed_out","unverified manager purge");eq(f.calls.filter(x=>x.action==="q34_auth_activity_get").length,0,"no log dispatch");}
+ {cases++;const f=fixture();f.context.system.people.push({name:"Руководитель",role:"РТТ"});await login(f);f.force("q34_manager_roster_get",{error:"feature_disabled"});await reject(()=>f.c.open("auth"),"roster flag off");eq(f.calls.filter(x=>x.action==="q34_auth_activity_get").length,0,"no legacy fallback");}
+ {cases++;const f=fixture();f.context.system.people.push({name:"Руководитель",role:"РТТ"});await login(f);f.force("q34_manager_roster_get",{ok:true,period,scopeOnly:true,actor:"Другой ТМ",people:[{name:"Руководитель",role:"РТТ"}],rosterCompletenessConfirmed:false});await reject(()=>f.c.open("auth"),"foreign roster actor");eq(f.c.status().state,"signed_out","actor purge");}
  return {checks,cases};
 }
 const run=()=>runTests(create);
