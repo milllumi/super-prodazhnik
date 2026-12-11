@@ -12,14 +12,17 @@ async function open(session,host,current,period){
  const live=()=>current()&&guard()&&session.status().roleTitle===title;
  let territory=null,serial=0;
  const read=async fn=>{if(!live())return deny();const x=await fn();if(!live())return deny();return snapshot(x)};
- async function context(){
+ async function context(valid=live){
+  if(!valid())return deny();
   const raw=await read(()=>session.readLocalScope());
+  if(!valid())return deny();
   if(!['ready','partial'].includes(raw.state)||!raw.data)return deny();
   const p=Personal.personal(raw.data,period,title,session.matchesActor);
   if(p.state!=='partial'||!p.data){session.discardScope();return deny()}
   const list=p.data.shops,signature=JSON.stringify(list.map(z=>[z.code,z.name,z.brand]).sort((a,b)=>a[0].localeCompare(b[0])));
   if(territory!==null&&territory!==signature){session.discardScope();return deny()}
   const x=await read(()=>host.readLocalContext());
+  if(!valid())return deny();
   if(!exact(x,['actor','boundary'])||!session.matchesActor(x.actor)){session.discardScope();return deny()}
   const b=x.boundary,s=b?.scope,e=b?.clientScope,a=b?.authority;
   const codeList=list.map(z=>z.code),sameCodes=y=>Array.isArray(y)&&y.length===codeList.length&&new Set(y).size===codeList.length&&y.every(k=>codeList.includes(k));
@@ -34,9 +37,10 @@ async function open(session,host,current,period){
  return Object.freeze({capture:()=>live,load:async(params={})=>{
   const ticket=++serial;if(!live()||!(exact(params,[])||exact(params,['selection'])))return deny();
   const selection=Object.hasOwn(params,'selection')?params.selection:'all';
-  const first=await context();if(ticket!==serial||!(selection==='all'||first.scope.own.includes(selection)))return deny();
   const ok=()=>live()&&ticket===serial;
-  const result=await readAudit({capture:()=>ok,readContext:context,readRevisions:()=>read(()=>host.readLocalRevisions()),readPacket:async(s,r)=>{
+  const first=await context(ok);if(!ok()||!(selection==='all'||first.scope.own.includes(selection)))return deny();
+  const stable=async()=>{const x=await context(ok);if(JSON.stringify(first)!==JSON.stringify(x))return deny();return x};
+  const result=await readAudit({capture:()=>ok,readContext:stable,readRevisions:()=>read(()=>host.readLocalRevisions()),readPacket:async(s,r)=>{
    const evidence=await read(()=>host.readLocalEvidence(s,r));
    if(!ok())return deny();
    return adapt(s,first.authority,r,evidence);
