@@ -83,3 +83,25 @@ function checkSmoothGeometry(chart){
  return {checks,cases,segments};
 }
 console.log("smooth geometry",checkSmoothGeometry(chart));
+
+ // Independent actual XLSX ZIP/XML readback, not a workbook spy.
+function checkWorkbookContents(chart,adapter,client,fixture,engine){
+ let checks=0,books=0,sheets=0,cells=0,scenarios=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m);
+ const decode=b=>decodeURIComponent(Array.from(b,x=>"%"+x.toString(16).padStart(2,"0")).join(""));
+ function unzip(b){const d=new DataView(b.buffer,b.byteOffset,b.byteLength),o={};let p=0;while(d.getUint32(p,true)===0x04034b50){eq(d.getUint16(p+8,true),0,"stored zip");const size=d.getUint32(p+18,true),len=d.getUint16(p+26,true),extra=d.getUint16(p+28,true),name=decode(b.slice(p+30,p+30+len)),start=p+30+len+extra;ok(!Object.hasOwn(o,name),"unique entry");o[name]=decode(b.slice(start,start+size));p=start+size}eq(d.getUint32(p,true),0x02014b50,"central directory");eq(d.getUint32(b.length-22,true),0x06054b50,"end directory");return o}
+ const unesc=s=>s.replace(/&(?:amp|lt|gt|quot|apos);/g,x=>({"&amp;":"&","&lt;":"<","&gt;":">","&quot;":'"',"&apos;":"'"}[x]));
+ function rows(xml){return [...xml.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)].map(m=>{const r={};for(const c of m[2].matchAll(/<c r="([A-Z]+)\d+"(?: t="inlineStr")?>([\s\S]*?)<\/c>/g)){const val=c[2].match(/<v>(.*?)<\/v>/);r[c[1]]=val?Number(val[1]):unesc(c[2].match(/<t xml:space="preserve">([\s\S]*?)<\/t>/)[1]);cells++}return r})}
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"]){
+  const {bundle:b,e}=fixture(role,canPlan,cutoff,mode,1);for(const s of b.projections.map(p=>p.selection)){scenarios++;const v=client.view(b,e,s);
+   for(const panel of ["main","operator","alert"]){const base=adapter.exportFor(b,e,s,panel,"xlsx",null,engine,null,null);eq(base.state,"ready","baseline");const z=unzip(base.bytes);books++;
+    for(const [name,xml] of Object.entries(z).filter(([k])=>k.startsWith("xl/worksheets/"))){sheets++;ok(!/<f(?:\s|>)/.test(xml),"no formulas");ok(rows(xml).length>0,"rows")}
+    if(panel==="alert"||!cutoff)continue;
+    for(const index of [...new Set([0,cutoff-1])])for(const locked of [false,true]){const interaction={index,locked},picked=chart.interactionContext(v,panel,interaction),x=adapter.exportFor(b,e,s,panel,"xlsx",null,engine,null,null,interaction);eq(x.state,"ready","selected");const zip=unzip(x.bytes);books++;
+     for(const [name,xml] of Object.entries(zip).filter(([k])=>k.startsWith("xl/worksheets/"))){sheets++;const rr=rows(xml),old=rows(z[name]);eq(rr.length,old.length+picked.lines.length,"rows count");for(const line of picked.lines)eq(rr.filter(r=>r.A===line).length,1,"exact selected context");eq(rr.filter(r=>!picked.lines.includes(r.A)),old,"all original rows and typed cells unchanged");ok(!/<f(?:\s|>)/.test(xml),"no formulas")}
+    }
+   }
+  }
+ }
+ return {checks,books,sheets,cells,scenarios};
+}
+console.log("actual workbook contents",checkWorkbookContents(chart,adapter,client,fixture,require('../q34-preview-export.js')));
