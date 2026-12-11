@@ -95,6 +95,20 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     assert.equal(await p.locator('#sb-day-detail').isVisible(),false);
     await visit('main');await p.waitForFunction(()=>!document.querySelector('#tip.on'));
   }
+  // Geometry-only synthetic title fixture, kept separate from report data.
+  const titleGeometry=await p.evaluate(()=>{
+    const source=document.querySelector('#tip.chart-pointer-tooltip');
+    const copy=source.cloneNode(false);copy.classList.add('on');
+    copy.style.left='8px';copy.style.top='8px';copy.style.transition='none';
+    const title=document.createElement('b');copy.append(title);document.body.append(copy);
+    try{
+      title.textContent='11 декабря';const short={width:title.clientWidth,scroll:title.scrollWidth,height:title.clientHeight,line:parseFloat(getComputedStyle(title).lineHeight)};
+      title.textContent='СверхдлинноеНаименованиеТорговойТочкиБезРазделителей'.repeat(2);
+      return {short,long:{width:title.clientWidth,scroll:title.scrollWidth,right:copy.getBoundingClientRect().right},viewport:innerWidth};
+    }finally{copy.remove();}
+  });
+  assert.ok(titleGeometry.short.scroll<=titleGeometry.short.width+1&&titleGeometry.short.height<=titleGeometry.short.line+1,'short tooltip title remains one line');
+  assert.ok(titleGeometry.long.scroll<=titleGeometry.long.width+1&&titleGeometry.long.right<=titleGeometry.viewport-7,'long tooltip title does not clip');
   assert.deepEqual(errors,[]);
   console.log('PASS',role,width,pre,scheme,'real charts, tracking, fixation, keyboard/touch, no stale floating detail');
   await c.close();

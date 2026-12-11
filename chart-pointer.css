@@ -4,7 +4,7 @@ html.xp [data-chart-pointer-summary]{position:static!important;width:auto!import
 .chart-pointer-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #tip.chart-pointer-tooltip{position:fixed;z-index:2147482000;max-width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:hidden;pointer-events:none;padding:9px 12px;color:var(--text);background:var(--card-solid,var(--bg));border:var(--ct-border,1px) solid var(--ct-neutral-stroke,var(--line));border-radius:var(--ct-field-r,12px);box-shadow:0 6px 22px #0005;font:500 12.5px/1.36 system-ui,sans-serif}
 html[data-pre=comic] #tip.chart-pointer-tooltip{border-width:2px;box-shadow:3px 3px 0 var(--text)}
-#tip.chart-pointer-tooltip b{font-weight:770;margin:0 0 2px;color:var(--text)}
+#tip.chart-pointer-tooltip b{font-weight:770;margin:0 0 2px;color:var(--text);overflow-wrap:anywhere}
 #tip.chart-pointer-tooltip span{color:var(--text);overflow-wrap:anywhere}
 #tip.chart-pointer-tooltip small{display:block;color:var(--muted);font-size:10px;font-weight:650;margin-top:5px}
 #tip.chart-pointer-tooltip small[hidden]{display:none}
