@@ -293,3 +293,36 @@ async function guardedSourceRegression(server,client){
  return {checks,cases,denials,views,reads};
 }
 guardedSourceRegression(require('./management-reconciliation-server-d13.cjs'),require('./management-reconciliation-client-c2c.cjs')).then(x=>console.log("guarded server source lifecycle",x)).catch(e=>{console.error(e);process.exitCode=1;});
+
+ // Registry-bound source evidence, with actual source model/client/controller. Synthetic readers only.
+async function sourceAdapterRegression(adapter,server,auth,client,code){
+ let checks=0,cases=0,views=0,denials=0,unknownCells=0;const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(m+" "+JSON.stringify([a,b]).slice(0,200))};const ok=(a,m)=>eq(!!a,true,m),copy=x=>JSON.parse(JSON.stringify(x));
+ const books={DATA:"D".repeat(30),SYSTEM:"S".repeat(30),BONUS:"B".repeat(30),KPI:"K".repeat(30)},excluded=["P".repeat(30)];
+ const start=code.indexOf("function q34SourceRegistryParse_("),end=code.indexOf("function q34SourceLinksRead_",start);if(start<0||end<0)throw Error("registry anchor");
+ const legacy=new Function("CONFIG",code.slice(start,end)+";return q34SourceRegistryParse_;")({SPREADSHEET_ID:excluded[0]});
+ for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const [period,day] of [["2026-12",31],["2027-02",28],["2028-02",29],["2027-04",30]])for(const mode of ["dated","partial","stale","undated","missing","ambiguous"]){
+  const reg={version:1,environment:"audit",period,sources:books},raw=JSON.stringify(reg),config=adapter.registry(raw,excluded);ok(config,"valid registry");eq(config,reg,"registry contents");ok(legacy(raw),"actual registry parser agrees");
+  for(const bad of [{...reg,environment:"production"},{...reg,period:"2027-13"},{...reg,sources:{...books,DATA:books.KPI}},{...reg,sources:{...books,DATA:excluded[0]}},{...reg,sources:{...books,DATA:"https://bad"}},{...reg,extra:true}]){eq(adapter.registry(JSON.stringify(bad),excluded),null,"bad registry");eq(legacy(JSON.stringify(bad)),null,"actual registry parser rejects");denials++}
+  const session={actor:"A",role,active:true,revision:"S",expiresAt:2000},assignment={actor:"A",role,revision:"R",book:books.KPI,period,shops:[{code:"X",label:"Test X",brand:"B1",owner:role==="TM"?"A":"TM1"},{code:"Y",label:"Test Y",brand:"B2",owner:role==="TM"?"A":"TM1"}]};
+  const rights={actor:"A",role,sessionRevision:"S",assignmentRevision:"R",book:books.KPI,period,expiresAt:2000,canPlan,actions:{chart:true,card:true,text:true,xlsx:true},near:role==="TM"?[]:[{code:"N",label:"Test N",brand:"B3",parent:"X",relation:"same-address-other-brand",allowed:true}]},calendar={book:books.KPI,period,asOf:period+"-"+day,cutoff:day},context={session,assignment,rights,calendar,sourceRevision:"snapshot"};
+  const resolved=auth.resolve({selection:"all"},session,assignment,rights,calendar,1000);ok(resolved,"valid scope");
+  const snapshot={book:books.KPI,revision:"snapshot",scope:resolved.scope},names=adapter.metrics(resolved.scope),codes=[...resolved.scope.own,...resolved.scope.near.map(x=>x.code)],binding={period,snapshotRevision:"snapshot",metrics:Object.fromEntries(names.map(k=>[k,{slot:k==="plan"||k==="planConv"?"KPI":"DATA",revision:"metric-"+k}]))};
+  const ev=Object.fromEntries(names.map(k=>{
+   const scalar=k==="planConv",named=role==="TM"&&["traffic","plan","planConv"].includes(k),affected=["traffic","simOp","inactive","active","planConv"].includes(k),status=affected&&["stale","undated","missing","ambiguous"].includes(mode)?mode:"dated",throughDay=status==="dated"?(mode==="partial"?day-1:day):0,p=status==="stale"?"2025-01":status==="dated"?period:null,asOf=status==="dated"?calendar.asOf:null;
+   const rows=codes.filter(c=>mode!=="missing"||!affected||c!=="Y").map((c,i)=>({code:c,identity:mode==="ambiguous"&&affected?"ambiguous":"exact",values:Array.from({length:scalar?1:day},(_,j)=>j===0?0:scalar?10:i+1)}));
+   return [k,{book:books[binding.metrics[k].slot],period:p,asOf,throughDay,revision:binding.metrics[k].revision,status,rows,aggregate:named?{state:"verified",period:p,asOf,revision:binding.metrics[k].revision,coveredCodes:mode==="partial"?["X"]:resolved.scope.own.slice(),values:Array.from({length:scalar?1:day},(_,j)=>j>=throughDay&&!scalar?null:scalar?10:5)}:null}];
+  }));
+  const r=adapter.adapt(snapshot,config,binding,ev);cases++;ok(r,"adapted source");
+  eq(r.packet.sourceComplete,false,"never confirmed");eq(Object.hasOwn(r.packet,"conversion"),canPlan,"plan only when authorized");
+  for(const k of names){const actual=k==="planConv"?r.packet.conversion:r.packet.series[k],src=ev[k];eq(actual.rows.map(x=>x.code),codes,"exact scope");
+   for(const row of actual.rows){const origin=src.rows.find(x=>x.code===row.code);for(let i=0;i<row.values.length;i++){const expected=src.status==="dated"&&origin?.identity==="exact"&&(k==="planConv"||i<src.throughDay)?origin.values[i]:null;eq(row.values[i],expected,"withhold unproven cells");if(expected===null)unknownCells++}}
+   if(role==="TM"&&["traffic","plan","planConv"].includes(k))eq(r.aggregates[k].state,src.status==="dated"&&mode!=="partial"?"verified":"unverified","named coverage");
+  }
+  const resp=await server.read({selection:"all"},{now:()=>1000,current:()=>true,readContext:async()=>copy(context),readSource:async s=>adapter.adapt(s,config,binding,ev)});eq(resp.state,"ready","controller integration");
+  for(const sel of ["all",...codes]){const v=client.view(resp.bundle,resp.scope,sel);ok(v,"client integration");views++;eq(v.days.length,day,"calendar");eq(Object.hasOwn(v.series,"plan"),canPlan,"plan scope")}
+  const deny=(idx,fn)=>{const a=copy([snapshot,config,binding,ev]);fn(a[idx]);eq(adapter.adapt(...a),null,"deny evidence");denials++};
+  deny(0,x=>x.book=books.DATA);deny(0,x=>x.scope.cutoff=day+1);deny(0,x=>x.scope.own.push("X"));deny(1,x=>x.period="2025-01");deny(2,x=>x.snapshotRevision="changed");deny(2,x=>x.metrics.sim1c.slot="BONUS");deny(3,x=>x.sim1c.book=books.SYSTEM);deny(3,x=>x.sim1c.revision="changed");deny(3,x=>x.sim1c.rows.push(copy(x.sim1c.rows[0])));deny(3,x=>x.sim1c.rows[0].code="foreign");deny(3,x=>x.sim1c.rows[0].values[0]="0");deny(3,x=>x.sim1c.period="2025-01");deny(3,x=>x.sim1c.throughDay=day+1);
+ }
+ return {checks,cases,views,denials,unknownCells};
+}
+sourceAdapterRegression(require('./management-reconciliation-source-d14.cjs'),require('./management-reconciliation-server-d13.cjs'),require('./management-reconciliation-authority-d12.cjs'),require('./management-reconciliation-client-c2c.cjs'),require('node:fs').readFileSync(require('node:path').join(__dirname,'..','Code.gs'),'utf8')).then(x=>console.log("registry source adapter",x)).catch(e=>{console.error(e);process.exitCode=1;});
