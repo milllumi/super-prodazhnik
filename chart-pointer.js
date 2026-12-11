@@ -13,7 +13,21 @@
   const title=d.createElement('b'),body=d.createElement('div'),locked=d.createElement('small');
   locked.textContent='Данные закреплены';tip.append(title,body,locked);
   let hover=null,pin=null,paintFrame=0,lastText='',focused=null,scrollCheck=false;
+  let contextObserver=null,contextNodes=[];
   function inView(e){return e?.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';}
+  function valid(item){
+    return !!item&&inView(item.element)&&item.group.isConnected&&item.group.contains(item.element)&&
+      (item.key!=null||groupOf(item.element)===item.group)&&!!item.value();
+  }
+  function watchContext(item){
+    const nodes=[];
+    for(let n=item?.element;n;n=n.parentElement)nodes.push(n);
+    if(nodes.length===contextNodes.length&&nodes.every((n,i)=>n===contextNodes[i]))return;
+    contextObserver?.disconnect();contextObserver=null;contextNodes=nodes;
+    if(!nodes.length)return;
+    contextObserver=new MutationObserver(schedule);
+    for(const n of nodes)contextObserver.observe(n,{childList:true,attributes:true,attributeFilter:['class','style','hidden','inert','open','data-tip']});
+  }
   function groupOf(el){return el?.closest(grouped)||el?.closest('.card,.rp-dir,section')||el;}
   function pointOf(target){
     const e=target?.closest?.(points);
@@ -89,11 +103,12 @@
       }
     }
     let item=pin||hover;
-    if(item&&!inView(item.element)){
+    if(item&&!valid(item)){
       if(pin)setPin(null);else setHover(null);
       item=null;
     }
-    if(!item||!item.value()){
+    watchContext(item);
+    if(!item){
       hideTip();return;
     }
     const rect=item.rect();
@@ -204,7 +219,7 @@
   }
   root.ChartPointer={
     external,
-    pinnedFor:el=>!!pin&&(pin.group===el||el.contains(pin.element)),
-    linesFor:el=>pin&&(pin.group===el||el.contains(pin.element))?pin.value().split('\n').filter(Boolean):null
+    pinnedFor:el=>valid(pin)&&(pin.group===el||el.contains(pin.element)),
+    linesFor:el=>valid(pin)&&(pin.group===el||el.contains(pin.element))?pin.value().split('\n').filter(Boolean):null
   };
 })(globalThis);
