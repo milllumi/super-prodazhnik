@@ -1,8 +1,8 @@
 # SUPER PROдажник — реестр задач
-Снимок на 11.12.2026 P3-n/P1-n. Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
+Снимок на 11.12.2026 P3-o/P1-o. Канонический взвешенный реестр с доказательствами, историей и всеми 109 вехами: [AUDIT-READINESS.md](AUDIT-READINESS.md). Этот файл — индекс незакрытых вех и контрольная точка, не новая методика. Нумерация T01–T17 — навигационные идентификаторы открытых вех, без пересчёта веса. Обновлять вместе с каноническими документами; не удалять историю.
  
 ## Текущая оценка
-78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code checkpoint 175704a, [CI 48846902406](https://github.com/milllumi/super-prodazhnik/actions/runs/48846902406) queued. 40/40 server-to-renderer checks, 10 cases, Apps Script/session I/O doubles; 25/25 new unified checks, 6 cases, 20 actual modules/2 unused stubs; native CI not verified. See [passport P3-n](AUDIT-PASSPORT.md).
+78.50% → 78.50%; 92/109, 17 открытых, gates 1/8; 30/30 кандидатов, 30/30 интерактивных, не принятые production-функции. Исторический индекс 72% несопоставим. Дизайн согласован 10.12; actual separate visual branch not merged. Code checkpoint f0fcb38, [CI 48848875601](https://github.com/milllumi/super-prodazhnik/actions/runs/48848875601) queued. 104/104 server-to-renderer checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused stubs; native CI not verified. See [passport P3-o](AUDIT-PASSPORT.md).
  
 | ID | Веха | Статус / следующий критерий |
 |---|---|---|
@@ -25,8 +25,8 @@
 | T17 | Разрешение публикации | Отложено владельцем, запрещено до явного согласования |
  
 ## Статусы и продолжение
-- Выполнено и проверено на изолированном уровне: P3-n protected TM month server-to-renderer chain (40/40 + 25/25 new unified); prior P3-m journal and P1-m bounded source proof retained; not live integration.
-- Выполнено, требует проверки: P3-n actual staging auth, browser host/export entitlement, native CI and latency; P3-m orphan/history parity; P1-k formula proof actual provider integration.
-- В работе: P3-o/P1-o selected reports server chain (sales/SIM), historical/write parity; local near/plan, export and orphan authority require independent proof; source corrections only with owner approval; P2 исторические поля/записи параллельно.
+- Выполнено и проверено на изолированном уровне: P3-o protected TM sales/SIM server-to-renderer chains (104/104 incl. prior 40 month checks, 24/24 new unified); P3-n month and P3-m journal retained; not live integration.
+- Выполнено, требует проверки: P3-o/P3-n actual staging auth, native CI, browser/menu/loading/export entitlement and latency; P3-m orphan/history parity; P1-k formula proof actual provider integration.
+- В работе: P3-p/P1-p real reconciliation adapter where authority proven, historical/write parity; local near/plan, export and orphan authority require independent proof; source corrections only with owner approval; P2 исторические поля/записи параллельно.
 - Не выполнено / заблокировано / отложено: вехи T01–T17 выше; детальные подэтапы в [ROADMAP](AUDIT-ROADMAP.md), [READINESS](AUDIT-READINESS.md).
 - Дизайн-ветку не объединять самовольно; P4 native и независимая visual приёмка, P5 отдельная миграция. Не запускать повторные CI ради числа, не уменьшать тесты. Публикация/merge/main/production/source writes запрещены.
