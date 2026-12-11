@@ -48,6 +48,7 @@ function create({now,nonce}){
   if(!allowed(role,live))return {status:'unverified'};
   return result.status==='verified'?{status:'verified',revision:result.revision}:{status:result.status};
  }
- return Object.freeze({read,prepare,commit,dispose});
+ function cancel(key){if(drafts.get(key)?.committing)return {status:'unavailable'};dispose(key);return {status:'cancelled'}}
+ return Object.freeze({read,prepare,commit,dispose,cancel});
 }
 module.exports={create,permitted};

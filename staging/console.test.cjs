@@ -4,10 +4,10 @@ function runConsole(source){
  let checks=0;const eq=(a,b)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error('console '+checks+' '+JSON.stringify([a,b]))};
  const nodes=new Map(),events={},timers=new Map(),requests=[];let clock=1000,timerId=0;
  function node(tag){return {tag,children:[],textContent:'',disabled:false,value:'',handlers:{},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.textContent=''},addEventListener(k,f){this.handlers[k]=f}}}
- for(const id of ['account','pin','status','login','check','logout','reportLoad','reportSalon','report'])nodes.set(id,node(id));
+ for(const id of ['account','pin','status','login','check','logout','reportLoad','reportSalon','report','accessRead','accessData','accessSection','accessShop','accessIssue','accessRevoke','accessSummary','accessConfirm','accessCancel'])nodes.set(id,node(id));
  const $=id=>nodes.get(id),doc={getElementById:$,createElement:node},Option=function(label,value){return {label,value}};
  const send=(url,opt)=>{if(url!=='/api/staging')throw Error('external');return new Promise(resolve=>requests.push({p:JSON.parse(opt.body),resolve}))};
- const fakeDate={now:()=>clock},set=(f,delay)=>{timers.set(++timerId,{f,at:clock+delay});return timerId},clear=id=>timers.delete(id);
+ const fakeDate=function(t){return new Date(t)};fakeDate.now=()=>clock;const unused={now:()=>clock},set=(f,delay)=>{timers.set(++timerId,{f,at:clock+delay});return timerId},clear=id=>timers.delete(id);
  new Function('document','Option','fetch','Date','setTimeout','clearTimeout','addEventListener',source)(doc,Option,send,fakeDate,set,clear,(k,f)=>events[k]=f);
  const tick=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
  const settle=async (idx,v,status=200)=>{requests[idx].resolve({ok:status<300,status,json:async()=>v});await tick()};
@@ -20,6 +20,8 @@ function runConsole(source){
  fire('logout');await tick();await settle(requests.length-1,{ok:true,synthetic:true});await login('УТТ','c',2000);fire('reportLoad');await tick();const late=requests.length-1;clock=2001;for(const [id,t] of [...timers])if(t.at<=clock){timers.delete(id);t.f()}eq($('report').children.length,0);eq($('reportLoad').disabled,true);eq($('status').textContent,'Тестовая сессия истекла');await settle(late,{ok:true,synthetic:true,report});eq($('report').children.length,0);
  await login('РТТ','d',5000);fire('reportLoad');await tick();await settle(requests.length-1,{ok:false,error:'invalid_session'},401);eq($('reportLoad').disabled,true);eq($('report').children.length,0);
  await login('РТТ','e',5000);fire('reportLoad');await tick();const hidden=requests.length-1;events.pagehide();await settle(hidden,{ok:true,synthetic:true,report});eq($('report').children.length,0);eq($('reportLoad').disabled,true);
+ const access={format:'staging-access-v1',target:'fixture-sp',label:'Тестовый СП',revision:0,availableSalons:[{key:'fixture-a',name:'А'}],grant:null,history:[],synthetic:true,productionReady:false,affectsPermissions:false};
+ await login('ТМ','tm',5000);eq($('accessRead').disabled,false);eq($('reportLoad').disabled,true);fire('accessRead');await tick();eq(requests.at(-1).p.action,'access_read');await settle(requests.length-1,{ok:true,synthetic:true,data:access});eq($('accessIssue').disabled,false);$('accessSection').value='dayres';$('accessShop').value='fixture-a';fire('accessIssue');await tick();eq(requests.at(-1).p.input.sections,['dayres']);eq($('accessConfirm').disabled,true);const confirmation='a'.repeat(32),summary={action:'issue',employee:'Тестовый СП',sections:['dayres'],salons:['А'],until:100000};await settle(requests.length-1,{ok:true,synthetic:true,data:{status:'confirmation_required',confirmation,summary}});eq($('accessConfirm').disabled,false);eq($('accessSummary').textContent.includes('Тестовый СП'),true);fire('accessConfirm');await tick();eq(requests.at(-1).p,{action:'access_commit',token:'tm',confirmation,confirm:true});eq($('accessConfirm').disabled,true);const writing=requests.length-1;fire('logout');await tick();await settle(writing,{ok:true,synthetic:true,data:{status:'verified',revision:1}});eq($('accessData').children.length,0);eq($('accessRead').disabled,true);eq($('accessConfirm').disabled,true);await settle(requests.length-1,{ok:true,synthetic:true});
  return checks;
  })();
 }

@@ -46,12 +46,12 @@ function create({root=path.join(__dirname,'..'),password,now=Date.now}={}){
       return json(res,200,{ok:true,synthetic:true,report});
      }catch{return json(res,live()?403:401,{error:live()?'forbidden':'invalid_session'})}
     }
-    if((p.action==='access_read'&&keys('action','token'))||(p.action==='access_prepare'&&keys('action','token','input'))||(p.action==='access_commit'&&keys('action','token','confirmation','confirm'))){
+    if((p.action==='access_read'&&keys('action','token'))||(p.action==='access_prepare'&&keys('action','token','input'))||(p.action==='access_commit'&&keys('action','token','confirmation','confirm'))||(p.action==='access_cancel'&&keys('action','token'))){
      const s=typeof p.token==='string'?sessions.get(p.token):null,live=()=>!!s&&sessions.get(p.token)===s&&s.expires>now();
      if(!live())return json(res,401,{error:'invalid_session'});
      if(!Access.permitted(s.role))return json(res,403,{error:'forbidden'});
      try{
-      const data=p.action==='access_read'?await access.read(s.role,live):p.action==='access_prepare'?await access.prepare(p.token,s.role,p.input,live):await access.commit(p.token,s.role,p.confirmation,p.confirm,live);
+      const data=p.action==='access_read'?await access.read(s.role,live):p.action==='access_prepare'?await access.prepare(p.token,s.role,p.input,live):p.action==='access_cancel'?access.cancel(p.token):await access.commit(p.token,s.role,p.confirmation,p.confirm,live);
       if(!live())return json(res,401,{error:'invalid_session'});
       return json(res,200,{ok:true,synthetic:true,data});
      }catch{return json(res,live()?403:401,{error:live()?'forbidden':'invalid_session'})}

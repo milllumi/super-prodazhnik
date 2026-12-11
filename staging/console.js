@@ -1,10 +1,12 @@
 'use strict';
-(()=>{const $=id=>document.getElementById(id);let token=null,serial=0,role=null,expiry=null;
+(()=>{const $=id=>document.getElementById(id);let token=null,serial=0,role=null,expiry=null,accessView=null,draft=null;
 const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);return n};
 function clear(){ $('report').replaceChildren();$('reportSalon').replaceChildren(new Option('Все закреплённые','all'));$('reportSalon').disabled=true; }
-function controls(){ $('reportLoad').disabled=!token||!['РТТ','УТТ'].includes(role); }
+function accessControls(){const permitted=!!token&&role==='ТМ',ready=permitted&&!!accessView&&!draft;$('accessRead').disabled=!permitted;$('accessSection').disabled=!ready;$('accessShop').disabled=!ready;$('accessIssue').disabled=!ready;$('accessRevoke').disabled=!ready||!accessView?.grant||accessView.grant.revoked;$('accessConfirm').disabled=!permitted||!draft;$('accessCancel').disabled=!permitted||!draft;}
+function clearAccess(){accessView=null;draft=null;$('accessData').replaceChildren();$('accessShop').replaceChildren();$('accessSummary').textContent='';accessControls()}
+function controls(){ $('reportLoad').disabled=!token||!['РТТ','УТТ'].includes(role);accessControls(); }
 async function post(payload){const r=await fetch('/api/staging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});return {r,v:await r.json()}}
-function reset(){clearTimeout(expiry);expiry=null;token=null;role=null;clear();controls()}
+function reset(){clearTimeout(expiry);expiry=null;token=null;role=null;clear();clearAccess();controls()}
 function scheduleExpiration(at){clearTimeout(expiry);if(!Number.isSafeInteger(at)||at<=Date.now()){serial++;reset();$('status').textContent='Тестовая сессия истекла';return false;}const t=token;expiry=setTimeout(()=>{if(token===t){serial++;reset();$('status').textContent='Тестовая сессия истекла'}},Math.min(at-Date.now(),2147483647));return true;}
 function render(v){
  if(v?.format!=='staging-reconciliation-v1'||v.auditOnly!==true||v.productionReady!==false||v.payrollConfirmed!==false||!v.filters?.length||!Array.isArray(v.days)||Object.values(v.actions??{}).some(Boolean))throw Error('bad fixture');
@@ -26,5 +28,38 @@ async function request(action){const seq=++serial,prior=token;const payload=acti
  if(action==='login'){token=v.token;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'&&!scheduleExpiration(v.expires))return;controls();$('status').textContent=action==='logout'?'Тестовая сессия завершена':'Тестовая роль: '+v.role;
  }catch{if(seq===serial){reset();$('status').textContent='Локальный API недоступен'}}}
 for(const [id,action] of [['login','login'],['check','session'],['logout','logout']])$(id).addEventListener('click',()=>void request(action));
+
+function showAccess(v){
+ if(v?.format!=='staging-access-v1'||v.synthetic!==true||v.productionReady!==false||v.affectsPermissions!==false||v.target!=='fixture-sp'||!Number.isSafeInteger(v.revision)||!Array.isArray(v.availableSalons)||!Array.isArray(v.history))throw Error('invalid access projection');
+ accessView=v;draft=null;const lines=[el('p',v.label+' · версия '+v.revision),el('p',!v.grant?'Нет тестового разрешения':v.grant.revoked?'Отозвано':v.grant.active?'Активно в тестовой записи':'Истекло')];
+ if(v.grant)lines.push(el('p','Разделы: '+v.grant.sections.join(', ')+' · до '+new Date(v.grant.until).toISOString()));
+ const history=el('ul');for(const h of v.history)history.append(el('li','Версия '+h.revision+' · '+(h.action==='issue'?'Выдано':'Отозвано')));lines.push(history);$('accessData').replaceChildren(...lines);
+ $('accessShop').replaceChildren(...v.availableSalons.map(z=>new Option(z.name,z.key)),new Option('Все тестовые салоны','all'));$('accessShop').value=v.availableSalons[0]?.key??'';$('accessSummary').textContent='';accessControls();
+}
+async function accessAction(action,extra={}){
+ if(!token||role!=='ТМ')return;
+ const seq=++serial,current=token;
+ // Clear stale contents during reads and require new readback after every mutation.
+ if(action==='access_read'||action==='access_commit'){clearAccess();$('accessData').append(el('p','Проверяем…'))}
+ else {draft=null;accessControls();$('accessSummary').textContent='Проверяем…'}
+ try{
+ const {r,v}=await post({action,token:current,...extra});if(seq!==serial||current!==token)return;
+ if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearAccess();$('status').textContent='Тестовый доступ недоступен';return}
+ if(action==='access_read'){showAccess(v.data);return}
+ if(action==='access_prepare'&&v.data?.status==='confirmation_required'&&typeof v.data.confirmation==='string'&&/^[a-f0-9]{32}$/.test(v.data.confirmation)&&v.data.summary){
+  const summary=v.data.summary;draft=v.data.confirmation;
+  $('accessSummary').textContent=(summary.action==='issue'?'Выдать':'Отозвать')+' · '+summary.employee+' · '+summary.sections.join(', ')+' · '+summary.salons.join(', ')+' · до '+new Date(summary.until).toISOString();accessControls();return
+ }
+ const result=v.data?.status;
+ clearAccess();$('status').textContent=result==='verified'?'Тестовая запись подтверждена сервером':result==='cancelled'?'Подготовка отменена':'Изменение не подтверждено: '+String(result??'unknown');
+ // Never automatically retry a write; a fresh read is allowed only on user action.
+ }catch{if(seq===serial){clearAccess();$('status').textContent='Результат недоступен. Не повторяйте запись без проверки.'}}
+}
+$('accessRead').addEventListener('click',()=>void accessAction('access_read'));
+$('accessIssue').addEventListener('click',()=>{if(!accessView||draft)return;const section=$('accessSection').value,shop=$('accessShop').value,sections=section==='both'?['dayres','dayplan']:[section],shopKeys=shop==='all'?accessView.availableSalons.map(z=>z.key):[shop];void accessAction('access_prepare',{input:{action:'issue',target:accessView.target,until:Date.now()+86400000,sections,shopKeys}})});
+$('accessRevoke').addEventListener('click',()=>{if(accessView&&!draft)void accessAction('access_prepare',{input:{action:'revoke',target:accessView.target}})});
+$('accessConfirm').addEventListener('click',()=>{if(draft)void accessAction('access_commit',{confirmation:draft,confirm:true})});
+$('accessCancel').addEventListener('click',()=>{if(draft)void accessAction('access_cancel')});
+
 $('reportLoad').addEventListener('click',()=>void load());$('reportSalon').addEventListener('change',()=>void load($('reportSalon').value));addEventListener('pagehide',()=>{serial++;reset()});
 })();
