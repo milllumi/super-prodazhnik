@@ -75,7 +75,7 @@
   }else if(snapshot){
    if(own(response,'format'))return failure('invalid_response','Ответ не соответствует контракту');
    if(action==='q34_discrepancy_get'){
-    if(!discrepancyResponse(response,{filter:params.filter,page:params.page}))return failure('invalid_response','Ответ не соответствует контракту');
+    if(!obj(params)||!discrepancyResponse(response,{filter:params.filter,page:params.page}))return failure('invalid_response','Ответ не соответствует контракту');
    }else if(action==='q34_manager_roster_get'){
     const exact=(v,k)=>obj(v)&&Object.keys(v).length===k.length&&k.every(x=>own(v,x));
     const validName=v=>typeof v==='string'&&v.length<=200&&!/[\x00-\x1f]/.test(v)&&v===v.trim()&&v.length>0;
