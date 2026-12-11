@@ -3,6 +3,10 @@
 // independent server evidence and are intentionally unavailable in this isolated path.
 const Personal=require('../q34-client-personal.js'),{readAudit}=require('./management-reconciliation-boundary-c2d.cjs'),{adapt}=require('./management-reconciliation-source-c2d.cjs'),Client=require('./management-reconciliation-client-c2c.cjs'),{snapshot}=require('./management-selected-reports-p3.cjs');
 const exact=(x,k)=>x&&Object.getPrototypeOf(x)===Object.prototype&&Object.keys(x).length===k.length&&k.every(z=>Object.hasOwn(x,z));
+// Compare detached raw evidence before normalization can discard unverified values.
+// Object member order is immaterial; array order and every scalar remain significant.
+const same=(a,b)=>{if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ const k=Object.keys(a);return k.length===Object.keys(b).length&&k.every(z=>Object.hasOwn(b,z)&&same(a[z],b[z]));};
 const roleMap={'РТТ':'RTT','УТТ':'UTT'};
 const deny=()=>{throw Error('isolated_local_scope_denied')};
 async function open(session,host,current,period){
@@ -39,10 +43,12 @@ async function open(session,host,current,period){
   const selection=Object.hasOwn(params,'selection')?params.selection:'all';
   const ok=()=>live()&&ticket===serial;
   const first=await context(ok);if(!ok()||!(selection==='all'||first.scope.own.includes(selection)))return deny();
-  const stable=async()=>{const x=await context(ok);if(JSON.stringify(first)!==JSON.stringify(x))return deny();return x};
+  const stable=async()=>{const x=await context(ok);if(!same(first,x))return deny();return x};
+  let rawFirst;
   const result=await readAudit({capture:()=>ok,readContext:stable,readRevisions:()=>read(()=>host.readLocalRevisions()),readPacket:async(s,r)=>{
    const evidence=await read(()=>host.readLocalEvidence(s,r));
    if(!ok())return deny();
+   if(rawFirst===undefined)rawFirst=evidence;else if(!same(rawFirst,evidence))return deny();
    return adapt(s,first.authority,r,evidence);
   }});
   if(!ok()||!result)return deny();
