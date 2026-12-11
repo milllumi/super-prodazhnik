@@ -1,7 +1,7 @@
 'use strict';
 // Trusted isolated host boundary; no production coordinator or raw endpoint exposed.
-const access=require('./management-access-tariffs-p2.cjs'),system=require('./management-quality-system-p2.cjs'),summary=require('./management-summary-p2.cjs'),journal=require('./management-discrepancy-p2.cjs'),provider=require('./management-provider-p3.cjs');
-function createHub(host,access,system,summary,journal,provider){
+const access=require('./management-access-tariffs-p2.cjs'),system=require('./management-quality-system-p2.cjs'),summary=require('./management-summary-p2.cjs'),journal=require('./management-discrepancy-p2.cjs'),provider=require('./management-provider-p3.cjs'),bonus=require('./management-tm-bonus-p2.cjs');
+function createHub(host,access,system,summary,journal,provider,bonus){
  const exact=(o,k)=>o&&Object.getPrototypeOf(o)===Object.prototype&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x)),copy=x=>JSON.parse(JSON.stringify(x));
  const str=x=>typeof x==="string"&&x.length>0&&x.length<=200&&x.trim()===x&&!/[\x00-\x1f]/.test(x);
  if(host?.isolatedWriteTest!==true||!["capture","readContext","read","readReport","write","nonce"].every(k=>typeof host[k]==="function")||typeof host?.store?.compareAndSwap!=="function")throw TypeError("isolated trusted host required");
@@ -10,22 +10,24 @@ function createHub(host,access,system,summary,journal,provider){
  const deny=()=>{throw Error("scope_denied")};
  const staticContext=c=>{const x=copy(c);delete x.now;if(x.access)delete x.access.now;return JSON.stringify(x)};
  function valid(c){
-  if(!exact(c,["role","actor","period","now","access","system","summary","discrepancy"])||c.role!=="TM"||!str(c.actor)||c.period!=="2026-12"||!Number.isSafeInteger(c.now)||c.now<0||c.now>253402290000000)return false;
+  if(!exact(c,["role","actor","period","now","access","system","summary","discrepancy","tmBonus"])||c.role!=="TM"||!str(c.actor)||c.period!=="2026-12"||!Number.isSafeInteger(c.now)||c.now<0||c.now>253402290000000)return false;
   const day=new Date(c.now+10800000).toISOString().slice(0,10);
   return (c.access===null||access.scopeOK(c.access)&&c.access.actor===c.actor&&c.access.now===c.now&&c.access.period===c.period)
    &&(c.system===null||system.scopeOK(c.system)&&c.system.period===c.period&&Date.parse(c.system.asOf)<=c.now)
    &&(c.summary===null||summary.scopeOK(c.summary)&&c.summary.period===c.period&&c.summary.asOf<=day)
-   &&(c.discrepancy===null||journal.scopeOK(c.discrepancy)&&c.discrepancy.period===c.period&&c.discrepancy.asOf<=day);
+   &&(c.discrepancy===null||journal.scopeOK(c.discrepancy)&&c.discrepancy.period===c.period&&c.discrepancy.asOf<=day)
+   &&(c.tmBonus===null||bonus.scopeOK(c.tmBonus)&&c.tmBonus.period===c.period&&c.tmBonus.asOf<=day);
  }
  async function context(seq){
   if(!live()||serial!==seq)return deny();
-  const raw=await host.readContext();if(!live()||serial!==seq)return deny();
+  const original=await host.readContext();if(!live()||serial!==seq)return deny();
+  const raw=exact(original,["role","actor","period","now","access","system","summary","discrepancy"])?{...original,tmBonus:null}:original;
   if(!valid(raw)){dead=true;return deny()}
   const c=copy(raw);if(bound&&(staticContext(bound)!==staticContext(c)||c.now<bound.now)){dead=true;return deny()}
   bound=copy(c);return c;
  }
  async function open(id){
-  const seq=++serial;if(!["auth","links","access","tariffs","summary","discrepancy"].includes(id))return deny();
+  const seq=++serial;if(!["auth","links","access","tariffs","summary","discrepancy","tmBonus"].includes(id))return deny();
   const domain=["auth","links"].includes(id)?"system":["access","tariffs"].includes(id)?"access":id;
   const current=()=>live()&&seq===serial;
   const scoped=async()=>{const c=await context(seq);if(c[domain]===null)return deny();return c[domain]};
@@ -45,15 +47,16 @@ function createHub(host,access,system,summary,journal,provider){
   }});
   // Report source packets remain inside trusted host. Return only calculated projection, not raw rows.
   return Object.freeze({capture:()=>current,load:async (params={})=>{
-   const ticket=++requestSerial,s=await scoped();let selection="all",filter="all",page=1;
+   const ticket=++requestSerial,s=await scoped();let selection="all",filter="all",page=1,tab="all";
    if(id==="summary"){if(!exact(params,[])&&!exact(params,["selection"]))return deny();selection=params.selection??"all";if(selection!=="all"&&!s.shops.some(z=>z.code===selection))return deny()}
+   else if(id==="tmBonus"){if(!exact(params,[])&&!exact(params,["tab"]))return deny();tab=params.tab??"all";if(!["all","vmr","operator"].includes(tab))return deny()}
    else{if(!exact(params,[])&&!exact(params,["filter","page"]))return deny();filter=params.filter??"all";page=params.page??1;if(!["all",...journal.reasons].includes(filter)||!Number.isSafeInteger(page)||page<1||page>1200)return deny()}
    const packet=await host.readReport(id),last=await scoped();
    if(JSON.stringify(s)!==JSON.stringify(last))return deny();
-   const x=id==="summary"?summary.build(last,packet,selection):journal.build(last,packet,filter,page);
-   if(!x||!current()||ticket!==requestSerial)return deny();return copy(x);
+   const x=id==="summary"?summary.build(last,packet,selection):id==="tmBonus"?bonus.model(last,packet,tab):journal.build(last,packet,filter,page);
+   if(!x||!current()||ticket!==requestSerial)return deny();return copy(id==="tmBonus"?{...x,sourceComplete:false,payrollConfirmed:false,productionReady:false}:x);
   }});
  }
  return Object.freeze({open,cancel(){serial++},close(){dead=true;serial++}});
 }
-module.exports={create:host=>createHub(host,access,system,summary,journal,provider)};
+module.exports={create:host=>createHub(host,access,system,summary,journal,provider,bonus)};
