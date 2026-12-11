@@ -20,3 +20,5 @@
 Код d7d45a68; проверка сырого снимка локальных «Сопоставлений» до нормализации, 56/56 целевых проверок, native CI 48851253219 queued. Полная готовность 78.50%, 17 открытых вех, допуск 1/8. P3-p не закрыт; далее реальный авторизованный адаптер и история/записи только при доказанной области доступа. См. полный паспорт; публикация запрещена.
 
 P3-p2: checkpoint 75020b4d, CI 48852326824 queued; boundary 5276/5276, hub 85/85, selected 132/132 targeted; exact hub readback execution not yet confirmed. See canonical history. 78.50%, 17 open. Continue P3-p actual authority/provider and historical/write parity.
+
+P3-p3: server grant persisted readback and renewed authority, code/test/CI checkpoint 532db161, 59/59 server chain and 73/73 provider; CI 48853242142 queued. No live grant or same-session browser write acceptance. 78.50%, 17 open; P3-p4 continues actual authorized provider/write wiring.
