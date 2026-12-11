@@ -73,9 +73,10 @@ const str=x=>typeof x==="string"&&x.length>0&&x.length<=200&&x.trim()===x&&!/[\x
 const count=x=>Number.isSafeInteger(x)&&x>=0,nonneg=x=>num(x)&&x>=0;
 const date=x=>typeof x==="string"&&/^2026-12-(0[1-9]|[12][0-9]|3[01])$/.test(x);
 const keys=["mnp",...OPS.flatMap(o=>o.kpis.map(k=>o.k+"."+k[0]))], econKeys=["cities","telRub","req","acc","ins","credit","attach","sim","hello","qm","cs"], admKeys=["photo","rdo","rec","turn"],exKeys=["year","reserve","minTop","bonus","corr"];
+function scopeOK(s){try{return exact(s,["role","period","asOf","canBonus","shops"])&&s.role==="TM"&&s.period==="2026-12"&&date(s.asOf)&&s.canBonus===true&&dense(s.shops,2000)&&s.shops.length>0&&new Set(s.shops.map(x=>x.code)).size===s.shops.length&&s.shops.every(x=>exact(x,["code","label","brand"])&&str(x.code)&&str(x.label)&&OPS.some(o=>o.k===x.brand))}catch{return false}}
 function project(s,p){
  try{
- if(!exact(s,["role","period","asOf","canBonus","shops"])||s.role!=="TM"||s.period!=="2026-12"||!date(s.asOf)||s.canBonus!==true||!dense(s.shops,2000)||!s.shops.length||new Set(s.shops.map(x=>x.code)).size!==s.shops.length||!s.shops.every(x=>exact(x,["code","label","brand"])&&str(x.code)&&str(x.label)&&OPS.some(o=>o.k===x.brand)))return null;
+ if(!scopeOK(s))return null;
  if(!exact(p,["period","sourceComplete","economy","admin","extras","fail1","officialVmr","operator"])||p.period!==s.period||p.sourceComplete!==false||!exact(p.economy,econKeys)||!Object.values(p.economy).every(x=>x===null||nonneg(x))||p.economy.cities!==null&&!count(p.economy.cities)||!exact(p.admin,admKeys)||!Object.values(p.admin).every(x=>x===null||nonneg(x))||!exact(p.extras,exKeys)||!Object.values(p.extras).every(x=>x===null||num(x))||!exact(p.fail1,keys.filter(k=>k!=="mnp"))||!Object.values(p.fail1).every(x=>x===null||typeof x==="boolean"))return null;
  const n=Object.fromEntries(OPS.map(o=>[o.k,s.shops.filter(x=>x.brand===o.k).length]));
  const v=p.officialVmr;let coverage=null;
@@ -121,4 +122,4 @@ function mount(root,s,p,rights,guard,deliver,engine){
  const change=e=>{if(root.contains(e.target)&&e.target.matches("[data-tm-tab]")&&paint(e.target.value))root.querySelector?.("[data-tm-tab]")?.focus({preventScroll:true})},click=e=>{const b=e.target.closest?.("[data-tm-export]");if(b&&root.contains(b)&&!b.disabled)action(b.getAttribute("data-tm-export"))};
  root.addEventListener("change",change);root.addEventListener("click",click);paint(tab);return {change:paint,action,cancel,checkSession:()=>live()||cancel(),destroy(){cancel();root.removeEventListener("change",change);root.removeEventListener("click",click)}};
 }
-module.exports={project,model,mount};
+module.exports={project,model,mount,scopeOK};
