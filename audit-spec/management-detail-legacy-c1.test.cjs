@@ -60,3 +60,26 @@ function run(code){
 }
 module.exports={run};
 if(require.main===module)console.log(run(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../Code.gs'),'utf8')));
+
+// Source boundary regressions: preserve historic classifier; diagnostic comparisons only.
+function sourceBoundaryCases(code){
+ let checks=0;const eq=(a,b,msg)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error('boundary '+checks+' '+msg+' '+JSON.stringify([a,b]));};
+ const make=Function('data',code+`
+ sheetByName_=(_s,n)=>data[n]?{getDataRange:()=>({getDisplayValues:()=>data[n]})}:null;
+ return {agg:rows=>salesAgg_({rows:rows.map(r=>({...r,tm:r.tm==='foreign'?'foreign':RAW_.TM})),excl:{}}),phone:isPhoneRow_,traffic:readTrafficByName_({}),operator:readOperator_({},12,2026)};
+ `);
+ for(const month of ['10','11','12'])for(const kind of ['Регистрации','Актив','Не актив'])for(const duplicate of [false,true]){
+ const data={'Трафик':[['',''],['','Owner',9,0],['','Магазин'],['','A',12,0],['','B Т2',3,4],...(duplicate?[['','A',7,'']]:[])],'Детали оператор':[[kind],['ТТ KPI','01.'+month+'.2026','02.'+month+'.2026'],['A',3,0],['B',2,'']]};
+ const l=make(data),k=kind==='Регистрации'?'simOp':kind==='Актив'?'active':'inactive';
+ eq(l.operator.any,month==='12','period');eq(l.operator.stale,month!=='12','stale');eq(l.operator[k].a??[],month==='12'?[3,0]:[],'explicit zero vs absent');eq(l.operator[k].b??[],month==='12'?[2]:[],'no invented zero');
+ eq(l.traffic.a,duplicate?[7,null]:[12,0],'last duplicate historic behavior');eq(l.traffic['b т2'],[3,4],'exact label');eq(l.traffic.b,undefined,'no alias');eq(l.traffic.owner,[9,0],'owner override source');
+ }
+ const l=make({}),tests=[['нет','Смартфон Демо',true],['нет','Мобильный телефон Демо',true],['нет','Планшет Демо',true],['нет','  смартфон Демо  ',true],['нет','Смартфон',false],['нет','Чехол смартфон Демо',false],['нет','Наушники Демо',false],['','Кабель',true],['Телефоны и планшеты','Демо',true],['Аксессуары','Смартфон Демо',false]];
+ for(const [g,n,expected] of tests)eq(l.phone({g,n}),expected,'phone classification');
+ for(const day of [1,10,31])for(const amount of [-10.5,0,20.25])for(const foreign of [false,true]){
+ const d=String(day).padStart(2,'0')+'.12.2026',base={s:'A',d,e:'',q:1,c:'',tm:foreign?'foreign':'owner'},rows=[{...base,g:'нет',n:'Смартфон Демо',k:amount},{...base,g:'Телефоны и планшеты',n:'Демо',k:100},{...base,g:'нет',n:'Чехол смартфон Демо',k:200}];
+ const full=l.agg(rows),strict=l.agg(rows.filter(r=>r.g!=='нет'));eq(full.cards.phones?.A?.[day]??null,foreign?null:100+amount,'retain classified no-group phones');eq(strict.cards.phones?.A?.[day]??null,foreign?null:100,'diagnostic only exclusion');eq(full.noGroup.lines,2,'no-group observations retained');
+ }
+ return {checks,syntheticCases:36,classificationCases:tests.length};
+}
+if(require.main===module)console.log(sourceBoundaryCases(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../Code.gs'),'utf8')));
