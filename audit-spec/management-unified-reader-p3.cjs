@@ -15,7 +15,17 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
   const live=()=>current(seq)&&v.capture()();
   const guarded=fn=>async(...args)=>{if(!live())return deny();const result=await fn(...args);if(!live())return deny();return result};
   // This bridge is read-only, including access. Explicit grant mutations stay in P3 isolated writer.
-  if(id==="summary"||id==="discrepancy"||id==="tmBonus"||id==="reports")return Object.freeze({capture:()=>live,load:guarded(v.load)});
+  if(id==="discrepancy"){
+   let ticket=0;
+   return Object.freeze({capture:()=>live,load:guarded(async(params={})=>{
+    const n=++ticket;if(!params||Object.getPrototypeOf(params)!==Object.prototype||!(Object.keys(params).length===0||Object.keys(params).length===2&&Object.hasOwn(params,"filter")&&Object.hasOwn(params,"page")))return deny();
+    const q={filter:params.filter??"all",page:params.page??1},r=await session.readSystem("q34_discrepancy_get",q);
+    if(!live()||n!==ticket||!r||r.state!=="ready"||!r.data)return deny();
+    if(!session.matchesActor(r.data.actor)){session.discardScope();return deny()}
+    return r.data.report;
+   })});
+  }
+  if(id==="summary"||id==="tmBonus"||id==="reports")return Object.freeze({capture:()=>live,load:guarded(v.load)});
   return Object.freeze({capture:()=>live,readScope:guarded(v.readScope),read:guarded(v.read)});
  };
  function getHub(){
