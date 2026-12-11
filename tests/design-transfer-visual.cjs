@@ -43,6 +43,20 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    });
    assert.equal(unchangedTheme.mutations,0,'same theme must not invalidate palette CSS or root theme attributes');
    assert.equal(unchangedTheme.same,true);
+   if(preset==='style'){
+     const dots=await p.evaluate(async()=>{
+       const frame=()=>new Promise(r=>requestAnimationFrame(r));
+       await frame();await frame();
+       const cv=document.getElementById('bkDots'),before=BKD.P;
+       const size=[cv.width,cv.height];
+       window.dispatchEvent(new Event('resize'));window.dispatchEvent(new Event('resize'));
+       await frame();await frame();
+       return {same:before===BKD.P,size,after:[cv.width,cv.height],idle:BKD.raf===null};
+     });
+     assert.equal(dots.same,true,'unchanged viewport retains the same decorative particle buffer');
+     assert.deepEqual(dots.after,dots.size);
+     assert.equal(dots.idle,true,'reduced-motion background has no recurring frame');
+   }
    const routes=await p.evaluate(()=>tabsFor(ROLE,DATA).map(x=>x[0]).filter(id=>!(ROLE==='seller'&&sellerDesktop.matches&&id==='rating')));
    assert.ok(routes.length>=5,'role menu unexpectedly empty');
    for(const route of routes){
