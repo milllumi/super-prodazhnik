@@ -74,7 +74,7 @@ function mount(root,providers,engine,charts,loader=null){
    const projected=combined.compose(packet.data,scope,q),group=['daily','weekly'].includes(section)?'pace':section==='risk'?'risk':section.startsWith('staff')?'staff':'sim',available=!!projected.sections[group].data;
    active.available=available;
    const state=controller.refresh(section);if(available&&state.state!=='ready')return stop('invalid_response',op,gen);
-   view=analyticsView.mount(content,packet.data,scope,q,section,rights,charts,{load:x=>void load(x,section),section:x=>void load(q,x),page:navigate,select,exportAction});
+   view=analyticsView.mount(content,packet.data,scope,q,section,rights,charts,{load:x=>void load(x,section),section:x=>void load(q,x),page:navigate,select,exportAction,checkCurrent:()=>!!active&&checkSession()});
    if(!view||!valid()||!isCurrent())return stop('scope_changed',op,gen);
    release();lock(false);say(available?'':'Источник раздела недоступен. Повторите загрузку.',op);retryButton.hidden=available;return fail(available?'ready':'source_unavailable');
   }catch(_){return stop('unavailable',op,gen);}
