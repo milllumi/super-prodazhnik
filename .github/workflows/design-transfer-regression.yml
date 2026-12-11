@@ -13,6 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        version: [candidate, baseline]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +24,13 @@ jobs:
           node-version: '22'
       - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
+      - name: Select historical baseline without modifying main
+        if: matrix.version == 'baseline'
+        run: |
+          cp .github/scripts/design-transfer-regression.sh "$RUNNER_TEMP/design-transfer-regression.sh"
+          git checkout --detach b93562f63dd2eff5879985c866fafa9b21ed2990
+          mkdir -p .github/scripts
+          cp "$RUNNER_TEMP/design-transfer-regression.sh" .github/scripts/design-transfer-regression.sh
       - name: Run existing suites with loopback-only network
         env:
           SHARD: ${{ matrix.shard }}
@@ -33,7 +41,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: design-regression-${{ matrix.shard }}
+          name: design-regression-${{ matrix.version }}-${{ matrix.shard }}
           path: audit-transfer-results/
           if-no-files-found: warn
           retention-days: 7
