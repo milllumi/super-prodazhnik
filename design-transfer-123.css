@@ -529,3 +529,7 @@ html[data-pre=comic]:not([data-theme=light]) .nt-pan .nt-i:not(.new) .nt-k{backg
    Rare oversized amounts can scroll locally; captions may wrap instead. */
 #wrap #app #m-analytics .an4-headline :is(dt,small){min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
 #wrap #app #m-analytics .an4-headline dd.num{min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-wrap:normal;word-break:normal;overflow-x:auto;scrollbar-width:thin}
+
+/* Keep the selected Comic filter red; the counter needs its own opaque ink surface. */
+html[data-pre=comic] #notifPanel .nt-gr button[aria-pressed=true] b{background:#86151c;color:#fff}
+html[data-pre=comic] #notifPanel .nt-gr button:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:3px}

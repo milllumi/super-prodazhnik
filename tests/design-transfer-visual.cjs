@@ -50,6 +50,43 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.equal(surfaces.length,7);
      assert.ok(surfaces.every(x=>x.bg<.20&&x.contrast>=4.5),JSON.stringify(surfaces));
    }
+   // Real notification renderer: verify the selected group's count separately
+   // from its red parent surface, and reach it by keyboard in both schemes.
+   if(role==='tm'&&preset==='comic'){
+     await p.locator('#btnBell').click();
+     const panel=p.locator('#notifPanel');
+     await panel.waitFor({state:'visible'});
+     const selected=panel.locator('.ngr.nt-gr button[aria-pressed=true]');
+     await selected.waitFor({state:'visible'});
+     const inactive=panel.locator('.ngr.nt-gr button[aria-pressed=false]').first();
+     const readGroup=async()=>{
+       await p.keyboard.press('Tab');
+       await selected.focus();
+       return selected.evaluate(el=>{
+         const badge=el.querySelector('b'),style=getComputedStyle(el),b=getComputedStyle(badge);
+         const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+         function rgba(color){ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);}
+         function lum(rgb){return rgb.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);}
+         function contrast(a,b){const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+         const bg=rgba(style.backgroundColor),fg=rgba(b.color),raw=rgba(b.backgroundColor),alpha=raw[3]/255;
+         const composite=raw.slice(0,3).map((v,i)=>v*alpha+bg[i]*(1-alpha));
+         const red=rgba(getComputedStyle(document.documentElement).getPropertyValue('--cm-red').trim());
+         return {red:bg.slice(0,3).every((v,i)=>v===red[i]),label:contrast(rgba(style.color),bg),
+           count:contrast(fg,composite),focus:el.matches(':focus-visible')&&style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2,
+           number:badge.textContent};
+       });
+     };
+     const initial=await readGroup();
+     assert.ok(initial.red&&initial.label>=4.5&&initial.count>=4.5&&initial.focus,JSON.stringify(initial));
+     assert.match(initial.number,/^\d+$/);
+     await inactive.click();
+     const changed=await readGroup();
+     assert.ok(changed.red&&changed.label>=4.5&&changed.count>=4.5&&changed.focus,JSON.stringify(changed));
+     assert.match(changed.number,/^\d+$/);
+     await panel.locator('[data-ntg=all]').click();
+     await panel.locator('#ntX').click();
+     await panel.waitFor({state:'hidden'});
+   }
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});
