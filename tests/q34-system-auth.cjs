@@ -143,6 +143,27 @@ eq(c.q34ManagerRosterProject_({...managerCtx,roster:[...managerCtx.roster,manage
 eq(c.q34ManagerRosterProject_({...managerCtx,roster:[...managerCtx.roster,{key:foreignRt.key,name:foreignRt.name,role:'ТМ'}]}),null);
 eq(c.q34SessionRouteAllowed_('q34_manager_roster_get'),true);eq(src.includes("req.action === 'q34_manager_roster_get'"),true);
 
+
+const dqheader=['Группа','Номенклатура','Характеристика','ТМ','Торговая точка','Продавец','Номер чека','Дата время чека','Тип оплаты','Количество','Сумма'];
+const dqctx={user:tm,owner:tm,period:'2026-12',shops:[{...area.shops[0],owner:tm.key}],access:[tm,sp,rt,foreignRt,otherSp],signature:'dq-scope'};
+const dqrow=(owner=tm.name,shop='Салон А',day='10.12.2026',employee='',check='0007')=>['Группа','Товар','',owner,shop,employee,check,day,'',1,0];
+const dqrows=[dqrow(),dqrow('Чужой ТМ'),dqrow(tm.name,'Чужой салон'),dqrow(tm.name,''),dqrow(tm.name,'Салон А','30.11.2026'),dqrow(tm.name,'Салон А',''),dqrow(tm.name,'Салон А','11.12.2026'),dqrow(tm.name,'Салон А','10.12.2026',sp.name,'')];
+const originalDate=c.receiptQualityDate_;c.receiptQualityDate_=x=>typeof x==='string'&&/^\d\d\.\d\d\.\d{4}$/.test(x)?x.split('.').reverse().join('-'):'';
+const dqproject=(rows=dqrows,ctx=dqctx,filter='all',page=1)=>c.q34DiscrepancyProject_(ctx,dqheader,rows,'2026-12-10','Europe/Moscow','2026-12-10T12:00:00Z',filter,page,false);
+let dq=dqproject();eq(dq.admitted.length,2);eq(dq.report.rawCount,2);eq(dq.report.knownIssues,1);eq(dq.report.unknownIssues,1);eq(dq.report.rows[0].row,9);eq(dq.report.rows[1].row,2);eq(dq.report.history.length,0);eq(dq.report.importStatus,null);eq(dq.report.sourceComplete,false);eq(JSON.stringify(dq.report).includes('Чужой'),false);eq(dqproject(dqrows,dqctx,'employee_missing').report.matched,1);eq(dqproject(dqrows,dqctx,'check_missing',5).report.page,1);eq(dqproject(dqrows,{...dqctx,shops:[...dqctx.shops,...dqctx.shops]}),null);
+const foreignTm=user('Тестов Пётр','ТМ',true);eq(dqproject([dqrow('Тестов')],{...dqctx,access:[...dqctx.access,foreignTm]}).report.rawCount,0);
+c.receiptQualityDate_=originalDate;
+let dqFlag='1',dqMode='',dqReads=0,dqScopes=0;
+c.PropertiesService={getScriptProperties:()=>({getProperty:k=>k==='Q34_DISCREPANCY_ENABLED'?dqFlag:k==='Q34_RECEIPT_ENABLED'?'1':props2.getProperty(k)})};
+const originalDQScope=c.q34DiscrepancyScope_,originalDQRead=c.q34DiscrepancyRead_,originalSs=c.ss_,originalFormat=c.Utilities.formatDate;
+c.ss_=()=>({getSpreadsheetTimeZone:()=> 'Europe/Moscow'});c.Utilities.formatDate=()=> '2026-12-10';
+c.q34DiscrepancyScope_=()=>{dqScopes++;if(dqMode==='logout'&&dqScopes===3)return {error:'auth'};if(dqMode==='forbidden')return {error:'forbidden'};if(dqMode==='disable'&&dqScopes===3)dqFlag='0';return {...dqctx,signature:dqMode==='scope'&&dqScopes===2?'changed':dqctx.signature};};
+c.q34DiscrepancyRead_=()=>{dqReads++;return {report:dq.report,signature:dqMode==='source'&&dqReads===2?'changed':'source'}};
+const dqreq={action:'q34_discrepancy_get',token,filter:'all',page:1},dqroute=(m='',r=dqreq)=>{dqMode=m;dqReads=dqScopes=0;return c.q34DiscrepancyRoute_(r);};
+eq(dqroute().ok,true);eq(dqScopes,3);eq(dqReads,2);eq(dqroute('scope').error,'scope_changed');eq(dqroute('source').error,'source_changed');eq(dqroute('logout').error,'auth');eq(dqroute('forbidden').error,'forbidden');eq(dqReads,0);eq(dqroute('disable').error,'feature_disabled');dqFlag='1';eq(dqroute('',{...dqreq,partition:'foreign'}).error,'bad_request');eq(dqScopes,0);dqFlag='0';eq(dqroute().error,'feature_disabled');eq(dqScopes,0);dqFlag='1';
+c.q34DiscrepancyScope_=originalDQScope;c.q34DiscrepancyRead_=originalDQRead;c.ss_=originalSs;c.Utilities.formatDate=originalFormat;
+eq(c.q34SessionRouteAllowed_('q34_discrepancy_get'),true);
+
 const th=['Тарифы','Группа','Группа для абонемента'],rh=['','Стандарт','Дота1','Дота2','Коэфф сезонности'];
 const ratesFixture=[rh,['Экономический блок','','','','0,9'],['Тестовые услуги','0%','12,5%','20%',''],['Операторский блок','','','',''],['Тестовый тариф','40','50','60',''],['Тестовое исключение','-40','-50','-60',''],['Повтор','1','2','3',''],['Повтор','3','4','5',''],['Ошибка','#N/A','5','7','']];
 const tariffsFixture=[th,['Тариф А','Тестовый тариф',''],['Тариф Б','Тестовые услуги',''],['Тариф В','Неизвестный',''],['Тариф Г','Повтор',''],['Тариф Д','Ошибка',''],['Тариф Е','Тестовое исключение',''],['Тариф Е','Тестовый тариф',''],['Тариф Ж','тестовый тариф',''],['Тариф З','Тестовый тариф','Неизвестный'],['','Тестовый тариф','']];
