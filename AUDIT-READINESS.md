@@ -204,3 +204,7 @@
 
 ## P3-o / P1-o — 11.12.2026
 - TM protected sales details and SIM tariffs server route, existing exact projection source + parity checks, separate four-source SIM read, independent session scope, aggregate-only responses and existing table renderer. Off by default, no new role/export permission. 104/104 existing+new end-to-end checks, 25 cases (+64/+15), actual server/14 modules with I/O doubles; 24/24 new unified checks, 6 cases, 19 actual modules/6 unused initialization stubs. Full native suite retained; CI 48848875601 queued. Code checkpoint f0fcb38. No live data scan/real auth/browser/production acceptance. Existing reconciliation/identity/period and source coverage blockers retained. 78.50→78.50, 92/109, 17 open, gates 1/8. Next P3-p/P1-p reconciliation authority and historical/write parity, no publication.
+
+
+## P3-p / P1-p — 11.12.2026 (in progress)
+- Local reconciliation raw drift fix 01a752b6, regressions d7d45a68: 52/52 baseline, old code negative control fails #53, 56/56 direct checks (17 cases), saved readback identical, V8 diagnostic with unused report shell stub, optional unified scenarios not run locally. Native suite unchanged; CI 48851253219 queued. No live source/auth/browser acceptance or source/role/formula changes. 78.50→78.50, 92/109, 17 open, gates 1/8. P3-p remains open for actual authorized reconciliation and history/write parity. No publication.
