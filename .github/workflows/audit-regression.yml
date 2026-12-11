@@ -98,6 +98,7 @@ jobs:
           node staging/access.test.cjs || failed=1
           node staging/access-store.test.cjs || failed=1
           node staging/access-persistence.test.cjs || failed=1
+          node staging/access-concurrent.test.cjs || failed=1
           node staging/month.test.cjs || failed=1
           node staging/selected.test.cjs || failed=1
           node staging/summary.test.cjs || failed=1

@@ -36,10 +36,16 @@ function open(o,valid){
   if(!((expected===null&&leaseOK(next))||(leaseOK(expected)&&next===null)))throw Error('invalid transition');
   return transaction(r=>{if(encode(r.lease)!==encode(expected))return false;return db.prepare('UPDATE fixture SET lease=? WHERE id=1').run(next?.lease??null).changes===1});
  }
+ // Revision and lane are checked under the same BEGIN IMMEDIATE transaction.
+ // A stale request must never acquire a fresh lease after another write committed.
+ function claim(revision,next){
+  if(!Number.isSafeInteger(revision)||revision<0||revision>40||!leaseOK(next))throw Error('invalid claim');
+  return transaction(r=>{if(r.lease!==null||r.record.revision!==revision)return false;return db.prepare('UPDATE fixture SET lease=? WHERE id=1').run(next.lease).changes===1});
+ }
  function replace(expected,next,lease){
   if(!leaseOK(lease)||!valid(expected)||!valid(next)||next.revision!==expected.revision+1)throw Error('invalid write');
   return transaction(r=>{if(encode(r.lease)!==encode(lease)||encode(r.record)!==encode(expected))return false;return db.prepare('UPDATE fixture SET revision=?,record=? WHERE id=1').run(next.revision,encode(next)).changes===1});
  }
- return Object.freeze({read,compareAndSwap,replace,close(){if(!closed){closed=true;db.close()}}});
+ return Object.freeze({read,compareAndSwap,claim,replace,close(){if(!closed){closed=true;db.close()}}});
 }
 module.exports={provision,open};

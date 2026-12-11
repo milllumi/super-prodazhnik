@@ -22,7 +22,7 @@ function options(directory){
 function provision(directory){require('./access-store.cjs').provision(options(directory),initial(),x=>validRecord(x,Date.now()))}
 function memory(){
  let record=initial(),lane=null,closed=false;
- return {read(){if(closed)throw Error('closed');return {record:clone(record),lease:clone(lane)}},compareAndSwap(expected,next){if(closed)throw Error('closed');if(!same(lane,expected))return false;lane=clone(next);return true},replace(expected,next,lease){if(closed)throw Error('closed');if(!same(lane,lease)||!same(record,expected))return false;record=clone(next);return true},close(){closed=true}};
+ return {read(){if(closed)throw Error('closed');return {record:clone(record),lease:clone(lane)}},compareAndSwap(expected,next){if(closed)throw Error('closed');if(!same(lane,expected))return false;lane=clone(next);return true},claim(revision,next){if(closed)throw Error('closed');if(lane!==null||record.revision!==revision)return false;lane=clone(next);return true},replace(expected,next,lease){if(closed)throw Error('closed');if(!same(lane,lease)||!same(record,expected))return false;record=clone(next);return true},close(){closed=true}};
 }
 function create({now,nonce,directory}={}){
  if(typeof now!=='function'||typeof nonce!=='function')throw Error('explicit synthetic clock and nonce required');
@@ -41,7 +41,7 @@ function create({now,nonce,directory}={}){
   let lease=null;
   const store={compareAndSwap:async(expected,next)=>{
    if(!own())return false;
-   if(expected===null&&next!==null&&lease===null){if(backend.compareAndSwap(expected,next)!==true)return false;lease=clone(next);return true;}
+   if(expected===null&&next!==null&&lease===null){if(backend.claim(d.revision,next)!==true)return false;lease=clone(next);return true;}
    if(next===null&&lease!==null&&same(lease,expected)){if(backend.compareAndSwap(expected,null)!==true)return false;lease=null;return true;}
    return false;
   }};
@@ -54,12 +54,12 @@ function create({now,nonce,directory}={}){
     if(!validate('access',scope(),next,target))throw Error('invalid mutation');
     if(!own()||backend.replace(raw,next,lease)!==true)throw Error('conflict');return snapshot();
   },nonce,store});
-  const writer=Writer.create(provider),d={writer,internal:null,id:null,committing:false};drafts.set(key,d);
+  const writer=Writer.create(provider),d={writer,internal:null,id:null,revision:null,committing:false};drafts.set(key,d);
   const prepared=await writer.prepare(input);
   if(!own()){writer.cancel();return {status:'denied'}}
   if(prepared.status!=='confirmation_required'){dispose(key);return {status:prepared.status}}
   const id=nonce();if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)){dispose(key);return {status:'denied'}}
-  d.internal=prepared.token;d.id=id;
+  d.internal=prepared.token;d.id=id;d.revision=prepared.summary.revision;
   return {status:prepared.status,confirmation:id,summary:prepared.summary};
  }
  async function commit(key,role,id,confirm,live){
