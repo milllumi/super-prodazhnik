@@ -139,3 +139,35 @@
  #wrap #app #mnav .mn-l{white-space:nowrap}
  #wrap #app #msheet .ms-g{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 }
+
+/* ROADMAP 08–09: notification sheet must stay usable in short viewports,
+   including landscape and the mobile browser's changing visible viewport. */
+#notifPanel .nt-list{
+  min-inline-size:0;overscroll-behavior:contain;
+}
+#notifPanel .nt-i>span:last-child{
+  flex:1;min-inline-size:0;overflow-wrap:anywhere;
+}
+#notifPanel .nt-k{flex:none}
+#notifPanel .nt-gr{flex-wrap:wrap}
+@media(max-width:640px),(max-height:480px){
+  #notifPanel{
+    box-sizing:border-box;max-block-size:calc(100dvh - 16px - env(safe-area-inset-top));
+    overscroll-behavior:contain;
+  }
+  #notifPanel .nt-list{max-block-size:min(52vh,48dvh)}
+  #notifPanel :is(.nt-gr button,#ntRead,#ntPerm){min-block-size:44px}
+}
+@media(max-width:640px){
+  #notifPanel{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+}
+/* Keep the single login form reachable even when additional PIN fields or
+   error messages make it taller than a short phone viewport. */
+@media(max-height:500px){
+  html[data-entry] #login:not([hidden]){
+    overflow-x:hidden;overflow-y:auto;
+    padding-block-start:max(10px,env(safe-area-inset-top));
+    padding-block-end:max(10px,env(safe-area-inset-bottom));
+  }
+  html[data-entry] #login .login-card{flex-shrink:0;min-block-size:0}
+}
