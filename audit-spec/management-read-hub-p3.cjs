@@ -32,25 +32,26 @@ function createHub(host,access,system,summary,journal,provider){
   await scoped();
   if(domain==="access"){
    const p=provider.create({isolatedWriteTest:true,capture:()=>current,readScope:scoped,read:r=>host.read(r),write:r=>host.write(r),nonce:()=>host.nonce(),store:host.store});
-   if(id==="access")return p; // trusted internal grant UI only; not a public API.
+   if(id==="access")return Object.freeze({...p,read:r=>{if(r?.action!=="q34_grant_get")return deny();return p.read(r)}}); // trusted internal grant UI only.
    return Object.freeze({capture:()=>current,readScope:scoped,read:r=>{if(r?.action!=="q34_tariff_catalog_get")return deny();return p.read(r)}});
   }
+  let requestSerial=0;
   if(domain==="system")return Object.freeze({capture:()=>current,readScope:scoped,read:async request=>{
-   const s=await scoped();
+   const ticket=++requestSerial,s=await scoped();
    if(id==="auth"?!(exact(request,["action","page"])&&request.action==="q34_auth_activity_get"&&Number.isSafeInteger(request.page)&&request.page>=1&&request.page<=80):!(exact(request,["action"])&&request.action==="q34_source_registry_get"))return deny();
    const req=copy(request),raw=await host.read(req),last=await scoped();
-   if(!system.validate(id,last,raw,req.page??1)||JSON.stringify(s)!==JSON.stringify(last))return deny();
+   if(ticket!==requestSerial||!system.validate(id,last,raw,req.page??1)||JSON.stringify(s)!==JSON.stringify(last))return deny();
    return copy(raw);
   }});
   // Report source packets remain inside trusted host. Return only calculated projection, not raw rows.
   return Object.freeze({capture:()=>current,load:async (params={})=>{
-   const s=await scoped();let selection="all",filter="all",page=1;
+   const ticket=++requestSerial,s=await scoped();let selection="all",filter="all",page=1;
    if(id==="summary"){if(!exact(params,[])&&!exact(params,["selection"]))return deny();selection=params.selection??"all";if(selection!=="all"&&!s.shops.some(z=>z.code===selection))return deny()}
    else{if(!exact(params,[])&&!exact(params,["filter","page"]))return deny();filter=params.filter??"all";page=params.page??1;if(!["all",...journal.reasons].includes(filter)||!Number.isSafeInteger(page)||page<1||page>1200)return deny()}
    const packet=await host.readReport(id),last=await scoped();
    if(JSON.stringify(s)!==JSON.stringify(last))return deny();
    const x=id==="summary"?summary.build(last,packet,selection):journal.build(last,packet,filter,page);
-   if(!x||!current())return deny();return copy(x);
+   if(!x||!current()||ticket!==requestSerial)return deny();return copy(x);
   }});
  }
  return Object.freeze({open,cancel(){serial++},close(){dead=true;serial++}});
