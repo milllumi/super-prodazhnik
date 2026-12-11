@@ -578,3 +578,16 @@ html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-vari
 #atq .rd-receipt-verdicts button[data-att-verdict]{min-inline-size:0;overflow-wrap:anywhere}
 #atq .rd-receipt-verdicts button[data-att-verdict]:disabled{opacity:.55;cursor:not-allowed;filter:none}
 #atq .rd-receipt-verdicts button[data-att-verdict]:enabled:focus-visible{outline:2px solid var(--ct-focus,var(--accent));outline-offset:2px}
+
+/* Receipt dashboards: preserve complete numeric values; constrain text tracks.
+   Oversize values remain locally scrollable, not clipped or abbreviated. */
+#wrap #app .rdash .kpi>b{display:block;min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-x:auto;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .kpi>:is(span,small){overflow-wrap:anywhere}
+#wrap #app .rdash :is(.salon,.bars button)>span{flex-wrap:wrap;column-gap:8px;row-gap:2px}
+#wrap #app .rdash :is(.salon,.bars button)>span>b{flex:1 1 8rem;min-inline-size:0;overflow-wrap:anywhere}
+#wrap #app .rdash :is(.salon,.bars button)>span>small{flex:0 1 auto;min-inline-size:0;max-inline-size:100%;white-space:nowrap;overflow-x:auto;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .person{grid-template-columns:minmax(0,1fr) auto}
+#wrap #app .rdash .person button{min-inline-size:0;overflow-wrap:anywhere;min-block-size:44px}
+#wrap #app .rdash .person .flag{white-space:nowrap;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .rd-promo-table td{white-space:nowrap;font-variant-numeric:tabular-nums}
+#wrap #app .rdash .rd-promo-table th[scope=row]{min-inline-size:8ch;overflow-wrap:anywhere}

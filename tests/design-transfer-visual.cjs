@@ -242,6 +242,25 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    });
    assert.equal(receiptForms.length,4);
    assert.ok(receiptForms.every(g=>g.body&&g.form&&g.message&&g.field&&g.stable&&g.buttons&&g.reachable&&g.busy),JSON.stringify(receiptForms));
+   // Receipt report fixture uses the real cascade and retains unknown versus zero.
+   // Isolate from report handlers, so no data or authorized selection changes.
+   if(role==='tm'){
+     const receiptValues=await p.evaluate(()=>{
+       const host=document.createElement('div');host.className='rdash';host.style.cssText='position:fixed;left:0;top:0;width:100%;visibility:hidden;pointer-events:none;z-index:-1';
+       const app=document.querySelector('#wrap #app');if(!app)throw new Error('Missing app');
+       app.append(host);
+       try{
+         return ['Казань — центр','СверхдлинныйИдентификаторТорговойТочкиБезПробелов'+'1234567890'.repeat(5)].map((name,i)=>{
+           const number=i?'123 456 789 012':'0';
+           host.innerHTML='<div class="kpis">'+[number,'—','0','100%'].map(v=>'<div class="kpi"><span>Чеки</span><b>'+v+'</b><small>Показатель</small></div>').join('')+'</div><section class="card panel"><button class="salon"><span><b class="name">'+name+' <small>РТТ</small></b><small><b>100%</b> · 123456 / 123456</small></span><i class="rail"></i></button><div class="bars"><button><span><b>'+name+'</b><small>123456</small></span><i class="rail"></i></button></div><div class="person"><button>'+name+'<br><small>Казань</small></button><span class="flag">1234 · повтор</span></div><div class="rd-promo-table" tabindex="0" role="region" aria-label="Акции"><table><thead><tr><th>Группа</th><th>Всего</th><th>Применена</th><th>Нет данных</th></tr></thead><tbody><tr><th scope="row">'+name+'</th><td>'+number+'</td><td>—</td><td>0</td></tr></tbody></table></div></section>';
+           const q=s=>host.querySelector(s),fit=e=>e.scrollWidth<=e.clientWidth+1,values=[...host.querySelectorAll('.kpi>b')],cells=[...host.querySelectorAll('.rd-promo-table td')];
+           return {kpi:fit(q('.kpis'))&&[...host.querySelectorAll('.kpi')].every(fit),salon:fit(q('.salon')),bars:fit(q('.bars button')),person:fit(q('.person')),touch:q('.person button').offsetHeight>=44,numeric:cells.every(e=>getComputedStyle(e).whiteSpace==='nowrap'),panel:fit(q('.panel')),preserved:JSON.stringify(values.map(e=>e.textContent))===JSON.stringify([number,'—','0','100%'])&&JSON.stringify(cells.map(e=>e.textContent))===JSON.stringify([number,'—','0'])};
+         });
+       }finally{host.remove();}
+     });
+     assert.equal(receiptValues.length,2);
+     assert.ok(receiptValues.every(g=>g.kpi&&g.salon&&g.bars&&g.person&&g.touch&&g.numeric&&g.panel&&g.preserved),JSON.stringify(receiptValues));
+   }
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});
