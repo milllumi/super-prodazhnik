@@ -1,5 +1,5 @@
 'use strict';
-const {create}=require('./management-unified-reader-p3.cjs');
+const {create}=require('./management-unified-reader-p3.cjs'),Coordinator=require('../q34-client-coordinator.js');
 async function runTests(createUnified){
  let checks=0,cases=0;const ck=(b,m)=>{checks++;if(!b)throw Error(checks+" "+m)},eq=(a,b,m)=>ck(JSON.stringify(a)===JSON.stringify(b),m),copy=x=>JSON.parse(JSON.stringify(x));
  const now=Date.parse("2026-12-10T12:00:00Z"),period="2026-12",token="12345678-1234-1234-1234-123456789abc",token2="abcdefab-1234-1234-1234-123456789abc",shop={name:"Демо А",code:"001",brand:"блн"};
@@ -44,6 +44,8 @@ async function runTests(createUnified){
  {cases++;const f=fixture();await login(f);const a=await f.c.open("auth");let start,release;const begun=new Promise(r=>start=r),hold=new Promise(r=>release=r);f.pending.q34_auth_activity_get=async()=>{start();await hold};const old=a.read({action:"q34_auth_activity_get",page:1});await begun;const t=await f.c.load("team",period);eq(t.state,"partial","new reader");release();await reject(()=>old,"late auth");ck(!a.capture()(),"old view invalid")}
  {cases++;const f=fixture();await login(f);const a=await f.c.open("auth");f.advance(3600001);ck(!f.c.checkSession(),"expiry");ck(!a.capture()(),"expired view");await reject(()=>a.read({action:"q34_auth_activity_get",page:1}),"expired denied");eq(f.calls.length,1,"no expired transport")}
  {cases++;const f=fixture();await login(f);await reject(()=>f.c.open("q34_data_get"),"raw route denied");await reject(()=>f.c.open("auth","2026-11"),"period denied");eq(f.contextReads,0,"no context for bad route");ck(f.c.menu(true).productionReady===false,"no production claim")}
+ for(const title of ["СП","ПТТ","РТТ","УТТ","НОВИЧОК"]){cases++;let cap,calls=0;const c=Coordinator.create(async()=>{calls++;return {ok:true,token,role:["РТТ","УТТ"].includes(title)?"manager":"seller",roleTitle:title,expires:new Date(now+3600000).toISOString()}},{now:()=>now,purge:()=>{},clearView:()=>{},isolatedReadBridge:true,bindIsolatedReadBridge:x=>cap=x});eq((await c.login("Демо","1234")).state,"active","bridge role login");eq((await cap.readSystem("q34_auth_activity_get",{page:1})).state,"forbidden","direct role denied");eq(calls,1,"no protected transport");}
+ {cases++;let cap=null,denied=false;try{Coordinator.create(async()=>null,{purge:()=>{},clearView:()=>{},bindIsolatedReadBridge:x=>cap=x})}catch{denied=true}ck(denied&&!cap,"explicit opt-in required");}
  return {checks,cases};
 }
 const run=()=>runTests(create);
