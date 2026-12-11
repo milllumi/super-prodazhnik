@@ -10945,10 +10945,10 @@ function q34SelectedReportEntry_(p,scope,tab,today){
  for(const r of p.sales.slice(1)){
   if(!Array.isArray(r)||r.length!==11)return null;
   if(r.every(v=>v===''||v===null))continue;
-  if(tab==='sim'&&r[0]!=='Сим-карты')continue;
-  const shop=byName.get(norm_(r[4])),dt=q34SelectedDate_(r[7]),product=typeof r[1]==='string'?r[1].trim():'',group=typeof r[0]==='string'?r[0].trim():'';
+  if(tab==='sim'&&String(r[0]??'').trim()!=='Сим-карты')continue;
+  const shop=byName.get(norm_(r[4])),dt=q34SelectedDate_(r[7]),product=typeof r[1]==='string'?r[1].trim():'',group=String(r[0]??'').trim();
   // Legacy owner token is accepted only after independent exact owner context.
-  if(!shop||r[3]!==RAW_.TM||!dt||!dt.startsWith('2026-12-')||dt>date||!str(product)||!Number.isFinite(r[9])||!Number.isFinite(r[10])||!(group===''||str(group)))return null;
+  if(!shop||typeof r[3]!=='string'||r[3].trim()!==RAW_.TM||!dt||!dt.startsWith('2026-12-')||dt>date||!str(product)||!Number.isFinite(r[9])||!Number.isFinite(r[10])||!(group===''||str(group)))return null;
   const base={shop:shop.code,ownerTag,day:+dt.slice(-2),product,quantity:r[9]};
   rows.push(tab==='sales'?{...base,group,amount:r[10]}:base);
  }
