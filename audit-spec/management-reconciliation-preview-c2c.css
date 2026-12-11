@@ -29,3 +29,15 @@
 [data-reconciliation-audit] .export-controls>button{font-size:12px;white-space:nowrap}
 [data-reconciliation-audit] .rp-note,[data-reconciliation-audit] .rc-alert-copy{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 @media(max-width:600px){[data-reconciliation-audit] .export-controls{grid-template-columns:repeat(2,minmax(0,1fr))}[data-reconciliation-audit] .rc-panel{padding:10px}[data-reconciliation-audit] .rc-salon{flex-basis:100%}}
+
+/* Audit chart only: series stay distinguishable in all shared themes; no theme token replacement. */
+[data-reconciliation-audit]{--recon-traffic:#65656b;--recon-sim1c:#075dbb;--recon-conversion:#a54b00;--recon-plan:#b91c52;--recon-planConv:#713ab1;--recon-active:#16754a;--recon-inactive:#a54b00;--recon-operatorTotal:#075dbb}
+:root[data-theme=dark] [data-reconciliation-audit]{--recon-traffic:#bcbcc2;--recon-sim1c:#77b5ff;--recon-conversion:#ffb361;--recon-plan:#ff82ac;--recon-planConv:#c5a1ff;--recon-active:#6ee5a2;--recon-inactive:#ffb361;--recon-operatorTotal:#77b5ff}
+[data-reconciliation-audit] .rc-key[data-series="traffic"]{background:var(--recon-traffic)}
+[data-reconciliation-audit] .rc-key[data-series="sim1c"]{background:var(--recon-sim1c)}
+[data-reconciliation-audit] .rc-key[data-series="conversion"]{background:var(--recon-conversion)}
+[data-reconciliation-audit] .rc-key[data-series="plan"]{background:var(--recon-plan)}
+[data-reconciliation-audit] .rc-key[data-series="planConv"]{background:var(--recon-planConv)}
+[data-reconciliation-audit] .rc-key[data-series="active"]{background:var(--recon-active)}
+[data-reconciliation-audit] .rc-key[data-series="inactive"]{background:var(--recon-inactive)}
+[data-reconciliation-audit] .rc-key[data-series="operatorTotal"]{background:var(--recon-operatorTotal)}
