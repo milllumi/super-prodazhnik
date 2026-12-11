@@ -39,5 +39,24 @@ rawRows=[]; source.month=12;
 kpiMarker='01.11.2026';assert.equal(val().period,'2026-11');assert.equal(val().issue,'source_period_mismatch');
 kpiMarker='1.12';assert.equal(val().issue,'kpi_period_missing');kpiMarker=46357;
 g[36][2]=0;assert.equal(val().issue,'fraction_zero');g[36][2]='';assert.equal(val().issue,'fraction_missing');
+// RDO header variants: preserve exact forecast ratios, never infer authority from a header.
+const oldRdo=['ТМ','','Оператор','Код ТТ','Название ТТ','% прогноз','Факт'];
+const newRdo=['','','','','Салоны','','Прогноз GI','% прогноз','Прогноз %','Факт'];
+for(const head of [oldRdo,newRdo]){
+ const isForecast=head.map(x=>/%.*прогноз|прогноз.*%/i.test(x));
+ const shown=[head,head.map((_,i)=>isForecast[i]?'100%':'100')];
+ const raw=[head,head.map((_,i)=>isForecast[i]?.9999:100)];
+ const out=tmRawForecastCells_({getValues:()=>raw},shown);
+ assert.deepEqual(out[1],raw[1].map((n,i)=>isForecast[i]?n:'100'));
+ assert.deepEqual(out[0],head);
+}
+for(const head of [[newRdo,newRdo],[['Салоны','% прогноз']],[oldRdo,newRdo]]){
+ const shown=[...head,['100%']];let reads=0;
+ assert.deepEqual(tmRawForecastCells_({getValues:()=>{reads++;return []}},shown),shown);
+ assert.equal(reads,0);
+}
+const shownRdo=[newRdo,['','','','','Демо','','','100%','#N/A','100%']];
+const rawRdo=[newRdo,['','','','','Демо','','',1.00001,0,1.3]];
+assert.deepEqual(tmRawForecastCells_({getValues:()=>rawRdo},shownRdo)[1],['','','','','Демо','','',1.00001,'#N/A','100%']);
 console.log('analytics forecast fixture tests passed');
 `,ctx,{filename:'forecast-fixture'});
