@@ -88,6 +88,16 @@ async function runTests(createUnified){
  const v=await f.c.open("month");eq(await v.readReport(),report,"same session month");eq(f.contextReads,0,"no host context");eq(f.reportReads,0,"no host source callback");eq(f.calls.filter(x=>x.action==="q34_management_month_get").at(-1).token,token,"same token");eq(await v.readRights(),{text:false,xlsx:false,png:false},"no unproved export");
  const team=await f.c.load("team",period);eq(team.state,"partial","existing core read after month");ck(!v.capture()(),"switch invalidates month");await reject(()=>v.readReport(),"stale month");}
  for(const title of ["СП","ПТТ","РТТ","УТТ","НОВИЧОК"]){cases++;const f=fixture(title);await login(f);await reject(()=>f.c.open("month"),"no new monthly permission "+title);eq(f.calls.length,1,"no protected request");}
+
+ {cases++;const f=fixture();await login(f);
+ const {report}=require('./management-reports-shell-p2.cjs'),ownerTag='демо тм',asOf='10.12.2026',q={tab:'sales',selection:null};
+ const s={role:'TM',period,shops:[shop],canPlan:true,tabs:{sales:true,sim:false,recon:false},actions:Object.fromEntries(['sales','sim','recon'].map(k=>[k,{text:false,xlsx:false}]))};
+ const entry={scope:{period,role:'ТМ',shops:[shop],ownerTag,canDetails:true,canPlan:true,receiptAsOf:asOf,planAsOf:null},packet:{period,asOf,day:10,sourceComplete:false,receipts:[{shop:'001',ownerTag,day:10,group:'Телефоны и планшеты',product:'Демо',quantity:1,amount:0}],exclusions:[],plan:null}};
+ const result={...report(s,{sales:entry,sim:null,recon:null},'sales',null),sourceComplete:false,payrollConfirmed:false,productionReady:false};
+ f.force('q34_selected_report_get',{ok:true,actor:'Демо ТМ',report:result});const v=await f.c.open('selectedReports');eq(await v.load(q),result,'actual session selected report');eq(f.contextReads,0,'no host context');eq(f.reportReads,0,'no host data');eq(f.calls.filter(x=>x.action==='q34_selected_report_get').at(-1).token,token,'same token');
+ f.force('q34_selected_report_get',{error:'feature_disabled'});await reject(()=>v.load(q),'no fallback');eq(f.reportReads,0,'no callback');await f.c.load('team',period);ck(!v.capture()(),'switch invalidates');await reject(()=>v.load(q),'stale provider');
+ }
+ for(const title of ['СП','ПТТ','РТТ','УТТ','НОВИЧОК']){cases++;const f=fixture(title);await login(f);await reject(()=>f.c.open('selectedReports'),'no new report permission '+title);eq(f.calls.length,1,'no protected request');}
  return {checks,cases};
 }
 const run=()=>runTests(create);
