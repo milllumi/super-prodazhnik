@@ -1,10 +1,13 @@
 name: Design transfer regression (no deploy)
 on:
   push:
-    branches: ['audit-design-transfer-123']
+    branches: ['audit-design-transfer-123', 'audit-integration-staging-20261212']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: design-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: ${{ github.ref_name == 'audit-integration-staging-20261212' && github.event_name == 'push' }}
 jobs:
   regression:
     runs-on: ubuntu-24.04

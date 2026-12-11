@@ -89,6 +89,9 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+      - name: Run closed local staging HTTP regression
+        if: always()
+        run: node staging/server.test.cjs
   browsers:
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (matrix.suite == 'management-analytics-preview' || matrix.suite == 'management-reconciliation-preview') && 90 || matrix.suite == 'management-cards-preview' && 45 || 20 }}
