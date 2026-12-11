@@ -4635,7 +4635,7 @@ window.TMBonus={
 <script src="seller-bonus.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="profile-avatars.css?v=menu-photo1">
 <link rel="stylesheet" href="seller-rating.css?v=design123-1">
-<script src="profile-avatars.js?v=avatar-welcome2"></script>
+<script src="profile-avatars.js?v=design123-6"></script>
 <script src="theme-attach.js?v=receipt-card1"></script>
 <link rel="stylesheet" href="attach-receipt-card.css?v=receipt-card2">
 <link rel="stylesheet" href="receipt-dashboard.css?v=receipt-review7">
@@ -11787,7 +11787,9 @@ function msClose(fast){
   if(fast||!wasOpen){sh.hidden=true;sh.replaceChildren();}
   else mnCloseTimer=setTimeout(()=>{if(!MN_OPEN){sh.hidden=true;sh.replaceChildren();}},320);
 }
-matchMedia('(min-width:901px) and (hover:hover) and (pointer:fine)').addEventListener('change',e=>{
+// Use the same desktop breakpoint as the shell, including touch tablets.
+// Otherwise CSS can hide the sheet while its modal lock is still active.
+sellerDesktop.addEventListener('change',e=>{
   if(e.matches&&MN_OPEN){msClose(true);shellFocusPage();}
 });
 
