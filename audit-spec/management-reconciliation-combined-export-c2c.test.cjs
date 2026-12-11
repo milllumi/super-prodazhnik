@@ -17,7 +17,7 @@ function run(chart,adapter,base,client,view,fixture,engine,sharedGeometry){
  let checks=0,cases=0,images=0,single=0;
  const eq=(a,b,m)=>{checks++;if(JSON.stringify(a)!==JSON.stringify(b))throw Error(checks+" "+m)},ok=(x,m)=>eq(!!x,true,m);
  function doc(){
-  return {createElement(tag){eq(tag,"canvas","canvas");const canvas={width:0,height:0,draws:[],getContext(){return c}},finite=(...x)=>ok(x.every(Number.isFinite),"finite");const c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){finite(x,y,w,h);ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){finite(x,y);ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text origin");canvas.draws.push(["text",s])},beginPath(){},moveTo:finite,lineTo:finite,stroke(){},setLineDash(){},arc:finite,fill(){}};return canvas}};
+  return {createElement(tag){eq(tag,"canvas","canvas");const canvas={width:0,height:0,draws:[],getContext(){return c}},finite=(...x)=>ok(x.every(Number.isFinite),"finite");const c={measureText:s=>({width:String(s).length*8}),fillRect(x,y,w,h){finite(x,y,w,h);ok(x>=0&&y>=0&&w>=0&&h>=0&&x+w<=canvas.width+1&&y+h<=canvas.height+1,"rect bounds");canvas.draws.push(["rect",x,y,w,h,c.fillStyle])},fillText(s,x,y){finite(x,y);ok(x>=0&&x<=canvas.width&&y>=0&&y<=canvas.height,"text origin");canvas.draws.push(["text",s])},beginPath(){},moveTo:finite,lineTo:finite,bezierCurveTo:finite,stroke(){},setLineDash(){},arc:finite,fill(){}};return canvas}};
  }
  const rights={chart:true,card:true,text:true,xlsx:true};
  for(const role of ["TM","RTT","UTT"])for(const canPlan of [true,false])for(const cutoff of [0,1,7,10])for(const mode of ["named","partial","stale"]){
