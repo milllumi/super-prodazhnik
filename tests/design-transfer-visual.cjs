@@ -44,6 +44,25 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      }
      await p.waitForFunction(id=>WRAP.dataset.tab===id,route);
      await p.locator('#workMain').waitFor();
+     // Re-select the local summary/results route without generating redundant
+     // route or pane visibility mutations. Keep every existing route check.
+     if(route==='main'||route==='summary'){
+       const repeat=await p.evaluate(id=>{
+         const obs=new MutationObserver(()=>{});
+         obs.observe(WRAP,{attributes:true,attributeFilter:['data-tab']});
+         const panes=[...document.querySelectorAll('.pane')];
+         for(const pane of panes)obs.observe(pane,{attributes:true,attributeFilter:['hidden']});
+         const before=panes.map(p=>p.hidden);
+         try{
+           setTab(id);
+           const records=obs.takeRecords();
+           return {mutations:records.length,before,after:panes.map(p=>p.hidden),route:WRAP.dataset.tab};
+         }finally{obs.disconnect();}
+       },route);
+       assert.equal(repeat.mutations,0,'reselecting a local route must not rewrite pane visibility or data-tab');
+       assert.deepEqual(repeat.after,repeat.before);
+       assert.equal(repeat.route,route);
+     }
      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
      await p.screenshot({path:path.join(output,name+'-'+route+'.png')});
      opened++;
