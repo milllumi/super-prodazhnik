@@ -180,3 +180,6 @@
 
 ## P3-g — 11.12.2026
 - Combined TM reports sales/SIM/reconciliation wired via selected tab and paired normalized packet snapshots, existing calculation unchanged. Scope/owner, period, plan/export rights, date/identity/population withholding and stale result protection. 132/132 new, hub 59/59, shell 4008/4008; total 4199 (4067 rerun), synthetic providers. Additional unified integration cases and full CI 48818956302 queued, not accepted; no live source completeness, local manager integration or real server acceptance. Index 78.50→78.50, 92/109, 17 open, 1/8 gates. Next P3-h actual source proof and local reconciliation, P1/P2/P4/P5 unresolved. No publication.
+
+## P3-h / P1-h — 11.12.2026
+- New paired real source proof: main 15:56:29.433Z, KPI 15:29:34.305Z; 11/11 unique RDO names and 11/11 labelled operator code crosswalk via я ЛИСТ, 0/11 direct territorial code match or POS_ID match. BЛН four forecast columns day 6, no independently verified month/year. Fixed actual raw precision header defect in audit Code.gs 8828244: 0/44 → 44/44 raw values, no unintended cell changes, 11/11 new fixture assertions saved 1110b37. Full CI not verified. Index 78.50 → 78.50, 92/109, 17 open, 1/8 gates. Next verify exact operator-territorial bridge, period, HB++, local reconciliation; no live writes/publish.
