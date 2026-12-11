@@ -70,3 +70,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **P3-e (11.12.2026):** authenticated TM territory cross-check and cross-domain role suite, 124/124 limited hub and 241/241 all-reader core assertions; native full core+unified CI pending. 78.50%, 17 open; P3-f remaining trusted identity/partition and report integration, actual source/auth/write and P1/P2/P4/P5 still open. No publication.
 
 **P3-f (11.12.2026):** authenticated grant read and observed team identity, TM bonus as seventh hub section, 73 new assertions; 157/157 limited unified, 59/59 hub, 32/32 grant contract, 241/241 core regression. No actual source/authorization/partition/historical or native full acceptance. 78.50%, 17 open; P3-g combined report shell and source boundary, P1/P2/P4/P5 remain. No publication.
+
+**P3-g (11.12.2026):** TM selected sales details/SIM/reconciliation reports through shared scope and paired snapshots; 132/132 new, 59/59 hub and 4008/4008 shell regressions. Unified extended cases/CI queued. Actual independent source proof, local RTT/UTT integration, P1/P2/P4/P5 open. 78.50%, 17 open. Next P3-h source boundaries and independent evidence. No publication.
