@@ -100,6 +100,38 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      await panel.locator('#ntX').click();
      await panel.waitFor({state:'hidden'});
    }
+   // UI-only option samples exercise both legacy menu families in the real CSS cascade.
+   // Position the isolated menus in-flow for measurement; no renderer/data/selection mutation.
+   if(role==='tm'){
+     const dropdowns=await p.evaluate(()=>{
+       const host=document.createElement('div');
+       host.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;width:100%;z-index:-1';
+       const labels=['Торговая точка Казань — длинное название подразделения и сотрудника','СверхдлинныйИдентификаторТорговойТочкиБезПробелов12345678901234567890123456789','Казань'];
+       host.innerHTML='<div class="dd open"><div class="dd-pop"><div class="dd-list" role="listbox">'+labels.map((v,i)=>'<button type="button" class="dd-o'+(i===0?' on':'')+'" role="option" aria-selected="'+(i===0)+'"><span>'+v+'</span></button>').join('')+'</div></div></div><div class="vm-dd open"><div class="vm-pop"><div class="vm-list">'+labels.map((v,i)=>'<label class="vm-opt"><input type="checkbox" '+(i===0?'checked':'')+'><span>'+v+'</span><small>'+(i===2?'1':'1234')+'</small></label>').join('')+'</div></div></div>';
+       for(const menu of host.querySelectorAll('.dd-pop,.vm-pop')){
+         menu.style.setProperty('position','relative','important');menu.style.setProperty('inset','auto','important');
+         menu.style.setProperty('display','block','important');menu.style.setProperty('animation','none','important');
+         menu.style.setProperty('width','min(330px,calc(100vw - 24px))','important');
+       }
+       document.body.append(host);
+       try{
+         const fit=e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1;
+         return ['dd','vm'].map(f=>{
+           const list=host.querySelector(f==='dd'?'.dd-list':'.vm-list');
+           const rows=[...list.querySelectorAll(f==='dd'?'.dd-o':'.vm-opt')],box=list.getBoundingClientRect();
+           return {family:f,count:rows.length,listFits:list.scrollWidth<=list.clientWidth+1,
+             rows:rows.map((row,i)=>{
+               const label=row.querySelector('span'),r=row.getBoundingClientRect(),l=label.getBoundingClientRect(),meta=row.querySelector('small');
+               return {label:label.textContent===labels[i]&&fit(label)&&l.right<=box.right+1,
+                 row:fit(row)&&r.right<=box.right+1&&r.height>=44,
+                 meta:!meta||fit(meta)&&meta.getBoundingClientRect().left>=l.right-1&&meta.textContent===(i===2?'1':'1234')};
+             })};
+         });
+       }finally{host.remove();}
+     });
+     assert.equal(dropdowns.length,2);
+     assert.ok(dropdowns.every(x=>x.count===3&&x.listFits&&x.rows.every(r=>r.label&&r.row&&r.meta)),JSON.stringify(dropdowns));
+   }
    const unchangedTheme=await p.evaluate(()=>{
      const de=document.documentElement,style=document.getElementById('themeCss');
      const obs=new MutationObserver(()=>{});

@@ -542,3 +542,9 @@ html[data-pre=comic] #notifPanel .nt-gr button:focus-visible{outline:2px solid v
 #notifPanel .th-f :is(button,small){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
 #notifPanel .th-f button{min-block-size:44px;white-space:normal;text-align:center}
 #notifPanel .th-f small{text-align:start}
+
+/* Custom dropdowns: complete option names, without widening the list or
+   losing the selected checkmark / numeric metadata. Closed labels unchanged. */
+html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt){min-inline-size:0;max-inline-size:100%;white-space:normal;height:auto}
+html[data-pre]:root :is(.dd-pop .dd-o,.vm-pop .vm-opt)>span{min-inline-size:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-overflow:clip;overflow:visible}
+html[data-pre]:root .vm-pop .vm-opt>small{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
