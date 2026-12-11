@@ -15,6 +15,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -93,6 +96,8 @@ jobs:
         if: always()
         run: |
           failed=0
+          node staging/backend-history.test.cjs || failed=1
+          node staging/source-width.test.cjs || failed=1
           node staging/backend-parity.test.cjs || failed=1
           node staging/reconciliation.test.cjs || failed=1
           node staging/console.test.cjs || failed=1
@@ -100,6 +105,7 @@ jobs:
           node staging/access-store.test.cjs || failed=1
           node staging/access-persistence.test.cjs || failed=1
           node staging/access-concurrent.test.cjs || failed=1
+          node staging/access-recovery.test.cjs || failed=1
           node staging/month.test.cjs || failed=1
           node staging/selected.test.cjs || failed=1
           node staging/summary.test.cjs || failed=1

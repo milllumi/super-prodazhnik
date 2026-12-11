@@ -49,6 +49,16 @@ for (const part of baseline.calculationSegments) {
 }
 const backend = fs.readFileSync(path.join(root, 'Code.gs'), 'utf8'), backendContext = {};
 vm.createContext(backendContext); vm.runInContext(backend, backendContext);
+// Report every discrepancy and still exercise the unrelated UI and role checks.
+const backendFailures = [];
+function checkBackend(name, actual, expected) {
+  try { assert.equal(actual, expected, 'Unapproved backend calculation changed: ' + name); }
+  catch (error) {
+    backendFailures.push(name);
+    process.exitCode = 1;
+    console.error(error.message);
+  }
+}
 for (const [name, expected] of Object.entries(baseline.backendFunctions)) {
   let source=backendContext[name].toString();
   if(name==='importChecks_'){
@@ -76,9 +86,9 @@ for (const [name, expected] of Object.entries(baseline.backendFunctions)) {
   });`)
       .replace('ratingsFor_(sellers, meKey, screenQty_(ss), avatarKeys)','ratingsFor_(sellers, meKey, screenQty_(ss))');
   }
-  assert.equal(hash(source),expected,`Unapproved backend calculation changed: ${name}`);
+  checkBackend(name,hash(source),expected);
 }
-assert.equal(backend.match(/^const SEASON_ =.*$/m)[0], baseline.seasonLine, 'Seasonality method changed without approval');
+checkBackend('SEASON_',backend.match(/^const SEASON_ =.*$/m)?.[0],baseline.seasonLine);
 assert.doesNotMatch(html, /id:'signal'|href="(?:signal|cyberpunk)\.css"/);
 const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 assert.doesNotMatch(sw, /signal\.css|cyberpunk\.css|RobotoCondensed/);
@@ -166,8 +176,10 @@ async function testDemoScope() {
 }
 
 testDemoScope().then(() => {
-  console.log('PASS: syntax, unchanged calculation functions and both calculators, 17 unapproved backend bodies preserved, theme assets and demo role scope.');
+  console.log('PASS syntax, client calculations, theme assets and demo role scope');
   require('./approved-fixes.cjs');
+  assert.deepEqual(backendFailures, [], 'Backend parity failed: ' + backendFailures.join(', '));
+  console.log('PASS historical backend functions and seasonality');
 }).catch(error => {
   console.error(error);
   process.exitCode = 1;

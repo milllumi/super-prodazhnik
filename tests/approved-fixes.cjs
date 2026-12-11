@@ -90,8 +90,16 @@ test('C08: configured golden tariff adds existing addon rate once', () => {
   const c = context(), gold = vm.runInContext('GOLD_', c);
   c.catFor_ = () => 'A';
   const rates = {}; rates[gold.toLowerCase()] = { A: 100 }; rates['абонемент'] = { A: 20 };
-  const value = c.rowBonus_(receipt({ g: 'Сим-карты', n: 'Тариф' }), { excl: 0 }, { rates, tariffs: { тариф: { grp: gold, abon: 'Абонемент' } } });
-  assert.ok(Math.abs(value - 108) < 1e-8);
+  // Q42: seasonality applies to economic products only, never the SIM or its addon.
+  for (const d of ['30.06.2026','01.07.2026','02.11.2026']) {
+    const sale = receipt({ d, g: 'Сим-карты', n: 'Тариф' });
+    const tariff = { grp: gold, abon: 'Абонемент' };
+    const catalog = { rates, tariffs: { тариф: tariff } };
+    assert.equal(c.rowBonus_(sale, { excl: 0 }, catalog), 120);
+    assert.equal(c.rowBonus_(sale, { excl: 1 }, catalog), 0);
+    tariff.abon = gold;
+    assert.equal(c.rowBonus_(sale, { excl: 0 }, catalog), 100);
+  }
 });
 test('Tariff editing: TM-only, conflict and validation block writes', () => {
   const c = context(); c.ss_ = () => ({}); c.sessionUser_ = () => ({ roleTitle: 'РТТ' });
