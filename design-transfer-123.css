@@ -53,3 +53,52 @@
  html[data-entry] #login .login-card .entry-input .field,html[data-entry] #login .login-card button{min-block-size:44px}
 }
 @media(prefers-reduced-motion:reduce){#wrap #app #mnav .mn-i{transition:none}}
+
+/* ROADMAP 01–03: keep the header, figures and export rail in separate tracks.
+   Older report-density rules reserve chart-local rows even after chart-copy.js
+   moves those controls into the shared toolbar. Clear only the obsolete space
+   on a card that actually owns the shared rail. */
+#wrap #app #m-cards .rp-dir:has(>.xt[data-rb-tools])>.rp-chart>.rp-svg,
+#wrap #app #m-cards .rp-dir:has(>.xt[data-rb-tools])>.rp-chart+.rp-sal{
+  margin-block-start:0;
+}
+/* .rp-big also carries .num: the amount stays intact, but its caption does
+   not consume the same unbreakable line. Give the amount its intrinsic width
+   instead of the legacy 110–150px slot. */
+#wrap #app #m-cards .rp-dir .rp-dh{
+  grid-template-columns:minmax(0,1fr) minmax(0,max-content);
+  align-items:start;
+}
+#wrap #app #m-cards .rp-dir .rp-dh>.rp-big{
+  min-inline-size:0;max-inline-size:100%;margin-inline-start:0;
+  white-space:nowrap;overflow-x:auto;overflow-wrap:normal;word-break:normal;
+}
+#wrap #app #m-cards .rp-dir .rp-dh>.rp-big small{
+  display:block;margin-inline-start:0;white-space:normal;overflow-wrap:anywhere;
+}
+/* On phones the rail occupies its own row. Do not let the desktop max-content
+   track or an older fixed-square control force the whole card wider. */
+@media(max-width:680px),(pointer:coarse){
+  #wrap #app #m-cards .rp-dir .rp-dh{
+    grid-template-columns:minmax(0,1fr);
+  }
+  #wrap #app :is(#m-cards,#m-reports) .hx.rd-with-toolbar>.xt[data-rb-tools]{
+    grid-column:1/-1;grid-row:2;justify-self:start;
+    justify-content:flex-start;flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+  }
+  html[data-pre]:root #wrap #app :is(#m-cards,#m-reports) .xt[data-rb-tools]>.chart-copy-actions{
+    flex:0 1 auto;min-inline-size:0;max-inline-size:100%;
+  }
+  html[data-pre]:root #wrap #app :is(#m-cards,#m-reports) .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn{
+    min-inline-size:44px;min-block-size:44px!important;max-inline-size:100%;
+    white-space:normal;
+  }
+  #wrap #app :is(#m-cards,#m-reports) .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn>span{
+    min-inline-size:0;overflow-wrap:anywhere;
+  }
+}
+/* Card width may be narrower than the viewport (desktop rail or a split
+   report). The chart card already establishes an inline-size container. */
+@container(max-width:420px){
+  #wrap #app #m-cards .cc-card .rp-dh{grid-template-columns:minmax(0,1fr)}
+}
