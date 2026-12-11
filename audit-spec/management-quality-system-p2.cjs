@@ -34,8 +34,9 @@ function mountJournal(root,scope,packet,guard){
  return {checkSession:()=>live()||cancel(),cancel,destroy(){cancel();root.removeEventListener("change",change);root.removeEventListener("click",click)}};
 }
 // Validate only the existing safe projections, never the legacy auth_log/links_get.
+function scopeOK(s){try{return exact(s,["role","canSystem","period","asOf","people"])&&s.role==="TM"&&s.canSystem===true&&s.period==="2026-12"&&stamp(s.asOf)&&dense(s.people,20000)&&s.people.every(p=>exact(p,["name","role"])&&str(p.name)&&str(p.role))&&new Set(s.people.map(p=>p.name)).size===s.people.length}catch{return false}}
 function validate(kind,s,x,page){
- if(!exact(s,["role","canSystem","period","asOf","people"])||s.role!=="TM"||s.canSystem!==true||s.period!=="2026-12"||!stamp(s.asOf)||!dense(s.people,20000)||!s.people.every(p=>exact(p,["name","role"])&&str(p.name)&&str(p.role))||new Set(s.people.map(p=>p.name)).size!==s.people.length)return null;
+ if(!scopeOK(s))return null;
  if(kind==="auth"){
   if(!exact(x,["ok","format","period","scope","historicalMembershipVerified","incomplete","sourceIssues","sourceWindowTruncated","total","page","pages","rows"])||x.ok!==true||x.format!=="q34-auth-activity-v1"||x.period!==s.period||x.scope!=="current_team_only"||x.historicalMembershipVerified!==false||x.incomplete!==true||typeof x.sourceIssues!=="boolean"||typeof x.sourceWindowTruncated!=="boolean"||!count(x.total)||x.total>4000||x.page!==page||x.pages!==Math.max(1,Math.ceil(x.total/50))||page<1||page>x.pages||!dense(x.rows,50)||x.rows.length!==Math.min(50,x.total-(page-1)*50))return null;
   if(!x.rows.every(r=>exact(r,["at","name","role","event"])&&stamp(r.at)&&r.at<=s.asOf&&new Date(Date.parse(r.at)+10800000).toISOString().slice(0,7)===s.period&&s.people.some(p=>p.name===r.name&&p.role===r.role)&&["login","visit"].includes(r.event)))return null;
@@ -62,7 +63,7 @@ function mountSystem(root,kind,providers){
    if(!guard)guard=providers.capture();if(!live())return cancel();
    const s=await providers.readScope();if(run!==op)return false;if(!live())return cancel();
    // Denial before invoking the read provider. ReadScope is independently authorized.
-   if(!s||s.role!=="TM"||s.canSystem!==true||scope&&JSON.stringify(scope)!==JSON.stringify(s))return cancel();
+   if(!scopeOK(s)||scope&&JSON.stringify(scope)!==JSON.stringify(s))return cancel();
    const saved=JSON.stringify(s);
    const request=kind==="auth"?{action:"q34_auth_activity_get",page:p}:{action:"q34_source_registry_get"};
    const raw=await providers.read(request);if(run!==op)return false;if(!live())return cancel();
@@ -75,4 +76,4 @@ function mountSystem(root,kind,providers){
  root.addEventListener("click",click);
  return {load,cancel,checkSession:()=>live()||cancel(),destroy(){cancel();root.removeEventListener("click",click)}};
 }
-module.exports={mountJournal,mountSystem,validate,journalMarkup};
+module.exports={mountJournal,mountSystem,validate,journalMarkup,scopeOK};
