@@ -198,3 +198,6 @@
 
 
 **P3-p4 / P1-p (11.12.2026):** private isolated grant session transport ee35fc38, coordinator d20630e7, unified accessWrite facade 7f9e1e22. Normal access read-only; opt-in trusted CAS and explicit confirmation; same token, guarded scope and readback. 53/53 transport + 57/57 unified (25 cases), saved V8 reruns; disclosed unused stubs, synthetic I/O. CI 4bb2cc16 adds two suites, 38 jobs unchanged, 48855162477 queued. No live grants/native browser/physical CAS acceptance. 78.50%, 92/109, 17 open, gates 1/8. Next P3-p5 isolated UI/physical server composition or independently authorized reconciliation. No publication.
+
+
+**P3-p5 / P1-p (11.12.2026):** mounted same-session confirmed grant UI, full displayed snapshot check, cancellation and idempotent cleanup; unified 82/82, confirmed UI 46/46, legacy UI 71/71, writer 185/185 exact saved diagnostic (384/384, 66 cases, +71/+10). Native SQLite composition implemented with physical integration suite, syntax verified only. CI 8382ab08 additive, 38 jobs unchanged, 48856313222 queued. Synthetic DOM/transport/CAS, no browser/physical acceptance; guardian checks pending native/visual. 78.50%, 92/109, 17 open, gates 1/8. Next P3-p6 authorized reconciliation/history and actual staging acceptance. No publication.
