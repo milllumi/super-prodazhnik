@@ -15,10 +15,10 @@
   q34_news_get:'q34-news-v1',q34_notification_get:'q34-notification-v1',q34_source_registry_get:'q34-source-registry-v1',q34_auth_activity_get:'q34-auth-activity-v1',q34_tariff_catalog_get:'q34-tariff-catalog-v1'
  });
  const sectionRoutes=Object.freeze({q34_scope_get:'scope',q34_daily_get:'daily'});
- const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history',q34_grant_get:'grant',q34_manager_roster_get:'manager_roster'});
+ const snapshotRoutes=Object.freeze({rut_calculator_get:'rut',rut_calculator_scenario:'rut_scenario',sp_dov_get:'dov',sp_dov_history:'dov_history',q34_grant_get:'grant',q34_manager_roster_get:'manager_roster',q34_discrepancy_get:'discrepancy'});
  const sectionOK=v=>v==='dayres'||v==='dayplan';
  const allowed=Object.freeze({
-  q34_manager_roster_get:[],q34_grant_get:['target'],rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
+  q34_discrepancy_get:['filter','page'],q34_manager_roster_get:[],q34_grant_get:['target'],rut_calculator_get:[],rut_calculator_scenario:['scope','scenario'],sp_dov_get:['period','code'],sp_dov_history:['period','code'],
   q34_scope_get:['section'],q34_daily_get:['section'],
   q34_data_get:[],q34_rating_get:[],q34_seller_rating_get:[],q34_seller_rating_photos_get:['nomination'],q34_personal_get:[],q34_point_get:[],q34_motivation_get:[],q34_kpi_get:['kind'],q34_team_get:[],q34_pulse_get:[],
   q34_vmr_get:[],q34_vmr_manual_get:[],q34_vmr_coach_get:[],q34_vmr_inbox_get:[],q34_vmr_analytics_get:['filter'],
@@ -40,6 +40,26 @@
   busy:['unavailable','Источник занят'],bad_request:['invalid_request','Некорректный запрос'],bad_filter:['invalid_request','Некорректный фильтр'],bad_value:['invalid_request','Некорректное значение'],not_found:['unavailable','Запись не найдена'],
   write_unconfirmed:['unknown_write','Результат сохранения неизвестен'],write_status_unknown:['unknown_write','Результат сохранения неизвестен']
  });
+ const discrepancyReasons=['shop_missing','shop_unbound','employee_missing','employee_unbound','employee_conflict','check_missing','date_invalid','line_incomplete'];
+ const discrepancyParams=p=>obj(p)&&Object.keys(p).length===2&&discrepancyReasons.concat('all').includes(p.filter)&&Number.isSafeInteger(p.page)&&p.page>=1&&p.page<=1200;
+ function discrepancyResponse(response,params){
+  const exact=(v,k)=>obj(v)&&Object.keys(v).length===k.length&&k.every(x=>own(v,x));
+  const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=60000;
+  const str=v=>typeof v==='string'&&v.length>0&&v.length<=200&&!/[\x00-\x1f]/.test(v);
+  const date=v=>typeof v==='string'&&/^2026-12-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  if(!discrepancyParams(params)||!exact(response,['ok','actor','report'])||response.ok!==true||!str(response.actor))return false;
+  const x=response.report;
+  if(!exact(x,['format','period','at','bindings','truncated','rawCount','receiptCount','first','last','knownIssues','unknownIssues','counts','filter','page','pages','matched','rows','importStatus','history','auditOnly','sourceComplete','servingReady','productionReady'])||x.format!=='discrepancy-audit-v1'||x.period!=='2026-12'||typeof x.at!=='string'||!Number.isFinite(Date.parse(x.at))||new Date(x.at).toISOString().replace('.000','')!==x.at||x.bindings!==true||typeof x.truncated!=='boolean'||x.auditOnly!==true||x.sourceComplete!==false||x.servingReady!==false||x.productionReady!==false||x.importStatus!==null||!Array.isArray(x.history)||x.history.length||x.filter!==params.filter||![x.rawCount,x.receiptCount,x.knownIssues,x.unknownIssues,x.matched].every(count)||x.receiptCount>x.rawCount||x.knownIssues>x.receiptCount||x.knownIssues+x.unknownIssues>x.rawCount||x.matched>x.knownIssues+x.unknownIssues||!((x.first===null&&x.last===null&&x.rawCount===0)||(date(x.first)&&date(x.last)&&x.first<=x.last))||!exact(x.counts,discrepancyReasons))return false;
+  if(!discrepancyReasons.every(k=>exact(x.counts[k],['receipts','lines'])&&count(x.counts[k].receipts)&&count(x.counts[k].lines)&&x.counts[k].receipts<=x.knownIssues&&x.counts[k].lines<=x.unknownIssues))return false;
+  if(x.matched!==(params.filter==='all'?x.knownIssues+x.unknownIssues:x.counts[params.filter].receipts+x.counts[params.filter].lines))return false;
+  if(x.pages!==Math.max(1,Math.ceil(x.matched/50))||x.page!==Math.min(params.page,x.pages)||!Array.isArray(x.rows)||x.rows.length!==Math.min(50,Math.max(0,x.matched-(x.page-1)*50)))return false;
+  const seen=new Set();
+  for(const row of x.rows){
+   if(!exact(row,['check','salon','date','row','lineCount','employeeLabels','reason','receipt'])||!(row.check===null||str(row.check))||!str(row.salon)||!date(row.date)||row.date<x.first||row.date>x.last||!Number.isSafeInteger(row.row)||row.row<2||row.row>60001||seen.has(row.row)||!count(row.lineCount)||!row.lineCount||!Array.isArray(row.employeeLabels)||row.employeeLabels.length>4||!row.employeeLabels.every(str)||!Array.isArray(row.reason)||!row.reason.length||new Set(row.reason).size!==row.reason.length||!row.reason.every(k=>discrepancyReasons.includes(k))||params.filter!=='all'&&!row.reason.includes(params.filter)||typeof row.receipt!=='boolean'||row.receipt!==(row.check!==null))return false;
+   seen.add(row.row);
+  }
+  return true;
+ }
  function classify(action,response,params={}){
   const scoped=own(sectionRoutes,action),snapshot=own(snapshotRoutes,action);
   if((!own(route,action)&&!scoped&&!snapshot)||!obj(response))return failure('invalid_response','Ответ не соответствует контракту');
@@ -54,7 +74,9 @@
    }else if(response.status!=='ok'||response.format!==(params.section==='dayplan'?'q34-plan-v1':'q34-results-v1'))return failure('invalid_response','Ответ не соответствует контракту');
   }else if(snapshot){
    if(own(response,'format'))return failure('invalid_response','Ответ не соответствует контракту');
-   if(action==='q34_manager_roster_get'){
+   if(action==='q34_discrepancy_get'){
+    if(!discrepancyResponse(response,params))return failure('invalid_response','Ответ не соответствует контракту');
+   }else if(action==='q34_manager_roster_get'){
     const exact=(v,k)=>obj(v)&&Object.keys(v).length===k.length&&k.every(x=>own(v,x));
     const validName=v=>typeof v==='string'&&v.length<=200&&!/[\x00-\x1f]/.test(v)&&v===v.trim()&&v.length>0;
     const norm=v=>v.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
@@ -83,7 +105,7 @@
   function clear(){token=null;epoch++;sequence.clear();}
   function start(value){clear();if(!tokenOK(value))return false;token=value;return true;}
   async function read(action,params={},channel=action){
-   if((!own(route,action)&&!own(sectionRoutes,action)&&!own(snapshotRoutes,action))||!obj(params)||(own(sectionRoutes,action)&&!sectionOK(params.section))||(own(snapshotRoutes,action)&&action.startsWith('sp_dov_')&&!dovParams(params))||(action==='q34_grant_get'&&!grantTarget(params.target))||(action==='rut_calculator_scenario'&&!scenarioParams(params))||(action==='q34_seller_rating_photos_get'&&!['all','smart','acc','screen','serv','ins','sim'].includes(params.nomination))||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
+   if((!own(route,action)&&!own(sectionRoutes,action)&&!own(snapshotRoutes,action))||!obj(params)||(own(sectionRoutes,action)&&!sectionOK(params.section))||(own(snapshotRoutes,action)&&action.startsWith('sp_dov_')&&!dovParams(params))||(action==='q34_discrepancy_get'&&!discrepancyParams(params))||(action==='q34_grant_get'&&!grantTarget(params.target))||(action==='rut_calculator_scenario'&&!scenarioParams(params))||(action==='q34_seller_rating_photos_get'&&!['all','smart','acc','screen','serv','ins','sim'].includes(params.nomination))||typeof channel!=='string'||!channel||channel.length>100||Object.keys(params).some(k=>!allowed[action].includes(k)))return failure('invalid_request','Некорректный запрос');
    if(!token)return failure('signed_out','Войдите снова');
    let body;
    try{body=JSON.parse(JSON.stringify({...params,action,token}));}
