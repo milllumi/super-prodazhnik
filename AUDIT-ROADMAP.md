@@ -60,3 +60,5 @@ DESIGN-4b: контрольный CI 48616407758 success; техническая
 **P2-g (11.12.2026):** isolated access confirmation UI and pre-read authorization correction; 338/338 saved-code targeted assertions; native, durable reconciliation and real provider gates open. P1 shift/attribution decision record retains legacy rules. 78.50%, 17 open; next P3 shared authorized provider candidate and P2 remaining parity/P1 source decisions. No publication.
 
 **P3-a (11.12.2026):** scoped grant/tariff provider and journal contract added, 411/411 targeted saved-code assertions; synthetic shared CAS only, not physical durable storage or actual auth/server acceptance. 78.50%, 17 open; next P3-b isolated persistence/reconciliation and remaining typed read domains, P1/P2 unresolved unchanged. No publication.
+
+**P3-b (11.12.2026):** physical SQLite write lane and provider bridge, 58/58 exact-code native assertions including cross-process contention and reopen, separate recovery harness only. 78.50%, 17 open; P3-c remaining typed read domains/coordinator, real separate authorized provider and P1/P2/P4/P5 still open. No publication.
