@@ -9,7 +9,7 @@ function projectReconciliation(scope, packet, selection="all") {
   const period=x=>typeof x==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x);
   const number=x=>typeof x==="number"&&Number.isFinite(x)&&Math.abs(x)<=Number.MAX_SAFE_INTEGER;
   exact(scope,["role","period","asOf","cutoff","own","near","canPlan"]);
-  if(!["TM","RTT","UTT"].includes(scope.role)||scope.period!=="2026-12"||!date(scope.asOf)||!scope.asOf.startsWith(scope.period+"-")||!Number.isInteger(scope.cutoff)||scope.cutoff<0||scope.cutoff>31||scope.cutoff>Number(scope.asOf.slice(-2))||typeof scope.canPlan!=="boolean")fail("scope");
+  if(!["TM","RTT","UTT"].includes(scope.role)||!period(scope.period)||!date(scope.asOf)||!scope.asOf.startsWith(scope.period+"-")||!Number.isInteger(scope.cutoff)||scope.cutoff<0||scope.cutoff>31||scope.cutoff>Number(scope.asOf.slice(-2))||typeof scope.canPlan!=="boolean")fail("scope");
   if(!Array.isArray(scope.own)||!scope.own.length||!scope.own.every(id)||new Set(scope.own).size!==scope.own.length||!Array.isArray(scope.near))fail("own");
   if(scope.role==="TM"&&scope.near.length)fail("near role");
   const own=new Set(scope.own), near=new Map();
