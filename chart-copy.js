@@ -29,7 +29,7 @@
   const ignored='[data-chart-copy-control],[data-nocap],.rp-hit,.rp-tip,.chart-tooltip,script,style';
   const normalText=s=>String(s||'').replace(/\s+/gu,' ').trim();
   const isolated=el=>el instanceof HTMLCanvasElement||el instanceof SVGSVGElement;
-  const seen=el=>el.isConnected&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0&&!el.closest('[hidden]');
+  const seen=el=>el.isConnected&&!el.closest('[hidden],[inert]')&&getComputedStyle(el).visibility==='visible'&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0;
   function label(el){
     const direct=normalText(el.getAttribute('aria-label')||el.dataset.copyChartGraphic||el.querySelector(':scope > title')?.textContent);
     return direct||plots.find(([selector])=>el.matches(selector))?.[1]||normalText(el.closest('section,.card,.rp-mc')?.querySelector('h2,h3,.rp-mh')?.textContent)||'Диаграмма';
@@ -39,10 +39,10 @@
     const card=el.closest('.hx');
     const tools=card?.querySelector(':scope > .xt');
     if(!tools)return;
-    card.classList.add('copy-card-ready');
-    tools.classList.add('copy-card-toolbar');
-    tools.setAttribute('role','group');
-    tools.setAttribute('aria-label','Действия с карточкой');
+    if(!card.classList.contains('copy-card-ready'))card.classList.add('copy-card-ready');
+    if(!tools.classList.contains('copy-card-toolbar'))tools.classList.add('copy-card-toolbar');
+    if(tools.getAttribute('role')!=='group')tools.setAttribute('role','group');
+    if(tools.getAttribute('aria-label')!=='Действия с карточкой')tools.setAttribute('aria-label','Действия с карточкой');
     [...tools.querySelectorAll('button[data-x]')].forEach(button=>{
       const text=toolLabels[button.dataset.x]; if(!text)return;
       if(!button.classList.contains('copy-card-action')){
@@ -65,56 +65,64 @@
     if(!el.closest('#m-cards,#m-reports,#m-analytics,#m-results,#m-days,#m-attach'))return null;
     return el.closest('.hx')?.querySelector(':scope > .xt[data-rb-tools]')||null;
   }
+  const plotSelector=plots.map(row=>row[0]).join(',');
+  function eligible(el){
+    return el.isConnected&&!!el.closest('#app')&&!el.closest('.print,.dl-export,[data-nocap]')&&
+      !el.matches('#m-cards .cc-card .rp-sal')&&!el.parentElement.closest(plotSelector)&&
+      (isolated(el)||!!el.querySelector('i,svg,canvas,.fb-fact,[data-day]'));
+  }
+  function placeControl(el,bar,button,rails){
+    const paired=actionRail(el),oldRail=bar.closest('.xt[data-rb-tools]');
+    const salesOutlets=el.matches('#m-reports .sd-card .rp-sal')?el.closest('.cc-shops')?.querySelector('.sd-shops-head'):null;
+    const target=paired||salesOutlets,caption=button.querySelector('span'),name=label(el);
+    bar._chartTarget=el;
+    bar.classList.toggle('sd-copy-slot',!!salesOutlets);
+    bar.classList.toggle('cc-copy-slot',!!paired&&!salesOutlets);
+    if(bar.dataset.rbChartName!==name)bar.dataset.rbChartName=name;
+    const accessible=salesOutlets?'Скопировать только разбивку по салонам как PNG':'Скопировать диаграмму как PNG: '+name;
+    if(button.getAttribute('aria-label')!==accessible)button.setAttribute('aria-label',accessible);
+    const title=salesOutlets?'Скопировать только разбивку по салонам':'Скопировать график, не всю карточку';
+    if(button.title!==title)button.title=title;
+    if(salesOutlets||!paired){const text=salesOutlets?'Салоны':'График';if(caption.textContent!==text)caption.textContent=text;}
+    if(target){
+      bar._chartAnchor=null;
+      if(!target.contains(bar)){if(salesOutlets)target.append(bar);else target.prepend(bar);}
+    }else{
+      const at=anchor(el);let next=bar.nextElementSibling;
+      while(next?.matches('[data-chart-copy-control]')&&next._chartAnchor===at)next=next.nextElementSibling;
+      if(bar._chartAnchor!==at||next!==at)at.before(bar);
+      bar._chartAnchor=at;bar.removeAttribute('data-rb-primary');
+    }
+    if(oldRail)rails.add(oldRail);
+    if(paired)rails.add(paired);
+  }
   function mount(){
+    const rails=new Set();
     document.querySelectorAll('#app :is('+selectors+')').forEach(el=>{
-      if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]')||el.matches('#m-cards .cc-card .rp-sal'))return;
-      if(el.parentElement.closest(plots.map(row=>row[0]).join(',')))return;
-      if(!isolated(el)&&!el.querySelector('i,svg,canvas,.fb-fact,[data-day]'))return;
+      if(!eligible(el)||!seen(el))return;
       styleCardTools(el);
-      const prev=buttons.get(el);
-      if(prev?.bar.isConnected){
-        const rail=actionRail(el);
-        if(rail&&!rail.contains(prev.bar)){
-          prev.bar._chartTarget=el;prev.bar.dataset.rbChartName=label(el);
-          if(!prev.bar.matches('.sd-copy-slot'))prev.bar.classList.add('cc-copy-slot');
-          rail.prepend(prev.bar);globalThis.ReportButtons?.compact(rail);
-        }
-        return;
+      let state=buttons.get(el);
+      if(!state?.bar.isConnected){
+        const bar=document.createElement('div'),button=document.createElement('button');
+        bar.className='chart-copy-actions';bar.dataset.chartCopyId=String(++controlId);bar.setAttribute('data-chart-copy-control','');bar.setAttribute('data-nocap','');
+        button.type='button';button.className='chart-copy-btn';
+        button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
+        button.addEventListener('click',()=>share(el,button));bar.append(button);
+        state={bar,button};buttons.set(el,state);
       }
-      const bar=document.createElement('div'),button=document.createElement('button');
-      bar.className='chart-copy-actions';bar.dataset.chartCopyId=String(++controlId);bar.setAttribute('data-chart-copy-control','');bar.setAttribute('data-nocap','');
-      button.type='button';button.className='chart-copy-btn';button.setAttribute('aria-label','Скопировать диаграмму как PNG: '+label(el));
-      button.title='Скопировать график, не всю карточку';
-      button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
-      button.addEventListener('click',()=>share(el,button));bar.append(button);
-      const paired=actionRail(el);
-      const salesOutlets=el.matches('#m-reports .sd-card .rp-sal')?el.closest('.cc-shops')?.querySelector('.sd-shops-head'):null;
-      if(salesOutlets){
-        button.querySelector('span').textContent='Салоны';
-        button.title='Скопировать только разбивку по салонам';
-        button.setAttribute('aria-label','Скопировать только разбивку по салонам как PNG');
-        bar.classList.add('sd-copy-slot');bar._chartTarget=el;(paired||salesOutlets).append(bar);
-      }
-      else if(paired){
-        bar.classList.add('cc-copy-slot');bar._chartTarget=el;bar.dataset.rbChartName=label(el);
-        paired.prepend(bar);
-      }
-      else anchor(el).before(bar);
-      buttons.set(el,{bar,button});
-      controlVisibility(el,bar);
-      if(paired)globalThis.ReportButtons?.compact(paired);
+      placeControl(el,state.bar,state.button,rails);
+      controlVisibility(el,state.bar);
     });
     document.querySelectorAll('[data-chart-copy-control]').forEach(bar=>{
-      const anchor=bar.nextElementSibling;
-      const target=bar._chartTarget||(anchor?.matches(selectors)?anchor:anchor?.querySelector('canvas[role="img"]'));
-      const rail=bar.closest('.xt[data-rb-tools]');
-      if(!target?.isConnected||buttons.get(target)?.bar!==bar)bar.remove();
+      const target=bar._chartTarget,rail=bar.closest('.xt[data-rb-tools]');
+      if(!target||!eligible(target)||buttons.get(target)?.bar!==bar)bar.remove();
       else controlVisibility(target,bar);
-      if(rail)globalThis.ReportButtons?.compact(rail);
+      if(rail)rails.add(rail);
     });
+    for(const rail of rails)if(rail.isConnected)globalThis.ReportButtons?.compact(rail);
   }
   function controlVisibility(el,bar){
-    const hidden=!seen(el)||getComputedStyle(el).visibility==='hidden';
+    const hidden=!seen(el);
     if(bar.hidden!==hidden)bar.hidden=hidden;
   }
   let pending=false;
@@ -329,7 +337,13 @@
         if(part&&g.measureText(part+' '+word).width>width){
           out.push({text:part,style,step});part='';
         }
-        part=part?part+' '+word:word;
+        if(g.measureText(word).width>width){
+          const units=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(word)].map(x=>x.segment):Array.from(word);
+          for(const unit of units){
+            if(part&&g.measureText(part+unit).width>width){out.push({text:part,style,step});part='';}
+            part+=unit;
+          }
+        }else part=part?part+' '+word:word;
       }
       if(part)out.push({text:part,style,step});
     };
@@ -378,7 +392,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),4000);
   }
   async function share(el,button){
-    if(button.disabled||!seen(el))return;
+    if(button.disabled||!eligible(el)||!seen(el))return;
     button.disabled=true;button.setAttribute('aria-busy','true');
     const result=png(el);
     result.catch(()=>{});
@@ -401,7 +415,18 @@
   }
   function init(){
     const app=document.getElementById('app');if(!app)return;
-    new MutationObserver(refresh).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-tab','open']});
+    new MutationObserver(records=>{
+      if(records.some(r=>{
+        if(r.type==='childList')return true;
+        const owner=r.target;
+        if(owner.closest('[data-chart-copy-control]')||owner.matches('.rb-more'))return false;
+        if(r.attributeName==='aria-label')return owner.matches(selectors);
+        if(!['class','style','inert'].includes(r.attributeName))return true;
+        // Ignore paint-only mutations unless they change an export's visibility.
+        const charts=[...(owner.matches(selectors)?[owner]:[]),...owner.querySelectorAll(selectors)];
+        return charts.some(el=>eligible(el)&&seen(el)!==!!(buttons.get(el)?.bar.isConnected&&!buttons.get(el).bar.hidden));
+      }))refresh();
+    }).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-tab','open','class','style','inert','aria-label','data-copy-chart-graphic']});
     document.addEventListener('app-chart-palette-change',refresh);
     addEventListener('resize',refresh,{passive:true});
     refresh();
