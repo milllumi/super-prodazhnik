@@ -113,7 +113,7 @@
     for(const entry of reportTracks)endTrack(entry);
   }
   function track(target,key,text){
-    if(!target)return ()=>{};
+    if(!target?.isConnected)return ()=>{};
     const previous=inFlight.get(target);
     const busy=previous?previous.busy:target.getAttribute('aria-busy');
     if(previous)endTrack(previous);
@@ -124,13 +124,22 @@
     const entry={target,panel,busy,observer:null};
     target.setAttribute('aria-busy','true');
     inFlight.set(target,entry);reportTracks.add(entry);
-    // A redraw can replace the progress panel before the request settles.
-    // Release only this visual indicator, without cancelling the request.
+    // Watch only direct child lists along the target's ancestor chain.
+    // A removed report must release its indicator and references even while its request is pending.
     if(typeof MutationObserver==='function'){
+      let parents=[];
+      const observeParents=()=>{
+        const chain=[];
+        for(let node=target;node;node=node.parentNode)chain.push(node);
+        if(chain.length===parents.length&&chain.every((node,i)=>node===parents[i]))return;
+        entry.observer.disconnect();parents=chain;
+        for(const node of chain)entry.observer.observe(node,{childList:true});
+      };
       entry.observer=new MutationObserver(()=>{
-        if(panel.parentNode!==target)endTrack(entry);
+        if(!target.isConnected||panel.parentNode!==target){endTrack(entry);return;}
+        observeParents();
       });
-      entry.observer.observe(target,{childList:true});
+      observeParents();
     }
     return ()=>endTrack(entry);
   }

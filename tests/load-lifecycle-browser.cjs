@@ -73,6 +73,25 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       assert.equal(await waiting('news').getAttribute('data-sl-progress'),null,'A cold retry uses the same pane as opening the report');
       await release('news_list',{items:[]});
       assert.equal(await p.locator('.sl-screen').isVisible(),false);
+      // Detached/reparented reports and stale completions must not retain progress or busy state.
+      const lifecycle=await p.evaluate(async()=>{
+        const tick=()=>new Promise(r=>setTimeout(r,0)), loader=SiteBootLoader;
+        const outer=document.createElement('div'), moved=document.createElement('div'), target=document.createElement('section');
+        outer.append(target);document.body.append(outer,moved);
+        const read=()=>[target.getAttribute('aria-busy'),target.querySelectorAll('[data-sl-progress]').length];
+        try{
+          target.setAttribute('aria-busy','false');
+          const endOld=loader.track(target,'reports'), initial=read();
+          const endNew=loader.track(target,'reports');endOld();const replaced=read();
+          moved.append(target);await tick();const reparent=read();
+          moved.remove();await tick();const detached=read();
+          endNew();document.body.append(target);
+          const endThird=loader.track(target,'reports');target.innerHTML='<p>Loaded</p>';await tick();const redraw=read();endThird();
+          target.remove();const endDetached=loader.track(target,'reports');const neverMounted=read();endDetached();
+          return {initial,replaced,reparent,detached,redraw,neverMounted};
+        }finally{outer.remove();moved.remove();target.remove();}
+      });
+      assert.deepEqual(lifecycle,{initial:['true',1],replaced:['true',1],reparent:['true',1],detached:['false',0],redraw:['false',0],neverMounted:['false',0]});
       assert.deepEqual(error,[]);
       console.log('PASS',role,width,preset,motion,'forecast instant, news reject/retry, '+(role==='tm'?'TM bonus both sources and Day full report':'calculator dependency/retry'));
       await c.close();

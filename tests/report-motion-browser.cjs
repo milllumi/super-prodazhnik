@@ -74,6 +74,27 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await p.waitForFunction(()=>trace.length===3);
       await p.waitForTimeout(280);
       assert.equal(await p.evaluate(()=>trace.length),3,'rapid routes play only the last cue');
+      // A stable cue uses CSS animation, not an unconditional geometry loop.
+      const motion=await p.evaluate(async()=>{
+        const wait=ms=>new Promise(r=>setTimeout(r,ms));
+        const fixture=document.createElement('section');fixture.id='m-cue-fixture';fixture.dataset.reportMotion='';
+        fixture.style.cssText='position:fixed;left:8px;top:110px;width:220px;height:120px';
+        document.body.append(fixture);
+        const box=fixture.getBoundingClientRect.bind(fixture);let reads=0;
+        fixture.getBoundingClientRect=()=>{reads++;return box();};
+        const cue=()=>document.querySelector('.report-route-cue');
+        try{
+          ReportMotion.show('dl','cue-fixture','manager');await wait(80);
+          const stable=reads,shown=!!cue(),before=cue()?.style.left;
+          fixture.style.left='28px';document.dispatchEvent(new Event('scroll'));await wait(40);
+          const moved=!!cue()&&cue().style.left!==before;
+          fixture.insertAdjacentHTML('beforeend','<div data-sl-report>fixture pending</div>');await wait(50);
+          const cancelled=!cue();
+          return {stable,shown,moved,cancelled};
+        }finally{fixture.remove();}
+      });
+      assert.ok(motion.stable>=1&&motion.stable<=4,JSON.stringify(motion));
+      assert.ok(motion.shown&&motion.moved&&motion.cancelled,JSON.stringify(motion));
       assert.deepEqual(error,[]);
       console.log('PASS',width,preset,scheme,'stable route/subview, keyboard focus, finite themed cue, no cue during wipe, reduced motion');
       await c.close();

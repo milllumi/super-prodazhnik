@@ -31,3 +31,8 @@ Mean synchronous event dispatch: 10.4 ms → 1.15 ms (88.9% lower in this limite
 ## Acceptance and release restrictions
 
 The five optimization workstreams have implementation changes; whole-application performance measurement, 120 fps on compatible real hardware, cross-browser/physical iPad testing and full regression remain unverified. Do not equate 60 Hz headless rAF cadence with 120 fps hardware acceptance. Candidate CI run 48805915561 was queued at the time of this checkpoint. Existing suites and visual matrix remain intact; no publishing, production data changes or business-rule changes.
+
+
+## Report-route cue — 2026-12-11
+
+Starting source 7f3e1da87a580ac9c008ade8a99e3579ff5486a5; exact previous report-motion.js blob 8de079bfb91836cb1103a6c8f9be5d7569039da8. Isolated headless Chromium fixture using source controller and synthetic report panes, representative theme attributes, simplified cue CSS. Four viewport sizes (320×790, 390×844, 844×390, 1440×900) × four themes × two schemes = 32 configurations each before/after. Stable-cue geometry reads in a 155ms sample: 321→64 (80.1% fewer, max 11→2 per case). Both versions pass 128/128 checks (aria-hidden/non-interactive, finite cleanup, loader cancellation, no same-route replay). Event-driven resize/scroll/mutation observers are scoped to active cue and disconnected on cancellation; CSS duration/easing and palette untouched. Hidden page/ancestor cancellation added. Not full-app CPU/FPS or physical 120Hz acceptance. Evidence: route-cue/before.js, after.js, check.py, results.json in current local workspace. Native browser suite expanded to verify cue reposition and cancellation, not yet run. No deployment.
