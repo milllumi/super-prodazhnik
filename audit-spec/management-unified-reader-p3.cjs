@@ -127,7 +127,7 @@ function createUnified(transport,options,Coordinator,Hub,Reports,Operational,Loc
   }
   if(id==="reconciliation"){
    if(!current(seq)||period!=="2026-12"||!["РТТ","УТТ"].includes(session.status().roleTitle)||!core.menu().menu.some(x=>x.id==="recon"))return deny();
-   const v=await LocalRecon.open(session,options,()=>current(seq),period);
+   const v=options.isolatedServerReconciliation===true?require('./management-local-server-provider-p3.cjs').open(session,()=>current(seq),period,options.now??Date.now):await LocalRecon.open(session,options,()=>current(seq),period);
    if(!current(seq)||!v.capture()())return deny();return v;
   }
   if(!current(seq)||session.status().roleTitle!=="ТМ"||!Object.hasOwn(sections,id)||period!=="2026-12"||!core.menu().menu.some(x=>x.id===sections[id]))return deny();
