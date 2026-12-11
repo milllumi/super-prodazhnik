@@ -68,7 +68,7 @@
    if(options.isolatedReadBridge!==true||typeof options.bindIsolatedReadBridge!=='function')throw new TypeError('Explicit isolated read bridge required');
    const allowed=new Set(['q34_auth_activity_get','q34_source_registry_get','q34_tariff_catalog_get']);
    options.bindIsolatedReadBridge(Object.freeze({status:session.status,capture:session.capture,matchesActor:session.matchesActor,discardScope:session.discardScope,
-    readSystem:(action,params)=>allowed.has(action)?session.read(action,params,'isolated-system-'+action):Promise.resolve(fail('invalid_request'))}));
+    readSystem:(action,params)=>{if(!allowed.has(action))return Promise.resolve(fail('invalid_request'));const s=session.status();if(s.state!=='active')return Promise.resolve(fail('signed_out'));if(s.role!=='manager'||s.roleTitle!=='ТМ')return Promise.resolve(fail('forbidden'));return session.read(action,params,'isolated-system-'+action)}}));
   }
   // One coordinator owns view clearing; readers remain isolated and never render directly.
   const noop=()=>true;
