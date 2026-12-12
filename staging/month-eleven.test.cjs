@@ -148,6 +148,50 @@ for(const profile of [require('./month-source.cjs'),F]){
     eq(profile.project(a,structuredClone(a),scope,scope,scope),null);
   }
 }
+// Read boundaries: reject changing mappings even when names and sales agree.
+for(const profile of [require('./month-source.cjs'),F]){
+  const capture=(a,b,scopes=[profile.scope(),profile.scope(),profile.scope()])=>profile.project(a,b,...scopes);
+  for(const key of ['main','mapping']){
+    const a=profile.source(),b=structuredClone(a);
+    b.packet.revisions[key]+='-next';
+    eq(capture(a,b),null);eq(capture(b,a),null);
+    eq(capture(b,structuredClone(b)),capture(a,structuredClone(a)));
+    b.packet.revisions[key]=' ';eq(capture(b,structuredClone(b)),null);
+  }
+  for(const step of [0,1,2])for(const field of ['shops','ownerShops']){
+    const scopes=[profile.scope(),profile.scope(),profile.scope()];
+    scopes[step][field][0].code='998';
+    eq(capture(profile.source(),profile.source(),scopes),null);
+  }
+  const a=profile.source(),changed=structuredClone(a);
+  changed.mapping.reverse();eq(capture(a,changed),null);
+  const sparse=profile.source();sparse.packet.goals[30][2]='';
+  const snapshot=capture(sparse,structuredClone(sparse));
+  eq(snapshot.calendar.goalsCumulative[0],null);
+  eq(snapshot.calendar.conversionDaily[0],1/31);
+  eq(capture(a,sparse),null);
+  for(const edit of [p=>p.conversion.pop(),p=>p.conversion[1][1]='',
+    p=>p.conversion[2][0]=p.conversion[1][0],p=>p.goals[31][0]=p.goals[30][0]]){
+    const sample=profile.source();edit(sample.packet);eq(capture(sample,structuredClone(sample)),null);
+  }
+}
+// Restrict both sources to the same day. Count only observed cells.
+for(const day of [1,2,9,10,15,31]){
+  const a=F.source(),p=a.packet;
+  p.goals[0][0]=String(day).padStart(2,'0')+'.12.2026';
+  p.sales=p.sales.filter((r,i)=>!i||Number(r[7].slice(0,2))<=day);
+  for(const start of [0,36,72,108,144]){
+    for(let d=day+1;d<=31;d++)p.pivot[start+3+d].fill('');
+  }
+  const result=compare(a),observed=day===1?2:day<10?10:18;
+  for(const [j,id] of ids.entries()){
+    const t=result.scopeTotals[id];
+    eq(t.observedCells,observed);eq(t.expectedCells,day*11);
+    eq(t.unknownCells,day*11-observed);
+    eq(t.observedSubtotal,(day===1?-1:59)*(j+1)-(day<10?0:8));
+    eq([t.fact,t.pct,t.forecast],[null,null,null]);
+  }
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));

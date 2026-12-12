@@ -38,6 +38,37 @@ async function run(){
     await $('accessRead').click();await waitEnabled('accessIssue');await $('accessSection').selectOption('dayres');await $('accessShop').selectOption('fixture-a');await $('accessIssue').click();await waitEnabled('accessConfirm');await $('accessConfirm').click();await status('Тестовая запись подтверждена сервером');
     await $('accessRead').click();await waitEnabled('accessRevoke');await $('accessRevoke').click();await waitEnabled('accessConfirm');await $('accessConfirm').click();await status('Тестовая запись подтверждена сервером');await $('accessRead').click();await waitEnabled('accessIssue');eq(await $('accessRevoke').isDisabled(),true);
     await $('logout').click();await status('Тестовая сессия завершена');for(const id of ['report','monthReport','selectedReport'])await empty(id);eq(await $('accessData').textContent(),'');for(const id of ['reportLoad','monthLoad','selectedLoad','accessRead'])eq(await $(id).isDisabled(),true);
+    // Real offline transitions. Observe the synthetic token only in memory.
+    const responseFor=action=>page.waitForResponse(r=>r.url()===origin+'/api/staging'&&
+      r.request().method()==='POST'&&r.request().postDataJSON().action===action);
+    const api=async payload=>page.evaluate(async body=>{
+      const r=await fetch('/api/staging',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      const v=await r.json();return [r.status,v.error||v.data?.status||null];
+    },payload);
+    for(const action of ['logout','check']){
+      const signed=responseFor('login');
+      await login('demo-tm','ТМ');
+      const old=(await (await signed).json()).token;
+      await readButton.click();await waitEnabled('accessIssue');
+      const draftResponse=responseFor('access_prepare');
+      await $('accessIssue').click();await waitEnabled('accessConfirm');
+      const draft=(await (await draftResponse).json()).data.confirmation;
+      await context.setOffline(true);
+      try{
+        await $(action).click();await status('Локальный API недоступен');
+        eq(await $('accessConfirm').isDisabled(),true);
+        eq(await $('accessData').textContent(),'');eq(await $('accessSummary').textContent(),'');
+      }finally{await context.setOffline(false)}
+      const calls=[];
+      const observe=r=>{if(r.url()===origin+'/api/staging'&&r.method()==='POST')calls.push(r.postDataJSON().action)};
+      page.on('request',observe);
+      await login('demo-utt','УТТ');page.off('request',observe);
+      eq(calls,['logout','login']);
+      eq(await api({action:'session',token:old}),[401,'invalid_session']);
+      eq(await api({action:'access_commit',token:old,confirmation:draft,confirm:true}),[401,'invalid_session']);
+      eq(await $('accessRead').isDisabled(),true);
+      await $('logout').click();await status('Тестовая сессия завершена');
+    }
     eq(errors,[]);eq(external,[]);
    }finally{await context.close()}
   }

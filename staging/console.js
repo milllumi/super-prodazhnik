@@ -21,10 +21,14 @@ function render(v){
 }
 async function load(selection='all'){
  if(!token||!['РТТ','УТТ'].includes(role)||busy())return;const seq=++serial,current=token;clear();reconBusy=true;$('report').append(el('p','Загружаем…'));controls();
- try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;reconBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clear();controls();$('status').textContent='Отчёт недоступен';return}render(v.report);controls();$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){reconBusy=false;clear();controls();$('status').textContent='Отчёт недоступен'}}
+ try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;reconBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clear();controls();$('status').textContent='Отчёт недоступен';return}render(v.report);controls();$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){reconBusy=false;clear();controls();$('status').textContent='Отчёт недоступен'}}
 }
 // Keep a failed logout in memory solely for retry, never for reading data.
 let pendingLogout=null;
+function resetAfterFailure(response,body){
+ if(token&&!(response?.status===401&&body?.error==='invalid_session'))pendingLogout=token;
+ reset();
+}
 async function request(action){if(action==='session'&&(!token||busy()))return;const seq=++serial,prior=token||pendingLogout;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();else {sessionBusy=true;controls();}$('status').textContent='Проверяем…';
  try{
  if((action==='login'||action==='logout')&&prior){
@@ -39,9 +43,9 @@ async function request(action){if(action==='session'&&(!token||busy()))return;co
  }
  if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
  const {r,v}=await post(payload);if(seq!==serial){if(action==='login'&&r.ok&&typeof v.token==='string')void post({action:'logout',token:v.token}).catch(()=>{});return;}
- if(!r.ok||v.synthetic!==true){reset();$('status').textContent='Тестовая сессия недоступна';return}
- if(action==='login'){token=v.token;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'){if(v.role!==role){reset();$('status').textContent='Тестовая сессия недоступна';return;}if(!scheduleExpiration(v.expires))return;}sessionBusy=false;controls();$('status').textContent='Тестовая роль: '+v.role;
- }catch{if(seq===serial){reset();$('status').textContent='Локальный API недоступен'}}}
+ if(!r.ok||v.synthetic!==true){resetAfterFailure(r,v);$('status').textContent='Тестовая сессия недоступна';return}
+ if(action==='login'){token=v.token;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'){if(v.role!==role){resetAfterFailure(r,v);$('status').textContent='Тестовая сессия недоступна';return;}if(!scheduleExpiration(v.expires))return;}sessionBusy=false;controls();$('status').textContent='Тестовая роль: '+v.role;
+ }catch{if(seq===serial){resetAfterFailure();$('status').textContent='Локальный API недоступен'}}}
 for(const [id,action] of [['login','login'],['check','session'],['logout','logout']])$(id).addEventListener('click',()=>void request(action));
 
 function showAccess(v){
@@ -61,7 +65,7 @@ async function accessAction(action,extra={}){
  try{
  const {r,v}=await post({action,token:current,...extra});if(seq!==serial||current!==token)return;
  accessBusy=false;controls();
- if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearAccess();$('status').textContent='Тестовый доступ недоступен';return}
+ if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clearAccess();$('status').textContent='Тестовый доступ недоступен';return}
  if(action==='access_read'){showAccess(v.data);return}
  if(action==='access_prepare'&&v.data?.status==='confirmation_required'&&typeof v.data.confirmation==='string'&&/^[a-f0-9]{32}$/.test(v.data.confirmation)&&v.data.summary){
   const summary=v.data.summary;draft=v.data.confirmation;
@@ -92,7 +96,7 @@ async function loadMonth(selection=null,metric='phones'){
  if(!token||role!=='ТМ'||busy()||draft)return;
  const seq=++serial,current=token;monthBusy=true;monthReady=false;$('monthReport').replaceChildren(el('p','Загружаем…'));controls();
  try{const {r,v}=await post({action:'month',token:current,selection,metric});if(seq!==serial||current!==token)return;monthBusy=false;
- if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearMonth();controls();$('status').textContent='Отчёт за месяц недоступен';return}
+ if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clearMonth();controls();$('status').textContent='Отчёт за месяц недоступен';return}
  showMonth(v.report);
  }catch{if(seq===serial){clearMonth();controls();$('status').textContent='Отчёт за месяц недоступен'}}
 }
@@ -110,7 +114,7 @@ function showSelected(v,tab,selection){
 async function loadSelected(tab='sales',selection=null){
  if(!token||role!=='ТМ'||busy()||draft)return;
  const seq=++serial,current=token;selectedBusy=true;selectedReady=false;$('selectedReport').replaceChildren(el('p','Загружаем…'));controls();
- try{const {r,v}=await post({action:'selected',token:current,tab,selection});if(seq!==serial||current!==token)return;selectedBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clearSelected();controls();$('status').textContent='Отчёт недоступен';return;}showSelected(v.report,tab,selection);}
+ try{const {r,v}=await post({action:'selected',token:current,tab,selection});if(seq!==serial||current!==token)return;selectedBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clearSelected();controls();$('status').textContent='Отчёт недоступен';return;}showSelected(v.report,tab,selection);}
  catch{if(seq===serial){clearSelected();controls();$('status').textContent='Отчёт недоступен';}}
 }
 $('selectedLoad').addEventListener('click',()=>void loadSelected());$('selectedTab').addEventListener('change',()=>void loadSelected($('selectedTab').value,null));$('selectedShop').addEventListener('change',()=>void loadSelected($('selectedTab').value,$('selectedShop').value||null));

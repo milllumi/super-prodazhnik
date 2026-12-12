@@ -193,3 +193,35 @@ for(const day of [1,8,15,30]){
   }
 }
 console.log('PASS '+(checks-curveStart)+' salon forecast refresh assertions');
+
+// A missing cell is not a recorded zero. Supply raw cells directly to avoid
+// the numeric offsets used by fixture() to distinguish the five directions.
+const matrixStart=checks;
+for(const opDay of [7,8,9]){
+  const aligned=opDay===8;
+  for(const [plan,fact,pct,rest,forecast,daily] of [
+    [0,0,100,0,100,0],[0,-5,100,5,100,0],[0,10,100,-10,100,0],
+    [100,0,0,100,0,100/23],[100,80,80,20,310,20/23],
+    [100,'',null,null,null,null],[0,'',null,null,null,null],
+    ['',0,null,null,null,null],['','',null,null,null,null]
+  ]){
+    const f=fixture({opDay});
+    for(const [,,,pi,fi] of spec){
+      f['План'][2][pi]=plan;
+      f.kpi['Экономические KPI'][56][fi]=fact;
+    }
+    const result=report(now,f);
+    eq(result.daysPassed,aligned?8:null);
+    eq(copy(result.sourceDates),{eco:date(8),op:date(opDay)});
+    for(const [label] of spec){
+      const metric=row(result,label);
+      // salonResults_ omits a direction only when both inputs are absent.
+      if(plan===''&&fact===''){eq(metric,undefined);continue}
+      eq(metric.plan,plan===''?null:plan);eq(metric.fact,fact===''?null:fact);
+      eq(metric.pct,pct);eq(metric.rest,rest);
+      if(aligned&&forecast!==null)close(metric.prog,forecast);else eq(metric.prog,null);
+      if(aligned&&daily!==null)close(metric.perDay,daily);else eq(metric.perDay,null);
+    }
+  }
+}
+console.log('PASS '+(checks-matrixStart)+' zero plan, absent fact and separate source date assertions');

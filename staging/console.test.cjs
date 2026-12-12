@@ -58,6 +58,15 @@ function runConsole(source){
  fire('logout');await tick();await settle(requests.length-1,{},503);
  fire('login');await tick();eq(requests.at(-1).p,{action:'logout',token:'switched'});
  await settle(requests.length-1,{ok:true,synthetic:true});eq(requests.at(-1).p.action,'login');
+ await settle(requests.length-1,{ok:true,synthetic:true,role:'ТМ',token:'gate',expires:5000});
+ fire('accessRead');await tick();await settle(requests.length-1,{error:'gate_required'},401);
+ eq($('accessRead').disabled,true);
+ fire('login');await tick();eq(requests.at(-1).p,{action:'logout',token:'gate'});
+ await settle(requests.length-1,{ok:true,synthetic:true});eq(requests.at(-1).p.action,'login');
+ await settle(requests.length-1,{ok:true,synthetic:true,role:'ТМ',token:'session-failure',expires:5000});
+ fire('check');await tick();await settle(requests.length-1,{},503);
+ eq($('accessRead').disabled,true);fire('login');await tick();
+ eq(requests.at(-1).p,{action:'logout',token:'session-failure'});
  return checks;
  })();
 }
