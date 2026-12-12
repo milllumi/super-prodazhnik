@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-const src=read('Code.gs'),a=read('audit-spec/management-source-b1d.cjs'),b=read('audit-spec/management-snapshot-b1c.cjs');
+const src=read('Code.gs'),a=read('audit-spec/management-source-b1d.cjs');
 const api=new Function('DriveApp','SpreadsheetApp','Utilities',src+`
 return {q34ManagementBuildPair_,q34ManagementProject_,q34ManagementOrchestrate_,q34ManagementAuditRead_,q34ManagementMonthAuditRead_,q34SessionRouteAllowed_,q34ManagementMonthRoute_,
  setup(o){q34SessionMode_=o.mode;sessionUser_=o.session;kpiSpreadsheetIdRaw_=o.link;readScheduleRaw_=o.schedule;}}
@@ -10,8 +10,8 @@ let checks=0;
 function ck(x,label){if(!x)throw Error('management assertion '+(checks+1)+': '+label);checks++;}
 const clone=x=>JSON.parse(JSON.stringify(x));
 const pure=api(null,null,null);
-const projectionTests=b.slice(b.indexOf('function run(')).replace(/projection\(/g,'project(');
-new Function('project','console',"const ids=['phones','acc','serv','sim','ins'];\n"+projectionTests)(pure.q34ManagementProject_,console);
+const snapshot=require('../audit-spec/management-snapshot-b1c.cjs');
+console.log('PASS '+snapshot.run(pure.q34ManagementProject_)+' management snapshot audit specification assertions');
 const prefix=a.slice(a.indexOf('const ids='),a.indexOf('function build('));
 const sourceTests=a.slice(a.indexOf('function test('),a.indexOf('module.exports=')).replace('const b=pair(p,clone(p),scope,core);','exercise(p,scope); const b=pair(p,clone(p),scope,core);');
 const count=new Function('runtime','exercise',prefix+'\nconst build=(p,s)=>runtime.q34ManagementBuildPair_(p,p,s);const pair=(a,b,s)=>runtime.q34ManagementBuildPair_(a,b,s);\n'+sourceTests+'\nreturn test(null,runtime.q34ManagementProject_);')(pure,exercise);

@@ -1,6 +1,6 @@
 'use strict';
 // v59h2b1c: STANDALONE AUDIT SPECIFICATION, synthetic only.
-// Not imported by Apps Script, browser, coordinator or CI. Do not deploy.
+// Used by isolated Node staging and tests only. Do not deploy.
 // This models an already authenticated PRIVATE reader's contract. It does
 // not authenticate sessions, verify source provenance or establish completeness.
 const ids=['phones','acc','serv','sim','ins'];
@@ -70,7 +70,7 @@ function projection(first,second,before,after,finalScope){
   auditOnly:true,servingReady:false,productionReady:false,payrollConfirmed:false,sourceComplete:false,
   calendar:{goalsCumulative:first.calendar.goalsCumulative.slice(),conversionDaily:first.calendar.conversionDaily.slice()},shops};
 }
-function run(){
+function run(project=projection){
  let n=0;
  const assert=(test,msg)=>{if(!test)throw Error('assertion '+(n+1)+': '+msg);n++;};
  const clone=x=>JSON.parse(JSON.stringify(x));
@@ -78,7 +78,7 @@ function run(){
  const tm={period:'2026-12',actor:'Synthetic TM',role:'ТМ',owner:'Synthetic TM',ownerShops:shops,shops};
  const local={...tm,actor:'Synthetic local',role:'РТТ',shops:shops.slice(0,2)};
  const bundle={format:'management-source-audit-v1',period:'2026-12',asOf:'10.12.2026',day:10,revisions:{main:'synthetic-main',mapping:'synthetic-mapping'},calendar:{goalsCumulative:Array.from({length:31},(_,i)=>i===30?null:(i+1)/31),conversionDaily:Array(31).fill(1/31)},shops:shops.map(shop=>({shop,directions:Object.fromEntries(ids.map(id=>[id,{planPrimary:100,planGoals:100,raw:Array.from({length:10},(_,i)=>i%2===0?{value:10,lines:1}:null),pivot:Array.from({length:10},(_,i)=>i%2===0?10:null)}]))}))};
- const build=(a=bundle,b=clone(a),s=tm,t=clone(s),u=clone(s))=>projection(a,b,s,t,u);
+ const build=(a=bundle,b=clone(a),s=tm,t=clone(s),u=clone(s))=>project(a,b,s,t,u);
  let out=build();assert(out?.shops.length===11,'all territory');assert(out.shops.every(s=>Object.keys(s.directions).length===5),'five directions');
  assert(out.sourceComplete===false&&out.auditOnly===true&&!out.servingReady&&!out.productionReady&&!out.payrollConfirmed,'all readiness gates');
  assert(!JSON.stringify(out).includes('synthetic-main')&&!JSON.stringify(out).includes('Synthetic TM'),'no revision or actor');
@@ -93,7 +93,11 @@ function run(){
  assert(build(bundle,clone(bundle),{...local,role:'УТТ'})?.shops.length===2,'UTT subset');
  const edit=fn=>{const a=clone(bundle);fn(a);return a;};
  const first=a=>a.shops[0].directions.phones;
+ const renamed=edit(a=>{a.shops[0].shop.name='Демо Другой'});
+ assert(build(renamed)===null,'same first word and unchanged code do not prove identity');
  const cases=[
+  [v=>{v.planPrimary=0;v.planGoals=800;},v=>v.monthly===null&&v.planState==='conflict','no substitution of goals for zero'],
+  [v=>{v.planPrimary=800;v.planGoals=0;},v=>v.monthly===null&&v.planState==='conflict','no substitution of plan for zero goals'],
   [v=>{v.planPrimary=0;v.planGoals=0;},v=>v.monthly===0&&v.planState==='matched'&&v.observedSubtotal===50,'zero plan valid'],
   [v=>{v.planPrimary=null;},v=>v.monthly===null&&v.planState==='unconfirmed'&&v.observedSubtotal===50,'missing plan'],
   [v=>{v.planGoals=200;},v=>v.monthly===null&&v.planState==='conflict','plan conflict'],
@@ -126,4 +130,5 @@ function run(){
  const overThree={...local,shops:shops.slice(0,4)};assert(build(bundle,clone(bundle),overThree)?.shops.length===4,'do not impose bonus portfolio cap on read permission');
  return n;
 }
-console.log('PASS '+run()+' management snapshot audit specification assertions');
+module.exports={projection,run};
+if(require.main===module)console.log('PASS '+run()+' management snapshot audit specification assertions');

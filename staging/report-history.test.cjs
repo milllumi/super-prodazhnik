@@ -1,0 +1,141 @@
+'use strict';
+// Paired synthetic inputs. Only the data adapters are replaced, not report arithmetic.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {execFileSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');
+const previous=execFileSync('git',['show','4c7336fc24006f0bf296174153de97c534d26523:Code.gs'],
+  {cwd:root,encoding:'utf8',maxBuffer:8*1024*1024});
+const current=fs.readFileSync(path.join(root,'Code.gs'),'utf8');
+let checks=0;
+function eq(a,b){assert.deepStrictEqual(a,b);checks++}
+function close(a,b){assert.ok(Number.isFinite(a)&&Math.abs(a-b)<1e-8,JSON.stringify([a,b]));checks++}
+const copy=x=>JSON.parse(JSON.stringify(x));
+const date=d=>String(d).padStart(2,'0')+'.12.2026';
+const spec=[
+  ['Телефоны руб','Телефоны','Тел, руб',8,30],
+  ['Аксессуары','Аксесс','Аксесс',9,36],
+  ['Услуги','Услуги','Услуги',12,43],
+  ['Страховки','Страховки','Страховки',13,60],
+  ['Кредитная выручка','Кредитование','Кредиты',14,69]
+];
+function fixture({day=8,opDay=day,today=9,month=12,plan=100,fact=80,season=true}={}){
+  const grid=(h,w)=>Array.from({length:h},()=>Array(w).fill(''));
+  const p=grid(3,68),e=grid(57,80),o=grid(57,215);
+  p[1].splice(0,5,'ТМ','Бренд','','','Салон');
+  p[2].splice(0,5,'Т','БЛН','','','Демо');
+  for(const [g,d] of [[e,day],[o,opDay]]){
+    g[1][7]=date(d);
+    g[54].splice(0,3,'ТМ','Бренд','Код ТТ');
+    g[54][7]='Наименование ТТ';
+    g[56].splice(0,3,'Т','БЛН','001');
+    g[56][7]='Демо';
+  }
+  spec.forEach(([,label,group,pi,fi],i)=>{
+    p[1][pi]=label;p[2][pi]=plan+i*100;
+    e[53][fi-1]=group;e[54][fi-1]='План, руб';e[54][fi]='Факт, руб';
+    e[56][fi-1]=999;e[56][fi]=fact+i*100;
+  });
+  const curve=[['Дата','','','Дата','%']];
+  for(let d=1;d<=31;d++)curve.push([d,d/31,'',date(d),1/31]);
+  return {'План':p,kpi:{'Экономические KPI':e,'Операторские таргеты':o},
+    cal:{year:2026,month,dim:31,today},today:date(today),curve:season?curve:[]};
+}
+function engine(src){
+  const c=vm.createContext({});
+  vm.runInContext(src,c);
+  Object.assign(c,{
+    kpiBook_:ss=>ss.kpi,readResSheet_:(book,name)=>book[name]||[],
+    readSchedule_:ss=>({people:{},cal:ss.cal}),Session:{getScriptTimeZone:()=> 'Europe/Moscow'},
+    readYaSource_:()=>[],readOperatorDateHeaders_:()=>({}),readSimSeasonSource_:()=>[]
+  });
+  return c;
+}
+const old=engine(previous),now=engine(current);
+function report(c,f,salon='Демо'){
+  c.Utilities={formatDate:()=>f.today};
+  c.readMoneySeasonSource_=()=>copy(f.curve);
+  const x=c.salonResults_(copy(f),salon);
+  assert.ifError(x.error);
+  return x;
+}
+function row(x,label=spec[0][0]){return x.blocks.flatMap(b=>b.rows).find(r=>r.label===label)}
+for(const fact of [-20,0,80,120]){
+  const f=fixture({fact}),a=report(old,f),b=report(now,f);
+  eq(a.found,true);eq(b.found,true);
+  eq(a.daysPassed,9);eq(b.daysPassed,8);
+  spec.forEach(([label],i)=>{
+    const x=row(a,label),y=row(b,label);
+    for(const k of ['plan','fact','pct','rest'])eq(y[k],x[k]);
+    eq(y.plan,100+i*100);eq(y.fact,fact+i*100);
+    close(x.perDay,(100-fact)/23);
+    close(y.perDay,Math.max(0,100-fact)/23);
+    close(x.prog,x.pct*31/9);
+    close(y.prog,y.pct*31/8);
+  });
+}
+for(const change of [{opDay:7},{day:10},{month:11}]){
+  const b=report(now,fixture(change)),r=row(b);
+  eq(b.daysPassed,null);eq(r.perDay,null);eq(r.prog,null);eq(r.rest,20);eq(r.pct,80);
+}
+eq(row(report(now,fixture({season:false}))).prog,null);
+const end=row(report(now,fixture({day:31,today:31,season:false})));
+eq(end.prog,80);eq(end.perDay,null);
+const zero=fixture({plan:0,fact:0});
+eq(row(report(old,zero)).pct,null);eq(row(report(now,zero)).pct,100);
+const duplicate=fixture();
+duplicate['План'].push([...duplicate['План'][2]]);
+eq(report(now,duplicate).found,false);
+eq(report(now,fixture(),'Чужой').found,false);
+const mismatch=fixture();mismatch.kpi['Операторские таргеты'][56][2]='002';
+eq(report(now,mismatch).noFact,true);
+console.log('PASS '+checks+' paired salon and calendar assertions');
+
+const salonChecks=checks;
+function seller(c,{month='Ноябрь 2026',key='демо',done=2,days=[100,0,null,-20],include=true}={}){
+  const access=[{key:'второй',manager:false},{key:'руководитель',manager:true}];
+  if(include)access.push({key:'демо',manager:false});
+  const data=['Демо','Второй','Руководитель','Посторонний'].map((name,i)=>({
+    name,tt:'Демо',place:i+1,rating:90+i,
+    metrics:[{key:'phones',fact:i?200*i:123.6},{key:'sim',fact:i?1:999}]
+  }));
+  const schedule={people:{демо:{done,planned:6,left:6-done}},cal:{month:month==='Декабрь 2026'?12:11,year:2026}};
+  const calls=[];
+  Object.assign(c,{
+    readPlan_:()=>data,avatarRatingKeys_:()=>({}),screenQty_:()=>null,
+    readIncome_:()=>({month,byName:{демо:{days:days.map((v,i)=>({d:i+1,v}))}}}),
+    readSchedule_:()=>schedule,primarySalon_:()=>'',lastCheck_:()=>null,next3_:()=>[],
+    salaryBook_:(_,dec)=>({grade:{демо:dec?'B':'A'}}),
+    pttLive_:(_,session,amount)=>{calls.push([session.key,amount]);return amount}
+  });
+  const result=copy(c.sellerData_({},{key},access));
+  delete result.updated;
+  return {result,calls};
+}
+for(const month of ['Ноябрь 2026','Декабрь 2026']){
+  for(const [days,done,total,shifts] of [
+    [[100,0,null,-20],2,80,2],[[100,0,null,-20],0,80,1],
+    [[0,-10],0,-10,2],[[0],0,0,1],[[null],0,0,0]
+  ]){
+    const inputs={month,days,done};
+    const a=seller(old,inputs).result,{result:b,calls}=seller(now,inputs);
+    const dec=month==='Декабрь 2026';
+    const base=dec&&days.some(v=>v!==null)?total:null;
+    eq(calls,[['демо',base]]);eq(b.pttMultiplier,base);
+    eq(a.grade,'A');eq(b.grade,dec?'B':'A');
+    eq(b.bonus.total,total);eq(b.bonus.shifts,shifts);eq(b.bonus.avgDaily,shifts?total/shifts:0);
+    eq(b.rating.map(r=>[r.name,r.score,r.me]),[['Второй',200,false],['Демо',124,true]]);
+    eq(b.total,2);eq(b.place,2);
+    eq(JSON.stringify(b).includes('Посторонний'),false);
+    eq(JSON.stringify(b).includes('Руководитель'),false);
+    delete b.pttMultiplier;delete a.grade;delete b.grade;
+    eq(b,a);
+  }
+  for(const key of ['руководитель','посторонний','демо']){
+    for(const c of [old,now]){
+      const denied=seller(c,{month,key,include:false});
+      eq(denied.result,{error:'no_data'});eq(denied.calls,[]);
+    }
+  }
+}
+console.log('PASS '+(checks-salonChecks)+' paired seller projection assertions');

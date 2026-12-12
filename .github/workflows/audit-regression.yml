@@ -97,6 +97,8 @@ jobs:
         run: |
           failed=0
           node staging/backend-history.test.cjs || failed=1
+          node staging/report-history.test.cjs || failed=1
+          node audit-spec/management-snapshot-b1c.cjs || failed=1
           node staging/source-width.test.cjs || failed=1
           node staging/backend-parity.test.cjs || failed=1
           node staging/reconciliation.test.cjs || failed=1
