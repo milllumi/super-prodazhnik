@@ -6,7 +6,7 @@ function runConsole(source){
  function node(tag){return {tag,children:[],textContent:'',disabled:false,value:'',handlers:{},append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a;this.textContent=''},addEventListener(k,f){this.handlers[k]=f}}}
  for(const id of ['account','pin','status','login','check','logout','reportLoad','reportSalon','report','accessRead','accessData','accessSection','accessShop','accessIssue','accessRevoke','accessSummary','accessConfirm','accessCancel','monthLoad','monthShop','monthMetric','monthReport','selectedLoad','selectedTab','selectedShop','selectedReport'])nodes.set(id,node(id));
  const $=id=>nodes.get(id),doc={getElementById:$,createElement:node},Option=function(label,value){return {label,value}};
- const send=(url,opt)=>{if(url!=='/api/staging')throw Error('external');return new Promise(resolve=>requests.push({p:JSON.parse(opt.body),resolve}))};
+ const send=(url,opt)=>{if(url!=='/api/staging')throw Error('external');return new Promise(resolve=>requests.push({p:JSON.parse(opt.body),keepalive:opt.keepalive,resolve}))};
  const fakeDate=function(t){return new Date(t)};fakeDate.now=()=>clock;const set=(f,delay)=>{timers.set(++timerId,{f,at:clock+delay});return timerId},clear=id=>timers.delete(id);
  new Function('document','Option','fetch','Date','setTimeout','clearTimeout','addEventListener',source)(doc,Option,send,fakeDate,set,clear,(k,f)=>events[k]=f);
  const tick=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
@@ -20,6 +20,9 @@ function runConsole(source){
  fire('logout');await tick();await settle(requests.length-1,{ok:true,synthetic:true});await login('УТТ','c',2000);fire('reportLoad');await tick();const late=requests.length-1;clock=2001;for(const [id,t] of [...timers])if(t.at<=clock){timers.delete(id);t.f()}eq($('report').children.length,0);eq($('reportLoad').disabled,true);eq($('status').textContent,'Тестовая сессия истекла');await settle(late,{ok:true,synthetic:true,report});eq($('report').children.length,0);
  await login('РТТ','d',5000);fire('reportLoad');await tick();await settle(requests.length-1,{ok:false,error:'invalid_session'},401);eq($('reportLoad').disabled,true);eq($('report').children.length,0);
  await login('РТТ','e',5000);fire('reportLoad');await tick();const hidden=requests.length-1;events.pagehide();await settle(hidden,{ok:true,synthetic:true,report});eq($('report').children.length,0);eq($('reportLoad').disabled,true);
+ eq(requests.at(-1).p,{action:'logout',token:'e'});eq(requests.at(-1).keepalive,true);
+ await settle(requests.length-1,{ok:true,synthetic:true});
+ events.pageshow({persisted:true});eq($('check').disabled,true);
  const access={format:'staging-access-v1',target:'fixture-sp',label:'Тестовый СП',revision:0,availableSalons:[{key:'fixture-a',name:'А'}],grant:null,history:[],synthetic:true,productionReady:false,affectsPermissions:false};
  await login('ТМ','tm',5000);eq($('accessRead').disabled,false);eq($('reportLoad').disabled,true);fire('accessRead');await tick();eq(requests.at(-1).p.action,'access_read');await settle(requests.length-1,{ok:true,synthetic:true,data:access});eq($('accessIssue').disabled,false);$('accessSection').value='dayres';$('accessShop').value='fixture-a';fire('accessIssue');await tick();eq(requests.at(-1).p.input.sections,['dayres']);eq($('accessConfirm').disabled,true);eq($('accessIssue').disabled,true);eq($('accessRead').disabled,true);const noDuplicate=requests.length;fire('accessIssue');fire('check');eq(requests.length,noDuplicate);const confirmation='a'.repeat(32),summary={action:'issue',employee:'Тестовый СП',sections:['dayres'],salons:['А'],until:100000};await settle(requests.length-1,{ok:true,synthetic:true,data:{status:'confirmation_required',confirmation,summary}});eq($('accessConfirm').disabled,false);eq($('accessSummary').textContent.includes('Тестовый СП'),true);fire('accessConfirm');await tick();eq(requests.at(-1).p,{action:'access_commit',token:'tm',confirmation,confirm:true});eq($('accessConfirm').disabled,true);const writing=requests.length-1;fire('logout');await tick();await settle(writing,{ok:true,synthetic:true,data:{status:'verified',revision:1}});eq($('accessData').children.length,0);eq($('accessRead').disabled,true);eq($('accessConfirm').disabled,true);await settle(requests.length-1,{ok:true,synthetic:true});
  await login('ТМ','tm2',5000);fire('accessRead');await tick();await settle(requests.length-1,{ok:true,synthetic:true,data:access});$('accessSection').value='dayres';$('accessShop').value='fixture-a';fire('accessIssue');await tick();await settle(requests.length-1,{ok:true,synthetic:true,data:{status:'confirmation_required',confirmation,summary}});fire('accessCancel');await tick();eq(requests.at(-1).p,{action:'access_cancel',token:'tm2'});eq($('accessCancel').disabled,true);await settle(requests.length-1,{ok:true,synthetic:true,data:{status:'cancelled'}});eq($('accessConfirm').disabled,true);eq($('status').textContent,'Подготовка отменена');
@@ -67,6 +70,15 @@ function runConsole(source){
  fire('check');await tick();await settle(requests.length-1,{},503);
  eq($('accessRead').disabled,true);fire('login');await tick();
  eq(requests.at(-1).p,{action:'logout',token:'session-failure'});
+ await settle(requests.length-1,{ok:true,synthetic:true});
+ await settle(requests.length-1,{ok:true,synthetic:true,role:'ТМ',token:'hidden-draft',expires:5000});
+ $('pin').value='0000';events.pagehide();await tick();
+ eq($('pin').value,'');eq(requests.at(-1).p,{action:'logout',token:'hidden-draft'});
+ await settle(requests.length-1,{},503);events.pageshow({persisted:true});
+ eq($('accessRead').disabled,true);eq($('accessConfirm').disabled,true);
+ fire('login');await tick();eq(requests.at(-1).p,{action:'logout',token:'hidden-draft'});
+ await settle(requests.length-1,{error:'invalid_session'},401);
+ eq(requests.at(-1).p.action,'login');
  return checks;
  })();
 }

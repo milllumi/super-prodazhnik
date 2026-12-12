@@ -225,3 +225,32 @@ for(const opDay of [7,8,9]){
   }
 }
 console.log('PASS '+(checks-matrixStart)+' zero plan, absent fact and separate source date assertions');
+
+// ACC + services: independently require both components for each sum.
+const combinedStart=checks;
+for(const [day,opDay] of [[30,30],[31,31],[30,31],[31,30]]){
+  for(const [a,b,x,y,plan,fact] of [
+    [100,200,50,-80,300,-30],[100,200,150,150,300,300],
+    [100,200,0,350,300,350],[100,200,0,0,300,0],
+    [0,0,0,0,0,0],[0,0,10,-20,0,-10],
+    [100,200,50,'',300,null],[100,200,'',0,300,null],
+    ['',200,50,5,null,55],[100,'',-5,0,null,-5],
+    ['',200,'',50,null,null],[100,'','',50,null,null]
+  ]){
+    const f=fixture({day,opDay,today:31,season:day!==31});
+    const p=f['План'][2],e=f.kpi['Экономические KPI'][56];
+    p[9]=a;p[12]=b;e[36]=x;e[43]=y;
+    const result=report(now,f),metric=row(result,'АКС+Услуги');
+    eq(result.daysPassed,day===opDay?day:null);
+    eq(copy(result.sourceDates),{eco:date(day),op:date(opDay)});
+    if(plan===null&&fact===null){eq(metric,undefined);continue}
+    eq(metric.plan,plan);eq(metric.fact,fact);
+    const known=plan!==null&&fact!==null;
+    const pct=known?(plan===0?100:fact/plan*100):null;
+    eq(metric.pct,pct);eq(metric.rest,known?plan-fact:null);
+    if(!known||day!==opDay){eq(metric.prog,null);eq(metric.perDay,null);continue}
+    close(metric.prog,plan===0?100:pct*31/day);
+    eq(metric.perDay,plan===0||fact>=plan?0:day===31?null:plan-fact);
+  }
+}
+console.log('PASS '+(checks-combinedStart)+' month-end combined accessories and services assertions');

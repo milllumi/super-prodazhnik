@@ -30,8 +30,17 @@ function create({root=path.join(__dirname,'..'),password,now=Date.now,accessDire
     if(p.action==='login'&&keys('action','login','pin')){
      if(typeof p.login!=='string'||!Object.hasOwn(roles,p.login)||p.pin!=='0000')return json(res,401,{error:'bad_test_credentials'});
      if(sessions.size>=64)return json(res,429,{error:'session_limit'});
-     const token=crypto.randomBytes(32).toString('hex'),role=roles[p.login],expires=stamp+1800000;sessions.set(token,{role,expires});
-     return json(res,200,{ok:true,synthetic:true,role,expires,token});
+     const token=crypto.randomBytes(32).toString('hex'),role=roles[p.login],expires=stamp+1800000;const retirement=crypto.randomBytes(24).toString('hex');
+     sessions.set(token,{role,expires,retirement});
+     return json(res,200,{ok:true,synthetic:true,role,expires,token,retirement});
+    }
+    // Idempotent logout-only receipt. It cannot authenticate a read or a write.
+    if(p.action==='logout'&&keys('action','retirement')){
+     if(typeof p.retirement!=='string'||!/^[a-f0-9]{48}$/.test(p.retirement))return json(res,400,{error:'invalid_request'});
+     for(const [key,session] of sessions)if(session.retirement===p.retirement){
+      access.dispose(key);sessions.delete(key);break;
+     }
+     return json(res,200,{ok:true,synthetic:true});
     }
     if(['session','logout'].includes(p.action)&&keys('action','token')){
      const s=typeof p.token==='string'?sessions.get(p.token):null;if(!s)return json(res,401,{error:'invalid_session'});

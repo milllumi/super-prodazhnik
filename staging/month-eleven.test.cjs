@@ -192,6 +192,32 @@ for(const day of [1,2,9,10,15,31]){
     eq([t.fact,t.pct,t.forecast],[null,null,null]);
   }
 }
+// Equal totals can hide two opposite pivot errors. Check each shop/day.
+for(const [index,id] of ids.entries()){
+  for(const acrossDays of [false,true]){
+    const a=F.source(),start=index*36;
+    const left=a.packet.pivot[start+5],right=a.packet.pivot[start+(acrossDays?13:5)];
+    const other=acrossDays?6:7,prior=left[6]+right[other];
+    left[6]+=3;right[other]-=3;
+    eq(left[6]+right[other],prior);
+    const changed=compare(a),total=changed.scopeTotals[id];
+    eq(total.observedSubtotal,base.scopeTotals[id].observedSubtotal);
+    eq(total.comparison,{matched:14,different:2,raw_only:2,pivot_only:0,both_absent:92});
+    eq([total.fact,total.pct,total.forecast],[null,null,null]);
+    for(const [i,entry] of changed.rows.entries()){
+      const errors=i===3?(acrossDays?2:1):i===4&&!acrossDays?1:0;
+      eq(entry.directions[id].comparison.different,errors);
+      eq(entry.directions[id].observedSubtotal,base.rows[i].directions[id].observedSubtotal);
+    }
+    for(const unaffected of ids.filter(key=>key!==id))eq(changed.scopeTotals[unaffected],base.scopeTotals[unaffected]);
+    const snapshot=read(a),scope={period:F.period,role:'ТМ',shops:F.territory()};
+    for(const code of ['504','505','506']){
+      const selected=Kernel.month(snapshot,scope,code);
+      eq(selected.scopeTotals[id],total);
+      eq(selected.selectedTotals[id],changed.rows.find(r=>r.shop.code===code).directions[id]);
+    }
+  }
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));

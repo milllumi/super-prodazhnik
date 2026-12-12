@@ -48,6 +48,32 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   eq((await post({action:'selected',token:s.token,tab:'sales',selection:null,role:'ТМ'})).status,400);
   await post({action:'logout',token:s.token});eq((await q('sales')).status,401);eq((await q('summary')).status,401);
  }
+ // The exit receipt can only dispose of its own draft and session.
+ const signIn=async()=>await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
+ const one=await signIn(),other=await signIn();
+ eq(one.retirement!==other.retirement,true);
+ const inputForExit={action:'issue',target:'fixture-sp',until:now+86400000,sections:['dayres'],shopKeys:['fixture-a']};
+ const prepareExit=async token=>(await (await post({action:'access_prepare',token,input:inputForExit})).json()).data;
+ const abandoned=await prepareExit(one.token);
+ eq(abandoned.status,'confirmation_required');
+ for(const retirement of [null,one.token,'',{},one.retirement+'0']){
+   eq((await post({action:'logout',retirement})).status,400);
+ }
+ eq((await post({action:'logout',retirement:one.retirement,token:other.token})).status,400);
+ eq((await post({action:'session',token:one.token})).status,200);
+ for(const token of [one.retirement,other.retirement]){
+   eq((await post({action:'access_prepare',token,input:inputForExit})).status,401);
+   eq((await post({action:'access_commit',token,confirmation:abandoned.confirmation,confirm:true})).status,401);
+ }
+ for(const retirement of [one.retirement,one.retirement,'0'.repeat(48)]){
+   const response=await post({action:'logout',retirement});
+   eq(response.status,200);eq(await response.json(),{ok:true,synthetic:true});
+   eq((await post({action:'session',token:other.token})).status,200);
+ }
+ eq((await post({action:'session',token:one.token})).status,401);
+ eq((await post({action:'access_commit',token:one.token,confirmation:abandoned.confirmation,confirm:true})).status,401);
+ eq((await (await post({action:'access_read',token:other.token})).json()).data.revision,0);
+ eq((await post({action:'logout',token:other.token})).status,200);
  const tm=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json(),tm2=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
  const call=async(action,extra={},token=tm.token)=>{const r=await post({action,token,...extra});eq(r.status,200);return (await r.json()).data;};
  eq((await call('access_read')).revision,0);

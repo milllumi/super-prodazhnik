@@ -8,7 +8,7 @@ function clearAccess(){accessView=null;draft=null;accessBusy=false;$('accessData
 function monthControls(){const permitted=!!token&&role==='ТМ'&&!busy()&&!draft;$('monthLoad').disabled=!permitted;$('monthShop').disabled=!permitted||!monthReady;$('monthMetric').disabled=!permitted||!monthReady;}
 function clearMonth(){monthBusy=false;monthReady=false;$('monthReport').replaceChildren();$('monthShop').replaceChildren(new Option('Все доступные',''));$('monthMetric').value='phones';monthControls()}
 function controls(){const permitted=!!token&&['РТТ','УТТ'].includes(role)&&!busy();$('reportLoad').disabled=!permitted;$('reportSalon').disabled=!permitted||!reconReady;$('check').disabled=!token||busy();accessControls();monthControls();selectedControls(); }
-async function post(payload){const r=await fetch('/api/staging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store'});return {r,v:await r.json()}}
+async function post(payload){const r=await fetch('/api/staging',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',keepalive:payload.action==='logout'});return {r,v:await r.json()}}
 function reset(){clearTimeout(expiry);expiry=null;token=null;role=null;reconBusy=false;sessionBusy=false;clear();clearAccess();clearMonth();clearSelected();controls()}
 function scheduleExpiration(at){clearTimeout(expiry);if(!Number.isSafeInteger(at)||at<=Date.now()){serial++;reset();$('status').textContent='Тестовая сессия истекла';return false;}const t=token;expiry=setTimeout(()=>{if(token===t){serial++;reset();$('status').textContent='Тестовая сессия истекла'}},Math.min(at-Date.now(),2147483647));return true;}
 function render(v){
@@ -24,27 +24,46 @@ async function load(selection='all'){
  try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;reconBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clear();controls();$('status').textContent='Отчёт недоступен';return}render(v.report);controls();$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){reconBusy=false;clear();controls();$('status').textContent='Отчёт недоступен'}}
 }
 // Keep a failed logout in memory solely for retry, never for reading data.
-let pendingLogout=null;
+let pendingLogout=null,retirement=null;
+const exitKey='staging.pendingExit';
+function savedExit(){
+ try{return sessionStorage.getItem(exitKey)}catch{return null}
+}
+async function finishExit(){
+ const marker=savedExit();
+ if(!marker)return true;
+ const {r,v}=await post({action:'logout',retirement:marker});
+ if(!r.ok||v?.synthetic!==true||v.ok!==true)return false;
+ if(savedExit()===marker)sessionStorage.removeItem(exitKey);
+ return !savedExit();
+}
+function closedSession(r,v){
+ return (r.ok&&v?.ok===true&&v.synthetic===true)||
+   (r.status===401&&v?.error==='invalid_session');
+}
 function resetAfterFailure(response,body){
  if(token&&!(response?.status===401&&body?.error==='invalid_session'))pendingLogout=token;
  reset();
 }
 async function request(action){if(action==='session'&&(!token||busy()))return;const seq=++serial,prior=token||pendingLogout;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();else {sessionBusy=true;controls();}$('status').textContent='Проверяем…';
  try{
+ if((action==='login'||action==='logout')&&savedExit()){
+   const done=await finishExit();
+   if(seq!==serial)return;
+   if(!done){$('status').textContent='Выход не подтверждён. Повторите попытку.';return}
+ }
  if((action==='login'||action==='logout')&&prior){
    pendingLogout=prior;
    const {r,v}=await post({action:'logout',token:prior});
    if(seq!==serial)return;
-   const closed=(r.ok&&v?.ok===true&&v.synthetic===true)||
-     (r.status===401&&v?.error==='invalid_session');
-   if(!closed){$('status').textContent='Выход не подтверждён. Повторите попытку.';return}
-   pendingLogout=null;
+   if(!closedSession(r,v)){$('status').textContent='Выход не подтверждён. Повторите попытку.';return}
+   pendingLogout=null;retirement=null;
    if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
  }
  if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
  const {r,v}=await post(payload);if(seq!==serial){if(action==='login'&&r.ok&&typeof v.token==='string')void post({action:'logout',token:v.token}).catch(()=>{});return;}
  if(!r.ok||v.synthetic!==true){resetAfterFailure(r,v);$('status').textContent='Тестовая сессия недоступна';return}
- if(action==='login'){token=v.token;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'){if(v.role!==role){resetAfterFailure(r,v);$('status').textContent='Тестовая сессия недоступна';return;}if(!scheduleExpiration(v.expires))return;}sessionBusy=false;controls();$('status').textContent='Тестовая роль: '+v.role;
+ if(action==='login'){token=v.token;retirement=v.retirement;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'){if(v.role!==role){resetAfterFailure(r,v);$('status').textContent='Тестовая сессия недоступна';return;}if(!scheduleExpiration(v.expires))return;}sessionBusy=false;controls();$('status').textContent='Тестовая роль: '+v.role;
  }catch{if(seq===serial){resetAfterFailure();$('status').textContent='Локальный API недоступен'}}}
 for(const [id,action] of [['login','login'],['check','session'],['logout','logout']])$(id).addEventListener('click',()=>void request(action));
 
@@ -118,5 +137,27 @@ async function loadSelected(tab='sales',selection=null){
  catch{if(seq===serial){clearSelected();controls();$('status').textContent='Отчёт недоступен';}}
 }
 $('selectedLoad').addEventListener('click',()=>void loadSelected());$('selectedTab').addEventListener('change',()=>void loadSelected($('selectedTab').value,null));$('selectedShop').addEventListener('change',()=>void loadSelected($('selectedTab').value,$('selectedShop').value||null));
-$('reportLoad').addEventListener('click',()=>void load());$('reportSalon').addEventListener('change',()=>void load($('reportSalon').value));addEventListener('pagehide',()=>{serial++;reset()});
+$('reportLoad').addEventListener('click',()=>void load());$('reportSalon').addEventListener('change',()=>void load($('reportSalon').value));
+controls();
+addEventListener('pagehide',()=>{
+ const prior=token||pendingLogout;
+ serial++;reset();$('pin').value='';
+ $('status').textContent='Для продолжения войдите заново';
+ if(!prior)return;
+ pendingLogout=prior;
+ // Allow logout to finish after navigation. A restored document retries
+ // unconfirmed logout before another login, without restoring the old role.
+ // Store only the random logout receipt, never the session token or PIN.
+ if(typeof retirement==='string'&&/^[a-f0-9]{48}$/.test(retirement)){
+   try{sessionStorage.setItem(exitKey,retirement)}catch{}
+ }
+ const message={action:'logout',token:prior};
+ void post(message).then(({r,v})=>{
+   if(pendingLogout===prior&&closedSession(r,v))pendingLogout=null;
+ }).catch(()=>{});
+});
+addEventListener('pageshow',event=>{
+ if(event.persisted){$('pin').value='';controls()}
+ if(savedExit())void finishExit().catch(()=>{});
+});
 })();

@@ -45,6 +45,52 @@ async function run(){
       const r=await fetch('/api/staging',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
       const v=await r.json();return [r.status,v.error||v.data?.status||null];
     },payload);
+    // Leave the document with a prepared change, then go back via real history.
+    async function historyCheck(){
+    const sessionResponse=responseFor('login');
+    await login('demo-tm','ТМ');
+    const {token:prior,retirement}=await (await sessionResponse).json();
+    eq(/^[a-f0-9]{48}$/.test(retirement),true);
+    eq(await api({action:'session',token:retirement}),[401,'invalid_session']);
+    eq(await api({action:'access_read',token:retirement}),[401,'invalid_session']);
+    await $('monthLoad').click();await waitEnabled('monthShop');
+    await readButton.click();await waitEnabled('accessIssue');
+    const prepared=responseFor('access_prepare');
+    await $('accessIssue').click();await waitEnabled('accessConfirm');
+    const confirmation=(await (await prepared).json()).data.confirmation;
+    // The keepalive response may outlive its document. Observe completion
+    // directly at the isolated server before checking its resulting state.
+    const retired=new Promise(resolve=>{
+      const done=status=>{clearTimeout(timer);app.server.off('request',observe);resolve(status)};
+      const timer=setTimeout(()=>done('no logout received'),5000);
+      function observe(req,res){
+        if(req.method!=='POST'||req.url!=='/api/staging')return;
+        let body='';
+        req.on('data',chunk=>{body+=chunk});
+        res.on('finish',()=>{if(body&&JSON.parse(body).action==='logout')done(res.statusCode)});
+      }
+      app.server.on('request',observe);
+    });
+    await page.goto(origin+'/staging/console.css');
+    eq(await page.evaluate(()=>sessionStorage.getItem('staging.pendingExit')?.length),48);
+    await page.goBack();
+    eq(page.url(),origin+'/');
+    await empty('monthReport');eq(await $('accessSummary').textContent(),'');
+    eq(await $('accessData').textContent(),'');eq(await $('accessConfirm').isDisabled(),true);
+    eq(await retired,200);
+    await page.waitForFunction(()=>!sessionStorage.getItem('staging.pendingExit'));
+    eq(await api({action:'session',token:prior}),[401,'invalid_session']);
+    eq(await api({action:'access_commit',token:prior,confirmation,confirm:true}),[401,'invalid_session']);
+    eq(await $('check').isDisabled(),true);eq(await $('pin').inputValue(),'');
+    const replacement=responseFor('login');
+    await login('demo-tm','ТМ');
+    const current=(await (await replacement).json()).token;
+    eq(await api({action:'access_commit',token:current,confirmation,confirm:true}),[200,'confirmation_required']);
+    await readButton.click();await waitEnabled('accessIssue');
+    eq(await $('accessRevoke').isDisabled(),true);
+    await $('logout').click();await status('Тестовая сессия завершена');
+    }
+    await historyCheck();
     for(const action of ['logout','check']){
       const signed=responseFor('login');
       await login('demo-tm','ТМ');
@@ -69,6 +115,7 @@ async function run(){
       eq(await $('accessRead').isDisabled(),true);
       await $('logout').click();await status('Тестовая сессия завершена');
     }
+    await historyCheck();
     eq(errors,[]);eq(external,[]);
    }finally{await context.close()}
   }
