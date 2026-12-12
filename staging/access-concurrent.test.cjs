@@ -54,6 +54,52 @@ async function run(){
   const restored=await read(a,await login(a));
   eq(restored.history.map(h=>h.action),['issue','revoke','issue','revoke']);
   eq(restored.revision,4);eq(restored.grant.revoked,true);
+  // Read in process B before A advances the shared record. B must reread
+  // before preparing either action, including after process A restarts.
+  b=await start();
+  const writer=await login(a),reader=await login(b);
+  eq(await read(b,reader),restored);
+  const write=async(proc,token,input)=>{
+    const confirmation=await prepare(proc,token,input);
+    const result=await commit(proc,token,confirmation);
+    eq(result.status,'verified');return result.revision;
+  };
+  const reject=async(proc,token,input,status)=>{
+    const result=await post(proc,{action:'access_prepare',token,input});
+    eq(result.status,200);eq(result.data,{status});
+  };
+  const remove={action:'revoke',target:'fixture-sp'};
+  eq(await write(a,writer,ia),5);
+  await reject(b,reader,ib,'conflict');await reject(b,reader,remove,'conflict');
+  await stop(a);a=await start();
+  await reject(b,reader,ib,'conflict');
+  const current=await read(b,reader);
+  eq(current.revision,5);eq(current.history.slice(0,4),restored.history);
+  const pending=await prepare(b,reader,remove);
+  await stop(b);b=await start();
+  const freshB=await login(b),freshA=await login(a);
+  eq(await read(b,freshB),current);eq(await read(a,freshA),current);
+  eq((await commit(b,freshB,pending)).status,'confirmation_required');
+  for(let revision=6;revision<=38;revision++){
+    eq(await write(a,freshA,revision%2?ia:remove),revision);
+  }
+  const v38=await read(b,freshB);eq(v38.revision,38);eq(v38.history.slice(0,5),current.history);
+  const competing=await prepare(b,freshB,ia);
+  eq(await write(a,freshA,ib),39);
+  eq((await commit(b,freshB,competing)).status,'conflict');
+  eq((await commit(b,freshB,competing)).status,'confirmation_required');
+  const v39=await read(b,freshB);
+  eq(v39.revision,39);eq(v39.grant.active,true);eq(v39.history.slice(0,38),v38.history);
+  await reject(b,freshB,ia,'denied');
+  eq(await write(b,freshB,remove),40);
+  const capped=await read(a,freshA);
+  eq(capped.revision,40);eq(capped.grant.revoked,true);eq(capped.history.length,40);
+  eq(capped.history.slice(0,39),v39.history);
+  for(const input of [ia,remove])await reject(a,freshA,input,'denied');
+  await Promise.all([stop(a),stop(b)]);a=await start();
+  const afterRestart=await login(a);
+  eq(await read(a,afterRestart),capped);
+  await reject(a,afterRestart,ib,'denied');eq(await read(a,afterRestart),capped);
   return n;
  }finally{for(const child of children){if(child.exitCode===null&&child.signalCode===null){const exited=once(child,'exit');child.kill('SIGKILL');await exited}}await fs.rm(directory,{recursive:true,force:true})}
 }

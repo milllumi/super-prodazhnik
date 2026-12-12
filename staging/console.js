@@ -3,7 +3,19 @@
 const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=String(txt);return n};
 function busy(){return accessBusy||monthBusy||selectedBusy||reconBusy||sessionBusy;}
 function clear(){ reconReady=false; $('report').replaceChildren();$('reportSalon').replaceChildren(new Option('Все закреплённые','all'));$('reportSalon').disabled=true; }
-function accessControls(){const permitted=!!token&&role==='ТМ',ready=permitted&&!busy()&&!!accessView&&!draft;$('accessRead').disabled=!permitted||busy()||!!draft;$('accessSection').disabled=!ready;$('accessShop').disabled=!ready;$('accessIssue').disabled=!ready;$('accessRevoke').disabled=!ready||!accessView?.grant||accessView.grant.revoked;$('accessConfirm').disabled=!permitted||busy()||!draft;$('accessCancel').disabled=!permitted||busy()||!draft;}
+// Match the staging writer: the last history slot is reserved for revocation.
+const historyLimit=40;
+function accessControls(){
+ const permitted=!!token&&role==='ТМ',ready=permitted&&!busy()&&!!accessView&&!draft;
+ const canIssue=ready&&accessView.revision<historyLimit-1;
+ $('accessRead').disabled=!permitted||busy()||!!draft;
+ $('accessSection').disabled=!canIssue;
+ $('accessShop').disabled=!canIssue;
+ $('accessIssue').disabled=!canIssue;
+ $('accessRevoke').disabled=!ready||accessView.revision>=historyLimit||!accessView.grant||accessView.grant.revoked;
+ $('accessConfirm').disabled=!permitted||busy()||!draft;
+ $('accessCancel').disabled=!permitted||busy()||!draft;
+}
 function clearAccess(){accessView=null;draft=null;accessBusy=false;$('accessData').replaceChildren();$('accessShop').replaceChildren();$('accessSummary').textContent='';accessControls();monthControls()}
 function monthControls(){const permitted=!!token&&role==='ТМ'&&!busy()&&!draft;$('monthLoad').disabled=!permitted;$('monthShop').disabled=!permitted||!monthReady;$('monthMetric').disabled=!permitted||!monthReady;}
 function clearMonth(){monthBusy=false;monthReady=false;$('monthReport').replaceChildren();$('monthShop').replaceChildren(new Option('Все доступные',''));$('monthMetric').value='phones';monthControls()}
@@ -68,10 +80,13 @@ async function request(action){if(action==='session'&&(!token||busy()))return;co
 for(const [id,action] of [['login','login'],['check','session'],['logout','logout']])$(id).addEventListener('click',()=>void request(action));
 
 function showAccess(v){
- if(v?.format!=='staging-access-v1'||v.synthetic!==true||v.productionReady!==false||v.affectsPermissions!==false||v.target!=='fixture-sp'||!Number.isSafeInteger(v.revision)||!Array.isArray(v.availableSalons)||!Array.isArray(v.history))throw Error('invalid access projection');
+ if(v?.format!=='staging-access-v1'||v.synthetic!==true||v.productionReady!==false||v.affectsPermissions!==false||v.target!=='fixture-sp'||!Number.isSafeInteger(v.revision)||v.revision<0||v.revision>historyLimit||!Array.isArray(v.availableSalons)||!Array.isArray(v.history))throw Error('invalid access projection');
  accessView=v;draft=null;const lines=[el('p',v.label+' · версия '+v.revision),el('p',!v.grant?'Нет тестового разрешения':v.grant.revoked?'Отозвано':v.grant.active?'Активно в тестовой записи':'Истекло')];
  if(v.grant)lines.push(el('p','Разделы: '+v.grant.sections.join(', ')+' · до '+new Date(v.grant.until).toISOString()));
- const history=el('ul');for(const h of v.history)history.append(el('li','Версия '+h.revision+' · '+(h.action==='issue'?'Выдано':'Отозвано')));lines.push(history);$('accessData').replaceChildren(...lines);
+ const history=el('ul');for(const h of v.history)history.append(el('li','Версия '+h.revision+' · '+(h.action==='issue'?'Выдано':'Отозвано')));lines.push(history);
+ if(v.revision===historyLimit)lines.push(el('p','История заполнена. Доступен только просмотр.'));
+ else if(v.revision===historyLimit-1)lines.push(el('p','Последняя запись в истории зарезервирована для отзыва. Новая выдача недоступна.'));
+ $('accessData').replaceChildren(...lines);
  $('accessShop').replaceChildren(...v.availableSalons.map(z=>new Option(z.name,z.key)),new Option('Все тестовые салоны','all'));$('accessShop').value=v.availableSalons[0]?.key??'';$('accessSummary').textContent='';controls();
 }
 async function accessAction(action,extra={}){
@@ -96,8 +111,8 @@ async function accessAction(action,extra={}){
  }catch{if(seq===serial){clearAccess();$('status').textContent='Результат недоступен. Не повторяйте запись без проверки.'}}
 }
 $('accessRead').addEventListener('click',()=>void accessAction('access_read'));
-$('accessIssue').addEventListener('click',()=>{if(!accessView||draft)return;const section=$('accessSection').value,shop=$('accessShop').value,sections=section==='both'?['dayres','dayplan']:[section],shopKeys=shop==='all'?accessView.availableSalons.map(z=>z.key):[shop];void accessAction('access_prepare',{input:{action:'issue',target:accessView.target,until:Date.now()+86400000,sections,shopKeys}})});
-$('accessRevoke').addEventListener('click',()=>{if(accessView&&!draft)void accessAction('access_prepare',{input:{action:'revoke',target:accessView.target}})});
+$('accessIssue').addEventListener('click',()=>{if(!accessView||draft||$('accessIssue').disabled)return;const section=$('accessSection').value,shop=$('accessShop').value,sections=section==='both'?['dayres','dayplan']:[section],shopKeys=shop==='all'?accessView.availableSalons.map(z=>z.key):[shop];void accessAction('access_prepare',{input:{action:'issue',target:accessView.target,until:Date.now()+86400000,sections,shopKeys}})});
+$('accessRevoke').addEventListener('click',()=>{if(accessView&&!draft&&!$('accessRevoke').disabled)void accessAction('access_prepare',{input:{action:'revoke',target:accessView.target}})});
 $('accessConfirm').addEventListener('click',()=>{if(draft)void accessAction('access_commit',{confirmation:draft,confirm:true})});
 $('accessCancel').addEventListener('click',()=>{if(draft)void accessAction('access_cancel')});
 

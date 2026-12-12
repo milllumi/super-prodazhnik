@@ -376,3 +376,36 @@ checkEconomics(economicFixture(date(31),date(30),31),31,30);
 checkEconomics(economicFixture(date(30),date(31),31),30,31);
 eq(checkEconomics(economicFixture(date(10),date(15),20,19),null,null).daysPassed,null);
 console.log('PASS '+(checks-economicStart)+' credit application and Sell Out date assertions');
+
+// Relocate whole blocks together with their date and unit headers. Nearby
+// combined or unrelated products must never supply a missing Sell_Out block.
+const layoutStart=checks;
+for(const alternative of ['Sell_Out + TI','Trade-In','Kaspersky']){
+  for(const swapped of [false,true]){
+    const f=economicFixture(date(10),date(15)),e=f.kpi['Экономические KPI'];
+    e[53][76]=alternative;
+    e[54].splice(76,3,'План','Факт','Остаток');
+    e[56].splice(76,3,888,777,111);e[0][77]='На дату';e[0][78]=date(19);
+    if(swapped)for(const r of e)r.splice(68,11,...r.slice(76,79),...r.slice(73,76),...r.slice(68,73));
+    const valid=checkEconomics(f,10,15);
+    eq(row(valid,'Кредитная выручка').fact,480);
+    const sellColumn=swapped?71:73;
+    e[53][sellColumn]='Другой продукт';
+    const missing=report(now,f);
+    eq(row(missing,'Sell out'),undefined);
+    eq(row(missing,'Кредитная заявка').factDate,date(10));
+    eq(row(missing,'Кредитная заявка').fact,5);
+    eq(missing.schemaIssues.some(s=>s.includes('Sell out')),true);
+  }
+}
+for(const duplicate of ['Sell_Out','Кредиты']){
+  const f=economicFixture(date(10),date(15)),e=f.kpi['Экономические KPI'];
+  e[53][76]='Соседний блок';e[53][77]=duplicate;
+  e[54].splice(77,3,...(duplicate==='Sell_Out'?['План','Факт','Остаток']:['План заявок','Факт заявок','Прогн,%']));
+  e[56].splice(77,3,900,800,100);e[0][78]='На дату';e[0][79]=date(17);
+  const b=report(now,f),sell=duplicate==='Sell_Out';
+  eq(row(b,sell?'Sell out':'Кредитная заявка'),undefined);
+  eq(row(b,sell?'Кредитная заявка':'Sell out').factDate,date(sell?10:15));
+  eq(row(b,'Телефоны руб').fact,80);
+}
+console.log('PASS '+(checks-layoutStart)+' relocated, ambiguous and unrelated economic blocks');

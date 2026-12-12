@@ -223,6 +223,69 @@ async function run(){
       await Promise.all(pages.map(page=>click(page,'logout','logout')));
     }finally{await context.close()}
   }
+  // Populate the remaining fixture history via the actual HTTP writer.
+  {
+    const context=await browser.newContext({httpCredentials:{username:'staging',password}});
+    try{
+      const page=await context.newPage(),errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('request',r=>{if(!r.url().startsWith(origin+'/'))errors.push('external')});
+      await page.goto(origin+'/');await page.selectOption('#account','demo-tm');await page.fill('#pin','0000');
+      await page.click('#login');await page.waitForFunction(()=>!document.getElementById('accessRead').disabled);
+      const revision=await page.evaluate(async()=>{
+        const post=async body=>{
+          const r=await fetch('/api/staging',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+          if(!r.ok)throw Error('fixture request failed');return r.json();
+        };
+        const {token}=await post({action:'login',login:'demo-tm',pin:'0000'});
+        const input={action:'issue',target:'fixture-sp',until:Date.now()+86400000,sections:['dayres'],shopKeys:['fixture-a']};
+        try{
+          let rev=(await post({action:'access_read',token})).data.revision;
+          while(rev<38){
+            const d=(await post({action:'access_prepare',token,input})).data;
+            if(d.status!=='confirmation_required')throw Error('prepare failed');
+            const r=(await post({action:'access_commit',token,confirmation:d.confirmation,confirm:true})).data;
+            if(r.status!=='verified'||r.revision!==rev+1)throw Error('commit failed');
+            rev=r.revision;
+          }
+          return rev;
+        }finally{await post({action:'logout',token})}
+      });
+      eq(revision,38);
+      for(const rev of [38,39,40]){
+        await page.click('#accessRead');
+        await page.waitForFunction(r=>document.getElementById('accessData').querySelectorAll('li').length===r,rev);
+        for(const width of [320,390,1440]){
+          await page.setViewportSize({width,height:844});
+          for(const scheme of ['light','dark']){
+            await page.emulateMedia({colorScheme:scheme});
+            for(const id of ['accessIssue','accessSection','accessShop'])eq(await page.isDisabled('#'+id),rev>=39);
+            eq(await page.isDisabled('#accessRevoke'),rev===40);
+            eq(await page.isEnabled('#accessRead'),true);
+            eq(await page.isDisabled('#accessConfirm'),true);
+            eq(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+            eq(await page.locator('button,select,input').evaluateAll(nodes=>nodes.every(el=>el.offsetWidth>=44&&el.offsetHeight>=44)),true);
+          }
+          if(rev>=39){
+            const note=rev===39?'зарезервирована':'История заполнена';
+            eq((await page.textContent('#accessData')).includes(note),true);
+            await page.locator('#accessIssue').scrollIntoViewIfNeeded();
+            eq(await page.locator('#accessData > p:last-child').evaluate(el=>{
+              const rect=el.getBoundingClientRect();return rect.top>=0&&rect.bottom<=innerHeight;
+            }),true);
+            await page.screenshot({path:path.join(out,'history-'+rev+'-'+width+'.png')});
+          }
+        }
+        if(rev<40){
+          const id=rev===38?'accessIssue':'accessRevoke';
+          await page.focus('#'+id);eq(await page.evaluate(()=>document.activeElement.id),id);
+          await page.keyboard.press('Enter');await page.waitForFunction(()=>!document.getElementById('accessConfirm').disabled);
+          await page.click('#accessConfirm');await page.waitForFunction(()=>document.getElementById('status').textContent.includes('подтверждена сервером'));
+        }
+      }
+      eq(errors,[]);
+    }finally{await context.close()}
+  }
   await app.close();
   app=create({password,monthFixture:'eleven'});
   const network=await app.listen();

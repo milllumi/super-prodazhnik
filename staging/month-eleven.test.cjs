@@ -317,6 +317,35 @@ for(const [j,id] of ids.entries()){
     for(const other of ids.filter(key=>key!==id))eq(report.scopeTotals[other],complete.scopeTotals[other]);
   }
 }
+// Simultaneous zero, missing and conflicting plans in one direction.
+for(const [j,id] of ids.entries()){
+  for(const gap of [0,1,2,10]){
+    const sample=structuredClone(filled),p=sample.packet;
+    const pi=[8,9,12,5,13][j],gi=[1,4,7,13,10][j];
+    p.plan[1][pi]=0;p.goals[4][gi]=0;
+    if(gap%2)p.goals[5][gi]='';else p.plan[2][pi]='';
+    if(gap%2)p.plan[3][pi]=0;else p.goals[6][gi]=0;
+    const day=[1,10,15,20,31][j];
+    p.sales.splice(1+341*j+31*gap+day-1,1);
+    const report=compare(sample),total=report.scopeTotals[id];
+    eq(total.planStates,{matched:9,unconfirmed:1,conflict:1});
+    eq([total.monthly,total.plannedSubtotal,total.planComplete],[null,6000,false]);
+    eq([total.observedCells,total.unknownCells,total.comparison.pivot_only],[340,1,1]);
+    eq(total.observedSubtotal,complete.scopeTotals[id].observedSubtotal-(j+1)*(gap+1));
+    const snapshot=read(sample),scope={period:F.period,role:'ТМ',shops:F.territory()};
+    for(const [i,r] of report.rows.entries()){
+      const selected=Kernel.month(snapshot,scope,r.shop.code);
+      const t=selected.selectedTotals[id];
+      eq(selected.scopeTotals[id],total);eq(t,r.directions[id]);
+      eq(t.monthly,i===0?0:i<3?null:100*(i+1));
+      eq(t.plannedSubtotal,t.monthly);
+      eq(t.planStates[i===1?'unconfirmed':i===2?'conflict':'matched'],1);
+      eq(t.unknownCells,+(i===gap));eq(t.observedCells,i===gap?30:31);
+      eq([t.fact,t.pct,t.forecast],[null,null,null]);
+    }
+    for(const key of ids.filter(key=>key!==id))eq(report.scopeTotals[key],complete.scopeTotals[key]);
+  }
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));

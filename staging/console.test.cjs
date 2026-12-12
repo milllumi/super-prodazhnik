@@ -93,6 +93,19 @@ function runConsole(source){
  await settle(requests.length-1,{error:'invalid_session'},401);
  const countAfterExit=requests.length;
  events.online();await tick();eq(requests.length,countAfterExit);eq($('reportLoad').disabled,true);
+ await login('ТМ','limit-test',5000);
+ for(const [revision,revoked] of [[39,true],[39,false],[40,true]]){
+   fire('accessRead');await tick();
+   const history=Array.from({length:revision},(_,i)=>({revision:i+1,action:revoked&&i+1===revision?'revoke':'issue'}));
+   const grant={active:!revoked,revoked,until:9000,sections:['dayres'],shopKeys:['fixture-a']};
+   await settle(requests.length-1,{ok:true,synthetic:true,data:{...access,revision,history,grant}});
+   eq($('accessRead').disabled,false);eq($('accessIssue').disabled,true);
+   eq($('accessSection').disabled,true);eq($('accessShop').disabled,true);
+   eq($('accessRevoke').disabled,revoked);
+   const count=requests.length;
+   fire('accessIssue');if(revoked)fire('accessRevoke');await tick();
+   eq(requests.length,count);
+ }
  return checks;
  })();
 }
