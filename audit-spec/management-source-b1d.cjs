@@ -19,7 +19,14 @@ const serial=x=>{if(!finite(x)||x<1||x>100000)return null;return new Date(Date.U
 const date=x=>{if(finite(x))return serial(x);if(typeof x!=='string'||!/^\d{2}\.\d{2}\.\d{4}$/.test(x))return null;const iso=x.split('.').reverse().join('-'),t=Date.parse(iso+'T00:00:00Z');return finite(t)&&new Date(t).toISOString().slice(0,10)===iso?iso:null};
 const dec=x=>{const d=date(x);return d?.startsWith('2026-12-')?+d.slice(8):null;};
 const opt=(x,min,max)=>blank(x)?null:finite(x)&&x>=min&&x<=max?x:undefined;
-function build(p,scope,core){
+// The original contract still requires all eleven goal rows.
+function build(p,scope,core){return buildRows(p,scope,core,11)}
+function buildThreeShopFixture(p,scope,core){
+ if(scope?.ownerShops?.length!==3||!Array.isArray(p?.goals)||
+    !p.goals.slice(7,15).every(row=>Array.isArray(row)&&row.every(blank)))return null;
+ return buildRows(p,scope,core,3);
+}
+function buildRows(p,scope,core,goalCount){
  if(!exact(p,['period','revisions','sales','sim','goals','plan','pivot','conversion'])||p.period!=='2026-12'||scope?.period!==p.period||
   !exact(p.revisions,['main','mapping'])||Object.values(p.revisions).some(x=>typeof x!=='string'||!x.trim())||
   !Array.isArray(scope.ownerShops)||!scope.ownerShops.length||scope.ownerShops.length>2000||
@@ -30,7 +37,7 @@ function build(p,scope,core){
   !head(p.sales[0],sh)||!head(p.plan[0],ph)||!head(p.sim[0],['Исключение'])||!blank(p.sim[0][1])||!head(p.conversion[0],['Дата','%']))return null;
  const day=dec(p.goals[0]?.[0]);if(!day||p.goals.length<61||p.conversion.length!==32)return null;
  const gh=p.goals[2];if(!Object.values(specs).every(([i,, ,label])=>norm(gh?.[i])===label&&norm(gh?.[i+1])==='план на день')||norm(p.goals[29]?.[0])!=='дата'||norm(p.goals[29]?.[1])!=='сим')return null;
- const scopeMap=new Map(scope.ownerShops.map(s=>[norm(s.name),s])),goalRows=p.goals.slice(4,15),targets=new Map(),plans=new Map();
+ const scopeMap=new Map(scope.ownerShops.map(s=>[norm(s.name),s])),goalRows=p.goals.slice(4,4+goalCount),targets=new Map(),plans=new Map();
  for(const r of goalRows){const key=norm(r[0]);if(!scopeMap.has(key)||targets.has(key))return null;targets.set(key,r);}
  if(targets.size!==scopeMap.size)return null;
  for(const r of p.plan.slice(1)){const k=norm(r[4]);if(!scopeMap.has(k))continue;if(plans.has(k))return null;plans.set(k,r);}
@@ -122,4 +129,5 @@ function test(core,projection){
  for(const mut of [x=>x.sales[1][6]='changed receipt',x=>x.revisions.mapping='changed',x=>x.plan[1][8]=101,x=>x.pivot[4][3]=101,x=>x.conversion[1][1]=.01])ck(pair(p,edit(mut),scope,core)===null,'pair source change');
  return n;
 }
-module.exports={build,pair,test};
+module.exports={build,pair,test,buildThreeShopFixture,
+  headers:()=>({sales:sh.slice(),plan:ph.slice()})};

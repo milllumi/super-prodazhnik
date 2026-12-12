@@ -139,3 +139,38 @@ for(const month of ['Ноябрь 2026','Декабрь 2026']){
   }
 }
 console.log('PASS '+(checks-salonChecks)+' paired seller projection assertions');
+
+// Full salon report with a nonuniform curve. Never infer seasonality from elapsed days.
+const priorChecks=checks;
+function weighted(day){
+  const f=fixture({day,today:Math.min(day+1,31)});
+  // First eight days contribute 1/2, remaining 23 days contribute 1/2.
+  for(let d=1;d<=31;d++){
+    f.curve[d][4]=d<=8?1/16:1/46;
+    f.curve[d][1]=d<=8?d/16:0.5+(d-8)/46;
+  }
+  return f;
+}
+for(const day of [1,8,9,15,30,31]){
+  const b=report(now,weighted(day));
+  const factor=day<=8?day/16:0.5+(day-8)/46;
+  eq(b.daysPassed,day);
+  for(const [label] of spec){
+    const r=row(b,label);
+    close(r.prog,label==='Страховки'?r.pct*31/day:r.pct/factor);
+    if(day===31)eq(r.perDay,null);else close(r.perDay,20/(31-day));
+  }
+  const combined=row(b,'АКС+Услуги');
+  close(combined.prog,combined.pct/factor);
+}
+for(const change of [
+  f=>f.curve.pop(),f=>f.curve[7][3]=date(6),f=>f.curve[3][1]=0.5,
+  f=>f.curve[4][4]=-1,f=>f.curve[9][3]='09.11.2026',f=>f.curve[0][4]='',
+  f=>f.curve[1][4]=null,f=>f.curve[3][4]='0.0625'
+]){
+  const f=weighted(8);change(f);
+  const x=report(now,f),r=row(x);
+  eq(r.prog,null);eq(r.pct,80);eq(r.rest,20);close(r.perDay,20/23);
+  eq(x.schemaIssues.some(s=>s.includes('сезонность')),true);
+}
+console.log('PASS '+(checks-priorChecks)+' nonuniform seasonality and invalid source assertions');

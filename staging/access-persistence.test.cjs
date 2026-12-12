@@ -14,6 +14,21 @@ async function run(){let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++};const d
   await restart();eq((await post({action:'access_read',token:prior})).status,401);await login();eq(await call('access_read'),before);eq((await call('access_commit',{confirmation:d.confirmation,confirm:true})).status,'confirmation_required');
   d=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}});eq((await call('access_commit',{confirmation:d.confirmation,confirm:true})).status,'verified');
   await restart();await login();let record=await call('access_read');eq(record.revision,2);eq(record.grant.revoked,true);eq(record.history.map(h=>h.action),['issue','revoke']);
+  // The token is still active just before expiry. A newly prepared confirmation
+  // must be unusable at the exact boundary, even under a fresh TM session.
+  const expiring=token;
+  now+=1799999;
+  eq((await post({action:'session',token:expiring})).status,200);
+  const pending=await call('access_prepare',{input:issue()});
+  eq(pending.status,'confirmation_required');
+  now++;
+  const attempt={action:'access_commit',token:expiring,confirmation:pending.confirmation,confirm:true};
+  eq((await post(attempt)).status,401);
+  eq((await post({action:'session',token:expiring})).status,401);
+  await login();
+  eq((await call('access_commit',{confirmation:pending.confirmation,confirm:true})).status,'confirmation_required');
+  eq(await call('access_read'),record);
+  await restart();await login();eq(await call('access_read'),record);
   await app.close();app=null;const raw=Store.open({directory:dir,isolatedWriteTest:true},x=>x?.target==='fixture-sp');try{eq(raw.compareAndSwap(null,{version:1,lease:'c'.repeat(32)}),true)}finally{raw.close()}
   await start();await login();d=await call('access_prepare',{input:issue()});eq(d.status,'confirmation_required');eq((await call('access_commit',{confirmation:d.confirmation,confirm:true})).status,'unverified');eq(await call('access_read'),record);eq((await post({action:'access_unlock',token})).status,400);
   await restart();await login();d=await call('access_prepare',{input:issue()});eq((await call('access_commit',{confirmation:d.confirmation,confirm:true})).status,'unverified');eq((await call('access_read')).revision,2);return n;

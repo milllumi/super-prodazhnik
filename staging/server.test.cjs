@@ -20,6 +20,24 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
   const s=await (await post({action:'login',login,pin:'0000'})).json(),q=(selection,metric='phones')=>post({action:'month',token:s.token,selection,metric});
   const response=await q(null);eq(response.status,role==='ТМ'?200:403);
   if(role==='ТМ'){const v=(await response.json()).report;eq(v.rows.map(z=>z.code),['201','202','203']);eq(v.rows.map(z=>z.metric.observedSubtotal),[0,-1,null]);eq(v.territoryTotal.fact,null);eq((await q('001')).status,403);eq((await q('201','sim')).status,200);eq((await q(null,'other')).status,403)}
+  if(role==='ТМ'){
+   for(const [j,id] of ['phones','acc','serv','sim','ins'].entries()){
+    for(const [i,code] of ['201','202','203'].entries()){
+     const selected=await q(code,id);
+     eq(selected.status,200);
+     const result=(await selected.json()).report;
+     eq(result.rows.map(row=>row.code),[code]);
+     eq(result.selectedTotal.monthly,[0,100*(j+1),null][i]);
+     eq(result.selectedTotal.observedSubtotal,[0,-(j+1),null][i]);
+     eq(result.territoryTotal.planStates.conflict,1);
+     eq(result.selectedTotal.forecast,null);
+     eq(/fixture-main|fixture-mapping|fixture-1|SIM Исключение|planPrimary|planGoals/.test(JSON.stringify(result)),false);
+    }
+   }
+   for(const key of ['mapping','sales','scope','role','packet','plan','actor']){
+    eq((await post({action:'month',token:s.token,selection:null,metric:'phones',[key]:{}})).status,400);
+   }
+  }
   await post({action:'logout',token:s.token});eq((await q(null)).status,401);
  }
  for(const [login,role] of Object.entries(roles)){

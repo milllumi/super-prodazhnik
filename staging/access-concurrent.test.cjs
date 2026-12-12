@@ -25,7 +25,36 @@ async function run(){
   // Kill both processes without graceful close; committed record survives, sessions do not.
   await Promise.all([stop(a),stop(b)]);a=await start();eq((await post(a,{action:'access_read',token:ta})).status,401);eq((await post(a,{action:'access_read',token:tb})).status,401);const fresh=await login(a);eq(await read(a,fresh),record);eq((await commit(a,fresh,ca)).status,'confirmation_required');eq((await commit(a,fresh,cb)).status,'confirmation_required');
   const revoke=await prepare(a,fresh,{action:'revoke',target:'fixture-sp'});eq((await commit(a,fresh,revoke)).status,'verified');const final=await read(a,fresh);eq(final.revision,2);eq(final.history.map(h=>h.action),['issue','revoke']);eq(final.grant.revoked,true);
-  await stop(a);a=await start();const last=await login(a);eq(await read(a,last),final);return n;
+  await stop(a);a=await start();const last=await login(a);eq(await read(a,last),final);
+  // A logout after prepare must not let a stale request race a valid writer.
+  b=await start();
+  for(const action of ['issue','revoke']){
+    const stale=await login(a),peer=await login(b);
+    const input=action==='issue'?ib:{action:'revoke',target:'fixture-sp'};
+    const base=await read(a,last);
+    const staleId=await prepare(a,stale,input),peerId=await prepare(b,peer,input);
+    eq((await post(a,{action:'logout',token:stale})).status,200);
+    eq((await post(a,{action:'access_read',token:stale})).status,401);
+    eq((await commit(a,last,staleId)).status,'confirmation_required');
+    eq((await post(b,{action:'session',token:stale})).status,401);
+    const [denied,valid]=await Promise.all([
+      post(a,{action:'access_commit',token:stale,confirmation:staleId,confirm:true}),
+      commit(b,peer,peerId)
+    ]);
+    eq(denied.status,401);eq(denied.data,undefined);eq(valid.status,'verified');
+    const changed=await read(a,last);
+    eq(changed.revision,base.revision+1);eq(changed.history.length,base.history.length+1);
+    eq(changed.history.slice(0,-1),base.history);eq(changed.history.at(-1).action,action);
+    eq(changed.grant.revoked,action==='revoke');eq(changed.grant.sections,ib.sections);
+    eq(changed.grant.shopKeys,ib.shopKeys);
+    eq((await commit(b,peer,peerId)).status,'confirmation_required');
+    eq(await read(b,peer),changed);
+  }
+  await stop(a);await stop(b);a=await start();
+  const restored=await read(a,await login(a));
+  eq(restored.history.map(h=>h.action),['issue','revoke','issue','revoke']);
+  eq(restored.revision,4);eq(restored.grant.revoked,true);
+  return n;
  }finally{for(const child of children){if(child.exitCode===null&&child.signalCode===null){const exited=once(child,'exit');child.kill('SIGKILL');await exited}}await fs.rm(directory,{recursive:true,force:true})}
 }
 if(require.main===module)run().then(n=>console.log('PASS '+n+' native independent-process HTTP assertions')).catch(e=>{console.error(e);process.exitCode=1});module.exports={run};
