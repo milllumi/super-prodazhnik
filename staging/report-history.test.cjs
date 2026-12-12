@@ -174,3 +174,22 @@ for(const change of [
   eq(x.schemaIssues.some(s=>s.includes('сезонность')),true);
 }
 console.log('PASS '+(checks-priorChecks)+' nonuniform seasonality and invalid source assertions');
+
+// Same salon and date, revised curve. Do not retain the prior forecast on failure.
+const curveStart=checks;
+for(const day of [1,8,15,30]){
+  const broken=weighted(day);broken.curve[1][4]=null;
+  const uniform=fixture({day,today:day+1});
+  const weight=day<=8?day/16:0.5+(day-8)/46;
+  for(const [f,factor] of [[uniform,day/31],[weighted(day),weight],[broken,null],[uniform,day/31]]){
+    const summary=report(now,f);
+    eq(summary.daysPassed,day);
+    for(const [label] of spec){
+      const metric=row(summary,label);
+      if(label==='Страховки')close(metric.prog,metric.pct*31/day);
+      else if(factor===null)eq(metric.prog,null);
+      else close(metric.prog,metric.pct/factor);
+    }
+  }
+}
+console.log('PASS '+(checks-curveStart)+' salon forecast refresh assertions');

@@ -77,6 +77,40 @@ const incomplete=F.source();
 incomplete.packet.plan[2][8]='';
 eq(compare(incomplete).scopeTotals.phones.planStates.unconfirmed,2);
 const shifted=F.source();shifted.mapping[0].code='999';eq(read(shifted),null);
+// A shifted pivot must change comparison coverage, never the raw subtotal.
+for(const day of [10,11,31]){
+  const shifted=F.source();
+  shifted.packet.goals[0][0]=day+'.12.2026';
+  for(const start of [0,36,72,108,144]){
+    const pivot=shifted.packet.pivot;
+    pivot[start+13][2]='09.12.2026';
+    pivot[start+3][13]='Итого';
+    pivot[start+13][13]=888888;
+  }
+  const month=compare(shifted);
+  for(const id of ids){
+    const t=month.scopeTotals[id];
+    eq(t.observedSubtotal,base.scopeTotals[id].observedSubtotal);
+    eq(t.comparison,{matched:7,different:0,raw_only:11,pivot_only:7,both_absent:11*day-25});
+    eq([t.expectedCells,t.unknownCells],[11*day,11*day-18]);
+    eq([t.fact,t.pct,t.forecast],[null,null,null]);
+  }
+}
+for(const start of [0,36,72,108,144]){
+  for(const date of ['02.12.2026','11.12.2026','01.01.2027']){
+    const a=F.source();a.packet.pivot[start+13][2]=date;
+    eq(read(a),null);
+  }
+}
+for(const profile of [require('./month-source.cjs'),F]){
+  for(const index of [35,71,107,143]){
+    for(const [date,value] of [['',0],['11.12.2026',''],['01.12.2026',1]]){
+      const a=profile.source(),scope=profile.scope();
+      a.packet.pivot[index][2]=date;a.packet.pivot[index][3]=value;
+      eq(profile.project(a,structuredClone(a),scope,scope,scope),null);
+    }
+  }
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));
@@ -94,6 +128,29 @@ async function http(){
     eq((await post({...query,selection:'201'})).status,403);
     eq((await post({...query,monthFixture:'three'})).status,400);
     eq((await post({...query,token:await login('demo-rtt')})).status,403);
+    const local=(token,selection)=>post({action:'reconciliation',token,selection});
+    eq((await local(token,'all')).status,403);
+    for(const [role,codes,values,traffic] of [
+      ['rtt',['001'],[0,null,3,null],[10,12,15,null]],
+      ['utt',['002','003'],[3,null,4,null],[6,8,20,null]]
+    ]){
+      const key=await login('demo-'+role);
+      const all=await local(key,'all');
+      eq(all.status,200);eq(all.report.filters.map(f=>f.code),['all',...codes]);
+      eq(all.report.series.sim1c.map(d=>d.value),values);
+      eq(all.report.series.traffic.map(d=>d.value),traffic);
+      eq(all.report.series.sim1c[2].unknown,codes.length-1);
+      for(const code of ['001','002','003','201','301',...F.territory().map(s=>s.code)]){
+        const res=await local(key,code);
+        if(codes.includes(code)){
+          eq(res.status,200);eq(res.report.selection,code);
+          eq(res.report.series.sim1c.map(v=>v.value),{'001':values,'002':[2,null,4,null],'003':[1,null,null,null]}[code]);
+        }else eq(res,{status:403,error:'forbidden'});
+        eq((await post({...query,token:key,selection:code})).status,403);
+      }
+      await post({action:'logout',token:key});
+      eq((await local(key,'all')).status,401);
+    }
     for(const metric of ids){
       const res=await post({...query,metric});
       eq(res.status,200);eq(res.report.rows.length,11);eq(res.report.asOf,'10.12.2026');

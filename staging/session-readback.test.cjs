@@ -1,16 +1,16 @@
 'use strict';
 // Advance the synthetic session clock at real SQLite boundaries in this process only.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const os=require('node:os'),crypto=require('node:crypto');
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const crypto=require('node:crypto');
 const Access=require('./access.cjs'),Store=require('./access-store.cjs'),{create}=require('./server.cjs');
-const {DatabaseSync}=require('node:sqlite');
+const {offlineFixture}=require('./access-recovery.test.cjs');
 const password='private-synthetic-readback-test-only',authorization='Basic '+Buffer.from('staging:'+password).toString('base64');
 const issue={action:'issue',target:'fixture-sp',until:86401000,sections:['dayres'],shopKeys:['fixture-a']};
 const revoke={action:'revoke',target:issue.target};
 let n=0;
 function eq(x,y){assert.deepStrictEqual(x,y);n++}
 async function scenario(stage,action){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-session-'));
+  const {dir,inspect,reconcile}=offlineFixture();
   let time=1000,armed=false,written=false,reads=0,fired=0,app,origin;
   const original=Store.open;
   const expire=()=>{time+=1800000;fired++;armed=false};
@@ -47,6 +47,12 @@ async function scenario(stage,action){
     Access.provision(dir);await start();
     const token=await login();
     if(action==='revoke')eq((await commit(token,await draft(token,issue))).data.status,'verified');
+    // Derive the expected bytes before the fault, independently of the failed response.
+    const before=JSON.parse(inspect().record);
+    const revision=before.revision+1,{until,sections,shopKeys}=issue;
+    const expected={...before,revision,
+      grant:{until,sections,shopKeys,revoked:action==='revoke',active:action==='issue'},
+      history:[...before.history,{revision,action,at:time,actor:'fixture-tm',until,sections,shopKeys}]};
     const confirmation=await draft(token,action==='issue'?issue:revoke);
     armed=true;
     const result=await commit(token,confirmation);
@@ -55,12 +61,10 @@ async function scenario(stage,action){
     eq((await post({action:'access_read',token})).status,401);
     await app.close();app=null;
     Store.open=original;
-    const db=new DatabaseSync(path.join(dir,'staging-access.sqlite'),{readOnly:true});
-    try{
-      const row=db.prepare('SELECT revision,lease FROM fixture').get();
-      eq(row.revision,action==='issue'?1:2);
-      eq(/^[a-f0-9]{32}$/.test(row.lease),true);
-    }finally{db.close()}
+    const locked=inspect();
+    eq(locked.revision,action==='issue'?1:2);
+    eq(/^[a-f0-9]{32}$/.test(locked.lease),true);
+    eq(JSON.parse(locked.record),expected);
     await start();
     const fresh=await login();
     eq((await commit(fresh,confirmation)).data.status,'confirmation_required');
@@ -70,6 +74,29 @@ async function scenario(stage,action){
     eq(after.affectsPermissions,false);
     eq((await commit(fresh,await draft(fresh,action==='issue'?revoke:issue))).data.status,'unverified');
     eq(await read(),after);
+    await app.close();app=null;
+    eq(inspect(),locked);
+    eq(reconcile(expected,locked.lease,false),false);
+    eq(reconcile(before,locked.lease,true),false);
+    eq(reconcile({...expected,history:[]},locked.lease,true),false);
+    eq(reconcile(expected,'invalid',true),false);
+    eq(inspect(),locked);
+    eq(reconcile(expected,locked.lease,true),true);
+    eq(reconcile(expected,locked.lease,true),false);
+    eq({...inspect()},{...locked,lease:null});
+    await start();
+    const resumed=await login();
+    eq((await commit(resumed,confirmation)).data.status,'confirmation_required');
+    eq((await post({action:'access_read',token:resumed})).data,after);
+    const next=action==='issue'?revoke:issue;
+    const approved=await draft(resumed,next);
+    eq((await commit(resumed,approved)).data.status,'verified');
+    eq((await commit(resumed,approved)).data.status,'confirmation_required');
+    const final=inspect(),record=JSON.parse(final.record);
+    eq(final.lease,null);eq(final.revision,revision+1);
+    eq(record.history.slice(0,-1),expected.history);
+    eq(record.history.at(-1).action,next.action);
+    eq(record.history.at(-1).at,time);
   }finally{Store.open=original;if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true})}
 }
 async function run(){

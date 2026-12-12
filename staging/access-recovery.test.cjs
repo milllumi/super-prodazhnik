@@ -36,7 +36,7 @@ async function interrupt(directory,method,action) {
   throw Error('fault injection missed');
 }
 
-async function scenario(method,action) {
+function offlineFixture() {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sp-offline-rehearsal-'));
   const file=path.join(dir,'staging-access.sqlite');
   const read=db=>db.prepare('SELECT revision,lease,record FROM fixture WHERE id=1').get();
@@ -83,6 +83,11 @@ async function scenario(method,action) {
       return true;
     } finally {db.close()} // rollback on refusal
   }
+  return {dir,file,inspect,reconcile};
+}
+
+async function scenario(method,action) {
+  const {dir,file,inspect,reconcile}=offlineFixture();
   try {
     Access.provision(dir);
     if(action==='revoke'){
@@ -149,4 +154,4 @@ async function run(){
   console.log('PASS '+checks+' offline recovery assertions in 4 process crash scenarios');
 }
 if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1});
-module.exports={interrupt};
+module.exports={interrupt,offlineFixture};

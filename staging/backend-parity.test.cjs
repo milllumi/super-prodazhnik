@@ -116,3 +116,47 @@ for(const [grade,rate] of [['A',150],['B',120],['C',100]]){
   }
 }
 console.log('PASS '+(checks-earlier)+' December grade and protection boundary assertions');
+
+// Refresh only the synthetic December grade cache. Keep the historical book warm.
+const transitionStart=checks;
+const historical=c.salaryBook_(ss);
+employee.wt=160;employee.planH=160;
+income.byName.тест.gtotal=1000;income.byName.тест.days[0].v=1000;
+for(const [source,grade,rate] of [
+  [['B'],'B',120],[['A','B'],null,null],[['C'],'C',100],
+  [[],null,null],[['A'],'A',150],[['#REF!'],null,null],[['B'],'B',120]
+]){
+  grades=source;
+  eq(cache.delete('seller:grades:2026-12:fixture'),true);
+  income.month='Декабрь 2026';
+  const december=payroll();
+  eq(december.grade,grade);eq(december.totalProt,grade?160*rate:null);
+  eq(december.zpNow,grade?160*(rate+50):null);eq(seller().grade,grade||'');
+  income.month='Ноябрь 2026';
+  eq(payroll().grade,'A');eq(seller().grade,'A');eq(c.salaryBook_(ss),historical);
+  eq(historical.grade.тест,'A');
+}
+// Q25: exercise actual sale and return amounts. Synthetic inputs only.
+c.catFor_=()=>'A';
+for(const [value,status,first,second] of [
+  ['янв-июнь = 1,1\nиюль-дек = 0,9','source',1.1,0.9],
+  ['янв — июнь = 1.25 июль — дек = 0,75','source',1.25,0.75],
+  ['янв-июнь = 0 июль-дек = 1','invalid',1.1,0.9],
+  ['','missing',1.1,0.9]
+]){
+  const season=c.bonusSeasonConfig_(value);
+  eq(season.status,status);
+  const table={season,rates:{'услуги | настройки':{A:0.1}},tariffs:{демо:{grp:'группа'}}};
+  table.rates.группа={A:25};
+  for(let m=1;m<=12;m++){
+    const d='01.'+String(m).padStart(2,'0')+'.2026',factor=m<=6?first:second;
+    eq(c.bonusSeason_(d,season),factor);
+    for(const k of [-100,0,100]){
+      const amount=c.rowBonus_({d,k,g:'Услуги'},{serv:1},table);
+      eq(Math.abs(amount-k*0.1*factor)<1e-9,true);
+    }
+    eq(c.rowBonus_({d,g:'Сим-карты',n:'Демо'},{excl:0},table),25);
+    eq(c.rowBonus_({d,g:'Сим-карты',n:'Демо'},{excl:1},table),0);
+  }
+}
+console.log('PASS '+(checks-transitionStart)+' grade refresh and seasonal payout assertions');

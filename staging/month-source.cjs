@@ -75,6 +75,10 @@ function profile(territory,full){
     if(p.goals.slice(4,4+names.size).some(r=>!names.has(r[0])))return false;
     const present=v=>v!==null&&v!==undefined&&v!=='';
     for(const [,,,start] of parts){
+      // The 31-day reader skips the separator between adjacent blocks.
+      // Refuse unbound dates or amounts (including zero) in C:N there.
+      const separator=start+35;
+      if(separator<p.pivot.length&&p.pivot[separator].slice(2).some(present))return false;
       const header=p.pivot[start+3];
       if(!header)return false;
       const labels=header.slice(3).filter(present);
