@@ -75,10 +75,24 @@ function runConsole(source){
  $('pin').value='0000';events.pagehide();await tick();
  eq($('pin').value,'');eq(requests.at(-1).p,{action:'logout',token:'hidden-draft'});
  await settle(requests.length-1,{},503);events.pageshow({persisted:true});
+ const retry=requests.length-1;eq(requests[retry].p,{action:'logout',token:'hidden-draft'});
  eq($('accessRead').disabled,true);eq($('accessConfirm').disabled,true);
  fire('login');await tick();eq(requests.at(-1).p,{action:'logout',token:'hidden-draft'});
  await settle(requests.length-1,{error:'invalid_session'},401);
  eq(requests.at(-1).p.action,'login');
+ // Delayed cleanup from the restored page must never clear a later login.
+ await settle(requests.length-1,{ok:true,synthetic:true,role:'УТТ',token:'fresh-tab',expires:5000});
+ await settle(retry,{ok:true,synthetic:true});
+ const countAfterLogin=requests.length;
+ events.online();await tick();eq(requests.length,countAfterLogin);
+ eq($('reportLoad').disabled,false);eq($('accessRead').disabled,true);
+ fire('check');await tick();eq(requests.at(-1).p,{action:'session',token:'fresh-tab'});
+ await settle(requests.length-1,{ok:true,synthetic:true,role:'УТТ',expires:5000});
+ events.pagehide();await tick();await settle(requests.length-1,{},503);
+ events.online();await tick();eq(requests.at(-1).p,{action:'logout',token:'fresh-tab'});
+ await settle(requests.length-1,{error:'invalid_session'},401);
+ const countAfterExit=requests.length;
+ events.online();await tick();eq(requests.length,countAfterExit);eq($('reportLoad').disabled,true);
  return checks;
  })();
 }

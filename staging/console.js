@@ -24,7 +24,7 @@ async function load(selection='all'){
  try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;reconBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clear();controls();$('status').textContent='Отчёт недоступен';return}render(v.report);controls();$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){reconBusy=false;clear();controls();$('status').textContent='Отчёт недоступен'}}
 }
 // Keep a failed logout in memory solely for retry, never for reading data.
-let pendingLogout=null,retirement=null;
+let pendingLogout=null,retirement=null,departed=null;
 const exitKey='staging.pendingExit';
 function savedExit(){
  try{return sessionStorage.getItem(exitKey)}catch{return null}
@@ -57,7 +57,7 @@ async function request(action){if(action==='session'&&(!token||busy()))return;co
    const {r,v}=await post({action:'logout',token:prior});
    if(seq!==serial)return;
    if(!closedSession(r,v)){$('status').textContent='Выход не подтверждён. Повторите попытку.';return}
-   pendingLogout=null;retirement=null;
+   pendingLogout=null;retirement=null;departed=null;
    if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
  }
  if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
@@ -144,7 +144,7 @@ addEventListener('pagehide',()=>{
  serial++;reset();$('pin').value='';
  $('status').textContent='Для продолжения войдите заново';
  if(!prior)return;
- pendingLogout=prior;
+ pendingLogout=prior;departed=prior;
  // Allow logout to finish after navigation. A restored document retries
  // unconfirmed logout before another login, without restoring the old role.
  // Store only the random logout receipt, never the session token or PIN.
@@ -153,11 +153,27 @@ addEventListener('pagehide',()=>{
  }
  const message={action:'logout',token:prior};
  void post(message).then(({r,v})=>{
-   if(pendingLogout===prior&&closedSession(r,v))pendingLogout=null;
+   if(pendingLogout===prior&&closedSession(r,v)){pendingLogout=null;departed=null;}
  }).catch(()=>{});
 });
+// Retry only a departed document's session. A second tab and any later
+// login have distinct sessions. Never replay a grant or reopen a report.
+async function resumeExit(){
+ if(token)return;
+ const prior=departed,marker=savedExit();
+ if(marker){
+   if(!await finishExit()||marker!==retirement)return;
+ }else if(prior&&prior===pendingLogout){
+   const {r,v}=await post({action:'logout',token:prior});
+   if(!closedSession(r,v))return;
+ }else return;
+ if(!token&&prior&&prior===departed&&prior===pendingLogout){
+   pendingLogout=null;departed=null;retirement=null;
+ }
+}
+addEventListener('online',()=>void resumeExit().catch(()=>{}));
 addEventListener('pageshow',event=>{
  if(event.persisted){$('pin').value='';controls()}
- if(savedExit())void finishExit().catch(()=>{});
+ void resumeExit().catch(()=>{});
 });
 })();

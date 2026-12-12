@@ -218,6 +218,77 @@ for(const [index,id] of ids.entries()){
     }
   }
 }
+// A full observation grid does not certify the underlying sources.
+const filled=F.source(),grid=filled.packet;
+grid.goals[0][0]='31.12.2026';
+const products=['Телефоны и планшеты','Аксессуары','Услуги','Сим-карты','Страхование и защита'];
+const templates=products.map(group=>grid.sales.find(r=>r[0]===group));
+grid.sales.length=1;
+for(const [j,id] of ids.entries()){
+  for(const [i,shop] of F.territory().entries()){
+    const plan=(i+1)*100;
+    grid.plan[i+1][[8,9,12,5,13][j]]=plan;
+    grid.goals[i+4][[1,4,7,13,10][j]]=plan;
+    for(let d=1;d<=31;d++){
+      const date=String(d).padStart(2,'0')+'.12.2026';
+      const cell=grid.pivot[36*j+3+d],value=(j+1)*(i+1);
+      cell[2]=date;cell[i+3]=value;
+      const sale=templates[j].slice();
+      sale[4]=shop.name;sale[6]='all-'+grid.sales.length;sale[7]=date;
+      sale[9]=id==='sim'?value:1;sale[10]=id==='sim'?0:value;
+      grid.sales.push(sale);
+    }
+  }
+}
+const complete=compare(filled);
+for(const [j,id] of ids.entries()){
+  const full=complete.scopeTotals[id];
+  eq(full.monthly,6600);eq(full.planComplete,true);
+  eq([full.observedCells,full.expectedCells,full.unknownCells],[341,341,0]);
+  eq(full.observedSubtotal,31*66*(j+1));
+  eq(full.comparison,{matched:341,different:0,pivot_only:0,raw_only:0,both_absent:0});
+  eq([full.fact,full.pct,full.forecast,full.complete],[null,null,null,false]);
+  for(const source of ['raw','pivot','both']){
+    const sample=structuredClone(filled),p=sample.packet;
+    const i=2*j,d=[1,10,15,20,31][j],index=1+341*j+31*i+d-1;
+    const lost=source!=='pivot'?1:0;
+    if(lost)p.sales.splice(index,1);
+    if(source!=='raw')p.pivot[36*j+3+d][i+3]='';
+    const result=compare(sample),t=result.scopeTotals[id];
+    eq(t.observedSubtotal,full.observedSubtotal-lost*(i+1)*(j+1));
+    eq([t.observedCells,t.expectedCells,t.unknownCells],[341-lost,341,lost]);
+    eq(t.comparison,{matched:340,different:0,pivot_only:+(source==='raw'),
+      raw_only:+(source==='pivot'),both_absent:+(source==='both')});
+    eq([t.fact,t.pct,t.forecast,t.complete],[null,null,null,false]);
+    for(const [k,r] of result.rows.entries()){
+      if(i===k)eq(r.directions[id].unknownCells,lost);
+      else eq(r,complete.rows[k]);
+    }
+    for(const key of ids.filter(key=>key!==id))eq(result.scopeTotals[key],complete.scopeTotals[key]);
+  }
+}
+// A sale and an equal return must stay observable even if removing both
+// would leave the exact same monthly subtotal.
+const netZero=structuredClone(filled),withoutPair=structuredClone(filled);
+for(const [j,id] of ids.entries()){
+  const index=1+341*j+15,record=netZero.packet.sales[index];
+  const refund=record.slice();refund[6]+='-return';refund[9]*=-1;refund[10]*=-1;
+  netZero.packet.sales.push(refund);
+  netZero.packet.pivot[36*j+19][3]=0;
+  withoutPair.packet.pivot[36*j+19][3]=0;
+}
+for(let j=4;j>=0;j--)withoutPair.packet.sales.splice(1+341*j+15,1);
+const withReturns=compare(netZero),missingRaw=compare(withoutPair);
+for(const [j,id] of ids.entries()){
+  const a=withReturns.scopeTotals[id],b=missingRaw.scopeTotals[id];
+  eq(a.observedSubtotal,complete.scopeTotals[id].observedSubtotal-(j+1));
+  eq(b.observedSubtotal,a.observedSubtotal);
+  eq([a.observedCells,a.unknownCells,a.comparison.matched],[341,0,341]);
+  eq([b.observedCells,b.unknownCells,b.comparison.pivot_only],[340,1,1]);
+  eq(withReturns.rows[0].directions[id].unknownCells,0);
+  eq(missingRaw.rows[0].directions[id].unknownCells,1);
+  eq([a.fact,b.fact],[null,null]);
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));

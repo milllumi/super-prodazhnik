@@ -254,3 +254,85 @@ for(const [day,opDay] of [[30,30],[31,31],[30,31],[31,30]]){
   }
 }
 console.log('PASS '+(checks-combinedStart)+' month-end combined accessories and services assertions');
+
+// Period boundaries use the operator source cutoff, not the machine clock.
+const operatorStart=checks;
+for(const [id,start,end] of [['sim1',1,10],['sim2',11,20],['act',1,15]]){
+  for(const day of [1,9,10,11,14,15,16,19,20,21,30,31]){
+    const calendar={day,dim:31,date:date(day)};
+    const elapsed=Math.max(0,Math.min(day,end)-start+1);
+    const remaining=Math.max(0,end-Math.max(day,start-1));
+    for(const fact of [-1,0,9,20,22]){
+      const pct=fact*5,rest=20-fact;
+      const forecast=now.kpiResultForecast_(id,20,pct,calendar);
+      if(!elapsed)eq(forecast,null);else close(forecast,pct*(end-start+1)/elapsed);
+      eq(now.kpiResultDailyNeed_(id,20,rest,calendar),rest<=0?0:remaining?Math.ceil(rest/remaining):null);
+    }
+    eq(now.kpiResultDailyNeed_(id,0,0,calendar),0);
+    eq(now.kpiResultForecast_(id,0,100,calendar),100);
+    eq(now.kpiResultForecast_(id,20,null,calendar),null);
+    eq(now.kpiResultDailyNeed_(id,20,null,calendar),null);
+  }
+  eq(now.kpiResultForecast_(id,20,50,null),null);
+  eq(now.kpiResultDailyNeed_(id,20,10,null),null);
+}
+const cutoff={day:20,dim:31,date:date(20),left:11};
+for(const [value,day] of [[1,1],['09',9],[date(20),20],[date(21),null],
+  ['15.11.2026',null],['15.12.2025',null],['31.11.2026',null],['',null],[0,null],[1.5,null]]){
+  eq(now.kpiOperatorDateDay_(value,cutoff),day);
+}
+for(const [brand,name] of [['блн','БЛН'],['т2','Т2'],['мф','МФ'],['мтс','МТС']]){
+  const op=fixture().kpi['Операторские таргеты'],shop=op[56];
+  shop[1]=name;op[53][20]='MNP';op[54][20]='Прогноз,%';op[0][20]=date(15);
+  const resolve=(heads,fact=0)=>now.kpiResultOperatorCalendar_('mnp',brand,op,shop,heads,cutoff,fact);
+  for(const value of [date(15),date(21),'15.11.2026','']){
+    const heads={
+      bln:[['','',value],['Факт','Перенос номера',''],['','','Кол-во портаций']],
+      mf:[['',value],['МНП факт','SUM']],
+      t2:[[value,''],['MNP по ТТ',''],['Заявки Факт','Портации Факт']]
+    };
+    const result=resolve(heads);
+    if(brand==='мтс'||value!==date(15))eq(result,null);
+    else{
+      eq(result.date,date(15));eq(result.day,15);eq(result.left,16);
+      close(now.kpiResultForecast_('mnp',20,50,result),50*31/15);
+      eq(now.kpiResultDailyNeed_('mnp',20,17,result),2);
+    }
+    eq(resolve(heads,null),null);
+    if(brand==='т2'){
+      op[0][20]=date(14);eq(resolve(heads),null);op[0][20]=date(15);
+    }
+  }
+  eq(resolve({}),null);
+}
+console.log('PASS '+(checks-operatorStart)+' operator cutoffs and target period assertions');
+
+// A linked broadband date must agree with the components that contributed.
+const linksStart=checks;
+for(const d of [1,10,15,20]){
+  const op=fixture().kpi['Операторские таргеты'],shop=op[56];
+  shop[1]='Т2';
+  op[53][20]='ДИ+РТК Т2';op[54][20]='Алладин';op[54][21]='РТК';
+  op[53][22]='РТК подкл';op[54][22]='Прогноз,%';op[1][22]=date(d);
+  const t2=[[date(d),date(d),date(d)],['Подключения РТК','Подключения ДИ','Яндекс Адаптер'],
+    ['Транзакции','Транзакции','Транзакции']];
+  const resolve=(fact,id='shpd')=>now.kpiResultOperatorCalendar_(id,'т2',op,shop,{t2},cutoff,fact);
+  shop[20]=2;shop[21]=3;
+  eq(resolve(5)?.day,d);eq(resolve(4),null);eq(resolve(null),null);
+  eq(resolve(0,'ya')?.day,d);
+  t2[0][1]=date(d===1?2:d-1);
+  eq(resolve(5),null);eq(resolve(0,'ya')?.day,d);
+  shop[20]=0;eq(resolve(3)?.day,d);
+  shop[20]='';eq(resolve(3)?.day,d);
+  op[1][22]='';eq(resolve(3),null);
+  op[1][22]=date(d);
+  for(const invalid of ['',date(21),'01.11.2026']){
+    t2[0][0]=invalid;eq(resolve(3),null);
+    t2[0][2]=invalid;eq(resolve(0,'ya'),null);
+  }
+  t2[0][0]=date(d);
+  for(const bad of [-1,0.5,'3']){
+    shop[21]=bad;eq(resolve(Number(bad)),null);
+  }
+}
+console.log('PASS '+(checks-linksStart)+' linked broadband and adapter date assertions');

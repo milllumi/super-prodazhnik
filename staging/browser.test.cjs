@@ -119,6 +119,53 @@ async function run(){
     eq(errors,[]);eq(external,[]);
    }finally{await context.close()}
   }
+  // Real concurrent tabs in a shared browser context. Simulate a restored
+  // document explicitly so this branch also runs when Chromium disables BFCache.
+  for(const storage of ['normal','denied','quota']){
+    const context=await browser.newContext({httpCredentials:{username:'staging',password}});
+    try{
+      const primary=await context.newPage(),peer=await context.newPage(),errors=[];
+      for(const page of [primary,peer]){
+        page.on('pageerror',e=>errors.push(e.message));
+        page.on('request',r=>{if(!r.url().startsWith(origin+'/'))errors.push('external')});
+      }
+      await primary.addInitScript(mode=>{
+        if(mode==='denied')Object.defineProperty(window,'sessionStorage',{get(){throw new DOMException('Denied','SecurityError')}});
+        if(mode==='quota')Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')};
+      },storage);
+      const signIn=async page=>{
+        await page.goto(origin+'/');
+        await page.selectOption('#account','demo-tm');await page.fill('#pin','0000');
+        const response=page.waitForResponse(r=>r.url()===origin+'/api/staging'&&r.request().postDataJSON().action==='login');
+        await page.click('#login');
+        const v=await (await response).json();
+        await page.click('#accessRead');await page.click('#accessIssue');
+        await page.waitForFunction(()=>!document.getElementById('accessConfirm').disabled);
+        return v.token;
+      };
+      const [old,other]=await Promise.all([signIn(primary),signIn(peer)]);
+      eq(old!==other,true);
+      const session=async token=>peer.evaluate(async token=>(await fetch('/api/staging',{
+        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'session',token})})).status,token);
+      await context.setOffline(true);
+      const failed=primary.waitForEvent('requestfailed',{predicate:r=>r.url()===origin+'/api/staging'});
+      await primary.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+      await failed;
+      await primary.evaluate(()=>dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+      eq(await primary.isDisabled('#accessConfirm'),true);eq(await primary.textContent('#accessSummary'),'');
+      eq(await peer.isEnabled('#accessConfirm'),true);
+      eq(await peer.evaluate(()=>sessionStorage.getItem('staging.pendingExit')),null);
+      const resumed=primary.waitForResponse(r=>r.url()===origin+'/api/staging'&&r.request().postDataJSON().action==='logout',
+        {timeout:5000}).catch(()=>null);
+      await context.setOffline(false);
+      eq((await resumed)?.status(),200);
+      eq(await session(old),401);eq(await session(other),200);
+      eq(await peer.isEnabled('#accessConfirm'),true);
+      await peer.click('#accessCancel');await peer.waitForFunction(()=>document.getElementById('accessConfirm').disabled);
+      await peer.click('#logout');await peer.waitForFunction(()=>document.getElementById('status').textContent.includes('завершена'));
+      eq(await session(other),401);eq(errors,[]);
+    }finally{await context.close()}
+  }
   await app.close();
   app=create({password,monthFixture:'eleven'});
   const network=await app.listen();
