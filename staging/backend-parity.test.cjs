@@ -160,3 +160,38 @@ for(const [value,status,first,second] of [
   }
 }
 console.log('PASS '+(checks-transitionStart)+' grade refresh and seasonal payout assertions');
+
+// Change only the isolated KPI book pointer. Do not clear the shared salary cache.
+const bookStart=checks;
+let pointer='north';
+const books={
+  north:['KPI ОСС Декабрь 26',['В'],'B',120],
+  south:['KPI ОСС Декабрь 2026',['С'],'C',100],
+  old:['KPI ОСС Ноябрь 26',['A'],null,null],
+  conflict:['KPI ОСС Декабрь 26',['A','C'],null,null],
+  empty:['KPI ОСС Декабрь 26',[''],'C',100]
+};
+const opens=[];
+c.kpiSpreadsheetIdRaw_=()=>pointer;
+c.SpreadsheetApp.openById=id=>{
+  opens.push(id);
+  const [name,rows]=books[id];
+  grades=rows;
+  return {getName:()=>name};
+};
+for(const id of ['north','south','old','north','conflict','empty','south','']){
+  pointer=id;
+  const [,,expected,rate]=books[id]||[null,null,null,null];
+  income.month='Декабрь 2026';
+  const december=payroll();
+  eq(december.grade,expected);
+  eq(december.totalProt,expected?160*rate:null);
+  eq(seller().grade,expected||'');
+  eq(seller().pttMultiplier,1000);
+  income.month='Ноябрь 2026';
+  eq(payroll().grade,'A');eq(seller().grade,'A');
+  eq(seller().pttMultiplier,null);
+  eq(c.salaryBook_(ss),historical);
+}
+eq(opens.join(','),'north,south,old,conflict,empty');
+console.log('PASS '+(checks-bookStart)+' isolated KPI book and period transition assertions');

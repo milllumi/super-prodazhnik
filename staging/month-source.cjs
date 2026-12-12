@@ -74,6 +74,9 @@ function profile(territory,full){
     if(p.sales.slice(1).some(r=>!names.has(r[4])||r[3]!==actor))return false;
     if(p.goals.slice(4,4+names.size).some(r=>!names.has(r[0])))return false;
     const present=v=>v!==null&&v!==undefined&&v!=='';
+    // This synthetic layout reserves the remaining rows before the calendar.
+    // An extra goal (even zero) would otherwise be silently dropped by the builder.
+    if(p.goals.slice(4+names.size,29).some(row=>row.some(present)))return false;
     for(const [,,,start] of parts){
       // The 31-day reader skips the separator between adjacent blocks.
       // Refuse unbound dates or amounts (including zero) in C:N there.

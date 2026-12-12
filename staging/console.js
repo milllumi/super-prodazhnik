@@ -23,12 +23,24 @@ async function load(selection='all'){
  if(!token||!['РТТ','УТТ'].includes(role)||busy())return;const seq=++serial,current=token;clear();reconBusy=true;$('report').append(el('p','Загружаем…'));controls();
  try{const {r,v}=await post({action:'reconciliation',token:current,selection});if(seq!==serial||current!==token)return;reconBusy=false;if(!r.ok||v.synthetic!==true){if(r.status===401)reset();else clear();controls();$('status').textContent='Отчёт недоступен';return}render(v.report);controls();$('status').textContent='Синтетический отчёт загружен';}catch{if(seq===serial){reconBusy=false;clear();controls();$('status').textContent='Отчёт недоступен'}}
 }
-async function request(action){if(action==='session'&&(!token||busy()))return;const seq=++serial,prior=token;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();else {sessionBusy=true;controls();}$('status').textContent='Проверяем…';
+// Keep a failed logout in memory solely for retry, never for reading data.
+let pendingLogout=null;
+async function request(action){if(action==='session'&&(!token||busy()))return;const seq=++serial,prior=token||pendingLogout;const payload=action==='login'?{action,login:$('account').value,pin:$('pin').value}:{action,token};$('pin').value='';if(action==='login'||action==='logout')reset();else {sessionBusy=true;controls();}$('status').textContent='Проверяем…';
  try{
- if(action==='login'&&prior){try{await post({action:'logout',token:prior})}catch{}if(seq!==serial)return;}
+ if((action==='login'||action==='logout')&&prior){
+   pendingLogout=prior;
+   const {r,v}=await post({action:'logout',token:prior});
+   if(seq!==serial)return;
+   const closed=(r.ok&&v?.ok===true&&v.synthetic===true)||
+     (r.status===401&&v?.error==='invalid_session');
+   if(!closed){$('status').textContent='Выход не подтверждён. Повторите попытку.';return}
+   pendingLogout=null;
+   if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
+ }
+ if(action==='logout'){$('status').textContent='Тестовая сессия завершена';return}
  const {r,v}=await post(payload);if(seq!==serial){if(action==='login'&&r.ok&&typeof v.token==='string')void post({action:'logout',token:v.token}).catch(()=>{});return;}
  if(!r.ok||v.synthetic!==true){reset();$('status').textContent='Тестовая сессия недоступна';return}
- if(action==='login'){token=v.token;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'){if(v.role!==role){reset();$('status').textContent='Тестовая сессия недоступна';return;}if(!scheduleExpiration(v.expires))return;}sessionBusy=false;controls();$('status').textContent=action==='logout'?'Тестовая сессия завершена':'Тестовая роль: '+v.role;
+ if(action==='login'){token=v.token;role=v.role;if(!scheduleExpiration(v.expires))return;}else if(action==='session'){if(v.role!==role){reset();$('status').textContent='Тестовая сессия недоступна';return;}if(!scheduleExpiration(v.expires))return;}sessionBusy=false;controls();$('status').textContent='Тестовая роль: '+v.role;
  }catch{if(seq===serial){reset();$('status').textContent='Локальный API недоступен'}}}
 for(const [id,action] of [['login','login'],['check','session'],['logout','logout']])$(id).addEventListener('click',()=>void request(action));
 

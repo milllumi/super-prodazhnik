@@ -37,6 +37,27 @@ function runConsole(source){
  fire('accessRead');await tick();await settle(requests.length-1,{ok:true,synthetic:true,data:access});$('accessSection').value='dayres';$('accessShop').value='fixture-a';fire('accessIssue');await tick();await settle(requests.length-1,{ok:true,synthetic:true,data:{status:'confirmation_required',confirmation,summary}});const draftCount=requests.length;eq($('accessRead').disabled,true);fire('accessRead');eq(requests.length,draftCount);eq($('accessConfirm').disabled,false);fire('accessCancel');await tick();await settle(requests.length-1,{ok:true,synthetic:true,data:{status:'cancelled'}});eq($('accessRead').disabled,false);
  fire('selectedLoad');await tick();await settle(requests.length-1,{ok:true,synthetic:true,report:v});$('selectedTab').value='summary';fire('selectedTab','change');await tick();eq(requests.at(-1).p,{action:'selected',token:'race-tm',tab:'summary',selection:null});
  const summaryView={...v,tab:'summary',filters:[{code:'401',label:'Свод А'}],tables:v.tables.slice(0,1)};await settle(requests.length-1,{ok:true,synthetic:true,report:summaryView});eq($('selectedReport').children.length,3);eq($('selectedTab').value,'summary');$('selectedShop').value='401';fire('selectedShop','change');await tick();eq(requests.at(-1).p,{action:'selected',token:'race-tm',tab:'summary',selection:'401'});await settle(requests.length-1,{ok:true,synthetic:true,report:{...summaryView,selection:'401'}});eq($('selectedShop').value,'401');eq($('selectedReport').children.length,3);
+ // Refuse to switch users until the old session is confirmed closed.
+ $('account').value='demo-rtt';
+ for(const [status,response] of [[503,{}],[401,{error:'gate_required'}],[200,{synthetic:true,ok:false}]]){
+   const count=requests.length;
+   fire('login');await tick();
+   eq(requests.at(-1).p,{action:'logout',token:'race-tm'});
+   eq($('selectedReport').children.length,0);
+   await settle(count,response,status);
+   eq(requests.length,count+1);eq($('accessRead').disabled,true);
+ }
+ fire('login');await tick();const first=requests.length-1;
+ fire('login');await tick();const last=requests.length-1;
+ eq(requests[last].p,{action:'logout',token:'race-tm'});
+ await settle(first,{ok:true,synthetic:true});eq(requests.length,last+1);
+ await settle(last,{error:'invalid_session'},401);
+ eq(requests.at(-1).p.action,'login');
+ await settle(requests.length-1,{ok:true,synthetic:true,role:'РТТ',token:'switched',expires:5000});
+ eq($('reportLoad').disabled,false);eq($('monthLoad').disabled,true);
+ fire('logout');await tick();await settle(requests.length-1,{},503);
+ fire('login');await tick();eq(requests.at(-1).p,{action:'logout',token:'switched'});
+ await settle(requests.length-1,{ok:true,synthetic:true});eq(requests.at(-1).p.action,'login');
  return checks;
  })();
 }

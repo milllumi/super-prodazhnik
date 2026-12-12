@@ -99,7 +99,56 @@ async function scenario(stage,action){
     eq(record.history.at(-1).at,time);
   }finally{Store.open=original;if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true})}
 }
+async function boundaries(){
+  const {dir,inspect}=offlineFixture();
+  let time=1000,app;
+  try{
+    Access.provision(dir);
+    app=create({password,accessDirectory:dir,now:()=>time});
+    const origin=await app.listen();
+    const post=async body=>{
+      const r=await fetch(origin+'/api/staging',{method:'POST',
+        headers:{authorization,origin,'content-type':'application/json'},body:JSON.stringify(body)});
+      return {status:r.status,...await r.json()};
+    };
+    const login=async login=>(await post({action:'login',login,pin:'0000'})).token;
+    const prepare=async(token,until)=>{
+      const r=await post({action:'access_prepare',token,input:{...issue,until}});
+      eq(r.data.status,'confirmation_required');return r.data.confirmation;
+    };
+    const commit=(token,confirmation)=>post({action:'access_commit',token,confirmation,confirm:true});
+    const read=async token=>(await post({action:'access_read',token})).data;
+    const original=await login('demo-tm'),draft=await prepare(original,5000);
+    eq((await post({action:'logout',token:original})).status,200);
+    eq((await commit(original,draft)).status,401);
+    const local=await login('demo-utt');
+    eq((await commit(local,draft)).status,403);
+    const fresh=await login('demo-tm');
+    eq((await commit(fresh,draft)).data.status,'confirmation_required');
+    eq(inspect().revision,0);eq(inspect().lease,null);
+    eq((await commit(fresh,await prepare(fresh,5000))).data.status,'verified');
+    const saved=inspect();
+    for(const now of [4999,5000,5001]){
+      time=now;const v=await read(fresh);
+      eq(v.grant.active,now<5000);eq(v.grant.revoked,false);
+      eq(v.revision,1);eq(v.affectsPermissions,false);eq(inspect(),saved);
+    }
+    const expired=await prepare(fresh,6000);
+    time=6000;
+    const result=await commit(fresh,expired);
+    eq(result.data.status==='verified',false);eq(inspect(),saved);
+    eq((await commit(fresh,await prepare(fresh,9000))).data.status,'verified');
+    const renewed=await read(fresh);
+    eq(renewed.history.map(x=>[x.action,x.at,x.until]),[['issue',1000,5000],['issue',6000,9000]]);
+    eq(renewed.grant.active,true);eq(inspect().lease,null);
+    time=9000;eq((await read(fresh)).grant.active,false);
+    time=1800999;eq((await read(fresh)).revision,2);
+    time=1801000;eq((await post({action:'access_read',token:fresh})).status,401);
+    eq((await read(await login('demo-tm'))).revision,2);
+  }finally{if(app)await app.close();fs.rmSync(dir,{recursive:true,force:true})}
+}
 async function run(){
+  await boundaries();
   for(const stage of ['ack','readback'])for(const action of ['issue','revoke'])await scenario(stage,action);
   // A direct reader must check authorization again after the snapshot.
   let active=true;

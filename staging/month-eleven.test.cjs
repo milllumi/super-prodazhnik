@@ -111,6 +111,43 @@ for(const profile of [require('./month-source.cjs'),F]){
     }
   }
 }
+// Independently reorder rows, plan identifiers, and the five pivot blocks.
+for(const shift of [1,5,10]){
+  const a=F.source(),p=a.packet;
+  const rotate=(xs,k)=>xs.slice(k).concat(xs.slice(0,k));
+  p.plan.splice(1,11,...rotate(p.plan.slice(1),shift));
+  p.goals.splice(4,11,...rotate(p.goals.slice(4,15),11-shift));
+  p.sales.splice(1,p.sales.length-1,...p.sales.slice(1).reverse());
+  for(const [j,start] of [0,36,72,108,144].entries()){
+    for(const row of p.pivot.slice(start+3,start+35))
+      row.splice(3,11,...rotate(row.slice(3),(shift+j)%11));
+  }
+  eq(compare(a),base);
+}
+const mixed=F.source();
+for(const [j,start] of [0,36,72,108,144].entries()){
+  mixed.packet.pivot[start+13][2]=String(10-j).padStart(2,'0')+'.12.2026';
+}
+const mixedReport=compare(mixed);
+for(const [j,id] of ids.entries()){
+  const m=mixedReport.scopeTotals[id];
+  eq(m.observedSubtotal,base.scopeTotals[id].observedSubtotal);
+  eq(m.comparison,j?{matched:8,different:0,raw_only:10,pivot_only:8,both_absent:84}:base.scopeTotals[id].comparison);
+}
+for(const profile of [require('./month-source.cjs'),F]){
+  for(const mutate of [
+    (a,n)=>a.packet.goals[4+n]=a.packet.goals[4].slice(),
+    a=>a.packet.goals[28][1]=0,
+    a=>a.packet.goals[5][0]=a.packet.goals[4][0],
+    a=>a.mapping[1].code=a.mapping[0].code,
+    a=>a.mapping[1].name=a.mapping[0].name,
+    a=>a.packet.plan[2][2]=a.packet.plan[1][2],
+    a=>a.packet.pivot[39][4]=a.packet.pivot[39][3]
+  ]){
+    const a=profile.source(),scope=profile.scope();mutate(a,a.mapping.length);
+    eq(profile.project(a,structuredClone(a),scope,scope,scope),null);
+  }
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));
