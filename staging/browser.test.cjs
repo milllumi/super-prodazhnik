@@ -41,6 +41,42 @@ async function run(){
     eq(errors,[]);eq(external,[]);
    }finally{await context.close()}
   }
+  await app.close();
+  app=create({password,monthFixture:'eleven'});
+  const network=await app.listen();
+  for(const width of [320,390,1440]){
+   const context=await browser.newContext({viewport:{width,height:844},isMobile:width<500,hasTouch:width<500,
+     httpCredentials:{username:'staging',password}});
+   const page=await context.newPage(),errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   page.on('request',req=>{if(!req.url().startsWith(network+'/'))errors.push('external request')});
+   const ready=()=>page.waitForFunction(()=>!document.getElementById('monthShop').disabled&&
+     document.querySelectorAll('#monthReport tbody tr').length>0);
+   try{
+    await page.goto(network+'/');
+    await page.selectOption('#account','demo-tm');await page.fill('#pin','0000');
+    await page.click('#login');await page.click('#monthLoad');await ready();
+    eq(await page.locator('#monthShop option').count(),12);
+    eq(await page.locator('#monthReport tbody tr').count(),12);
+    eq(await page.locator('#monthReport p').first().textContent().then(t=>t.includes('10.12.2026')),true);
+    eq(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true);
+    eq(await page.locator('#monthReport tbody tr').last().locator('td').allTextContents(),
+      ['Итого по выбору','—','590','51','18/110','—','—','—']);
+    await page.screenshot({path:path.join(out,'eleven-'+width+'.png'),fullPage:true});
+    await page.selectOption('#monthShop','511');await ready();
+    eq(await page.locator('#monthReport tbody tr').count(),3);
+    eq(await page.locator('#monthReport tbody tr').first().locator('td').allTextContents(),
+      ['Демо Сеть 11','—','—','10','2/10','—','—','—']);
+    await page.selectOption('#monthMetric','sim');await ready();
+    eq(await page.locator('#monthReport tbody tr').first().locator('td').nth(3).textContent(),'43');
+    await page.selectOption('#monthShop','501');await ready();
+    eq(await page.locator('#monthReport tbody tr').first().locator('td').nth(1).textContent(),'0');
+    await page.click('#logout');
+    await page.waitForFunction(()=>!document.querySelector('#monthReport table'));
+    eq(await page.locator('#monthReport').textContent(),'');
+    eq(errors,[]);
+   }finally{await context.close()}
+  }
   return n;
  }finally{if(browser)await browser.close();if(app)await app.close();await fs.rm(directory,{recursive:true,force:true})}
 }

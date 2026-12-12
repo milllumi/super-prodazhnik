@@ -32,7 +32,7 @@ function create({now,nonce,directory}={}){
  function snapshot(){const raw=backend.read().record,t=now();if(!validRecord(raw,t))throw Error('invalid fixture');return normalized(raw,t)}
  const allowed=(role,live)=>permitted(role)&&typeof live==='function'&&live()===true;
  function dispose(key){const d=drafts.get(key);if(d){drafts.delete(key);d.writer.cancel()}}
- async function read(role,live){if(!allowed(role,live))throw Error('forbidden');const record=snapshot();return {format:'staging-access-v1',target,label:'Тестовый сотрудник СП',availableSalons:clone(salons),revision:record.revision,grant:record.grant,history:record.history,synthetic:true,productionReady:false,affectsPermissions:false}}
+ async function read(role,live){if(!allowed(role,live))throw Error('forbidden');const record=snapshot();if(!allowed(role,live))throw Error('forbidden');return {format:'staging-access-v1',target,label:'Тестовый сотрудник СП',availableSalons:clone(salons),revision:record.revision,grant:record.grant,history:record.history,synthetic:true,productionReady:false,affectsPermissions:false}}
  async function prepare(key,role,input,live){
   if(!allowed(role,live)||typeof key!=='string'||!key||!(exact(input,['action','target'])&&input.action==='revoke'||exact(input,['action','target','until','sections','shopKeys'])&&input.action==='issue')||input.target!==target)return {status:'denied'};
   if(drafts.get(key)?.committing)return {status:'unavailable'};

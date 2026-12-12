@@ -108,6 +108,8 @@ jobs:
           node staging/access-persistence.test.cjs || failed=1
           node staging/access-concurrent.test.cjs || failed=1
           node staging/access-recovery.test.cjs || failed=1
+          node staging/session-readback.test.cjs || failed=1
+          node staging/month-eleven.test.cjs || failed=1
           node staging/month-source.test.cjs || failed=1
           node staging/month.test.cjs || failed=1
           node staging/selected.test.cjs || failed=1

@@ -88,3 +88,31 @@ eq(config.status,'source');
 eq(c.bonusSeason_('30.06.2026',config),1.1);
 eq(c.bonusSeason_('01.07.2026',config),0.9);
 console.log('PASS '+checks+' integrated synthetic backend assertions');
+
+// Q24 / Q18. Isolate the grade and hour cap, keeping the salary rate unchanged.
+const earlier=checks;
+income.month='Декабрь 2026';
+for(const [grade,rate] of [['A',150],['B',120],['C',100]]){
+  grades=[grade];cache.clear();
+  for(const hours of [179,180,181]){
+    employee.wt=hours;
+    employee.planH=hours;
+    const floor=rate*(hours===179?179:180);
+    for(const delta of [-1,0,1]){
+      const earned=floor+delta;
+      income.byName.тест.gtotal=earned;
+      income.byName.тест.days[0].v=earned;
+      const r=payroll();
+      eq(r.grade,grade);eq(r.rate,rate);
+      eq(r.protNow,delta<0?1:0);
+      eq(r.totalProt,floor+Math.max(delta,0));
+      eq(r.salary,50*hours);
+      eq(r.zpNow,50*hours+r.totalProt);
+      eq(r.protectionProvisional,true);
+      eq(seller().grade,grade);
+      eq(seller().pttMultiplier,earned);
+      eq(c.salaryBook_(ss).grade.тест,'A');
+    }
+  }
+}
+console.log('PASS '+(checks-earlier)+' December grade and protection boundary assertions');
