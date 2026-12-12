@@ -33,7 +33,7 @@ function create({now,nonce,directory}={}){
  const allowed=(role,live)=>permitted(role)&&typeof live==='function'&&live()===true;
  function dispose(key){const d=drafts.get(key);if(d){drafts.delete(key);d.writer.cancel()}}
  async function read(role,live){if(!allowed(role,live))throw Error('forbidden');const record=snapshot();if(!allowed(role,live))throw Error('forbidden');return {format:'staging-access-v1',target,label:'Тестовый сотрудник СП',availableSalons:clone(salons),revision:record.revision,grant:record.grant,history:record.history,synthetic:true,productionReady:false,affectsPermissions:false}}
- async function prepare(key,role,input,live){
+ async function prepare(key,role,input,live,viewRevision){
   if(!allowed(role,live)||typeof key!=='string'||!key||!(exact(input,['action','target'])&&input.action==='revoke'||exact(input,['action','target','until','sections','shopKeys'])&&input.action==='issue')||input.target!==target)return {status:'denied'};
   if(drafts.get(key)?.committing)return {status:'unavailable'};
   dispose(key);
@@ -58,6 +58,11 @@ function create({now,nonce,directory}={}){
   const prepared=await writer.prepare(input);
   if(!own()){writer.cancel();return {status:'denied'}}
   if(prepared.status!=='confirmation_required'){dispose(key);return {status:prepared.status}}
+  // Bind the draft to the record last shown in this session. A newer
+  // snapshot must be read explicitly before issuing a confirmation.
+  if(viewRevision!==undefined&&prepared.summary.revision!==viewRevision){
+   dispose(key);return {status:'conflict'};
+  }
   const id=nonce();if(typeof id!=='string'||!/^[a-f0-9]{32}$/.test(id)){dispose(key);return {status:'denied'}}
   d.internal=prepared.token;d.id=id;d.revision=prepared.summary.revision;
   return {status:prepared.status,confirmation:id,summary:prepared.summary};

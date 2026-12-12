@@ -289,6 +289,34 @@ for(const [j,id] of ids.entries()){
   eq(missingRaw.rows[0].directions[id].unknownCells,1);
   eq([a.fact,b.fact],[null,null]);
 }
+// A single conflicting plan must not erase the other ten plans or any sales.
+for(const [j,id] of ids.entries()){
+  const i=j*2+1,shop=F.territory()[i],previous=(i+1)*100;
+  for(const side of ['plan','goals']){
+    const sample=structuredClone(filled),p=sample.packet;
+    if(side==='plan')p.plan[i+1][[8,9,12,5,13][j]]+=1;
+    else p.goals[i+4][[1,4,7,13,10][j]]+=1;
+    const report=compare(sample),total=report.scopeTotals[id];
+    eq(total.planStates,{matched:10,conflict:1,unconfirmed:0});
+    eq([total.monthly,total.planComplete,total.plannedSubtotal],[null,false,6600-previous]);
+    eq([total.observedCells,total.unknownCells,total.comparison.matched],[341,0,341]);
+    eq(total.observedSubtotal,complete.scopeTotals[id].observedSubtotal);
+    eq([total.fact,total.pct,total.forecast],[null,null,null]);
+    const snapshot=read(sample),scope={period:F.period,role:'ТМ',shops:F.territory()};
+    for(const [k,row] of report.rows.entries()){
+      const selected=Kernel.month(snapshot,scope,row.shop.code);
+      eq(selected.scopeTotals[id],total);
+      eq(selected.selectedTotals[id],row.directions[id]);
+      if(k===i){
+        eq(row.shop.code,shop.code);
+        eq(row.directions[id].monthly,null);
+        eq(row.directions[id].planStates.conflict,1);
+        eq(row.directions[id].observedSubtotal,complete.rows[k].directions[id].observedSubtotal);
+      }else eq(row,complete.rows[k]);
+    }
+    for(const other of ids.filter(key=>key!==id))eq(report.scopeTotals[other],complete.scopeTotals[other]);
+  }
+}
 async function http(){
   const password='local-synthetic-eleven-server-test-key';
   assert.throws(()=>create({password,monthFixture:'invalid'}));

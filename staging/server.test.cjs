@@ -77,12 +77,28 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=req
  const tm=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json(),tm2=await (await post({action:'login',login:'demo-tm',pin:'0000'})).json();
  const call=async(action,extra={},token=tm.token)=>{const r=await post({action,token,...extra});eq(r.status,200);return (await r.json()).data;};
  eq((await call('access_read')).revision,0);
+ eq((await call('access_read',{},tm2.token)).revision,0);
+ const snapshotDraft=await call('access_prepare',{input:inputForExit},tm2.token);
+ eq(snapshotDraft.summary.revision,0);
  const draft=await call('access_prepare',{input:{action:'issue',target:'fixture-sp',until:now+86400000,sections:['dayres'],shopKeys:['fixture-a']}});
  eq(draft.status,'confirmation_required');eq((await call('access_read')).revision,0);
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true},tm2.token)).status,'confirmation_required');
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:false})).status,'confirmation_required');
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true})).status,'verified');eq((await call('access_read')).revision,1);
  eq((await call('access_commit',{confirmation:draft.confirmation,confirm:true})).status,'confirmation_required');
+ const replay=()=>call('access_commit',{confirmation:snapshotDraft.confirmation,confirm:true},tm2.token);
+ eq(await replay(),{status:'conflict'});
+ eq(await replay(),{status:'confirmation_required'});
+ for(const input of [inputForExit,{action:'revoke',target:'fixture-sp'}]){
+   eq(await call('access_prepare',{input},tm2.token),{status:'conflict'});
+   eq((await post({action:'access_prepare',token:tm2.token,input,revision:1})).status,400);
+ }
+ eq((await call('access_read',{},tm2.token)).revision,1);
+ eq(await replay(),{status:'confirmation_required'});
+ const otherRevoke=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}},tm2.token);
+ eq(otherRevoke.summary.revision,1);
+ eq((await call('access_cancel',{},tm2.token)).status,'cancelled');
+ eq((await call('access_commit',{confirmation:otherRevoke.confirmation,confirm:true},tm2.token)).status,'confirmation_required');
  const cancelled=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}});eq((await call('access_cancel')).status,'cancelled');eq((await call('access_commit',{confirmation:cancelled.confirmation,confirm:true})).status,'confirmation_required');eq((await call('access_read')).revision,1);
  const revoke=await call('access_prepare',{input:{action:'revoke',target:'fixture-sp'}});
  eq((await call('access_commit',{confirmation:revoke.confirmation,confirm:true})).status,'verified');eq((await call('access_read')).grant.revoked,true);

@@ -62,8 +62,11 @@ function create({root=path.join(__dirname,'..'),password,now=Date.now,accessDire
      if(!live())return json(res,401,{error:'invalid_session'});
      if(!Access.permitted(s.role))return json(res,403,{error:'forbidden'});
      try{
-      const data=p.action==='access_read'?await access.read(s.role,live):p.action==='access_prepare'?await access.prepare(p.token,s.role,p.input,live):p.action==='access_cancel'?access.cancel(p.token):await access.commit(p.token,s.role,p.confirmation,p.confirm,live);
+      const data=p.action==='access_read'?await access.read(s.role,live):p.action==='access_prepare'?await access.prepare(p.token,s.role,p.input,live,s.accessRevision):p.action==='access_cancel'?access.cancel(p.token):await access.commit(p.token,s.role,p.confirmation,p.confirm,live);
       if(!live())return json(res,401,{error:'invalid_session'});
+      if(p.action==='access_read'||(p.action==='access_commit'&&data.status==='verified')){
+       s.accessRevision=data.revision;
+      }
       return json(res,200,{ok:true,synthetic:true,data});
      }catch{return json(res,live()?403:401,{error:live()?'forbidden':'invalid_session'})}
     }

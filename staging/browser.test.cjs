@@ -166,6 +166,63 @@ async function run(){
       eq(await session(other),401);eq(errors,[]);
     }finally{await context.close()}
   }
+  // Race two independent browser sessions against the same SQLite revision.
+  {
+    const context=await browser.newContext({httpCredentials:{username:'staging',password}});
+    try{
+      const pages=await Promise.all([context.newPage(),context.newPage()]);
+      const click=async(page,id,action)=>{
+        const result=page.waitForResponse(r=>r.url()===origin+'/api/staging'&&r.request().postDataJSON().action===action);
+        await page.click('#'+id);
+        return (await (await result).json()).data;
+      };
+      const read=page=>click(page,'accessRead','access_read');
+      const issue=page=>click(page,'accessIssue','access_prepare');
+      const commit=page=>click(page,'accessConfirm','access_commit');
+      const initial=await Promise.all(pages.map(async(page,i)=>{
+        await page.goto(origin+'/');await page.selectOption('#account','demo-tm');
+        await page.fill('#pin','0000');await page.click('#login');
+        const record=await read(page);
+        await page.selectOption('#accessShop',i?'fixture-b':'fixture-a');
+        return record;
+      }));
+      eq(initial[0],initial[1]);
+      const start=initial[0].revision;
+      const drafts=await Promise.all(pages.map(issue));
+      for(const d of drafts)eq(d.summary.revision,start);
+      const results=await Promise.all(pages.map(commit));
+      eq(results.map(r=>r.status).sort(),['conflict','verified']);
+      const index=results.findIndex(r=>r.status==='verified');
+      const winner=pages[index],loser=pages[1-index];
+      for(const page of pages){
+        await page.waitForFunction(()=>!document.getElementById('accessRead').disabled);
+        eq(await page.isDisabled('#accessConfirm'),true);
+        eq(await page.textContent('#accessSummary'),'');
+      }
+      const after=await Promise.all(pages.map(read));
+      eq(after[0],after[1]);eq(after[0].revision,start+1);
+      eq(after[0].history.slice(0,-1),initial[0].history);
+      eq(after[0].grant.shopKeys,[index?'fixture-b':'fixture-a']);
+      eq((await click(winner,'accessRevoke','access_prepare')).summary.revision,start+1);
+      eq((await commit(winner)).revision,start+2);
+      // The other tab still displays the active grant from the previous revision.
+      const stale=await issue(loser);
+      eq(stale.status,'conflict');eq(Object.hasOwn(stale,'confirmation'),false);
+      await loser.waitForFunction(()=>document.getElementById('status').textContent.includes('Запись изменилась'));
+      await loser.waitForFunction(()=>!document.getElementById('accessRead').disabled);
+      eq(await loser.isDisabled('#accessConfirm'),true);
+      eq(await loser.isDisabled('#accessIssue'),true);
+      const fresh=await read(loser);
+      await loser.waitForFunction(r=>document.getElementById('status').textContent==='Доступ проверен. Версия '+r,start+2);
+      eq(fresh.revision,start+2);eq(fresh.grant.revoked,true);
+      eq((await issue(loser)).summary.revision,start+2);
+      eq((await commit(loser)).revision,start+3);
+      const final=await read(winner);
+      eq(final.history.slice(start).map(x=>x.action),['issue','revoke','issue']);
+      eq(final.revision,start+3);eq(final.affectsPermissions,false);
+      await Promise.all(pages.map(page=>click(page,'logout','logout')));
+    }finally{await context.close()}
+  }
   await app.close();
   app=create({password,monthFixture:'eleven'});
   const network=await app.listen();

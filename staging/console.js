@@ -85,13 +85,13 @@ async function accessAction(action,extra={}){
  const {r,v}=await post({action,token:current,...extra});if(seq!==serial||current!==token)return;
  accessBusy=false;controls();
  if(!r.ok||v.synthetic!==true){if(r.status===401)resetAfterFailure(r,v);else clearAccess();$('status').textContent='Тестовый доступ недоступен';return}
- if(action==='access_read'){showAccess(v.data);return}
+ if(action==='access_read'){showAccess(v.data);$('status').textContent='Доступ проверен. Версия '+v.data.revision;return}
  if(action==='access_prepare'&&v.data?.status==='confirmation_required'&&typeof v.data.confirmation==='string'&&/^[a-f0-9]{32}$/.test(v.data.confirmation)&&v.data.summary){
   const summary=v.data.summary;draft=v.data.confirmation;
   $('accessSummary').textContent=(summary.action==='issue'?'Выдать':'Отозвать')+' · '+summary.employee+' · '+summary.sections.join(', ')+' · '+summary.salons.join(', ')+' · до '+new Date(summary.until).toISOString();controls();return
  }
  const result=v.data?.status;
- clearAccess();$('status').textContent=result==='verified'?'Тестовая запись подтверждена сервером':result==='cancelled'?'Подготовка отменена':'Изменение не подтверждено: '+String(result??'unknown');
+ clearAccess();$('status').textContent=result==='verified'?'Тестовая запись подтверждена сервером':result==='cancelled'?'Подготовка отменена':result==='conflict'?'Запись изменилась. Загрузите текущую версию и проверьте данные заново.':'Изменение не подтверждено: '+String(result??'unknown');
  // Never automatically retry a write; a fresh read is allowed only on user action.
  }catch{if(seq===serial){clearAccess();$('status').textContent='Результат недоступен. Не повторяйте запись без проверки.'}}
 }

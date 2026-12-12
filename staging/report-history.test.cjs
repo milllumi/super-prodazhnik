@@ -336,3 +336,43 @@ for(const d of [1,10,15,20]){
   }
 }
 console.log('PASS '+(checks-linksStart)+' linked broadband and adapter date assertions');
+
+// Full salon report: the general cutoff and the two economic dates are independent.
+const economicStart=checks;
+function economicFixture(appDate,sellDate,day=20,opDay=day){
+  const f=fixture({day,opDay,today:31}),e=f.kpi['Экономические KPI'];
+  e[54].splice(70,3,'План заявок','Факт заявок','Прогн,%');
+  e[53][73]='Sell_Out';e[54].splice(73,3,'План','Факт','Остаток');
+  e[56].splice(70,6,20,5,555,30,6,444);
+  e[0][71]='На дату';e[0][72]=appDate;
+  e[2][74]='На дату';e[2][75]=sellDate;
+  return f;
+}
+function checkEconomics(f,apps,sell){
+  const b=report(now,f);
+  for(const [label,d,plan,fact,pct] of [['Кредитная заявка',apps,20,5,25],['Sell out',sell,30,6,20]]){
+    const metric=row(b,label);
+    eq(metric.plan,plan);eq(metric.fact,fact);eq(metric.pct,pct);eq(metric.rest,plan-fact);
+    eq(metric.factDate,d===null?null:date(d));
+    if(d===null){eq(metric.prog,null);eq(metric.perDay,null)}
+    else{close(metric.prog,pct*31/d);eq(metric.perDay,d===31?null:Math.ceil((plan-fact)/(31-d)))}
+  }
+  return b;
+}
+for(const [a,s] of [[1,20],[10,15],[15,10],[20,20],[19,1]]){
+  const b=checkEconomics(economicFixture(date(a),date(s)),a,s);
+  eq(b.daysPassed,20);close(row(b).prog,80*31/20);
+}
+for(const invalid of ['',15,'15','31.11.2026','01.01.2027','10.12.2025',date(21)]){
+  checkEconomics(economicFixture(invalid,date(15)),null,15);
+  checkEconomics(economicFixture(date(10),invalid),10,null);
+}
+for(const [col,apps,sell] of [[71,null,15],[74,10,null]]){
+  const f=economicFixture(date(10),date(15)),e=f.kpi['Экономические KPI'];
+  e[1][col]='На дату';e[1][col+1]=date(10);
+  checkEconomics(f,apps,sell);
+}
+checkEconomics(economicFixture(date(31),date(30),31),31,30);
+checkEconomics(economicFixture(date(30),date(31),31),30,31);
+eq(checkEconomics(economicFixture(date(10),date(15),20,19),null,null).daysPassed,null);
+console.log('PASS '+(checks-economicStart)+' credit application and Sell Out date assertions');
