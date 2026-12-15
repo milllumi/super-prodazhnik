@@ -1,0 +1,49 @@
+name: Морской бой baseline comparison (no deploy)
+on:
+  push:
+    branches: [sea-battle-regression-baseline]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  calculations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run all standalone regression suites
+        shell: bash
+        run: |
+          failed=0
+          for f in tests/*.cjs; do
+            case "$f" in *-browser.cjs|*release-notice-preflight.cjs|*release-probe.cjs) continue;; esac
+            echo "::group::$f"
+            node "$f" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [report-buttons, report-action-geometry, card-layout, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, receipt-dashboard, receipt-quality, mobile-controls, mobile-report-state, load-lifecycle, all-report-loading, report-motion, report-reuse, dropdown-theme, chart-copy, chart-pointer, chart-daily, site-loader, desktop-header, home, entry-load, shell-dialog, renewed-theme, site-spacing]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run synthetic browser regression
+        run: node tests/${{ matrix.suite }}-browser.cjs
