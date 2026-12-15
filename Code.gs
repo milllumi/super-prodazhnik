@@ -148,6 +148,7 @@ function doPost(e) {
     else if (req.action === 'attach') out = attachReport_(req);
     else if (req.action === 'attach_tasks') out = attTaskReport_(req);
     else if (req.action === 'receipt_dashboard') out = receiptDashReport_(req);
+    else if (req.action === 'sea_battle') out = seaBattleReport_(req);
     else if (req.action === 'receipt_quality') out = receiptQualityReport_(req);
     else if (req.action === 'att_comment') out = attComment_(req);
     else if (req.action === 'att_confirm') out = attConfirm_(req);
@@ -5085,4 +5086,54 @@ function receiptDashReport_(req) {
     return {id:k,n:labels.get(k)||k,managers:managers};
   });
   return Object.assign({version:1,role:u.roleTitle,salons:allowed,first:first,latest:latest,promoSource:false},report);
+}
+
+/* Морской бой: только полные чеки и строго закреплённая территория ТМ. */
+const SEA_BATTLE_FIRST_='2026-12-07';
+function seaBattleRollup_(rows,shops,access){
+  const receipts=new Map(), labels=new Map(); let latest='';
+  rows.forEach(function(r){
+    const shop=norm_(r.s), day=receiptDashDate_(r.d);
+    if(!shops.has(shop)||!day) return;
+    if(day>latest)latest=day;
+    if(!labels.has(shop))labels.set(shop,r.s);
+    if(day<SEA_BATTLE_FIRST_||!r.c||!(r.q>0)||!(r.k>0))return;
+    const price=r.k/r.q;
+    const smart=price>=40000 && attTaskPhone_(r) && receiptDashType_(r)==='smart';
+    const pack=price>=2990 && norm_(r.g)==='услуги' && /^пакет(?:\s|$|[-:])/i.test(norm_(r.n));
+    if(!smart&&!pack)return;
+    const id=attTaskKey_(String(r.c),shop,day);
+    if(!receipts.has(id))receipts.set(id,{id:id,shop:shop,day:day,number:String(r.c),smart:false,pack:false,people:new Map()});
+    const z=receipts.get(id);
+    if(smart){
+      z.smart=true;
+      const name=String(r.e||'').trim(), person=attTaskPerson_(access,name,false);
+      const key=person?person.key:norm_(name);
+      if(key)z.people.set(key,person?person.name:name);
+    }
+    if(pack)z.pack=true;
+  });
+  const checks=[];
+  receipts.forEach(function(z){
+    if(!z.smart||!z.pack)return;
+    const single=z.people.size===1, entry=single?Array.from(z.people.entries())[0]:null;
+    checks.push({id:z.id,s:z.shop,d:z.day,c:z.number,e:entry?entry[0]:'',n:entry?entry[1]:'Не определён'});
+  });
+  checks.sort(function(a,b){return b.d.localeCompare(a.d)||a.s.localeCompare(b.s)||a.c.localeCompare(b.c)});
+  return {latest:latest,checks:checks,salons:Array.from(shops).map(function(s){return {id:s,n:labels.get(s)||s}})};
+}
+function seaBattleReport_(req){
+  const ss=ss_(), auth={}, u=sessionUser_(ss,req.token,auth);
+  if(!u)return {error:'auth'};
+  if(u.roleTitle!=='ТМ')return {error:'forbidden'};
+  const access=auth.access||readAccessRaw_(ss), own=attTaskPerson_(access,u.name||u.key,false);
+  if(!own||own.key!==u.key||own.roleTitle!=='ТМ')return {error:'forbidden'};
+  const bindings=attTaskBindings_(ss,access,true), shops=bindings.allowed.get(u.key)||new Set();
+  if(!shops.size)return {error:'no_bindings'};
+  const data=salesRows_(ss);
+  if(!data||data.missing)return {error:'missing'};
+  const report=seaBattleRollup_(data.rows||[],shops,access);
+  const names=new Map(Object.keys(readSalonSheet_(ss).salons||{}).map(function(s){return [norm_(s),s]}));
+  report.salons.forEach(function(s){s.n=names.get(s.id)||s.n;});
+  return Object.assign({version:1,role:'ТМ',first:SEA_BATTLE_FIRST_},report);
 }

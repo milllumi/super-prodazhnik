@@ -3053,6 +3053,7 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
       <section class="pane" data-pane="cards" id="m-cards" data-report-motion hidden></section>
       <section class="pane" data-pane="recon" id="m-recon" data-report-motion hidden></section>
       <section class="pane" data-pane="receiptquality" id="m-receiptquality" data-report-motion hidden></section>
+      <section class="pane" data-pane="seabattle" id="m-seabattle" data-report-motion hidden></section>
       <section class="pane" data-pane="links" id="m-links" data-report-motion hidden></section>
       <section class="pane" data-pane="tmbonus" id="m-tmbonus" data-report-motion hidden>
         <div id="tmb">
@@ -4623,6 +4624,8 @@ window.TMBonus={
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
 <script src="receipt-quality.js?v=journal-warm1"></script>
+<link rel="stylesheet" href="sea-battle.css?v=1">
+<script src="sea-battle.js?v=1"></script>
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
@@ -4797,7 +4800,7 @@ function lib(k){
     document.head.appendChild(script);
   }));
 }
-const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
+const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','sea_battle','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
 
 async function api(body, opts){
   if (DEMO) return demoApi(body);
@@ -4920,7 +4923,7 @@ function showLogin(msg){
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
   try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
-  ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+  ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{
     MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
@@ -5070,6 +5073,7 @@ $('#btnRefresh').onclick = ()=>{
   if(tab==='links')return loadLinks();
   if(tab==='access')return loadAccess(true);
   if(tab==='receiptquality')return loadReceiptQuality();
+  if(tab==='seabattle')return loadSeaBattle();
   if(tab==='tmbonus')return $('#tmRef').click();
   if(tab==='reports')loadReports(true);
   if(tab==='dl')loadDL(true);
@@ -5101,7 +5105,7 @@ function tabsFor(role,d){
     t.splice(bi(),0,['cards','Карточки']);
     if (!d.canLinks) t.splice(bi(),0,['recon','Сопоставления']);
     if (!d.canLinks) t.splice(bi(),0,['dl','Сотрудники ДЛ']);      // у РТТ/УТТ «Сотрудники ДЛ» (рейтинг + бонус) — только их сотрудники
-    if (d.canLinks){ if(d.roleTitle==='ТМ') t.push(['receiptquality','Журнал расхождений']); t[bi()]=['tmbonus','Бонус ТМ']; t.splice(5,0,['reports','Отчёты']); t.splice(6,0,['dl','Сотрудники ДЛ']);  t.splice(8,0,['auth','Входы'],['access','Доступы']); t.push(['pulse','Weekly Pulse']); t.push(['links','Ссылки']); if (DEMO) for (let i=t.length-1;i>=0;i--) if (t[i][0]==='tmbonus'||t[i][0]==='links') t.splice(i,1); }
+    if (d.canLinks){ if(d.roleTitle==='ТМ') t.push(['receiptquality','Журнал расхождений'],['seabattle','Морской бой']); t[bi()]=['tmbonus','Бонус ТМ']; t.splice(5,0,['reports','Отчёты']); t.splice(6,0,['dl','Сотрудники ДЛ']);  t.splice(8,0,['auth','Входы'],['access','Доступы']); t.push(['pulse','Weekly Pulse']); t.push(['links','Ссылки']); if (DEMO) for (let i=t.length-1;i>=0;i--) if (t[i][0]==='tmbonus'||t[i][0]==='links') t.splice(i,1); }
   }
   const GL = [];                                   // выданные на время разделы — отдельным блоком «Предоставили доступ»
   if (role==='manager' && d && d.guest && !d.canLinks){
@@ -5231,6 +5235,7 @@ function reportWait(key,text){
   return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
 function setTab(t){
+  if(t==='seabattle'&&(ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks))return;
   const legacyRisk=t==='forecast'||t==='analytics-risk';
   const openRisk=legacyRisk&&ROLE==='manager';
   if(legacyRisk)t=openRisk?'analytics':'main';
@@ -5271,7 +5276,7 @@ function setTab(t){
   {
     if (t==='bonus') ensureCalc();
     if (t==='tmbonus') ensureTmb();
-    { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='dayres'); }
+    { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='seabattle'||t==='dayres'); }
     if (t==='links') loadLinks();
     else globalThis.TMControlLinks?.dismiss($('#m-links'));
     if(t!=='access')$('#m-access dialog[open]')?.close();
@@ -5289,6 +5294,8 @@ function setTab(t){
     if (t==='pulse') loadPulse();
     if (t==='cards') cardsLoad($('#m-cards'));
     if (t==='recon') reconLoad($('#m-recon'));
+    if (t==='seabattle') loadSeaBattle();
+    else $('#m-seabattle')?.replaceChildren();
     if (t==='receiptquality') loadReceiptQuality();
     else if ($('#m-receiptquality')?.childElementCount) $('#m-receiptquality').replaceChildren();
     if (t==='news'){ applyView(); loadNews(); }
@@ -5310,6 +5317,20 @@ $('#vmrUtility')?.addEventListener('keydown', e=>{
   if(e.key==='Escape'){ e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus(); }
 });
 
+async function loadSeaBattle(){
+  const host=$('#m-seabattle'),token=store.get('token');
+  if(!host||ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks)return;
+  const current=reportRequest(host,()=>WRAP.dataset.tab==='seabattle'&&ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&DATA?.canLinks);
+  host.innerHTML=reportWait('receipts','Загружаем Морской бой…');
+  let r;try{r=await api({action:'sea_battle',token});}catch(_){}
+  if(!current())return;
+  if(r?.error==='auth'){host.replaceChildren();return showLogin('Сессия истекла. Войдите снова.');}
+  if(r?.version!==1||r.role!=='ТМ'||!Array.isArray(r.checks)||!Array.isArray(r.salons)||!window.SeaBattle){
+    host.innerHTML='<div class="card empty" role="status">Данные Морского боя недоступны. <button type="button" class="chipb">Повторить</button></div>';
+    host.querySelector('button').onclick=loadSeaBattle;return;
+  }
+  SeaBattle.mount(host,r);
+}
 function loadReceiptQuality(){
   const host=$('#m-receiptquality'), token=store.get('token'), who=store.get('login');
   if(!host || ROLE!=='manager' || DATA?.roleTitle!=='ТМ' || !DATA?.canLinks)return;
@@ -5353,7 +5374,7 @@ function paint(d){
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
-    ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+    ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
     if(typeof resetTmTools==='function') resetTmTools();
   }
   if(d.calcRevision!==undefined && store.get('calcRevision:'+(store.get('login')||''))!==d.calcRevision){
@@ -11678,6 +11699,7 @@ const MN_ICO = {
   analytics:'<path d="M5 20V10M12 20V4M19 20v-7"/>',
   cards:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10.500h18M7 15.500h3"/>',
   recon:'<path d="M4 8h12l-3-3M20 16H8l3 3"/>',
+  seabattle:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16M7 7l2 2m0-2L7 9"/>',
   receiptquality:'<path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h4"/>',
   reports:'<path d="M7 3.500h7l4 4V20a1 1 0 01-1 1H7a1 1 0 01-1-1V4.500a1 1 0 011-1z"/><path d="M14 3.500V8h4M9 13h6M9 17h6"/>',
   teambonus:'<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c.5-3.600 3.200-5.500 6.500-5.500s6 1.900 6.500 5.500M16 5.500a3.200 3.200 0 010 6M18.500 14.800c1.800.7 2.800 2.400 3 4.700"/>',
@@ -12126,7 +12148,7 @@ document.addEventListener('pointerdown', e => {
 })();
 
 /* Группы разделов для меню на ПК и меню «Ещё» на телефоне. */
-const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon','pivot']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','receiptquality','links','tariffs']]];
+const TAB_GROUPS = [['Итоги и темп',['results','dayres','days','vmr','dayplan','summary','pulse']],['Диагностика',['diag','attach','analytics','cards','recon','pivot']],['Команда и бонус',['dl','teambonus','reports','bonus','tmbonus']],['Контроль',['auth','access','receiptquality','seabattle','links','tariffs']]];
 const tabGroup = id => { if (DATA && DATA.guest && !DATA.canLinks && (id.indexOf('g_')===0 || id==='reports')) return 'Предоставили доступ'; for (const g of TAB_GROUPS) if (g[1].indexOf(id)>=0) return g[0]; return ''; };
 
 /* =================== ДИАГНОСТИКА РУКОВОДИТЕЛЯ: вердикт, светофор салонов, потери, достижимость плана, действия, дни недели, трафик =================== */
