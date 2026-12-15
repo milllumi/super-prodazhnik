@@ -25,3 +25,16 @@
 .sea-battle button:focus-visible,.sea-battle select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:800px){.sb-grid{grid-template-columns:minmax(0,1fr)}.sb-aside{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.sb-kpis,.sb-aside{grid-template-columns:minmax(0,1fr)}.sb-kpi{grid-template-columns:1fr auto;align-items:center}.sb-kpi b{font-size:26px}.sb-filters{display:grid;grid-template-columns:minmax(0,1fr)}.sb-panel table{min-width:420px}}
+
+/* Independent dashboards share the same layout and theme, with two restrained accent colors. */
+.sea-battle{--sb-accent:var(--blue)}
+.sea-battle[data-direction="pack"]{--sb-accent:var(--purple)}
+.sb-directions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sea-battle .sb-direction{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:left;color:var(--text);font:inherit;cursor:pointer;border:1px solid var(--line);min-height:112px}
+.sb-direction span{font-size:16px;font-weight:600}.sb-direction small{color:var(--muted);font-size:12px}.sb-direction b{font-size:30px;line-height:1.15}
+.sb-direction[data-type="smart"]{--direction-accent:var(--blue)}.sb-direction[data-type="pack"]{--direction-accent:var(--purple)}
+.sea-battle .sb-direction[aria-pressed="true"]{border-color:var(--direction-accent);box-shadow:inset 0 0 0 1px var(--direction-accent)}
+.sb-direction[aria-pressed="true"] b{color:var(--direction-accent)}
+.sea-battle .sb-active-title{margin:0}
+.sb-bars i{background:var(--sb-accent)}
+@media(max-width:520px){.sea-battle .sb-direction{padding:12px;min-height:104px}.sb-direction span{font-size:14px}.sb-direction b{font-size:26px}}

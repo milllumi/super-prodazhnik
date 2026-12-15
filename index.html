@@ -4624,8 +4624,8 @@ window.TMBonus={
 </script>
 <link rel="stylesheet" href="receipt-quality.css">
 <script src="receipt-quality.js?v=journal-warm1"></script>
-<link rel="stylesheet" href="sea-battle.css?v=1">
-<script src="sea-battle.js?v=1"></script>
+<link rel="stylesheet" href="sea-battle.css?v=2">
+<script src="sea-battle.js?v=2"></script>
 <link rel="stylesheet" href="vmr-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="tasks-presentation.css" media="not all" data-renewed-style>
 <link rel="stylesheet" href="renewed-theme.css">
@@ -5325,7 +5325,7 @@ async function loadSeaBattle(){
   let r;try{r=await api({action:'sea_battle',token});}catch(_){}
   if(!current())return;
   if(r?.error==='auth'){host.replaceChildren();return showLogin('Сессия истекла. Войдите снова.');}
-  if(r?.version!==1||r.role!=='ТМ'||!Array.isArray(r.checks)||!Array.isArray(r.salons)||!window.SeaBattle){
+  if(r?.version!==2||r.role!=='ТМ'||!Array.isArray(r.checks)||!Array.isArray(r.salons)||!window.SeaBattle){
     host.innerHTML='<div class="card empty" role="status">Данные Морского боя недоступны. <button type="button" class="chipb">Повторить</button></div>';
     host.querySelector('button').onclick=loadSeaBattle;return;
   }

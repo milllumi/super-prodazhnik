@@ -5103,21 +5103,24 @@ function seaBattleRollup_(rows,shops,access){
     const pack=price>=2990 && norm_(r.g)==='услуги' && /^пакет(?:\s|$|[-:])/i.test(norm_(r.n));
     if(!smart&&!pack)return;
     const id=attTaskKey_(String(r.c),shop,day);
-    if(!receipts.has(id))receipts.set(id,{id:id,shop:shop,day:day,number:String(r.c),smart:false,pack:false,people:new Map()});
+    if(!receipts.has(id))receipts.set(id,{id:id,shop:shop,day:day,number:String(r.c),smart:new Map(),pack:new Map(),hit:new Set()});
     const z=receipts.get(id);
-    if(smart){
-      z.smart=true;
-      const name=String(r.e||'').trim(), person=attTaskPerson_(access,name,false);
-      const key=person?person.key:norm_(name);
-      if(key)z.people.set(key,person?person.name:name);
-    }
-    if(pack)z.pack=true;
+    const name=String(r.e||'').trim(), person=attTaskPerson_(access,name,false);
+    const key=person?person.key:norm_(name);
+    // Each category uses the seller on its own qualifying line, not the other item's seller.
+    ['smart','pack'].forEach(function(type){
+      if(!(type==='smart'?smart:pack))return;
+      z.hit.add(type);
+      if(key)z[type].set(key,person?person.name:name);
+      else z[type].set('', '');
+    });
   });
   const checks=[];
   receipts.forEach(function(z){
-    if(!z.smart||!z.pack)return;
-    const single=z.people.size===1, entry=single?Array.from(z.people.entries())[0]:null;
-    checks.push({id:z.id,s:z.shop,d:z.day,c:z.number,e:entry?entry[0]:'',n:entry?entry[1]:'Не определён'});
+    z.hit.forEach(function(type){
+      const people=z[type], entry=people.size===1?Array.from(people.entries())[0]:null;
+      checks.push({id:z.id,type:type,s:z.shop,d:z.day,c:z.number,e:entry&&entry[0]?entry[0]:'',n:entry&&entry[0]?entry[1]:'Не определён'});
+    });
   });
   checks.sort(function(a,b){return b.d.localeCompare(a.d)||a.s.localeCompare(b.s)||a.c.localeCompare(b.c)});
   return {latest:latest,checks:checks,salons:Array.from(shops).map(function(s){return {id:s,n:labels.get(s)||s}})};
@@ -5135,5 +5138,5 @@ function seaBattleReport_(req){
   const report=seaBattleRollup_(data.rows||[],shops,access);
   const names=new Map(Object.keys(readSalonSheet_(ss).salons||{}).map(function(s){return [norm_(s),s]}));
   report.salons.forEach(function(s){s.n=names.get(s.id)||s.n;});
-  return Object.assign({version:1,role:'ТМ',first:SEA_BATTLE_FIRST_},report);
+  return Object.assign({version:2,role:'ТМ',first:SEA_BATTLE_FIRST_},report);
 }
