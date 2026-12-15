@@ -41,3 +41,6 @@
 
 /* Keep touch targets above theme-specific compact chip rules. */
 .sea-battle .sb-filters button.chipb,.sea-battle .sb-panel button.chipb{min-height:44px!important;height:auto!important}
+
+/* Shared select enhancement may insert extra buttons into the filter card. */
+.sea-battle .sb-filters button,.sea-battle .sb-filters select{min-height:44px!important;height:auto!important}
