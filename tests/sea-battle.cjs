@@ -32,3 +32,21 @@ client.rows=report.checks;assert.equal(vm.runInContext("SeaBattle.model(rows,'а
 assert.equal(vm.runInContext("SeaBattle.model(rows,'а','','pack').selected.length",client),5);
 assert.equal(vm.runInContext("SeaBattle.model(rows,'а','тестов иван','pack').selected.length",client),5);
 console.log('Sea battle receipt/date/price/scope/filter checks passed');
+
+// Server authorization is checked before any access to business rows.
+let salesRead=0;ctx.ss_=()=>({});ctx.sessionUser_=()=>null;ctx.salesRows_=()=>{salesRead++;return {rows:[]}};
+assert.equal(vm.runInContext("seaBattleReport_({token:'invalid'}).error",ctx),'auth');
+for(const role of ['ПТТ','РТТ','УТТ']){
+ ctx.sessionUser_=()=>({roleTitle:role});
+ assert.equal(vm.runInContext("seaBattleReport_({token:'test'}).error",ctx),'forbidden');
+}
+ctx.sessionUser_=()=>({roleTitle:'ТМ',name:'Тестов Иван',key:'tm'});
+ctx.readAccessRaw_=()=>[{roleTitle:'ТМ',name:'Тестов Иван',key:'tm'}];
+ctx.attTaskBindings_=()=>({allowed:new Map()});
+assert.equal(vm.runInContext("seaBattleReport_({token:'test'}).error",ctx),'no_bindings');
+assert.equal(salesRead,0);
+ctx.attTaskBindings_=()=>({allowed:new Map([['tm',new Set(['а'])]])});
+ctx.readSalonSheet_=()=>({salons:{'А':{}}});
+const empty=vm.runInContext("seaBattleReport_({token:'test'})",ctx);
+assert.equal(empty.version,2);assert.equal(empty.latest,'');assert.equal(empty.checks.length,0);assert.equal(empty.salons.length,1);
+console.log('Sea battle authorization and empty-source checks passed');

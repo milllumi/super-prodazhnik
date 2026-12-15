@@ -6369,6 +6369,17 @@ function demoTariffs(request){
   return JSON.parse(JSON.stringify(result));
 }
 function demoApi(b){
+  if(b.action==='sea_battle'){
+    if(ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks)return Promise.resolve({error:'forbidden'});
+    const salons=[{id:'demo-north',n:'Тестовый салон 1'},{id:'demo-south',n:'Тестовый салон 2'}];
+    const checks=[
+      {id:'demo-1',type:'smart',s:'demo-north',d:'2026-12-07',c:'000001',e:'demo-a',n:'Тестов Иван'},
+      {id:'demo-1',type:'pack',s:'demo-north',d:'2026-12-07',c:'000001',e:'demo-a',n:'Тестов Иван'},
+      {id:'demo-2',type:'smart',s:'demo-south',d:'2026-12-08',c:'000002',e:'demo-b',n:'Примерова Анна'},
+      {id:'demo-3',type:'pack',s:'demo-north',d:'2026-12-09',c:'000003',e:'demo-c',n:'Образцов Пётр'}
+    ];
+    return Promise.resolve({version:2,role:'ТМ',first:'2026-12-07',latest:'2026-12-09',salons,checks});
+  }
   if(b.action==='daily_sheet_plan'){
     const view=demoManager(), D=globalThis.DayPresentation;
     const date=D.matrixCalendar(view,false)[0], dim=view.daysInMonth;
@@ -8838,7 +8849,7 @@ async function loadUnifiedVmr(force,role){
   new MutationObserver(()=>run(document)).observe(document.body,{childList:true,subtree:true}); })();
 
 /* при выпуске новой версии один раз чистим кэш данных в браузере — вход сохраняется */
-const CACHE_REV = '2026-11-22-1';
+const CACHE_REV = '2026-12-15-sea-battle1';
 rpClear(); // Purge report snapshots written by earlier site builds, including same-version installations.
 try { if (store.get('cacheRev') !== CACHE_REV) { rpClear(); store.set('cacheRev', CACHE_REV); } } catch(e) {}
 
