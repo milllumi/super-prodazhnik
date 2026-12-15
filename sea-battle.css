@@ -38,3 +38,6 @@
 .sea-battle .sb-active-title{margin:0}
 .sb-bars i{background:var(--sb-accent)}
 @media(max-width:520px){.sea-battle .sb-direction{padding:12px;min-height:104px}.sb-direction span{font-size:14px}.sb-direction b{font-size:26px}}
+
+/* Keep touch targets above theme-specific compact chip rules. */
+.sea-battle .sb-filters button.chipb,.sea-battle .sb-panel button.chipb{min-height:44px!important;height:auto!important}
