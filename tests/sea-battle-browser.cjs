@@ -38,7 +38,7 @@ const root=path.resolve(__dirname,'..');
     await direction('pack').click();assert.equal(await control('person').inputValue(),'demo-c');
     await control('reset').click();await host.locator('[data-day="2026-12-09"]').click();assert.equal(await control('list').locator('tbody tr').count(),1);
     assert.equal(await host.locator('[data-day="2026-12-09"]').getAttribute('aria-pressed'),'true');
-    const geometry=await host.evaluate(el=>({page:document.documentElement.scrollWidth,viewport:innerWidth,controls:[...el.querySelectorAll('.sb-direction,.sb-filters select,.sb-filters button')].map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height}})}));
+    const geometry=await host.evaluate(el=>({page:document.documentElement.scrollWidth,viewport:innerWidth,controls:[...el.querySelectorAll('.sb-direction,.sb-filters select,.sb-filters button')].map(n=>{const r=n.getBoundingClientRect();return {tag:n.tagName,cls:n.className,key:n.dataset.sb||n.dataset.type,minHeight:getComputedStyle(n).minHeight,cssHeight:getComputedStyle(n).height,left:r.left,right:r.right,height:r.height}})}));
     assert(geometry.page<=geometry.viewport+1,JSON.stringify(geometry));
     assert(geometry.controls.every(x=>x.left>=-1&&x.right<=geometry.viewport+1&&x.height>=43),JSON.stringify(geometry));
     await p.evaluate(()=>setTab('results'));assert.equal(await host.locator('.sea-battle').count(),0);

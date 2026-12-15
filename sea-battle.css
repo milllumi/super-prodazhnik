@@ -44,3 +44,6 @@
 
 /* Shared select enhancement may insert extra buttons into the filter card. */
 .sea-battle .sb-filters button,.sea-battle .sb-filters select{min-height:44px!important;height:auto!important}
+
+/* The existing desktop control theme may otherwise impose its 34px compact size. */
+html[data-pre]:root #m-seabattle .sea-battle .sb-filters :is(button,select){--rb-managed-min:44px;--rb-action-h:44px;--rb-field-h:44px;min-height:44px!important;height:auto!important;box-sizing:border-box!important}
