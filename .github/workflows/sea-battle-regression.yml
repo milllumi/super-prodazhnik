@@ -17,7 +17,19 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium and all required dependencies (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Chromium installation attempt $attempt failed; retrying"
+              sleep $((attempt * 10))
+            fi
+          done
+          exit 1
       - name: Run all standalone regression suites
         shell: bash
         run: |
@@ -44,7 +56,19 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium and all required dependencies (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Chromium installation attempt $attempt failed; retrying"
+              sleep $((attempt * 10))
+            fi
+          done
+          exit 1
       - name: Run synthetic browser regression
         run: node tests/${{ matrix.suite }}-browser.cjs
 
