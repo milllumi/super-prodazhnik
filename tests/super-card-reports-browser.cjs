@@ -38,7 +38,8 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
     };
     await go('reports');
     const reports=p.locator('#m-reports'),body=reports.locator('#rpBody'),legacy=body.locator('.sd-card .cc-plot .cc-grid').first();
-    await legacy.waitFor();
+    await legacy.waitFor({state:'attached'});
+    assert.ok(await body.locator('.sd-card .cc-plot').first().getAttribute('data-cc-date'),'legacy chart has selected day');
     const select=async key=>{
       const b=reports.locator('[data-rp="'+key+'"]');
       if(await b.isVisible())await b.click();else await reports.locator('#rpKind').selectOption(key);
@@ -69,7 +70,8 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
     assert.equal(await body.locator('[data-cpg="emp"]').getAttribute('aria-pressed'),'true');
     await body.locator('[data-cpg="salons"]').click();
     await day.locator('.cc-plot').waitFor();
-    await select('details');await legacy.waitFor();
+    await select('details');await legacy.waitFor({state:'attached'});
+    assert.ok(await body.locator('.sd-card .cc-plot').first().getAttribute('data-cc-date'),'legacy chart rebinds after returning from Cards');
     assert.equal(await body.getAttribute('data-super-card-view'),null);
     assert.equal(await body.locator('[data-super-card],.cc-card:not(.sd-card)').count(),0);
     await select('sim');await body.locator('.rp-mc').first().waitFor();
