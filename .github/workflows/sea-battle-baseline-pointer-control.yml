@@ -1,0 +1,43 @@
+name: Морской бой baseline pointer control (no deploy)
+on:
+  push:
+    branches: [sea-battle-baseline-pointer-control]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chart-pointer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Isolate unavailable Microsoft package source on this disposable runner
+        shell: bash
+        run: |
+          sudo python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for p in Path('/etc/apt/sources.list.d').iterdir():
+              if p.suffix not in ('.list', '.sources') or not p.is_file():
+                  continue
+              urls = re.findall(r'https?://[^\s]+', p.read_text())
+              if urls and all(u.startswith('https://packages.microsoft.com/') for u in urls):
+                  print('Disabling unrelated Microsoft-only source:', p.name)
+                  p.rename(p.with_suffix(p.suffix + '.disabled'))
+          PY
+      - name: Install same Chromium and dependencies
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt*10)); fi
+          done
+          exit 1
+      - name: Run unchanged baseline chart-pointer test
+        run: node tests/chart-pointer-browser.cjs
