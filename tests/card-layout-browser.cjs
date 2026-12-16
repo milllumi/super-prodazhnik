@@ -47,9 +47,12 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
       for(const rail of toolbars){
         if(!rail.hasAttribute('data-rb-tools')||getComputedStyle(rail).position==='absolute')fail.push(['absolute or unstyled rail',rail.parentElement.className]);
         const owner=rail.parentElement, buttons=[...rail.querySelectorAll('button')].filter(visible), c=rank(owner);
-        if(buttons.length>2)fail.push(['more than two visible actions',owner.className,buttons.map(text)]);
+        const direct=owner.matches('#m-cards .cc-card[data-super-card], #m-analytics .cc-card[data-super-card], #m-reports #rpBody[data-super-card-view] .cc-card[data-super-card]');
+        if(direct){
+          if(JSON.stringify(buttons.map(text))!==JSON.stringify(['График','Карточка','Текст','Excel']))fail.push(['approved direct actions',owner.className,buttons.map(text)]);
+        }else if(buttons.length>2)fail.push(['more than two visible actions',owner.className,buttons.map(text)]);
         const heading=owner.querySelector(':scope > :is(h2,h3,[data-rd-title],.rp-dh,.rp-h,.rp-mh,.an4-cardhead,[data-rb-heading],header)');
-        const body=[...owner.children].filter(e=>e!==rail&&e!==heading&&visible(e)&&e.matches('.tbl,.mtable,.rp-gridw,.rp-chart,.bars,.an-svg,.rp-svg,.tp-chart-host,.rp-sal,.rp-mx,.rp-cards,.dm-scroll')).map(rank);
+        const body=[...owner.children].filter(e=>e!==rail&&e!==heading&&visible(e)&&e.matches('.tbl,.mtable,.rp-gridw,.rp-chart,.bars,.an-svg,.rp-svg,.tp-chart-host,.rp-sal,.rp-mx,.rp-cards,.dm-scroll,.cc-layout')).map(rank);
         const headingRects=[];
         if(heading){
           const walker=document.createTreeWalker(heading,NodeFilter.SHOW_TEXT);
@@ -88,27 +91,25 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
       const card=panel.locator('.rp-dir').first();
       const tool=card.locator(':scope > .xt');
       await tool.locator(':scope > .cc-copy-slot .chart-copy-btn').waitFor();
-      const more=tool.locator(':scope > .rb-more'), opened=tool.locator('.rb-overflow-panel');
-      await more.scrollIntoViewIfNeeded();
+      const buttons=tool.locator('button:visible');
+      assert.deepEqual(await buttons.allTextContents(),['График','Карточка','Текст','Excel']);
+      assert.equal(await tool.locator(':scope > .rb-more:visible').count(),0);
+      await buttons.first().scrollIntoViewIfNeeded();
       const before=await card.boundingBox(),plotBefore=await card.locator('.cc-plot').boundingBox();
-      await more.focus();await p.keyboard.press('Enter');await opened.waitFor();
-      assert.equal(await more.getAttribute('aria-expanded'),'true');
-      assert.deepEqual(await opened.locator('button').allTextContents(),['Карточка','Текст','Excel']);
-      assert.deepEqual(await card.boundingBox(),before);
-      assert.deepEqual(await card.locator('.cc-plot').boundingBox(),plotBefore);
-      const pop=await opened.boundingBox();
-      assert.ok(pop.x>=0&&pop.x+pop.width<=width+1&&pop.y>=0&&pop.y+pop.height<=901,JSON.stringify(pop));
+      await buttons.first().focus();await p.keyboard.press('Tab');
       assert.equal(await p.evaluate(()=>document.activeElement?.dataset.x),'img');
-      await p.keyboard.press('ArrowDown');
+      await p.keyboard.press('Tab');
       assert.equal(await p.evaluate(()=>document.activeElement?.dataset.x),'txt');
+      await p.keyboard.press('Tab');
+      assert.equal(await p.evaluate(()=>document.activeElement?.dataset.x),'xl');
+      const after=await card.boundingBox(),plotAfter=await card.locator('.cc-plot').boundingBox();
+      assert.equal(after.height,before.height);
+      assert.equal(plotAfter.height,plotBefore.height);
       if(process.env.SHOTS&&preset==='style'&&(width===1440&&scheme==='light'||width===320&&scheme==='dark')){
         const snapshotCss=await p.addStyleTag({content:'body.isdemo::after,#mnav{visibility:hidden!important}'});
         await card.screenshot({path:path.join(process.env.SHOTS,width===1440?'report-actions-desktop.png':'report-actions-mobile.png'),animations:'disabled'});
         await snapshotCss.evaluate(e=>e.remove());
       }
-      await p.keyboard.press('Escape');
-      assert.equal(await opened.isVisible(),false);
-      assert.equal(await more.evaluate(e=>document.activeElement===e),true);
     }
     if(stage==='dl'){
       const dl=panel.locator('#dlBody .hx').first();
