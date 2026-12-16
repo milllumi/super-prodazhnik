@@ -7,9 +7,13 @@ const options={title:'Проверка',labels:['01.12','02.12','03.12'],actual:
 const legacy=ctx.CardsCharts.render(options),modern=ctx.CardsCharts.render({...options,superCard:true});
 assert.ok(legacy.includes('Тренд · до 3 дней')&&legacy.includes('cc-legend-help')&&!legacy.includes('cc-key-latest'));
 assert.ok(modern.includes('cc-key-latest')&&!modern.includes('cc-legend-help'));
-assert.ok(css.includes('#m-analytics')&&css.includes('#m-cards')&&!css.includes('#m-reports'));
-assert.match(buttons,/tools\.closest\("#m-cards \.cc-card\[data-super-card\], #m-analytics \.cc-card\[data-super-card\]"\)/);
+assert.ok(css.includes('#m-analytics')&&css.includes('#m-cards')&&css.includes('#m-reports #rpBody[data-super-card-view]'));
+assert.ok(!css.replaceAll('#m-reports #rpBody[data-super-card-view]','').includes('#m-reports'),'no unscoped Reports styles');
+assert.match(buttons,/tools\.closest\("#m-cards \.cc-card\[data-super-card\], #m-analytics \.cc-card\[data-super-card\], #m-reports #rpBody\[data-super-card-view\] \.cc-card\[data-super-card\]"\)/);
 assert.equal((html.match(/superCard:true/g)||[]).length,1);
+assert.match(html,/\['cards','Карточки','▥'\]/);
+assert.match(html,/el\.toggleAttribute\('data-super-card-view',modern\)/);
+assert.ok(html.includes("(!embedded||RPT==='cards')"));
 assert.match(html,/function rpDaysCard[\s\S]*?superCard:true/);
 const start=html.indexOf('function analyticsDailyCard('),end=html.indexOf('function anPace(',start);
 assert.ok(start>0&&end>start);
