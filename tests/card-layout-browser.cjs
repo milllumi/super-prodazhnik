@@ -47,9 +47,12 @@ const fixtures={month:'Декабрь 2026',groups:['Услуги'],weeks:[{labe
       for(const rail of toolbars){
         if(!rail.hasAttribute('data-rb-tools')||getComputedStyle(rail).position==='absolute')fail.push(['absolute or unstyled rail',rail.parentElement.className]);
         const owner=rail.parentElement, buttons=[...rail.querySelectorAll('button')].filter(visible), c=rank(owner);
-        if(buttons.length>2)fail.push(['more than two visible actions',owner.className,buttons.map(text)]);
+        const direct=owner.matches('#m-cards .cc-card');
+        if(direct){
+          if(JSON.stringify(buttons.map(text))!==JSON.stringify(['График','Карточка','Текст','Excel']))fail.push(['approved direct actions',owner.className,buttons.map(text)]);
+        }else if(buttons.length>2)fail.push(['more than two visible actions',owner.className,buttons.map(text)]);
         const heading=owner.querySelector(':scope > :is(h2,h3,[data-rd-title],.rp-dh,.rp-h,.rp-mh,.an4-cardhead,[data-rb-heading],header)');
-        const body=[...owner.children].filter(e=>e!==rail&&e!==heading&&visible(e)&&e.matches('.tbl,.mtable,.rp-gridw,.rp-chart,.bars,.an-svg,.rp-svg,.tp-chart-host,.rp-sal,.rp-mx,.rp-cards,.dm-scroll')).map(rank);
+        const body=[...owner.children].filter(e=>e!==rail&&e!==heading&&visible(e)&&e.matches('.tbl,.mtable,.rp-gridw,.rp-chart,.bars,.an-svg,.rp-svg,.tp-chart-host,.rp-sal,.rp-mx,.rp-cards,.dm-scroll,.cc-layout')).map(rank);
         const headingRects=[];
         if(heading){
           const walker=document.createTreeWalker(heading,NodeFilter.SHOW_TEXT);
