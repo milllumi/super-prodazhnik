@@ -40,7 +40,7 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
       else{await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="'+key+'"]').click();}
       await p.waitForFunction(k=>WRAP.dataset.tab===k,key);
     };
-    const capture=async(name,card)=>{if(!shotDir)return;await card.scrollIntoViewIfNeeded();await card.screenshot({path:path.join(shotDir,[width,preset,scheme,name].join('-')+'.png'),animations:'disabled'});};
+    const capture=async(name,card)=>{if(!shotDir)return;await card.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await card.screenshot({path:path.join(shotDir,[width,preset,scheme,name].join('-')+'.png'),animations:'disabled'});};
     await go('reports');
     const reports=p.locator('#m-reports'),body=reports.locator('#rpBody'),legacy=body.locator('.sd-card .cc-plot .cc-grid').first();
     await legacy.waitFor({state:'attached'});
@@ -98,6 +98,18 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
     assert.equal(await analytics.locator('[data-cc-tooltip]').isVisible(),true);
     await p.keyboard.press('Escape');
     assert.equal(await analytics.locator('[data-cc-tooltip]').isVisible(),false);
+    const visual=await analytics.evaluate(el=>{
+      const chart=el.querySelector('.cc-chart'),svg=chart.querySelector('.cc-plot'),shops=el.querySelector('.cc-shops'),frame=chart.querySelector('.cc-frame');
+      const sr=[...chart.querySelectorAll('span.cc-sr')].every(x=>{const s=getComputedStyle(x);return s.position==='absolute'&&s.width==='1px'&&s.height==='1px'&&s.overflow==='hidden';});
+      return {sr,trend:getComputedStyle(svg.querySelector('.cc-trend-line')).fill,plan:getComputedStyle(svg.querySelector('.cc-plan-line')).fill,frame:getComputedStyle(frame).position,layout:getComputedStyle(chart.parentElement).display,shops:getComputedStyle(shops).display,axis:getComputedStyle(svg.querySelector('.cc-axis')).fill};
+    });
+    assert.ok(visual.sr,'screen-reader instructions must stay out of the visual layout');
+    assert.equal(visual.trend,'none','trend is an unfilled line');
+    assert.equal(visual.plan,'none','plan is an unfilled line');
+    assert.equal(visual.frame,'relative','tooltip is contained by its own plot');
+    assert.equal(visual.layout,'grid','Analytics shares the Cards layout foundation');
+    assert.equal(visual.shops==='none',mobile);
+    assert.notEqual(visual.axis,'rgb(0, 0, 0)','axis uses the themed muted color');
     await capture('analytics',analytics);
     assert.deepEqual(errors,[]);
     console.log('PASS Reports Cards isolation, independent modes, zero outlet, exports, legacy details/SIM',width,preset,scheme);
