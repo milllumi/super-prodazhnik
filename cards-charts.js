@@ -79,7 +79,7 @@
     const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
     const base=width<420?164:217;
     // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=base;
+    const height=host.closest('#m-reports')&&paired?Math.max(240,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;
@@ -200,9 +200,9 @@
       svg.addEventListener('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;
         s.focusI=null;
-        const i=cellOf(s,e);if(i>=0){select(s,i);showTip(s,i,e);}else{select(s,Math.max(0,s.d.recent));hideTip(s);}
+        const i=cellOf(s,e);if(i>=0)showTip(s,i,e);else hideTip(s);
       });
-      const rest=()=>{s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else{select(s,Math.max(0,s.d.recent));hideTip(s);}};
+      const rest=()=>{s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else hideTip(s);};
       svg.addEventListener('pointerleave',rest);
       svg.setAttribute('tabindex','0');
       svg.addEventListener('blur',rest);
