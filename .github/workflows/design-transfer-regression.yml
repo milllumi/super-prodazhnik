@@ -108,6 +108,19 @@ jobs:
         shell: bash
         run: |
           sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" DESIGN_ROLE="$4" DESIGN_SCHEME="$5" node tests/design-transfer-visual.cjs' _ "$(id -un)" "$HOME" "$PATH" "$DESIGN_ROLE" "$DESIGN_SCHEME"
+      - name: Run independent Super Card visual acceptance (TM only)
+        if: always() && matrix.role == 'tm' && matrix.scheme == 'light'
+        shell: bash
+        run: |
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" SUPER_CARD_SHOTS=audit-super-card-visual node tests/super-card-reports-browser.cjs' _ "$(id -un)" "$HOME" "$PATH"
+      - name: Retain independent Super Card visual evidence
+        if: always() && matrix.role == 'tm' && matrix.scheme == 'light'
+        uses: actions/upload-artifact@v4
+        with:
+          name: super-card-visual-24-cases
+          path: audit-super-card-visual/
+          if-no-files-found: error
+          retention-days: 30
       - name: Retain visual evidence
         if: always()
         uses: actions/upload-artifact@v4
