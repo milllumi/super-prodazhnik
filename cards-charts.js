@@ -100,24 +100,30 @@
     const plan=curves?(curves.d?`<path class="cc-plan-line chart-plan-curve" d="${curves.d}"/>`:'')+curves.dots.map(([px,py])=>`<circle class="cc-plan-dot" cx="${n(px)}" cy="${n(py)}" r="2.1"/>`).join(''):'';
     const dates=d.labels.map((v,i)=>labels.has(i)?`<text class="cc-axis cc-x" data-cc-axis="${i}" x="${n(x(i))}" y="${h-7}" text-anchor="${i===0&&dx<36?'start':i===d.labels.length-1&&dx<36?'end':'middle'}" dx="${i===0&&dx<36?-dx/2+2:i===d.labels.length-1&&dx<36?dx/2-2:0}">${esc(v)}</text>`:'').join('');
     svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${trendLine}<line class="cc-crosshair" data-cc-crosshair data-nocap aria-hidden="true" visibility="hidden" y1="${t}" y2="${h-b}"/>${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
-    // Edge dates use inward anchors; measure the real glyph boxes before selecting interior ticks.
-    // Only opted-in Super Cards are changed; legacy Details keeps its original labels.
-    if(d.superCard){
-      const dates=[...svg.querySelectorAll('.cc-x')];
-      if(dates.length>2){
-        const first=dates[0].getBBox(),last=dates[dates.length-1].getBBox();
-        let right=first.x+first.width;
-        for(const tick of dates.slice(1,-1)){
-          const b=tick.getBBox();
-          if(b.x<right+4||b.x+b.width>last.x-4)tick.remove();
-          else right=b.x+b.width;
-        }
-      }
-    }
+
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     select(state,state.i);
+    if(d.superCard){
+      fitDateLabels(state);
+      // Font loading can change glyph advances without resizing the plot.
+      if(document.fonts?.status==='loading')document.fonts.ready.then(()=>{
+        if(svg.isConnected&&charts.get(host)===state)fitDateLabels(state);
+      });
+    }
     if(state.pinned)showTip(state,state.i,null,true);
+  }
+  function fitDateLabels({svg}){
+    const dates=[...svg.querySelectorAll('.cc-x')];
+    if(dates.length<3)return;
+    // Measure CSS pixel bounds (including theme fonts and SVG scaling), not SVG user units.
+    const first=dates[0].getBoundingClientRect(),last=dates.at(-1).getBoundingClientRect();
+    let right=first.right;
+    for(const tick of dates.slice(1,-1)){
+      const b=tick.getBoundingClientRect();
+      if(b.left<right+10||b.right>last.left-10)tick.remove();
+      else right=b.right;
+    }
   }
   function select(s,i){
     const {d,host,svg}=s;
@@ -141,6 +147,7 @@
     svg.querySelector('[data-cc-bar="'+i+'"]')?.classList.add('cc-current');
     svg.querySelector('[data-cc-axis="'+i+'"]')?.classList.add('cc-axis-current');
     const band=svg.querySelector('.cc-selected-band');if(band&&s.geo)band.setAttribute('x',n(s.geo.l+s.geo.dx*i));
+    if(d.superCard)fitDateLabels(s);
   }
   function info({d},i){
     const fact=value(d.actual[i],d.unit),plan=d.plan?value(d.plan[i],d.unit):null;
@@ -172,8 +179,16 @@
     const preferRight=cx+gap+w<=frame.clientWidth-pad;
     const preferBelow=cy+gap+h<=frame.clientHeight-pad;
     tip.style.left=clamp(preferRight?cx+gap:cx-gap-w,frame.clientWidth-w)+'px';
-    // Super Card tracks vertical movement continuously, without jumping above/below at the frame edge.
-    tip.style.top=clamp(d.superCard&&event?cy-h/2:preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    if(d.superCard&&event&&!pinned){
+      // Map the pointer's full vertical travel to the available tooltip travel.
+      // This stays monotone at both edges, unlike switching above/below the pointer.
+      const travel=Math.max(0,frame.clientHeight-h-2*pad);
+      const ratio=Math.max(0,Math.min(1,cy/Math.max(1,frame.clientHeight)));
+      tip.style.setProperty('top',(pad+ratio*travel)+'px','important');
+    }else{
+      tip.style.removeProperty('top');
+      tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    }
   }
   function hideTip(s){
     s.host.querySelector('[data-cc-tooltip]').hidden=true;
