@@ -88,7 +88,7 @@
     svg.style.height=height+'px';
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
     if(d.superCard)svg.setAttribute('preserveAspectRatio','xMidYMid meet');
-    const labels=ticksFor(d.labels.length,dx,41);
+    const labels=ticksFor(d.labels.length,dx,d.superCard?46:41);
     const curves=d.plan?root.DailyChart?.curve(d.plan,x,y):null;
     const trendValues=Array(d.actual.length).fill(null);
     if(d.showTrend)for(const run of trend(d.actual))for(const point of run)trendValues[point.i]=point.v;
@@ -100,6 +100,20 @@
     const plan=curves?(curves.d?`<path class="cc-plan-line chart-plan-curve" d="${curves.d}"/>`:'')+curves.dots.map(([px,py])=>`<circle class="cc-plan-dot" cx="${n(px)}" cy="${n(py)}" r="2.1"/>`).join(''):'';
     const dates=d.labels.map((v,i)=>labels.has(i)?`<text class="cc-axis cc-x" data-cc-axis="${i}" x="${n(x(i))}" y="${h-7}" text-anchor="${i===0&&dx<36?'start':i===d.labels.length-1&&dx<36?'end':'middle'}" dx="${i===0&&dx<36?-dx/2+2:i===d.labels.length-1&&dx<36?dx/2-2:0}">${esc(v)}</text>`:'').join('');
     svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${trendLine}<line class="cc-crosshair" data-cc-crosshair data-nocap aria-hidden="true" visibility="hidden" y1="${t}" y2="${h-b}"/>${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
+    // Edge dates use inward anchors; measure the real glyph boxes before selecting interior ticks.
+    // Only opted-in Super Cards are changed; legacy Details keeps its original labels.
+    if(d.superCard){
+      const dates=[...svg.querySelectorAll('.cc-x')];
+      if(dates.length>2){
+        const first=dates[0].getBBox(),last=dates[dates.length-1].getBBox();
+        let right=first.x+first.width;
+        for(const tick of dates.slice(1,-1)){
+          const b=tick.getBBox();
+          if(b.x<right+4||b.x+b.width>last.x-4)tick.remove();
+          else right=b.x+b.width;
+        }
+      }
+    }
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     select(state,state.i);
