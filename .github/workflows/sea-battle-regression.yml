@@ -1,7 +1,9 @@
 name: Морской бой regression (no deploy)
 on:
+  # Explicit acceptance request: the marker is not release approval.
   push:
     branches: [sea-battle-dashboard-staging]
+    paths: ['SEA-BATTLE-ACCEPTANCE.md']
   workflow_dispatch:
 permissions:
   contents: read
