@@ -41,13 +41,25 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   const stats=async()=>day.evaluate(card=>{
     const rect=card.getBoundingClientRect();
     const plot=card.querySelector('.cc-plot').getBoundingClientRect();
-    const buttons=Array.from(card.querySelectorAll('.xt button,.rp-tg,.cc-readout select')).map(x=>x.getBoundingClientRect());
-    return {w:rect.width,h:rect.height,plot:plot.height,buttons:buttons.length,contained:buttons.every(x=>x.left>=rect.left-1&&x.right<=rect.right+1),tap:buttons.every(x=>x.height>=44)};
+    const controls=Array.from(card.querySelectorAll('.xt button,.rp-tg,.cc-readout select'));
+    const buttons=controls.filter(x=>x.getClientRects().length&&getComputedStyle(x).visibility==='visible').map(x=>({cls:x.className,key:x.dataset.x||'',r:x.getBoundingClientRect()}));
+    return {w:rect.width,h:rect.height,plot:plot.height,buttons:controls.length,visible:buttons.length,geometry:buttons.map(x=>({cls:x.cls,key:x.key,left:x.r.left,right:x.r.right,height:x.r.height})),contained:buttons.every(x=>x.r.left>=rect.left-1&&x.r.right<=rect.right+1),tap:buttons.every(x=>x.r.height>=44)};
   });
   const title=day.locator('h2');
   const before=await stats();
   assert.ok(before.contained&&before.buttons>=5,JSON.stringify(before));
+  assert.ok(before.visible>=2,'visible actions and filters must remain available');
   if(width<680)assert.ok(before.tap,JSON.stringify(before));
+  const more=day.locator('.xt .rb-more:visible');
+  if(await more.count()){
+    await more.click();
+    const menu=day.locator('.xt .rb-overflow-panel:visible');
+    await menu.waitFor();
+    const items=await menu.locator('button:visible').evaluateAll(nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,w:innerWidth,h:innerHeight};}));
+    assert.ok(items.length>0&&items.every(x=>x.left>=-1&&x.right<=x.w+1&&x.top>=-1&&x.bottom<=x.h+1&&(width>=680||x.height>=44)),JSON.stringify(items));
+    await p.keyboard.press('Escape');
+    await menu.waitFor({state:'hidden'});
+  }
   const spacing=await panel.evaluate(e=>[parseFloat(getComputedStyle(e).rowGap),parseFloat(getComputedStyle(e).getPropertyValue('--site-section-gap'))]);
   assert.equal(spacing[0],Number.isFinite(spacing[1])?spacing[1]:(width<680?12:14));
   assert.ok(await title.evaluate(e=>e.scrollWidth<=e.clientWidth+1));

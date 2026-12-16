@@ -35,11 +35,14 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       const p=await ctx.newPage(); p.setDefaultTimeout(7500); const errors=[];
       p.on('pageerror',err=>errors.push(err.message));
       await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
-      assert.equal(await p.locator('html').getAttribute('data-pre'),'classic');
-      bg[colorScheme]=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+      assert.equal(await p.locator('html').getAttribute('data-pre'),null,'login stays independent of account themes');
+      assert.equal(await p.locator('html').getAttribute('data-entry'),'');
       await p.locator('#btnIntranet').click();
       await p.locator('[data-demo="seller"]').click();
       await p.locator('#app').waitFor({state:'visible',timeout:10000});
+      await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
+      await p.waitForFunction(()=>document.documentElement.dataset.pre==='classic');
+      bg[colorScheme]=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
       if (await p.locator('#newsGate').isVisible()) {
         const unread = p.locator('#newsGate [data-read]:enabled');
         while (await unread.count()) await unread.first().click();
