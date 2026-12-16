@@ -1,0 +1,146 @@
+name: Морской бой targeted (development only)
+on:
+  push:
+    branches: [sea-battle-dashboard-staging]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      browser: ${{ steps.scope.outputs.browser }}
+      unit: ${{ steps.scope.outputs.unit }}
+      api: ${{ steps.scope.outputs.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: scope
+        env:
+          PREVIOUS_SHA: ${{ github.event.before }}
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const full = ["sea-battle","report-buttons","report-action-geometry","card-layout","cards-compact","report-density","report-excel-raw","day-presentation","analytics-kpi-forecast","report-loader","seller-navigation","native-select-theme","vmr-presentation","tasks-presentation","seller-rating","theme-forecast","theme-attach","tm-bonus-overview","receipt-dashboard","receipt-quality","mobile-controls","mobile-report-state","load-lifecycle","all-report-loading","report-motion","report-reuse","dropdown-theme","chart-copy","chart-pointer","chart-daily","site-loader","desktop-header","home","entry-load","shell-dialog","renewed-theme","site-spacing"];
+          const browser = new Set(), unit = new Set();
+          let api = false, all = false;
+          const add = (b, u, a = false) => { b.forEach(x=>browser.add(x)); u.forEach(x=>unit.add(x)); api ||= a; };
+          const sea = () => add(['sea-battle','report-buttons','report-action-geometry','card-layout','seller-navigation','theme-attach','all-report-loading'], ['sea-battle','report-button-policy','report-card-contract']);
+          const charts = () => add(['cards-compact','cards-charts','chart-daily','chart-pointer','chart-copy','report-density','report-excel-raw','card-layout'], ['chart-daily','report-card-contract','report-button-policy','cards-zero-backend']);
+          const base = process.env.PREVIOUS_SHA, head = process.env.GITHUB_SHA;
+          let paths;
+          try {
+            if (!/^[a-f0-9]{40}$/.test(base || '') || /^0+$/.test(base) || !/^[a-f0-9]{40}$/.test(head || '')) throw Error('unknown base');
+            paths = cp.execFileSync('git',['diff','--name-only','-z',base,head],{encoding:'utf8'}).split('\0').filter(Boolean);
+          } catch { all = true; paths = []; }
+          for (const p of paths) {
+            if (p === 'SEA-BATTLE-ACCEPTANCE.md') continue;
+            if (p === '.github/workflows/sea-battle-regression.yml' || p === '.github/workflows/sea-battle-targeted.yml') { sea(); api = true; continue; }
+            if (/\.md$/i.test(p)) continue;
+            if (p === 'tests/sea-battle-api-smoke.cjs') { api = true; continue; }
+            if (/^sea-battle\.(js|css)$/.test(p) || p === 'tests/sea-battle.cjs' || p === 'tests/sea-battle-browser.cjs') { sea(); continue; }
+            if (/^(cards-charts\.(js|css)|cards-compact\.css|chart-pointer\.(js|css))$/.test(p)) { charts(); continue; }
+            let m = /^tests\/([a-z0-9-]+)-browser\.cjs$/.exec(p);
+            if (m && fs.existsSync(p)) { browser.add(m[1]); continue; }
+            m = /^tests\/([a-z0-9-]+)\.cjs$/.exec(p);
+            if (m && fs.existsSync(p) && !['release-probe','release-notice-preflight'].includes(m[1])) { unit.add(m[1]); continue; }
+            // Shared runtime, unknown dependency or removed file: do not guess its impact.
+            all = true;
+          }
+          if (all) { full.forEach(x=>browser.add(x)); api = true; }
+          const files = all ? fs.readdirSync('tests').filter(p=>p.endsWith('.cjs') && !p.endsWith('-browser.cjs') && !['release-notice-preflight.cjs','release-probe.cjs','sea-battle-api-smoke.cjs'].includes(p)) : [];
+          files.forEach(p=>unit.add(p.slice(0,-4)));
+          const output = {browser:[...browser].sort(),unit:[...unit].sort()};
+          for(const [k,v] of Object.entries(output)) fs.appendFileSync(process.env.GITHUB_OUTPUT,k+'='+JSON.stringify(v)+'\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,'api='+String(api)+'\n');
+          console.log('Development only; not final acceptance.', {changed:paths.length,browser:output.browser,unit:output.unit,api,broadFallback:all});
+          NODE
+  calculations-targeted:
+    needs: plan
+    if: needs.plan.outputs.unit != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Install Chromium and all required dependencies (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Chromium installation attempt $attempt failed; retrying"
+              sleep $((attempt * 10))
+            fi
+          done
+          exit 1
+      - name: Run selected standalone tests
+        env:
+          SELECTED: ${{ needs.plan.outputs.unit }}
+        shell: bash
+        run: |
+          node -e 'const cp=require("node:child_process");let failed=0;for(const n of JSON.parse(process.env.SELECTED)){if(!/^[a-z0-9-]+$/.test(n))throw Error("Invalid suite");console.log("::group::"+n);if(cp.spawnSync(process.execPath,["tests/"+n+".cjs"],{stdio:"inherit"}).status!==0)failed=1;console.log("::endgroup::")}process.exit(failed)'
+  browsers-targeted:
+    needs: plan
+    if: needs.plan.outputs.browser != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.plan.outputs.browser) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Install Chromium and all required dependencies (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Chromium installation attempt $attempt failed; retrying"
+              sleep $((attempt * 10))
+            fi
+          done
+          exit 1
+      - name: Run selected browser regression
+        env:
+          SUITE: ${{ matrix.suite }}
+        shell: bash
+        run: |
+          [[ "$SUITE" =~ ^[a-z0-9-]+$ ]] || exit 1
+          node "tests/$SUITE-browser.cjs"
+  live-api-targeted:
+    needs: plan
+    if: needs.plan.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/sea-battle-api-smoke.cjs

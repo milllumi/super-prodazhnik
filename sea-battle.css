@@ -1,0 +1,52 @@
+/* Scoped layout, shared theme tokens and control family. */
+.sea-battle{display:grid;gap:16px;min-width:0}
+.sea-battle .card{margin:0;min-width:0}
+.sea-battle h2{font-size:18px;margin:0 0 10px}
+.sb-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.sb-filters label{display:grid;gap:5px;flex:1 1 200px;min-width:0;color:var(--muted);font-size:13px}
+.sb-filters select{width:100%;min-width:0;min-height:44px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;font-size:16px}
+.sb-filters button,.sb-panel button{min-height:44px}
+.sb-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sb-kpi{display:grid;gap:4px}.sb-kpi span{font-size:13px;color:var(--muted)}.sb-kpi b{font-size:32px;line-height:1.15}
+.sb-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.sb-aside{display:grid;gap:16px;min-width:0}
+.sb-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sb-scroll{overflow-x:auto;max-width:100%}
+.sb-panel table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+.sb-panel th,.sb-panel td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.sb-panel th{color:var(--muted);font-weight:500}.sb-panel td:nth-child(2){white-space:nowrap}.sb-panel td small{display:block;color:var(--muted);font-size:11px}
+.sb-rank{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sb-rank b{white-space:nowrap}.sb-rank span{overflow-wrap:anywhere}
+.sb-bars{display:flex;gap:6px;align-items:end;min-height:154px;width:max-content;min-width:100%;padding:8px 0}
+.sb-bars button{flex:1;min-width:44px;border:0;background:transparent;color:var(--text);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:4px;min-height:140px;padding:3px;border-radius:10px;cursor:pointer}
+.sb-bars button[aria-pressed=true]{background:var(--track)}
+.sb-bars i{display:block;width:65%;min-width:12px;max-width:42px;background:var(--blue);border-radius:6px 6px 2px 2px}
+.sb-bars small,.sb-bars span{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sea-battle button:focus-visible,.sea-battle select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(max-width:800px){.sb-grid{grid-template-columns:minmax(0,1fr)}.sb-aside{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.sb-kpis,.sb-aside{grid-template-columns:minmax(0,1fr)}.sb-kpi{grid-template-columns:1fr auto;align-items:center}.sb-kpi b{font-size:26px}.sb-filters{display:grid;grid-template-columns:minmax(0,1fr)}.sb-panel table{min-width:420px}}
+
+/* Independent dashboards share the same layout and theme, with two restrained accent colors. */
+.sea-battle{--sb-accent:var(--blue)}
+.sea-battle[data-direction="pack"]{--sb-accent:var(--purple)}
+.sb-directions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sea-battle .sb-direction{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:left;color:var(--text);font:inherit;cursor:pointer;border:1px solid var(--line);min-height:112px}
+.sb-direction span{font-size:16px;font-weight:600}.sb-direction small{color:var(--muted);font-size:12px}.sb-direction b{font-size:30px;line-height:1.15}
+.sb-direction[data-type="smart"]{--direction-accent:var(--blue)}.sb-direction[data-type="pack"]{--direction-accent:var(--purple)}
+.sea-battle .sb-direction[aria-pressed="true"]{border-color:var(--direction-accent);box-shadow:inset 0 0 0 1px var(--direction-accent)}
+.sb-direction[aria-pressed="true"] b{color:var(--direction-accent)}
+.sea-battle .sb-active-title{margin:0}
+.sb-bars i{background:var(--sb-accent)}
+@media(max-width:520px){.sea-battle .sb-direction{padding:12px;min-height:104px}.sb-direction span{font-size:14px}.sb-direction b{font-size:26px}}
+
+/* Keep touch targets above theme-specific compact chip rules. */
+.sea-battle .sb-filters button.chipb,.sea-battle .sb-panel button.chipb{min-height:44px!important;height:auto!important}
+
+/* Shared select enhancement may insert extra buttons into the filter card. */
+.sea-battle .sb-filters button,.sea-battle .sb-filters select{min-height:44px!important;height:auto!important}
+
+/* The existing desktop control theme may otherwise impose its 34px compact size. */
+html[data-pre]:root #m-seabattle .sea-battle .sb-filters :is(button,select){--rb-managed-min:44px;--rb-action-h:44px;--rb-field-h:44px;min-height:44px!important;height:auto!important;box-sizing:border-box!important}
+
+/* The shared export action remains on actual report content only. */
+html[data-pre]:root #app #m-seabattle .copy-card-toolbar .copy-card-action{min-height:44px!important;min-width:44px!important}

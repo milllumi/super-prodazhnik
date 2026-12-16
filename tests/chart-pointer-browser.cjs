@@ -35,7 +35,14 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     if(width>600){
       await chart.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
       const r=await target.boundingBox(); assert.ok(r.height>70);
-      await target.hover({position:{x:r.width/2,y:45}});await openTip();assert.match(await tip.innerText(),/Трафик:/);
+      await target.hover({position:{x:r.width/2,y:45}});
+      await openTip();assert.match(await tip.innerText(),/Трафик:/);
+      // A queued scroll notification must not remove a preview while the
+      // pointer remains over the very same mark.
+      const expected=await tip.locator('b').textContent();
+      await p.evaluate(()=>{document.dispatchEvent(new Event('scroll'));return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));});
+      assert.equal(await tip.evaluate(el=>el.classList.contains('on')),true,'valid preview survives scroll notification');
+      assert.equal(await tip.locator('b').textContent(),expected);
       const oldTop=await tip.evaluate(el=>Number.parseFloat(el.style.top));
       await p.mouse.move(r.x+r.width/2,r.y+80);
       await p.waitForFunction(y=>Math.abs(parseFloat(document.querySelector('#tip').style.top)-y)>10,oldTop);
@@ -55,7 +62,31 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await weekly.evaluate(el=>el.closest('svg').scrollIntoView({block:'center',behavior:'instant'}));
       await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       await p.mouse.move(1,1);
-      await weekly.hover();await openTip();assert.match(await tip.innerText(),/Факт за неделю:/);
+      // Preserve the real hover assertion. On failure record only synthetic geometry,
+      // so a scroll/rerender race can be distinguished from a hit-target defect.
+      await p.evaluate(()=>{
+        window.__weeklyPointerDiagnostic=null;
+        const listen=e=>{window.__weeklyPointerDiagnostic={
+          x:e.clientX,y:e.clientY,type:e.pointerType,target:e.target?.tagName,
+          hit:!!e.target?.closest?.('.an-svg .rp-hit')
+        };};
+        document.addEventListener('pointermove',listen,{capture:true,once:true});
+      });
+      await weekly.hover();
+      try{await openTip();}catch(error){
+        console.error('Weekly chart hover diagnostic',JSON.stringify(await weekly.evaluate(el=>{
+          const r=el.getBoundingClientRect(), x=r.left+r.width/2,y=r.top+r.height/2;
+          const hit=document.elementFromPoint(x,y),svg=el.closest('svg');
+          const style=getComputedStyle(el),tip=document.querySelector('#tip');
+          return {theme:document.documentElement.dataset.pre,scheme:document.documentElement.dataset.theme,
+            rect:{x,y,w:r.width,h:r.height},target:hit?.tagName,hitIsExpected:hit===el,
+            pointerEvents:style.pointerEvents,visibility:style.visibility,fill:style.fill,
+            pinned:!!window.ChartPointer?.pinnedFor(svg),tipOn:tip?.classList.contains('on'),
+            lastPointer:window.__weeklyPointerDiagnostic};
+        })));
+        throw error;
+      }
+      assert.match(await tip.innerText(),/Факт за неделю:/);
       if(role==='tm'&&pre==='classic'&&process.env.CHART_UMD){
         await p.addScriptTag({path:process.env.CHART_UMD});
         const cv = p.locator('#canvas-pointer-fixture');

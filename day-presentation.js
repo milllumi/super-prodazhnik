@@ -212,7 +212,7 @@
     }))};
     return {date,isPlan,dirs,rows,total};
   }
-  function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false,sourceLoading=false,sourceError=false}={}){
+  function renderMatrix({date,isPlan,dirs,rows,total},{live=false,hasMonth=true,preliminary=false,sourceLoading=false,sourceError=false,widthModel=null}={}){
     if(!date||!rows.length)return null;
     const title=isPlan?'План на день':'Итоги за день', width=isPlan?1:3;
     const whole=v=>raw(v)===null?null:Math.sign(v)*Math.round(Math.abs(v))||0;
@@ -236,7 +236,8 @@
     };
     const cols='<colgroup><col></colgroup>'+dirs.map(()=>`<colgroup>${fields.map(f=>`<col class="dm-col-${f}">`).join('')}</colgroup>`).join('');
     let valueCh=0, shareCh=0;
-    for(const row of [...rows,total])for(const key of dirs)for(const f of fields){
+    const sizingRows=widthModel&&Array.isArray(widthModel.rows)&&widthModel.total?[...widthModel.rows,widthModel.total]:[...rows,total];
+    for(const row of sizingRows)for(const key of dirs)for(const f of fields){
       const c=row.values[key], v=c[f];
       if(whole(v)===null)continue;
       if(f==='pct')shareCh=Math.max(shareCh,pctText(v).length+1); // % can be wider than one digit

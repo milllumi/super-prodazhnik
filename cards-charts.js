@@ -78,8 +78,13 @@
     const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
     const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
     const base=width<420?218:240;
-    // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
+    // Keep the approved desktop plot budget independent of compact list spacing.
+    // Seven salon rows previously occupied 378 plot pixels (54 per row); retain
+    // that budget at other row counts, within the existing 240–470px bounds.
+    // Other report renderers keep their existing content-based sizing.
+    const salonCards=!!host.closest('#m-cards');
+    const rowBudget=shops?.querySelectorAll('.rp-s').length*54;
+    const height=paired?Math.max(base,Math.min(470,salonCards&&rowBudget>0?rowBudget:Math.round(shops.getBoundingClientRect().height-overhead))):base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;

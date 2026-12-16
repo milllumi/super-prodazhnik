@@ -30,6 +30,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await p.locator('#btnIntranet').click();
       await p.locator('[data-demo="tm"]').click();
       await p.locator('#app').waitFor({state:'visible',timeout:10000});
+      await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
       if (await p.locator('#newsGate').isVisible()) {
         const unread = p.locator('#newsGate [data-read]:enabled');
         while (await unread.count()) await unread.first().click();
