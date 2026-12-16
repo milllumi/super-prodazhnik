@@ -16,7 +16,7 @@ while IFS=$'\t' read -r shard weight testfile; do
   echo "::group::$name"
   start=$(date +%s%3N)
   rc=0
-  timeout 600s node "$testfile" > "audit-transfer-results/$name.log" 2>&1 || rc=$?
+  timeout --kill-after=15s 600s node "$testfile" > "audit-transfer-results/$name.log" 2>&1 || rc=$?
   end=$(date +%s%3N)
   printf '%s\t%s\t%s\n' "$testfile" "$((end-start))" "$rc" >> audit-transfer-results/timings.tsv
   if (( rc == 0 )); then
