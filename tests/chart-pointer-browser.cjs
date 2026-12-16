@@ -55,7 +55,31 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
       await weekly.evaluate(el=>el.closest('svg').scrollIntoView({block:'center',behavior:'instant'}));
       await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       await p.mouse.move(1,1);
-      await weekly.hover();await openTip();assert.match(await tip.innerText(),/Факт за неделю:/);
+      // Preserve the real hover assertion. On failure record only synthetic geometry,
+      // so a scroll/rerender race can be distinguished from a hit-target defect.
+      await p.evaluate(()=>{
+        window.__weeklyPointerDiagnostic=null;
+        const listen=e=>{window.__weeklyPointerDiagnostic={
+          x:e.clientX,y:e.clientY,type:e.pointerType,target:e.target?.tagName,
+          hit:!!e.target?.closest?.('.an-svg .rp-hit')
+        };};
+        document.addEventListener('pointermove',listen,{capture:true,once:true});
+      });
+      await weekly.hover();
+      try{await openTip();}catch(error){
+        console.error('Weekly chart hover diagnostic',JSON.stringify(await weekly.evaluate(el=>{
+          const r=el.getBoundingClientRect(), x=r.left+r.width/2,y=r.top+r.height/2;
+          const hit=document.elementFromPoint(x,y),svg=el.closest('svg');
+          const style=getComputedStyle(el),tip=document.querySelector('#tip');
+          return {theme:document.documentElement.dataset.pre,scheme:document.documentElement.dataset.theme,
+            rect:{x,y,w:r.width,h:r.height},target:hit?.tagName,hitIsExpected:hit===el,
+            pointerEvents:style.pointerEvents,visibility:style.visibility,fill:style.fill,
+            pinned:!!window.ChartPointer?.pinnedFor(svg),tipOn:tip?.classList.contains('on'),
+            lastPointer:window.__weeklyPointerDiagnostic};
+        })));
+        throw error;
+      }
+      assert.match(await tip.innerText(),/Факт за неделю:/);
       if(role==='tm'&&pre==='classic'&&process.env.CHART_UMD){
         await p.addScriptTag({path:process.env.CHART_UMD});
         const cv = p.locator('#canvas-pointer-fixture');
