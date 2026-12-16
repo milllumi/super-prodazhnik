@@ -33,7 +33,7 @@ jobs:
           let api = false, all = false;
           const add = (b, u, a = false) => { b.forEach(x=>browser.add(x)); u.forEach(x=>unit.add(x)); api ||= a; };
           const sea = () => add(['sea-battle','report-buttons','report-action-geometry','card-layout','seller-navigation','theme-attach','all-report-loading'], ['sea-battle','report-button-policy','report-card-contract']);
-          const charts = () => add(['cards-compact','chart-daily','chart-pointer','chart-copy','report-density','report-excel-raw','card-layout'], ['chart-daily','report-card-contract','report-button-policy','cards-zero-backend']);
+          const charts = () => add(['cards-compact','cards-charts','chart-daily','chart-pointer','chart-copy','report-density','report-excel-raw','card-layout'], ['chart-daily','report-card-contract','report-button-policy','cards-zero-backend']);
           const base = process.env.PREVIOUS_SHA, head = process.env.GITHUB_SHA;
           let paths;
           try {
