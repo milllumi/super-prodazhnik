@@ -158,7 +158,8 @@
     const preferRight=cx+gap+w<=frame.clientWidth-pad;
     const preferBelow=cy+gap+h<=frame.clientHeight-pad;
     tip.style.left=clamp(preferRight?cx+gap:cx-gap-w,frame.clientWidth-w)+'px';
-    tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    // Super Card tracks vertical movement continuously, without jumping above/below at the frame edge.
+    tip.style.top=clamp(d.superCard&&event?cy-h/2:preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
   }
   function hideTip(s){
     s.host.querySelector('[data-cc-tooltip]').hidden=true;
@@ -190,11 +191,13 @@
     }
   }):null;
   function bind(report){
-    if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')&&report.hasAttribute('data-super-card-view'))&&!(report?.id==='anPace'&&report.closest('#m-analytics')))return;
+    if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports'))&&!(report?.id==='anPace'&&report.closest('#m-analytics')))return;
     if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
     for(const host of hosts){
       const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot');
+      // Legacy Details still needs its original chart binding; modern skin stays explicitly scoped.
+      if(d.superCard&&!host.closest('#m-cards,#m-analytics #anPace,#m-reports #rpBody[data-super-card-view]'))continue;
       const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null};
       charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
       svg.addEventListener('click',e=>{const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
