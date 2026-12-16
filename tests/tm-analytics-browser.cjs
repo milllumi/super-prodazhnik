@@ -40,7 +40,11 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   }
   assert.match(clean(await summary.innerText()),/25 ₽.*20 ₽.*125%/);
   assert.equal(await pace.locator('[data-chart-last]').count(),0,'no last-day banner on cumulative sales');
-  assert.match(await pace.locator('path.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  const weeklyChart=pace.locator('.an4-grid > .an4-surface').first(),dailyChart=pace.locator('.cc-card[data-super-card]').first();
+  assert.match(await weeklyChart.locator('path.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  assert.match(await dailyChart.locator('path.cc-plan-line.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  assert.equal(await dailyChart.locator('.cc-plot').getAttribute('data-cc-date'),'02.12');
+  assert.equal(clean(await dailyChart.locator('.cc-plot').getAttribute('data-cc-fact')),'0 ₽');
   const weekly=pace.locator('details[data-an-weekly]');
   assert.equal(await weekly.evaluate(e=>e.open),false);
   await weekly.locator('summary').click();assert.ok(await weekly.locator('table').isVisible());
