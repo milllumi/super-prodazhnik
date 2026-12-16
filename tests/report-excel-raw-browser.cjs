@@ -90,8 +90,9 @@ try {
   assert.deepEqual(detailed[0].visible.slice(0,4),['31','1,2М','98,8к','0']);
   // CDN is blocked in this fixture: exercise the real Excel button and the HTML workbook fallback.
   const pending=p.waitForEvent('download');
-  await a.locator(':scope > .xt > .rb-more').click();
-  await a.locator(':scope > .xt [data-x=xl]').click();
+  const excel=a.locator(':scope > .xt [data-x=xl]');
+  assert.equal(await excel.isVisible(),true,'Excel is directly accessible in approved Cards rail');
+  await excel.click();
   const workbook=await pending, output=await fs.readFile(await workbook.path(),'utf8');
   assert.match(workbook.suggestedFilename(),/\.xls$/);
   assert.equal(await a.locator('[data-card-export-data] table').count(),0);
