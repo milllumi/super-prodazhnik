@@ -35,7 +35,14 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     if(width>600){
       await chart.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
       const r=await target.boundingBox(); assert.ok(r.height>70);
-      await target.hover({position:{x:r.width/2,y:45}});await openTip();assert.match(await tip.innerText(),/Трафик:/);
+      await target.hover({position:{x:r.width/2,y:45}});
+      await openTip();assert.match(await tip.innerText(),/Трафик:/);
+      // A queued scroll notification must not remove a preview while the
+      // pointer remains over the very same mark.
+      const expected=await tip.locator('b').textContent();
+      await p.evaluate(()=>{document.dispatchEvent(new Event('scroll'));return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));});
+      assert.equal(await tip.evaluate(el=>el.classList.contains('on')),true,'valid preview survives scroll notification');
+      assert.equal(await tip.locator('b').textContent(),expected);
       const oldTop=await tip.evaluate(el=>Number.parseFloat(el.style.top));
       await p.mouse.move(r.x+r.width/2,r.y+80);
       await p.waitForFunction(y=>Math.abs(parseFloat(document.querySelector('#tip').style.top)-y)>10,oldTop);

@@ -12,7 +12,7 @@
   d.body.append(tip,line,announcement);
   const title=d.createElement('b'),body=d.createElement('div'),locked=d.createElement('small');
   locked.textContent='Данные закреплены';tip.append(title,body,locked);
-  let hover=null,pin=null,paintFrame=0,lastText='',focused=null;
+  let hover=null,pin=null,paintFrame=0,lastText='',focused=null,pointerCheckFrame=0;
   function inView(e){return e?.isConnected&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';}
   function groupOf(el){return el?.closest(grouped)||el?.closest('.card,.rp-dir,section')||el;}
   function pointOf(target){
@@ -96,12 +96,18 @@
     if(!isChart(el))return e.type==='pointermove'?el:null;
     return el;
   }
-  d.addEventListener('pointermove',e=>{
+  function previewAt(el,x,y){
+    if(!el||!inView(el)){if(hover)setHover(null);return;}
+    const next=hover?.element===el&&hover.domPointer?hover:datum(el);
+    next.x=x;next.y=y;next.domPointer=true;setHover(next);
+  }
+  function pointerPreview(e){
     if(pin||e.pointerType==='touch')return;
-    const el=eventPoint(e);
-    if(el){const next=hover?.element===el?hover:datum(el);next.x=e.clientX;next.y=e.clientY;setHover(next);}
-    else if(hover)setHover(null);
-  },{passive:true});
+    // pointerover also covers a newly entered mark after a scroll or render.
+    previewAt(pointOf(e.target),e.clientX,e.clientY);
+  }
+  d.addEventListener('pointermove',pointerPreview,{passive:true});
+  d.addEventListener('pointerover',pointerPreview,{passive:true});
   // Chart.js forwards clicks from the canvas; native form controls keep their own events.
   d.addEventListener('click',e=>{
     if(e.target instanceof HTMLCanvasElement)return;
@@ -112,7 +118,20 @@
     }else if(pin&&!e.target?.closest?.('[data-chart-copy-control],.xt,[data-cp-keep]'))setPin(null);
   },true);
   d.addEventListener('pointerleave',()=>{if(!pin&&hover)setHover(null);});
-  d.addEventListener('scroll',()=>{if(pin)schedule();else if(hover)setHover(null);},true);
+  d.addEventListener('scroll',()=>{
+    if(pin){schedule();return;}
+    if(!hover)return;
+    if(!hover.domPointer){setHover(null);return;}
+    // Scrolling can arrive after a genuine pointermove. Revalidate the same
+    // pointer position after layout instead of unconditionally hiding a valid preview.
+    if(pointerCheckFrame)return;
+    pointerCheckFrame=requestAnimationFrame(()=>{
+      pointerCheckFrame=0;
+      if(pin||!hover?.domPointer)return;
+      const {x,y}=hover;
+      previewAt(pointOf(d.elementFromPoint(x,y)),x,y);
+    });
+  },true);
   root.addEventListener('resize',schedule,{passive:true});
   d.addEventListener('focusin',e=>{
     if(pin)return;
@@ -120,7 +139,7 @@
     const first=el||(group&&marks(group)[0]);
     if(first){focused=first;const next=datum(first);setHover(next);announcement.textContent=next.value().replace(/\n/g,'. ');}
   });
-  d.addEventListener('focusout',e=>{if(!pin&&focused&&!groupOf(focused)?.contains(e.relatedTarget)){focused=null;setHover(null);}});
+  d.addEventListener('focusout',e=>{if(!pin&&focused&&!groupOf(focused)?.contains(e.relatedTarget)){focused=null;if(!hover?.domPointer)setHover(null);}});
   d.addEventListener('keydown',e=>{
     if(e.key==='Escape'){
       if(pin){e.preventDefault();setPin(null);}
