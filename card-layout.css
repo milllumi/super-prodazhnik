@@ -205,6 +205,9 @@ html[data-theme="light"] #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-
 #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-chart{padding:4px 5px 2px}
 #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-shops{min-width:0;border-inline-start:1px solid var(--cc-line);padding-inline-start:8px}
 #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-axis{font-family:-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:11px;letter-spacing:0;font-variant-numeric:tabular-nums}
+/* Keep date glyph advances stable when selected; highlight by color, not a wider weight. */
+#app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-x{font-weight:600!important}
+#app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-tip{position:absolute;pointer-events:none!important;transition:none!important;animation:none!important;transform:none!important;bottom:auto;right:auto}
 #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-bar{fill:var(--cc-fact);opacity:.67}
 #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-bar.cc-current{fill:var(--cc-fact);opacity:1}
 #app :is(#m-cards,#m-analytics,#m-reports #rpBody[data-super-card-view]) .cc-card[data-super-card] .cc-bar.cc-latest{fill:var(--cc-latest);opacity:1}
