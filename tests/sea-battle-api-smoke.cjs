@@ -6,7 +6,7 @@ const manifest=JSON.parse(fs.readFileSync(path.join(root,'release-notice.json'),
 const source=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const live=source.match(/const API_URL = '(https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec)'/)[1];
 // Separate user-created v103 deployment, as shown in Apps Script; not a production API switch.
-const candidate='https://script.google.com/macros/s/AKfycbzbZs2BAEPHVyyOcyfOUMR0YgEgW1y7U2cCldvK7PGscTEJrYvrSYfcSZSx3v-5NU6X/exec';
+const candidate='https://script.google.com/macros/s/AKfycbzbZs2BAEPHVyyOcyfOUMR0YgEgW1y7U2cCIdvK7PGscTEJrYvrSYfcSZSx3v-5NU6X/exec';
 async function json(url,init,label){
   let response;
   try{response=await fetch(url,{...init,signal:AbortSignal.timeout(45000),redirect:'follow'});}
