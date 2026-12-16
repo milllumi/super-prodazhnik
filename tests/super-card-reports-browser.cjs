@@ -42,9 +42,13 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
       await p.waitForFunction(k=>WRAP.dataset.tab===k,key);
     };
     const assertDateSpacing=async card=>{
-      const axes=await card.locator('.cc-plot .cc-x').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right};}));
+      await p.evaluate(async()=>{if(document.fonts)await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+      const axes=await card.locator('.cc-plot .cc-x').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {text:n.textContent,index:Number(n.dataset.ccAxis),left:b.left,right:b.right};}));
       assert.ok(axes.length>=2,'first and last date remain visible');
-      for(let i=1;i<axes.length;i++)assert.ok(axes[i].left>=axes[i-1].right+3,'date labels must not collide');
+      const source=await card.locator('[data-cards-chart]').evaluate(e=>JSON.parse(e.dataset.cardsChart).labels);
+      assert.equal(axes[0].index,0,'first date is retained');
+      assert.equal(axes.at(-1).index,source.length-1,'last date is retained');
+      for(let i=1;i<axes.length;i++)assert.ok(axes[i].left>=axes[i-1].right+3,'date labels must not collide: '+JSON.stringify({width,preset,scheme,axes}));
     };
     const capture=async(name,card)=>{if(!shotDir)return;await card.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await card.screenshot({path:path.join(shotDir,[width,preset,scheme,name].join('-')+'.png'),animations:'disabled'});};
     await go('reports');
