@@ -40,6 +40,13 @@ jobs:
             if (!/^[a-f0-9]{40}$/.test(base || '') || /^0+$/.test(base) || !/^[a-f0-9]{40}$/.test(head || '')) throw Error('unknown base');
             paths = cp.execFileSync('git',['diff','--name-only','-z',base,head],{encoding:'utf8'}).split('\0').filter(Boolean);
           } catch { all = true; paths = []; }
+          // The acceptance marker triggers the separate mandatory full workflow on this same push.
+          // Do not duplicate its browser/unit/API workload in development CI.
+          if (paths.includes('SEA-BATTLE-ACCEPTANCE.md')) {
+            console.log('Explicit acceptance requested; full regression workflow owns this revision.');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,'browser=[]\nunit=[]\napi=false\n');
+            process.exit(0);
+          }
           for (const p of paths) {
             if (p === 'SEA-BATTLE-ACCEPTANCE.md') continue;
             if (p === '.github/workflows/sea-battle-regression.yml' || p === '.github/workflows/sea-battle-targeted.yml') { sea(); api = true; continue; }
