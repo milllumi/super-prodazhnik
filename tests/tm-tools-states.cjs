@@ -17,7 +17,7 @@ function fixture() {
   };
   const calls = [];
   const c = {
-    DATA: {roleTitle: 'ТМ', canLinks: true}, DEMO: false,
+    DATA: {roleTitle: 'ТМ', canLinks: true}, DEMO: false, LAST:0,
     document: {getElementById: node},
     store: {get: key => storage.get(key), set: (key, value) => storage.set(key, value)},
     api: req => { const task = deferred(); calls.push({req, ...task}); return task.promise; },
@@ -60,7 +60,7 @@ async function main() {
   });
   await test('A later request wins over an older rejected request', async () => {
     for (const [loader, id] of [['loadPivot', 'm-pivot'], ['loadTariffs', 'm-tariffs']]) {
-      const f = fixture(), first = f.c[loader](), second = f.c[loader]();
+      const f = fixture(), first = f.c[loader](), second = f.c[loader](true);
       f.calls[1].resolve({error: 'auth'}); await second;
       const latest = f.node(id).innerHTML;
       f.calls[0].reject(new Error('offline')); await first;

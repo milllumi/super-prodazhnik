@@ -13,6 +13,7 @@ const ctx=vm.createContext({renewedDesign:()=>true,
   short2:s=>String(s||''), leadTags:()=>'', ST_WARN:80, ST_OK:90, RV_ROWS:[], REV_LOW:80,
   store:{get:()=>''}, DATA:{roleTitle:'ТМ'}, ROLE:'manager', DEMO:false, DEMO_TM:()=>false
 });
+vm.runInContext(source.match(/^const tipA =.*$/m)[0],ctx);
 vm.runInContext(
   range('const VMR_CR =','function demoVmrGrid()')+
   range('const rvD =','async function loadMyVmr('),ctx);

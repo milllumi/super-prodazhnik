@@ -3,7 +3,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const s=fs.readFileSync(path.join(root,'Code.gs'),'utf8');
 const range=(a,b)=>{const i=s.indexOf(a), j=s.indexOf(b,i);assert.ok(i>=0&&j>i);return s.slice(i,j)};
 assert.doesNotMatch(range('function data_(req)','// Обновление кэша'),/maintain_\(/);
-assert.match(range('function warm_(fresh)','function kpiShopsDrop_'),/maintain_\(ss\)/);
+assert.match(range('function warm_(fresh,prepareJournal)','function kpiShopsDrop_'),/maintain_\(ss\)/);
 assert.match(range('function maintReq_(req)','function maintain_'),/maintain_\(ss\)/);
 let snapshot={generation:'initial',rows:[{e:'работник а',s:'Салон А'},{e:'работник б',s:'Салон Б'}],unnamed:[],excl:{}};
 const staff=[{key:'ртт а',name:'РТТ А',roleTitle:'РТТ',manager:true},{key:'работник а',name:'Работник А',roleTitle:'СП'},{key:'работник б',name:'Работник Б',roleTitle:'СП'}];
