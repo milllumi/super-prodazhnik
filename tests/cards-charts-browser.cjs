@@ -92,13 +92,15 @@ try {
   if(!touch){
     const plotBox=await plot.boundingBox();
     const y1=plotBox.y+plotBox.height*.32,y2=plotBox.y+plotBox.height*.68;
-    await p.mouse.move(screen[0],y1);
+    const settle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const trace=async()=>tooltip.evaluate(e=>({top:e.style.top,cssTop:getComputedStyle(e).top,height:e.offsetHeight,frame:e.parentElement.clientHeight,hidden:e.hidden,index:e.dataset.ccIndex,pinned:e.dataset.ccPinned}));
+    await p.mouse.move(screen[0],y1);await settle();
     assert.match(clean(await tooltip.innerText()),/04\.12.*Факт: 4 шт/);
-    const pt1=await tooltip.boundingBox(),x=await guide.getAttribute('x1');
-    await p.mouse.move(screen[0],y2);
-    const pt2=await tooltip.boundingBox();
-    assert.ok(pt2.y-pt1.y>20,'tooltip follows cursor Y in the unclamped plot interior');
-    await p.mouse.move(screen[0],plotBox.y+2);
+    const pt1=await tooltip.boundingBox(),x=await guide.getAttribute('x1'),first=await trace();
+    await p.mouse.move(screen[0],y2);await settle();
+    const pt2=await tooltip.boundingBox(),second=await trace();
+    assert.ok(pt2&&pt1&&pt2.y-pt1.y>20,'tooltip follows cursor Y: '+JSON.stringify({width,preset,scheme,plotBox,y1,y2,pt1,pt2,first,second}));
+    await p.mouse.move(screen[0],plotBox.y+2);await settle();
     const edge=await tooltip.boundingBox();
     assert.ok(edge.y<=pt1.y&&edge.y>=plotBox.y-1,'tooltip clamps at the upper edge without leaving the frame');
     assert.equal(await guide.getAttribute('x1'),x,'crosshair snaps to date');
