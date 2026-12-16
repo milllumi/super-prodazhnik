@@ -37,7 +37,7 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
       await p.waitForFunction(k=>WRAP.dataset.tab===k,key);
     };
     await go('reports');
-    const reports=p.locator('#m-reports'),body=reports.locator('#rpBody'),legacy=body.locator('svg.rp-svg').first();
+    const reports=p.locator('#m-reports'),body=reports.locator('#rpBody'),legacy=body.locator('.sd-card .cc-plot .cc-grid').first();
     await legacy.waitFor();
     const select=async key=>{
       const b=reports.locator('[data-rp="'+key+'"]');
@@ -54,6 +54,9 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
     assert.deepEqual(await day.locator('.rp-sn').allTextContents(),['Кукмор','Ленина','Ильича']);
     assert.deepEqual(await day.locator('.xt button:visible').allTextContents(),['График','Карточка','Текст','Excel']);
     assert.equal(await day.locator('.cc-bar.cc-latest').count(),1);
+    assert.equal(await day.locator('.cc-plot').getAttribute('data-cc-fact'),'10\u00a0шт');
+    const sheets=await day.evaluate(e=>cardSheets(e));
+    assert.ok(sheets.some(s=>s.rows?.[0]?.[0]==='Дата'&&s.rows[0].includes('План на день')),'embedded Cards retains raw Excel data');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await body.locator('[data-cpg="emp"]').click();
     await body.locator('.rp-emp').first().waitFor();
