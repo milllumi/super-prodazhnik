@@ -4,7 +4,8 @@ const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const shotDir=process.env.SUPER_CARD_SHOTS;
 const salons=['Ильича','Кукмор','Ленина'],days=Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')+'.12.2026');
-const outlets={salons,by:'salons',cards:[{title:'Проверка Super Card',dir:'Телефоны',kind:'days',salons,days,plan:days.map(()=>10),v:days.map((_,i)=>i===0?[0,7,3]:[null,null,null]),tot:[0,7,3],sums:[]}]};
+const daily=[[0,7,3],[0,4,1],[0,9,4],[0,0,0],[0,6,2],[0,10,5],[0,5,2],[0,8,3],[0,7,3]];
+const outlets={salons,by:'salons',cards:[{title:'Проверка Super Card',dir:'Телефоны',kind:'days',salons,days,plan:days.map(()=>10),v:days.map((_,i)=>daily[i]||[null,null,null]),tot:salons.map((_,j)=>daily.reduce((sum,row)=>sum+row[j],0)),sums:[]}]};
 const employees={salons,by:'emp',cards:[{title:'Проверка сотрудников',dir:'Телефоны',kind:'emp',rows:[{name:'Сотрудник А',days:2,n:4}],total:4}]};
 const sim={name:'Контроль SIM',grid:[['Торговая точка','Базовые ТП','Bundle','Итого'],['Ильича','2','3','5'],['Кукмор','0','4','4']]};
 (async()=>{
