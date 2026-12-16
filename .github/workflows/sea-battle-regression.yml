@@ -1,0 +1,88 @@
+name: Морской бой regression (no deploy)
+on:
+  # Explicit acceptance request: the marker is not release approval.
+  push:
+    branches: [sea-battle-only-staging]
+    paths: ['SEA-BATTLE-ACCEPTANCE.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  calculations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Install Chromium and all required dependencies (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Chromium installation attempt $attempt failed; retrying"
+              sleep $((attempt * 10))
+            fi
+          done
+          exit 1
+      - name: Run all standalone regression suites
+        shell: bash
+        run: |
+          failed=0
+          for f in tests/*.cjs; do
+            case "$f" in *-browser.cjs|*release-notice-preflight.cjs|*release-probe.cjs|*sea-battle-api-smoke.cjs) continue;; esac
+            echo "::group::$f"
+            node "$f" || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [sea-battle, report-buttons, report-action-geometry, card-layout, cards-compact, report-density, report-excel-raw, day-presentation, analytics-kpi-forecast, report-loader, seller-navigation, native-select-theme, vmr-presentation, tasks-presentation, seller-rating, theme-forecast, theme-attach, tm-bonus-overview, receipt-dashboard, receipt-quality, mobile-controls, mobile-report-state, load-lifecycle, all-report-loading, report-motion, report-reuse, dropdown-theme, chart-copy, chart-pointer, chart-daily, site-loader, desktop-header, home, entry-load, shell-dialog, renewed-theme, site-spacing]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - name: Install Chromium and all required dependencies (retry transient repository errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Chromium installation attempt $attempt failed; retrying"
+              sleep $((attempt * 10))
+            fi
+          done
+          exit 1
+      - name: Run synthetic browser regression
+        run: node tests/${{ matrix.suite }}-browser.cjs
+
+  live-api-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check separate v103 deployment and reject invalid sessions
+        run: node tests/sea-battle-api-smoke.cjs
