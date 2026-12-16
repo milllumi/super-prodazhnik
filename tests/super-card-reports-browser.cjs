@@ -41,6 +41,11 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
       else{await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="'+key+'"]').click();}
       await p.waitForFunction(k=>WRAP.dataset.tab===k,key);
     };
+    const assertDateSpacing=async card=>{
+      const axes=await card.locator('.cc-plot .cc-x').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right};}));
+      assert.ok(axes.length>=2,'first and last date remain visible');
+      for(let i=1;i<axes.length;i++)assert.ok(axes[i].left>=axes[i-1].right+3,'date labels must not collide');
+    };
     const capture=async(name,card)=>{if(!shotDir)return;await card.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await card.screenshot({path:path.join(shotDir,[width,preset,scheme,name].join('-')+'.png'),animations:'disabled'});};
     await go('reports');
     const reports=p.locator('#m-reports'),body=reports.locator('#rpBody'),legacy=body.locator('.sd-card .cc-plot .cc-grid').first();
@@ -65,6 +70,7 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
     const sheets=await day.evaluate(e=>cardSheets(e));
     assert.ok(sheets.some(s=>s.rows?.[0]?.[0]==='Дата'&&s.rows[0].includes('План на день')),'embedded Cards retains raw Excel data');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await assertDateSpacing(day);
     await capture('reports',day);
     await body.locator('[data-cpg="emp"]').click();
     await body.locator('.rp-emp').first().waitFor();
@@ -72,6 +78,7 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
     const standalone=p.locator('#m-cards');
     await standalone.locator('[data-super-card] .cc-plot').first().waitFor();
     assert.equal(await standalone.locator('[data-cpg="salons"]').getAttribute('aria-pressed'),'true');
+    await assertDateSpacing(standalone.locator('[data-super-card]').first());
     await capture('cards',standalone.locator('[data-super-card]').first());
     await go('reports');
     await body.locator('.rp-emp').first().waitFor();
@@ -111,6 +118,7 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
     assert.equal(visual.layout,'grid','Analytics shares the Cards layout foundation');
     assert.equal(visual.shops==='none',mobile);
     assert.notEqual(visual.axis,'rgb(0, 0, 0)','axis uses the themed muted color');
+    await assertDateSpacing(analytics);
     await capture('analytics',analytics);
     assert.deepEqual(errors,[]);
     console.log('PASS Reports Cards isolation, independent modes, zero outlet, exports, legacy details/SIM',width,preset,scheme);
