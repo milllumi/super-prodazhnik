@@ -5,6 +5,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const salons=['Ильича','Кукмор','Ленина'],days=Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')+'.12.2026');
 const outlets={salons,by:'salons',cards:[{title:'Проверка Super Card',dir:'Телефоны',kind:'days',salons,days,plan:days.map(()=>10),v:days.map((_,i)=>i===0?[0,7,3]:[null,null,null]),tot:[0,7,3],sums:[]}]};
 const employees={salons,by:'emp',cards:[{title:'Проверка сотрудников',dir:'Телефоны',kind:'emp',rows:[{name:'Сотрудник А',days:2,n:4}],total:4}]};
+const sim={name:'Контроль SIM',grid:[['Торговая точка','Базовые ТП','Bundle','Итого'],['Ильича','2','3','5'],['Кукмор','0','4','4']]};
 (async()=>{
  const server=http.createServer(async(req,res)=>{try{
    const u=new URL(req.url,'http://127.0.0.1'),f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));
@@ -28,9 +29,9 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
     await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
     if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
     await p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();},[preset,scheme]);
-    await p.evaluate(({outlets,employees})=>{
-      const base=api;api=(q,o)=>q.action==='cards_get'?Promise.resolve(q.by==='emp'?employees:outlets):base(q,o);
-    },{outlets,employees});
+    await p.evaluate(({outlets,employees,sim})=>{
+      const base=api;api=(q,o)=>q.action==='cards_get'?Promise.resolve(q.by==='emp'?employees:outlets):q.action==='tm_report'&&q.name==='sim'?Promise.resolve(sim):base(q,o);
+    },{outlets,employees,sim});
     const go=async key=>{
       if(width>=1024)await p.locator('#tabnav [data-tab="'+key+'"]').click();
       else{await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="'+key+'"]').click();}
@@ -74,7 +75,10 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
     assert.ok(await body.locator('.sd-card .cc-plot').first().getAttribute('data-cc-date'),'legacy chart rebinds after returning from Cards');
     assert.equal(await body.getAttribute('data-super-card-view'),null);
     assert.equal(await body.locator('[data-super-card],.cc-card:not(.sd-card)').count(),0);
-    await select('sim');await body.locator('.rp-mc').first().waitFor();
+    await select('sim');await body.locator('.rp-meta').getByText('Контроль SIM',{exact:true}).waitFor();
+    const simTable=body.locator('.rp-tb table');await simTable.waitFor();
+    assert.deepEqual(await simTable.locator('tbody tr').allTextContents(),await p.evaluate(()=>{const el=document.createElement('div');el.innerHTML=rpGrid([['Торговая точка','Базовые ТП','Bundle','Итого'],['Ильича','2','3','5'],['Кукмор','0','4','4']],{});return [...el.querySelectorAll('tbody tr')].map(r=>r.textContent);}));
+    assert.equal(await simTable.locator('tbody tr').count(),2);
     assert.equal(await body.getAttribute('data-super-card-view'),null);
     assert.equal(await body.locator('[data-super-card]').count(),0);
     await go('analytics');
