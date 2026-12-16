@@ -67,7 +67,7 @@
   }
   function mount(){
     document.querySelectorAll('#app :is('+selectors+')').forEach(el=>{
-      if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]')||el.matches('#m-cards .cc-card .rp-sal'))return;
+      if(!seen(el)||el.closest('.print,.dl-export,[data-nocap]')||el.matches('#m-cards .cc-card .rp-sal, #m-analytics .cc-card[data-super-card] .rp-sal, #m-reports #rpBody[data-super-card-view] .cc-card[data-super-card] .rp-sal'))return;
       if(el.parentElement.closest(plots.map(row=>row[0]).join(',')))return;
       if(!isolated(el)&&!el.querySelector('i,svg,canvas,.fb-fact,[data-day]'))return;
       styleCardTools(el);
