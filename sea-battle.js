@@ -7,7 +7,34 @@ function model(rows,s,e,type){
  for(const r of selected){shops.set(r.s,(shops.get(r.s)||0)+1);const key=r.e||'__unknown';const p=people.get(key)||{n:r.n,count:0};p.count++;people.set(key,p);days.set(r.d,(days.get(r.d)||0)+1);}
  return {selected,shops,people,days};
 }
+function validDate(d){
+ if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;
+ const ms=Date.parse(d+'T00:00:00Z');
+ return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===d;
+}
+function validReport(r){
+ if(!r||r.error||r.version!==2||r.role!=='ТМ'||r.first!=='2026-12-07'||!Array.isArray(r.salons)||!Array.isArray(r.checks))return false;
+ if(r.latest!==''&&!validDate(r.latest))return false;
+ const ids=new Set();
+ for(const s of r.salons){
+  if(!s||typeof s.id!=='string'||!s.id||typeof s.n!=='string'||!s.n.trim()||ids.has(s.id))return false;
+  ids.add(s.id);
+ }
+ const seen=new Set();
+ for(const x of r.checks){
+  if(!x||!ids.has(x.s)||!['smart','pack'].includes(x.type)||typeof x.c!=='string'||!x.c||typeof x.id!=='string'||!x.id||typeof x.e!=='string'||typeof x.n!=='string'||!x.n.trim()||!validDate(x.d)||x.d<r.first||x.d>r.latest)return false;
+  const key=JSON.stringify([x.s,x.d,x.c,x.type]);
+  if(seen.has(key))return false;
+  seen.add(key);
+ }
+ return true;
+}
 function mount(host,result){
+ if(!validReport(result)){
+  host.innerHTML='<div class="card empty" role="status">Не удалось проверить целостность данных Морского боя. <button type="button" class="chipb">Повторить</button></div>';
+  host.querySelector('button').onclick=()=>root.loadSeaBattle?.();
+  return;
+ }
  const names=new Map(result.salons.map(x=>[x.id,x.n])), all=result.checks.filter(x=>names.has(x.s)&&['smart','pack'].includes(x.type));
  const categories={smart:{title:'Смартфоны',threshold:'от 40 000 ₽'},pack:{title:'Пакеты услуг',threshold:'от 2 990 ₽'}};
  const states={smart:{s:'',e:'',day:'',limit:50},pack:{s:'',e:'',day:'',limit:50}};
@@ -32,7 +59,7 @@ function mount(host,result){
     $('chart').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{state.day=state.day===b.dataset.day?'':b.dataset.day;state.limit=50;render();$('chart').querySelector('[data-day="'+b.dataset.day+'"]')?.focus({preventScroll:true});});
   }else $('chart').innerHTML='<p class="sub">Нет выгрузки за период отчёта.</p>';
   $('period').textContent='Данные по '+date(result.latest)+(state.day?' · выбран день '+date(state.day):'');
-  $('count').textContent=fmt(shown.length)+' чеков';
+  $('count').textContent=result.latest>=result.first?fmt(shown.length)+' чеков':'Нет данных';
   $('list').innerHTML=shown.length?'<div class="sb-scroll"><table><thead><tr><th>Торговая точка</th><th>Номер чека</th><th>ФИО сотрудника</th></tr></thead><tbody>'+shown.slice(0,state.limit).map(r=>'<tr><td>'+h(names.get(r.s))+'</td><td class="num">'+h(r.c)+'<small>'+date(r.d)+'</small></td><td>'+h(r.n)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="empty">'+(result.latest>=result.first?'Подходящих чеков нет':'Данные за период ещё не загружены')+'</p>';
   $('more').hidden=shown.length<=state.limit;
   $('shops').innerHTML=result.latest<result.first?'<p class="sub">Нет данных за период</p>':tally([...names].filter(([s])=>!state.s||state.s===s).map(([s,n])=>[n,a.shops.get(s)||0]).sort((x,y)=>y[1]-x[1]));
@@ -45,5 +72,5 @@ function mount(host,result){
  $('more').onclick=()=>{state.limit+=50;render();if($('more').hidden)$('list').querySelector('tbody tr:last-child')?.setAttribute('tabindex','-1');};
  switchType('smart');
 }
-root.SeaBattle={mount,model};
+root.SeaBattle={mount,model,validReport};
 })(typeof globalThis!=='undefined'?globalThis:this);

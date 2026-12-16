@@ -45,6 +45,46 @@ const root=path.resolve(__dirname,'..');
     await p.evaluate(()=>setTab('results'));assert.equal(await host.locator('.sea-battle').count(),0);
     console.log('PASS',width,preset,mode);
    }
+   // Exercise real report lifecycle on both mobile and desktop; no real accounts or data.
+   if(width===390||width===1440){
+    await p.evaluate(async()=>{
+     window.__sbBaseApi=api;
+     window.__sbFixture=await api({action:'sea_battle',token:store.get('token')});
+     window.__sbPending=[];
+     api=(q,o)=>q.action==='sea_battle'?new Promise(resolve=>window.__sbPending.push(resolve)):window.__sbBaseApi(q,o);
+     setTab('seabattle');
+    });
+    await p.waitForFunction(()=>window.__sbPending.length===1);
+    assert.equal(await host.locator('.sea-battle').count(),0,'no old data during load');
+    await p.evaluate(()=>{setTab('results');window.__sbPending.shift()(window.__sbFixture);});
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.equal(await host.locator('.sea-battle').count(),0,'late response must not repopulate departed report');
+    await p.evaluate(()=>{setTab('seabattle');});
+    await p.waitForFunction(()=>window.__sbPending.length===1);
+    await p.evaluate(()=>window.__sbPending.shift()({...window.__sbFixture,checks:[],latest:''}));
+    await host.locator('.sea-battle').waitFor();
+    assert.match(await control('list').innerText(),/Данные за период ещё не загружены/);
+    assert.equal(await control('count').innerText(),'Нет данных');
+    assert.deepEqual(await host.locator('.sb-kpi b').allTextContents(),['—','—','—']);
+    await p.evaluate(()=>{void loadSeaBattle();});
+    await p.waitForFunction(()=>window.__sbPending.length===1);
+    await p.evaluate(()=>window.__sbPending.shift()({...window.__sbFixture,checks:[]}));
+    await host.locator('.sea-battle').waitFor();
+    assert.match(await control('list').innerText(),/Подходящих чеков нет/);
+    assert.deepEqual(await host.locator('.sb-kpi b').allTextContents(),['0','0','0']);
+    await p.evaluate(()=>{void loadSeaBattle();});
+    await p.waitForFunction(()=>window.__sbPending.length===1);
+    await p.evaluate(()=>window.__sbPending.shift()({...window.__sbFixture,checks:[...window.__sbFixture.checks,window.__sbFixture.checks[0]]}));
+    await host.getByText('Не удалось проверить целостность данных Морского боя.').waitFor();
+    assert.equal(await host.locator('.sea-battle').count(),0);
+    await host.getByRole('button',{name:'Повторить',exact:true}).click();
+    await p.waitForFunction(()=>window.__sbPending.length===1);
+    await p.evaluate(()=>window.__sbPending.shift()(window.__sbFixture));
+    await control('list').locator('table').waitFor();
+    assert.equal(await control('list').locator('tbody tr').count(),2);
+    await p.evaluate(()=>{api=window.__sbBaseApi;setTab('results');});
+    console.log('PASS',width,'late response, missing vs zero, malformed response and retry');
+   }
    assert.deepEqual(errors,[]);await c.close();
   }
  }finally{await b.close();await new Promise(r=>server.close(r));}
