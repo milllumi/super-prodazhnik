@@ -190,7 +190,7 @@
     }
   }):null;
   function bind(report){
-    if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')))return;
+    if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')&&report.hasAttribute('data-super-card-view'))&&!(report?.id==='anPace'&&report.closest('#m-analytics')))return;
     if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
     for(const host of hosts){
