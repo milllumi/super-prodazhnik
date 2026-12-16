@@ -90,12 +90,17 @@ try {
   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const screen=await plot.evaluate(e=>{const bar=e.querySelector('[data-cc-bar="3"]'),b=bar.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];});
   if(!touch){
-    await p.mouse.move(...screen);
+    const plotBox=await plot.boundingBox();
+    const y1=plotBox.y+plotBox.height*.32,y2=plotBox.y+plotBox.height*.68;
+    await p.mouse.move(screen[0],y1);
     assert.match(clean(await tooltip.innerText()),/04\.12.*Факт: 4 шт/);
     const pt1=await tooltip.boundingBox(),x=await guide.getAttribute('x1');
-    await p.mouse.move(screen[0],screen[1]-45);
+    await p.mouse.move(screen[0],y2);
     const pt2=await tooltip.boundingBox();
-    assert.ok(Math.abs(pt2.y-pt1.y)>20,'tooltip follows cursor Y even on same date');
+    assert.ok(pt2.y-pt1.y>20,'tooltip follows cursor Y in the unclamped plot interior');
+    await p.mouse.move(screen[0],plotBox.y+2);
+    const edge=await tooltip.boundingBox();
+    assert.ok(edge.y<=pt1.y&&edge.y>=plotBox.y-1,'tooltip clamps at the upper edge without leaving the frame');
     assert.equal(await guide.getAttribute('x1'),x,'crosshair snaps to date');
     assert.equal(await plot.getAttribute('data-cc-date'),'26.12','hover does not change export context');
     assert.equal(await a.locator('[data-cc-shop-date]').innerText(),'26.12','hover does not change salon context');
