@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const shotDir=process.env.SUPER_CARD_SHOTS;
 const salons=['Ильича','Кукмор','Ленина'],days=Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')+'.12.2026');
 const outlets={salons,by:'salons',cards:[{title:'Проверка Super Card',dir:'Телефоны',kind:'days',salons,days,plan:days.map(()=>10),v:days.map((_,i)=>i===0?[0,7,3]:[null,null,null]),tot:[0,7,3],sums:[]}]};
 const employees={salons,by:'emp',cards:[{title:'Проверка сотрудников',dir:'Телефоны',kind:'emp',rows:[{name:'Сотрудник А',days:2,n:4}],total:4}]};
@@ -18,7 +19,9 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
  let browser;
  try{
   browser=await chromium.launch({...(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{}),args:['--no-sandbox']});
-  for(const [width,preset,scheme] of [[1440,'classic','light'],[390,'pixel','dark'],[320,'comic','light'],[1440,'style','dark']]){
+  if(shotDir)await fs.mkdir(shotDir,{recursive:true});
+  const cases=shotDir?[1440,390,320].flatMap(width=>['classic','pixel','style','comic'].flatMap(preset=>['light','dark'].map(scheme=>[width,preset,scheme]))):[[1440,'classic','light'],[390,'pixel','dark'],[320,'comic','light'],[1440,'style','dark']];
+  for(const [width,preset,scheme] of cases){
    const mobile=width<680,c=await browser.newContext({viewport:{width,height:900},hasTouch:mobile,isMobile:mobile,colorScheme:scheme,reducedMotion:'reduce',serviceWorkers:'block'});
    try{
     await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
@@ -37,6 +40,7 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
       else{await p.locator('#mnav [data-mt="__more"]').click();await p.locator('#msheet [data-mt="'+key+'"]').click();}
       await p.waitForFunction(k=>WRAP.dataset.tab===k,key);
     };
+    const capture=async(name,card)=>{if(!shotDir)return;await card.scrollIntoViewIfNeeded();await card.screenshot({path:path.join(shotDir,[width,preset,scheme,name].join('-')+'.png'),animations:'disabled'});};
     await go('reports');
     const reports=p.locator('#m-reports'),body=reports.locator('#rpBody'),legacy=body.locator('.sd-card .cc-plot .cc-grid').first();
     await legacy.waitFor({state:'attached'});
@@ -60,12 +64,14 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
     const sheets=await day.evaluate(e=>cardSheets(e));
     assert.ok(sheets.some(s=>s.rows?.[0]?.[0]==='Дата'&&s.rows[0].includes('План на день')),'embedded Cards retains raw Excel data');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await capture('reports',day);
     await body.locator('[data-cpg="emp"]').click();
     await body.locator('.rp-emp').first().waitFor();
     await go('cards');
     const standalone=p.locator('#m-cards');
     await standalone.locator('[data-super-card] .cc-plot').first().waitFor();
     assert.equal(await standalone.locator('[data-cpg="salons"]').getAttribute('aria-pressed'),'true');
+    await capture('cards',standalone.locator('[data-super-card]').first());
     await go('reports');
     await body.locator('.rp-emp').first().waitFor();
     assert.equal(await body.locator('[data-cpg="emp"]').getAttribute('aria-pressed'),'true');
@@ -92,6 +98,7 @@ const sim={name:'Контроль SIM',grid:[['Торговая точка','Б�
     assert.equal(await analytics.locator('[data-cc-tooltip]').isVisible(),true);
     await p.keyboard.press('Escape');
     assert.equal(await analytics.locator('[data-cc-tooltip]').isVisible(),false);
+    await capture('analytics',analytics);
     assert.deepEqual(errors,[]);
     console.log('PASS Reports Cards isolation, independent modes, zero outlet, exports, legacy details/SIM',width,preset,scheme);
    }finally{await c.close();}
