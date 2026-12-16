@@ -23,7 +23,7 @@ jobs:
         run: |
           failed=0
           for f in tests/*.cjs; do
-            case "$f" in *-browser.cjs|*release-notice-preflight.cjs|*release-probe.cjs) continue;; esac
+            case "$f" in *-browser.cjs|*release-notice-preflight.cjs|*release-probe.cjs|*sea-battle-api-smoke.cjs) continue;; esac
             echo "::group::$f"
             node "$f" || failed=1
             echo "::endgroup::"
@@ -47,3 +47,16 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run synthetic browser regression
         run: node tests/${{ matrix.suite }}-browser.cjs
+
+  live-api-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check separate v103 deployment and reject invalid sessions
+        run: node tests/sea-battle-api-smoke.cjs
