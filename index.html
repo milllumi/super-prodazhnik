@@ -4652,7 +4652,7 @@ window.TMBonus={
 <link rel="stylesheet" href="theme-screen-transition.css">
 <script src="theme-screen-transition.js" defer></script>
 <link rel="stylesheet" href="day-presentation.css?v=matrix-nowrap1">
-<script src="day-presentation.js?v=matrix-nowrap1"></script>
+<script src="day-presentation.js?v=matrix-nowrap1-stablewidth1"></script>
 <script src="day-sheet-calculator.js?v=1"></script>
 <script src="saved-slices.js"></script>
 <link rel="stylesheet" href="vmr-workflow.css">
@@ -4679,7 +4679,7 @@ window.TMBonus={
 <link rel="stylesheet" href="site-loader.css?v=sl-standard1">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
 <script src="site-loader.js?v=sl-standard1"></script>
-<link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
+<link rel="stylesheet" href="cards-compact.css?v=cards-comment2-railfit1">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=action-rails1">
@@ -8030,7 +8030,9 @@ function dayComboDraw(d){
   if(DYP.salon&&!activeSal.some(x=>x.name===DYP.salon))DYP.salon='';
   const model=month?D.build(sal,{...DYP,mode,date},dayPlanOf):D.matrix(activeSal,{...DYP,mode,date,hasMonth:selected.hasMonth,pastLoaded:selected.pastLoaded,sheetPlan:source?.data});
   if(month)DYP.metric=model.metric||'phones';
-  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):waiting?null:D.renderMatrix(model,{...selected,sourceLoading:source?.loading,sourceError:source?.error});
+  // Use the same authorized territory to size columns even when one salon is selected.
+  const widthModel=!month&&!waiting&&DYP.salon?D.matrix(activeSal,{...DYP,salon:'',mode,date,hasMonth:selected.hasMonth,pastLoaded:selected.pastLoaded,sheetPlan:source?.data}):model;
+  const content=month?(model.metric?D.render(model,{under:DYP.under, short:rpShort}):null):waiting?null:D.renderMatrix(model,{...selected,widthModel,sourceLoading:source?.loading,sourceError:source?.error});
   const legacy=month&&!DYP.salon?dayMonthHTML(d):'';
   const txt=content?.copyable?content.text:null;
   const sel=(id,label,pairs,value,disabled=false)=>'<label for="'+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'"'+(disabled?' disabled':'')+'>'+pairs.map(([v,name])=>'<option value="'+esc(v)+'"'+(v===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
