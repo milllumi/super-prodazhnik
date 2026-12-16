@@ -72,6 +72,17 @@ const employees={salons,by:'emp',cards:[{title:'Проверка сотрудн�
     await select('sim');await body.locator('.rp-mc').first().waitFor();
     assert.equal(await body.getAttribute('data-super-card-view'),null);
     assert.equal(await body.locator('[data-super-card]').count(),0);
+    await go('analytics');
+    const pace=p.locator('#m-analytics [data-an-tab="pace"]');
+    if(await pace.isVisible())await pace.click();
+    const analytics=p.locator('#m-analytics #anPace .cc-card[data-super-card]').first(),plot=analytics.locator('.cc-plot');
+    await plot.waitFor();
+    assert.equal(await plot.getAttribute('tabindex'),'0','Analytics graph must bind keyboard and pointer handlers');
+    await plot.focus();await p.keyboard.press('Home');await p.keyboard.press('Enter');
+    assert.equal(await plot.getAttribute('data-cc-date'),await plot.locator('.cc-x').first().textContent());
+    assert.equal(await analytics.locator('[data-cc-tooltip]').isVisible(),true);
+    await p.keyboard.press('Escape');
+    assert.equal(await analytics.locator('[data-cc-tooltip]').isVisible(),false);
     assert.deepEqual(errors,[]);
     console.log('PASS Reports Cards isolation, independent modes, zero outlet, exports, legacy details/SIM',width,preset,scheme);
    }finally{await c.close();}
