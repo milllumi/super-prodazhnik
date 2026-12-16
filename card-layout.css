@@ -188,18 +188,18 @@ html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn 
 #app :is(#m-cards,#m-reports) .cc-card {
   --cc-fact:#5097dc;--cc-latest:#008b83;--cc-trend-color:#7650d5;--cc-plan-color:#b76b10;
   --cc-selection:var(--cc-muted);
-  padding:9px 12px;
+  padding:var(--rp-pad);
 }
 @media(prefers-color-scheme:dark){
  #app :is(#m-cards,#m-reports) .cc-card{--cc-fact:#62a6ed;--cc-latest:#37d9c5;--cc-trend-color:#bca4ff;--cc-plan-color:#ffc066}
 }
 html[data-theme="dark"] #app :is(#m-cards,#m-reports) .cc-card{--cc-fact:#62a6ed;--cc-latest:#37d9c5;--cc-trend-color:#bca4ff;--cc-plan-color:#ffc066}
 html[data-theme="light"] #app :is(#m-cards,#m-reports) .cc-card{--cc-fact:#5097dc;--cc-latest:#008b83;--cc-trend-color:#7650d5;--cc-plan-color:#b76b10}
-#app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
-#app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar>[data-rd-title]{grid-column:1/-1;grid-row:1}
-#app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar>.cc-layout{grid-column:1/-1;grid-row:2;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:8px}
-#app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar>.xt[data-rb-tools]{grid-column:1/-1;grid-row:3;justify-self:end;justify-content:flex-end;flex-wrap:nowrap;gap:3px}
-#app :is(#m-cards,#m-reports) .cc-card .rp-dh .rp-big{white-space:nowrap;overflow-wrap:normal;font-size:20px}
+#app #m-cards .cc-card.rd-with-toolbar{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
+#app #m-cards .cc-card.rd-with-toolbar>[data-rd-title]{grid-column:1/-1;grid-row:1}
+#app #m-cards .cc-card.rd-with-toolbar>.cc-layout{grid-column:1/-1;grid-row:2;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:8px}
+#app #m-cards .cc-card.rd-with-toolbar>.xt[data-rb-tools]{grid-column:1/-1;grid-row:3;justify-self:end;justify-content:flex-end;flex-wrap:nowrap;gap:3px}
+#app :is(#m-cards,#m-reports) .cc-card .rp-dh .rp-big{white-space:normal;overflow-wrap:anywhere;font-size:20px}
 #app :is(#m-cards,#m-reports) .cc-card .rp-dh h2{font-size:16px;line-height:1.2;margin:0}
 #app :is(#m-cards,#m-reports) .cc-card .rp-dh .eyebrow{display:none}
 #app :is(#m-cards,#m-reports) .cc-card .cc-chart{padding:4px 5px 2px}
@@ -219,14 +219,13 @@ html[data-theme="light"] #app :is(#m-cards,#m-reports) .cc-card{--cc-fact:#5097d
 #app :is(#m-cards,#m-reports) .cc-card .cc-shop-caption{font-size:11px}
 #app :is(#m-cards,#m-reports) .cc-card .cc-shops :is(.rp-sv,.cc-shop-day){white-space:nowrap}
 @container(max-width:680px){
- #app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar>.cc-layout{grid-template-columns:minmax(0,1fr)}
+ #app #m-cards .cc-card.rd-with-toolbar>.cc-layout{grid-template-columns:minmax(0,1fr)}
  #app :is(#m-cards,#m-reports) .cc-card .cc-shops{border-inline-start:0;padding-inline-start:0}
 }
 @media(max-width:730px){
- #app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar>.cc-layout{grid-template-columns:minmax(0,1fr)}
- #app :is(#m-cards,#m-reports) .cc-card .cc-shops{display:none!important}
- #app :is(#m-cards,#m-reports) .cc-card{padding:8px}
- #app :is(#m-cards,#m-reports) .cc-card.rd-with-toolbar>.xt[data-rb-tools]{justify-self:stretch;justify-content:space-between;gap:2px;flex-wrap:wrap}
+ #app #m-cards .cc-card.rd-with-toolbar>.cc-layout{grid-template-columns:minmax(0,1fr)}
+ #app #m-cards .cc-card .cc-shops{display:none!important}
+ #app #m-cards .cc-card.rd-with-toolbar>.xt[data-rb-tools]{justify-self:stretch;justify-content:space-between;gap:2px;flex-wrap:wrap}
  html[data-pre]:root #app :is(#m-cards,#m-reports) .cc-card .xt[data-rb-tools] :is(button[data-x],.chart-copy-btn){font-size:11px!important;min-height:44px!important;min-width:44px;padding:3px 4px!important}
  html[data-pre]:root #app :is(#m-cards,#m-reports) .cc-card .xt[data-rb-tools] :is(button[data-x],.chart-copy-btn) svg{display:none!important}
 }
