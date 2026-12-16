@@ -44,13 +44,13 @@
     const havePlan=Array.isArray(plan)&&plan.some(finite);
     const design={title,labels:labels.map(date),actual,plan:havePlan?plan:null,unit,recent,outletActual,showTrend,closure};
     const payload=esc(JSON.stringify(design)), haveTrend=showTrend&&trend(actual).length>0;
-    const trendLabel='Тренд · до 3 дней';
+    const trendLabel='Тренд';
     return `<section class="cc-chart" data-cards-chart="${payload}" aria-label="График: ${esc(title)}">
       <div class="cc-frame">
         <svg class="cc-plot rp-svg" data-card-chart-copy role="img" aria-label="${esc(title)}" aria-describedby="${esc(id)}-chart-help" aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space Escape" viewBox="0 0 640 230"></svg>
         <div class="cc-tip" data-cc-tooltip data-nocap hidden aria-hidden="true"></div>
       </div>
-      <div class="cc-legend"><span class="cc-key">Факт</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}<span class="cc-legend-help">Нажмите на столбец, чтобы закрепить день</span></div>
+      <div class="cc-legend"><span class="cc-key">Факт</span><span class="cc-key cc-key-latest">Последний день</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}</div>
       <span class="cc-sr" id="${esc(id)}-chart-help">Просмотрите дни стрелками, клавишами Home и End. Закрепите день клавишей Enter или Пробел; Escape отменяет закрепление.${haveTrend?' Тренд — скользящее среднее не более чем по трём последовательным известным дням.':''}</span>
       <span class="cc-sr" data-cc-status role="status"></span>
       <template data-cc-export>${design.labels.map((_,k)=>`<desc data-tip="${attr(tip(k))}"></desc>`).join('')}</template>
@@ -77,15 +77,16 @@
     const layout=host.closest('.cc-layout'), shops=layout?.querySelector('.cc-shops');
     const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
     const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
-    const base=width<420?218:240;
+    const base=width<420?164:217;
     // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
+    const height=base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;
     const {w,h,l,r,t,b,x,y,dx,ticks}=geometry(width,height,d);state.geo={x,y,dx,l,t,b,w,h};
     svg.style.height=height+'px';
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    svg.setAttribute('preserveAspectRatio','xMidYMid meet');
     const labels=ticksFor(d.labels.length,dx,41);
     const curves=d.plan?root.DailyChart?.curve(d.plan,x,y):null;
     const trendValues=Array(d.actual.length).fill(null);
@@ -94,7 +95,7 @@
     const trendPath=d.showTrend?root.DailyChart?.curve(trendValues,x,y).d:null;
     const trendLine=trendPath?`<path class="cc-trend-line" d="${trendPath}" aria-hidden="true"/>`:'';
     const grid=ticks.map(v=>`<line class="cc-grid${v===0?' cc-zero':''}" x1="${l}" y1="${n(y(v))}" x2="${w-r}" y2="${n(y(v))}"/><text class="cc-axis" x="${l-5}" y="${n(y(v)+3)}" text-anchor="end">${esc(tickLabel(v))}</text>`).join('');
-    const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
+    const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar${i===d.recent?' cc-latest':''}" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
     const plan=curves?(curves.d?`<path class="cc-plan-line chart-plan-curve" d="${curves.d}"/>`:'')+curves.dots.map(([px,py])=>`<circle class="cc-plan-dot" cx="${n(px)}" cy="${n(py)}" r="2.1"/>`).join(''):'';
     const dates=d.labels.map((v,i)=>labels.has(i)?`<text class="cc-axis cc-x" data-cc-axis="${i}" x="${n(x(i))}" y="${h-7}" text-anchor="${i===0&&dx<36?'start':i===d.labels.length-1&&dx<36?'end':'middle'}" dx="${i===0&&dx<36?-dx/2+2:i===d.labels.length-1&&dx<36?dx/2-2:0}">${esc(v)}</text>`:'').join('');
     svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${trendLine}<line class="cc-crosshair" data-cc-crosshair data-nocap aria-hidden="true" visibility="hidden" y1="${t}" y2="${h-b}"/>${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
@@ -139,7 +140,7 @@
     if(tip.dataset.ccIndex!==String(i)||tip.dataset.ccPinned!==String(pinned)){
       const {fact,plan,closure}=info(s,i);
       tip.dataset.ccIndex=String(i);tip.dataset.ccPinned=String(pinned);
-      tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${plan===null?'':`<span>План: ${esc(plan)}</span>`}${closure===null?'':`<span>Выполнение: ${esc(closure)}</span>`}${pinned?'<small>День закреплён</small>':''}`;
+      tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${plan===null?'':`<span>План: ${esc(plan)}</span>`}${closure===null?'':`<span>${esc(closure)}</span>`}${pinned?'<small>День закреплён</small>':''}`;
     }
     guide.setAttribute('x1',n(geo.x(i)));guide.setAttribute('x2',n(geo.x(i)));
     tip.hidden=false;
@@ -199,9 +200,9 @@
       svg.addEventListener('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;
         s.focusI=null;
-        const i=cellOf(s,e);if(i>=0)showTip(s,i,e);else hideTip(s);
+        const i=cellOf(s,e);if(i>=0){select(s,i);showTip(s,i,e);}else{select(s,Math.max(0,s.d.recent));hideTip(s);}
       });
-      const rest=()=>{s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else hideTip(s);};
+      const rest=()=>{s.focusI=null;if(s.pinned)showTip(s,s.i,null,true);else{select(s,Math.max(0,s.d.recent));hideTip(s);}};
       svg.addEventListener('pointerleave',rest);
       svg.setAttribute('tabindex','0');
       svg.addEventListener('blur',rest);
