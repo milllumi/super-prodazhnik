@@ -7606,8 +7606,8 @@ function rpDaysCard(cd,i){
   RPTX[ctxId] = () => rpCardsText(cd, labels, lj, f, tot);
   const plotOpts={color:col,line:plan,f,extra:i=>rank.map(j=>cd.v[i][j]!=null?rpShort(cd.salons[j])+': '+f(cd.v[i][j]):null).filter(Boolean)};
   const chart=skin?skin.render({title:cd.title,labels,actual:perDay,plan,unit,tip:i=>rpTip(i,labels,perDay,plotOpts),id:ctxId,
-    outletActual:cd.v.map(row=>rank.map(j=>Number.isFinite(row[j])?row[j]:null))}):rpBars(perDay,labels,plotOpts);
-  return `<section class="card rp-dir${skin?' cc-card':''}" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
+    superCard:true,outletActual:cd.v.map(row=>rank.map(j=>Number.isFinite(row[j])?row[j]:null))}):rpBars(perDay,labels,plotOpts);
+  return `<section class="card rp-dir${skin?' cc-card':''}"${skin?' data-super-card':''} data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
     <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
     ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3><div class="cc-shop-caption">Итог месяца · за <span data-cc-shop-date></span></div>':'<div class="rp-chart">'+chart+'</div>'}
     <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${(Number.isFinite(tot[j])&&tot[j]!==0?Math.max(2,Math.abs(tot[j])/mxT*100):0).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${skin?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за выбранную дату">—</div>':''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
@@ -8126,7 +8126,7 @@ function decorate(root=document){
     xt.innerHTML = `<button type="button" data-x="img" title="Копировать как картинку" aria-label="Копировать как картинку">${ICO_IMG}</button>` +
       (el.dataset.ctx ? `<button type="button" data-x="txt" title="Копировать текстом: ТТ — прогноз — день — динамика" aria-label="Копировать текстом">${ICO_TXT}</button>` : '') +
       (canXl() && hasT ? `<button type="button" data-x="xl" title="Скачать в Excel" aria-label="Скачать в Excel">${ICO_XL}</button>` : '');
-    if(el.closest('#m-reports,#m-cards')){
+    if(el.closest('#m-reports,#m-cards')||el.matches('#m-analytics .cc-card[data-super-card]')){
       const heading=el.querySelector(':scope > :is(.rp-dh,.rp-h,.rp-mh,h2,h3,.eyebrow)');
       if(heading){
         heading.setAttribute('data-rd-title','');
@@ -8415,6 +8415,26 @@ function anHeat(d){
 }
 /* 2. темп по неделям: факт по неделям, накопление и «нужный темп» */
 function anWeeks(dim){ const w=[]; for (let a=1;a<=dim;a+=7) w.push([a, Math.min(dim,a+6)]); if (w.length>1 && w[w.length-1][1]-w[w.length-1][0]<2){ const l=w.pop(); w[w.length-1][1]=l[1]; } return w; }
+// Daily Super Card uses the same scoped Analytics source and calendar plan as anPace.
+function analyticsDailyCard(sal,dim,ps,k,rubK,meta,plan){
+  if(!sal.length||!Number.isInteger(dim)||dim<1||dim>31)return '';
+  const matches=x=>k==='turn'?rubK.includes(x.key):x.key===k;
+  const sources=sal.map(s=>s.dirs.filter(matches));
+  const sample=sources.flatMap(xs=>xs.flatMap(x=>x.days||[])).map(z=>String(z.d||'')).find(d=>/^\d{1,2}\.\d{2}\.\d{4}$/.test(d));
+  if(!sample)return '';
+  const suffix=sample.slice(sample.indexOf('.'));
+  const days=Array.from({length:dim},(_,i)=>String(i+1).padStart(2,'0')+suffix);
+  const maps=sources.map(xs=>{const result=new Map();for(const x of xs)for(const z of x.days||[]){
+    const d=String(z.d||''),n=Number(d.split('.')[0]);
+    if(d.slice(d.indexOf('.'))!==suffix||!Number.isInteger(n)||n<1||n>Math.min(ps,dim)||!Number.isFinite(z.v))continue;
+    result.set(n,(result.get(n)||0)+z.v);
+  }return result;});
+  const v=days.map((_,i)=>maps.map(m=>m.has(i+1)?m.get(i+1):null));
+  const tot=maps.map(m=>m.size?[...m.values()].reduce((a,b)=>a+b,0):null);
+  const model={title:(meta.label||'Продажи')+' · по дням',dir:'Темп продаж',unit:meta.unit,salons:sal.map(s=>s.name),days,v,tot,
+    plan:Number.isFinite(plan)&&plan>0?days.map(()=>plan/dim):days.map(()=>null),sums:[]};
+  return rpDaysCard(model,0);
+}
 function anPace(d,view){
   const sal = anSalons(d), dim = d.daysInMonth||30;
   const cutoff=d.today>0&&d.today<=dim?d.today:dim;
@@ -8468,7 +8488,8 @@ function anPace(d,view){
   const graph=`<div class="an-legend"><span><i style="background:${COLORS[k]||'var(--blue)'};opacity:.35"></i>Факт за неделю</span><span><i style="background:${COLORS[k]||'var(--blue)'}"></i>Факт накоплением</span><span><i class="dash"></i>План накоплением</span></div>${svg}`;
   const table=`<div class="tbl mtable dr-wide"${view?' tabindex="0" role="region" aria-label="Таблица темпа по неделям"':''}><table class="dr-t2"><thead><tr><th class="l">Дни</th><th>Факт</th><th>Нужно</th><th>Накоплено</th><th>Нужно накоплением</th><th>К плану</th></tr></thead><tbody>${tr}</tbody></table></div>`;
   const rules='Нужный темп — план месяца, равномерно распределённый по дням. «К плану» — накопленный факт к накопленному плану на конец недели (для идущей недели — по текущую дату отчёта).';
-  if(!view)return `<div class="card fade"><div class="eyebrow">Темп по неделям</div><h2>Факт, накопление и нужный темп</h2>${chips}${recent}${graph}${table}<div class="note-s" style="margin-top:10px">${rules}</div></div>`;
+  const daily=analyticsDailyCard(sal,dim,ps,k,rubK,meta,plan);
+  if(!view)return `<div class="card fade"><div class="eyebrow">Темп по неделям</div><h2>Факт, накопление и нужный темп</h2>${chips}${recent}${graph}${table}<div class="note-s" style="margin-top:10px">${rules}</div></div>${daily}`;
   const weekEnd=Math.min(selection.b,endDay);
   const weekPlan=selection.started?plan*(weekEnd-selection.a+1)/dim:null;
   const bucket=selection.fact?selection.f:null;
@@ -8483,7 +8504,7 @@ function anPace(d,view){
       <dl class="an4-kv"><div><dt>План недели к дате</dt><dd>${fmtU(weekPlan,meta.unit)}</dd></div><div><dt>Отклонение</dt><dd>${signed(change)}</dd></div></dl>
       <span class="an4-state" data-state="${change==null?'none':change>=0?'ready':'below'}">${status}</span></section>
       <section class="card an4-surface"><h3>До плана месяца</h3><strong class="an4-monthnum">${fmtU(hasFact?Math.max(0,plan-cum):null,meta.unit)}</strong>
-      <dl class="an4-kv"><div><dt>План месяца</dt><dd>${fmtU(plan,meta.unit)}</dd></div><div><dt>Дней после даты отчёта</dt><dd>${endDay?fmt(dim-endDay):'—'}</dd></div></dl></section></aside></div>`;
+      <dl class="an4-kv"><div><dt>План месяца</dt><dd>${fmtU(plan,meta.unit)}</dd></div><div><dt>Дней после даты отчёта</dt><dd>${endDay?fmt(dim-endDay):'—'}</dd></div></dl></section></aside></div>${daily}`;
 }
 /* 3. вклад сотрудников в салон (отчёт «Сотрудники ДЛ») */
 function anParseDL(g){
@@ -8637,6 +8658,7 @@ function analyticsPaceRender(view,preserve=false){
     view.weekly=!!target.querySelector('[data-an-weekly]')?.open;
   }
   view.summary=null; target.innerHTML=anPace(view.d,view);
+  if(target.querySelector('[data-super-card]')){decorate(target);globalThis.CardsCharts?.bind(target);}
   const kpi=globalThis.AnalyticsKpiForecast?.render(view.d?.analyticsForecast,view.kpiShop);
   if(kpi)target.insertAdjacentHTML('beforeend',kpi);
   analyticsHeadline(view);
@@ -8657,7 +8679,7 @@ function loadAnalytics(openRisk=false){
   analyticsView=view;
   if(!tm){
     el.innerHTML=`<div class="an4"><header class="an4-intro"><p class="an4-kicker">Диагностика продаж</p><h1>Аналитика</h1><p class="an4-muted">${esc(d.month||'')} · доступные салоны</p></header>${analyticsTabs(view)}</div>`;
-    const showPace=()=>{el.querySelector('#anPace').innerHTML=anPace(d);};
+    const showPace=()=>{const target=el.querySelector('#anPace');target.innerHTML=anPace(d);if(target.querySelector('[data-super-card]')){decorate(target);globalThis.CardsCharts?.bind(target);}};
     showPace();analyticsSelect(view,view.active,!!wasFocused||openRisk);
     el.onchange=null;el.onkeydown=e=>analyticsTabKey(view,e);
     el.onclick=e=>{
