@@ -40,7 +40,12 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   }
   assert.match(clean(await summary.innerText()),/25 ₽.*20 ₽.*125%/);
   assert.equal(await pace.locator('[data-chart-last]').count(),0,'no last-day banner on cumulative sales');
-  assert.match(await pace.locator('path.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  const weeklyCard=pace.locator('.an4-grid > .an4-surface').first(), dailyCard=pace.locator('.cc-card[data-super-card]').first();
+  assert.match(await weeklyCard.locator('path.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  assert.match(await dailyCard.locator('path.cc-plan-line.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  assert.equal(await dailyCard.locator('.cc-plot').getAttribute('data-cc-date'),'02.12');
+  assert.equal(clean(await dailyCard.locator('.cc-plot').getAttribute('data-cc-fact')),'0 ₽');
+  assert.equal(clean(await dailyCard.locator('.cc-plot').getAttribute('data-cc-plan')),'10 ₽');
   const weekChoice=pace.locator('select[data-an-week]');
   assert.match(await weekChoice.locator('option').first().textContent(),/1–7.*Декабрь 2026/);
   assert.match(await pace.locator('.an4-week').innerText(),/25/);
@@ -49,9 +54,9 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   assert.match(await pace.locator('.an4-monthnum').innerText(),/275/);
   await p.waitForFunction(()=>!!document.querySelector('#anPace .chart-copy-btn'));
   if(width===1440){
-   const download=p.waitForEvent('download');await pace.locator('.chart-copy-btn').first().click();assert.match((await download).suggestedFilename(),/\.png$/);
-   await pace.locator('button[data-x=xl]').waitFor({state:'attached'});
-   await pace.locator('.xt > .rb-more').click();const excel=p.waitForEvent('download');await pace.locator('button[data-x=xl]').click();assert.match((await excel).suggestedFilename(),/\.xlsx?$/);
+   const download=p.waitForEvent('download');await weeklyCard.locator('.chart-copy-btn').click();assert.match((await download).suggestedFilename(),/\.png$/);
+   await weeklyCard.locator('button[data-x=xl]').waitFor({state:'attached'});
+   const more=weeklyCard.locator('.xt > .rb-more');if(await more.isVisible())await more.click();const excel=p.waitForEvent('download');await weeklyCard.locator('button[data-x=xl]').click();assert.match((await excel).suggestedFilename(),/\.xlsx?$/);
   }
   const weekly=pace.locator('details[data-an-weekly]');
   assert.equal(await weekly.evaluate(e=>e.open),false);
