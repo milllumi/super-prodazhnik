@@ -85,7 +85,7 @@
     const ordered=actions.sort((a,b)=>rank(a)-rank(b));
     const primary=ordered.find(n=>!n.hidden);
     // Approved Super Card: keep original action nodes and listeners, no overflow.
-    if(tools.closest("#m-cards .cc-card, #m-reports .cc-card")){
+    if(tools.closest("#m-cards .cc-card")){
       if(state){if(active===state)close(state);state.trigger.hidden=true;}
       for(const node of ordered)node.toggleAttribute("data-rb-primary",node===primary);
       ordered.forEach((node,i)=>{if(tools.children[i]!==node)tools.insertBefore(node,tools.children[i]||null);});
