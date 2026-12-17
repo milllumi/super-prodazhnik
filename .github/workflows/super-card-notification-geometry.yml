@@ -1,0 +1,96 @@
+name: Notification geometry comparison (no deploy)
+on:
+  push:
+    branches: ['audit/super-card-baseline-visual-141']
+    paths: ['.github/workflows/super-card-notification-geometry.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache pinned browser downloads and npm package cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: design-qa-${{ runner.os }}-${{ runner.arch }}-ubuntu24-node22-pw1.56.1-v1
+      - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
+      - name: Install and verify pinned Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright install chromium
+          smoke() { node -e "const {chromium}=require('playwright'); (async()=>{const b=await chromium.launch({args:['--no-sandbox']});try{const p=await b.newPage();await p.setContent('<h1>ready</h1>');if(await p.locator('h1').textContent()!=='ready')throw Error('Chromium smoke failed');}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)})"; }
+          if ! smoke; then
+            npx playwright install --with-deps chromium
+            smoke
+          fi
+      - name: Select exact tested revision
+        shell: bash
+        run: |
+          if [[ "${{ matrix.version }}" == baseline ]]; then git checkout --detach 536a99517f4db83e1f049d5c0f9a754dc5c3214e; else git checkout --detach 2b0401a7906b7207690994b755e9f6c7b9918470; fi
+          git rev-parse HEAD
+      - name: Repeat the disputed notification geometry scenario six times
+        shell: bash
+        run: |
+          cat > audit-notification-geometry.cjs <<'NODE'
+          const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
+          const {chromium}=require('playwright');
+          const root=process.cwd(),output=path.join(root,'audit-notification-geometry');
+          const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};
+          (async()=>{
+           await fs.mkdir(output,{recursive:true});
+           const server=http.createServer(async(req,res)=>{try{
+            const u=new URL(req.url,'http://127.0.0.1'),f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));
+            assert.ok(f.startsWith(root+'/'));res.setHeader('content-type',mime[path.extname(f)]||'application/octet-stream');res.end(await fs.readFile(f));
+           }catch{res.statusCode=404;res.end();}});
+           await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+           const browser=await chromium.launch({args:['--no-sandbox']});const rows=[];
+           const measure=el=>{const f=[...el.querySelectorAll('.nt-gr button')],foot=el.querySelector('.th-f'),s=foot.querySelector('small');return {fonts:document.fonts.status,filters:f.map(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return {label:e.textContent,height:r.height,width:r.width,scroll:e.scrollWidth,client:e.clientWidth,font:c.fontFamily,size:c.fontSize,minHeight:c.minHeight,overflow:c.overflow}}),statusWidth:s?.getBoundingClientRect().width,footerWidth:foot.clientWidth,panelWidth:el.clientWidth,panelScroll:el.scrollWidth};};
+           try{for(let n=0;n<6;n++){
+            const c=await browser.newContext({viewport:{width:390,height:900},hasTouch:true,isMobile:true,colorScheme:'light',reducedMotion:'reduce',serviceWorkers:'block'});
+            try{
+             await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+             await c.addInitScript(()=>localStorage.setItem('ny','0'));
+             const p=await c.newPage();p.setDefaultTimeout(10000);
+             await p.goto(origin+'/',{waitUntil:'domcontentloaded'});await p.locator('#login').waitFor();
+             await p.screenshot({path:path.join(output,'login-'+n+'.png')});
+             await p.locator('#btnIntranet').click();await p.locator('[data-demo="tm"]').click();
+             await p.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
+             if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
+             await p.evaluate(()=>{store.set(themeKey(),JSON.stringify({pre:'style',scheme:'light',layout:true}));themeLoad();});
+             assert.equal(await p.locator('html').getAttribute('data-pre'),'style');assert.equal(await p.locator('html').getAttribute('data-theme'),'light');
+             await p.locator('#btnBell').click();const panel=p.locator('#notifPanel');await panel.waitFor({state:'visible'});
+             const initial=await panel.evaluate(measure);
+             await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+             const settled=await panel.evaluate(measure);
+             await p.screenshot({path:path.join(output,'panel-'+n+'.png')});
+             rows.push({n,initial,settled});console.log('GEOMETRY '+JSON.stringify(rows.at(-1)));
+            }finally{await c.close();}
+           }}finally{await browser.close();await new Promise(r=>server.close(r));await fs.writeFile(path.join(output,'geometry.json'),JSON.stringify(rows,null,2));}
+           assert.equal(rows.length,6);
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" node audit-notification-geometry.cjs' _ "$(id -un)" "$HOME" "$PATH"
+      - name: Store measured geometry
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: notification-geometry-${{ matrix.version }}
+          path: audit-notification-geometry/
+          if-no-files-found: error
+          retention-days: 30
