@@ -13,6 +13,38 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   const demo=await c0.newPage();await demo.goto(origin);await demo.locator('#btnIntranet').click();await demo.locator('[data-demo="seller"]').click();
   await demo.waitForFunction(()=>typeof DATA!=='undefined'&&DATA&&GATE_DONE);
   const fixture=await demo.evaluate(()=>DATA);
+  // A failed welcome handoff must never strand the app in an inert state.
+  await demo.locator('#siteBoot .sl-screen').waitFor({state:'hidden'});
+  const lifecycleErrors=[];demo.on('pageerror',e=>lifecycleErrors.push(e.message));
+  await demo.evaluate(()=>{
+    const probe=document.createElement('section');probe.id='loaderLifecycleProbe';probe.setAttribute('aria-busy','false');document.body.append(probe);
+    const boot=globalThis.SiteBootLoader;
+    if(!boot.begin(probe,()=>null)||!boot.greet('Тест Проверка',()=>true,null))throw Error('Unable to start lifecycle probe');
+    document.querySelector('#siteBoot .sl5-white').remove();
+    window.__loaderRevealed=false;boot.revealed().then(()=>window.__loaderRevealed=true);
+  });
+  await demo.waitForFunction(()=>window.__loaderRevealed&&document.querySelector('#siteBoot .sl-screen').hidden&&!document.getElementById('loaderLifecycleProbe').hasAttribute('inert'),null,{timeout:3500});
+  assert.equal(await demo.locator('#loaderLifecycleProbe').getAttribute('aria-busy'),'false');
+  // Cancel one generation while the animation promise remains pending.
+  await demo.evaluate(()=>{
+    const probe=document.getElementById('loaderLifecycleProbe'),boot=globalThis.SiteBootLoader;
+    boot.begin(probe,()=>null);
+    window.__loaderAnimationRequested=false;
+    document.querySelector('#siteBoot .sl5-cover-white').getAnimations=()=>[{animationName:'sl5-whiten',finished:new Promise(resolve=>{window.__resolveOldLoaderAnimation=resolve;window.__loaderAnimationRequested=true;})}];
+    if(!boot.greet('Тест Старый',()=>true,null))throw Error('Unable to start stale generation');
+  });
+  await demo.waitForFunction(()=>window.__loaderAnimationRequested,null,{timeout:3500});
+  await demo.evaluate(async()=>{
+    const probe=document.getElementById('loaderLifecycleProbe'),boot=globalThis.SiteBootLoader;
+    boot.finish();boot.begin(probe,()=>null);window.__resolveOldLoaderAnimation();
+    await Promise.resolve();await Promise.resolve();
+    if(document.querySelector('#siteBoot .sl-screen').hidden||!probe.hasAttribute('inert')||document.querySelector('.sl5-greeting-copy'))throw Error('Stale animation altered the new loader generation');
+    boot.finish();
+  });
+  assert.equal(await demo.locator('#loaderLifecycleProbe').getAttribute('inert'),null);
+  assert.equal(await demo.locator('#loaderLifecycleProbe').getAttribute('aria-busy'),'false');
+  assert.deepEqual(lifecycleErrors,[]);
+  console.log('PASS welcome handoff failure and stale animation: inert, busy, reveal and generation cleanup');
   await c0.close();
   const options=[
     {pre:'classic',scheme:'light',viewport:{width:1440,height:850},expectedArt:'classic',motion:'no-preference',outcome:'success'},
