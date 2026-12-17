@@ -49,14 +49,30 @@ const clean=s=>s.replace(/\s+/gu,' ').trim();
   await textual(fix('line').locator('[data-chart-last]'),/02\.12.*План —.*Факт 0%/);
   await textual(fix('recon').locator('[data-chart-last]'),/02\.12.*Сим 1С.*План 0 шт.*Факт 0 шт.*Трафик.*План 0 чел\..*Факт 200 чел\..*Конверсия.*План 5%.*Факт 0%/);
   await textual(fix('pace').locator('[data-chart-last]'),/2-е число.*План 10 ₽.*Факт 0 ₽/);
-  await textual(fix('cards').locator('[data-chart-last]'),/02\.12.*План 0.*Факт 0/);
+  assert.equal(await fix('cards').locator('[data-chart-last]').count(),0,'removed banner stays removed in Super Card');
   assert.equal(await fix('noplan').locator('[data-chart-last]').count(),0);
   await textual(fix('nodata').locator('[data-chart-last]'),/Нет факта по дням/);
-  for(const key of ['bar','line','recon','pace','cards']){
+  for(const key of ['bar','line','recon','pace']){
    assert.match(await fix(key).locator('path.chart-plan-curve').first().getAttribute('d'),/^M.* C/);
    assert.equal(await fix(key).locator('polyline.rp-pl').count(),0);
   }
   assert.equal(await fix('bar').locator('circle.chart-plan-dot').count(),1);
+  // Test the opted-in renderer inside its real report root, not an unscoped fixture.
+  await p.evaluate(()=>setTab('cards'));
+  await p.locator('#m-cards .cc-plot').first().waitFor();
+  await p.evaluate(()=>{
+    const host=document.querySelector('#m-cards'),fixture=document.querySelector('[data-ch=cards]');
+    host.replaceChildren(fixture);
+    CardsCharts.bind(host);
+  });
+  const chart=fix('cards').locator('.cc-plot');
+  await chart.locator('.cc-grid').first().waitFor({state:'attached'});
+  assert.equal(await chart.getAttribute('data-cc-date'),'02.12');
+  assert.match(clean(await chart.getAttribute('data-cc-plan')),/^0\b/);
+  assert.match(clean(await chart.getAttribute('data-cc-fact')),/^0\b/);
+  assert.match(await chart.locator('path.chart-plan-curve').getAttribute('d'),/^M.* C/);
+  assert.equal(await chart.locator('polyline.rp-pl').count(),0);
+  assert.equal(await chart.locator('.cc-bar.cc-latest').getAttribute('data-cc-bar'),'1');
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.deepEqual(error,[]);
   console.log('PASS',width,scheme,preset,'last observed date, actual daily plan/fact, and smooth SVG curves');

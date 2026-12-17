@@ -45,7 +45,11 @@ try {
   const fitted=await plot.locator('.cc-trend-line').getAttribute('d');
   assert.equal(fitted.match(/ C/g).length,25);
   assert.equal(fitted.match(/M/g).length,1,'no solid connection or extrapolation over future null days');
-  assert.match(await plot.locator('.cc-trend-line').evaluate(e=>getComputedStyle(e).strokeDasharray),/7px.*5px/);
+  assert.equal(await plot.locator('.cc-trend-line').evaluate(e=>getComputedStyle(e).strokeDasharray),'none');
+  const latest=plot.locator('.cc-bar.cc-latest');assert.equal(await latest.count(),1);assert.equal(await latest.getAttribute('data-cc-bar'),'25');
+  const latestColor=await latest.evaluate(e=>getComputedStyle(e).fill);
+  assert.notEqual(latestColor,await plot.locator('[data-cc-bar="3"]').evaluate(e=>getComputedStyle(e).fill));
+  assert.equal(await a.locator('.cc-shops').isVisible(),width>730);
   assert.notEqual(await plot.locator('.cc-plan-line').evaluate(e=>getComputedStyle(e).strokeDasharray),
     await plot.locator('.cc-trend-line').evaluate(e=>getComputedStyle(e).strokeDasharray));
   assert.notEqual(fitted,await plot.locator('.cc-plan-line').getAttribute('d'));
@@ -72,7 +76,9 @@ try {
   assert.equal(await plot.getAttribute('data-cc-date'),'31.12');
   assert.match(clean(await a.locator('[data-cc-status]').innerText()),/31\.12.*Факт: —.*План: 33 шт/);
   const b1=await plot.boundingBox();assert.ok(Math.abs((b1.y-b0.y))<1&&Math.abs(b1.height-b0.height)<1,'chart shifts across selections');
-  assert.ok(b1.height>=218,'freed space enlarges actual plot');
+  assert.ok(b1.height>=164,'compact chart preserves a readable plot');
+  assert.equal(await latest.evaluate(e=>getComputedStyle(e).fill),latestColor,'latest day remains highlighted regardless of selection');
+  assert.ok(await plot.evaluate(e=>{const m=e.getScreenCTM();return Math.abs(m.a-m.d)<.01;}),'axis glyphs must retain their aspect ratio');
   await p.keyboard.press('Home');
   assert.equal(await plot.getAttribute('data-cc-date'),'31.12');
   await p.keyboard.press('Space');assert.equal(await plot.getAttribute('data-cc-date'),'01.12');
@@ -84,12 +90,19 @@ try {
   await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   const screen=await plot.evaluate(e=>{const bar=e.querySelector('[data-cc-bar="3"]'),b=bar.getBoundingClientRect();return [b.x+b.width/2,b.y+b.height/2];});
   if(!touch){
-    await p.mouse.move(...screen);
+    const plotBox=await plot.boundingBox();
+    const y1=plotBox.y+plotBox.height*.32,y2=plotBox.y+plotBox.height*.68;
+    const settle=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const trace=async()=>tooltip.evaluate(e=>({top:e.style.top,cssTop:getComputedStyle(e).top,height:e.offsetHeight,frame:e.parentElement.clientHeight,hidden:e.hidden,index:e.dataset.ccIndex,pinned:e.dataset.ccPinned}));
+    await p.mouse.move(screen[0],y1);await settle();
     assert.match(clean(await tooltip.innerText()),/04\.12.*Факт: 4 шт/);
-    const pt1=await tooltip.boundingBox(),x=await guide.getAttribute('x1');
-    await p.mouse.move(screen[0],screen[1]-45);
-    const pt2=await tooltip.boundingBox();
-    assert.ok(Math.abs(pt2.y-pt1.y)>20,'tooltip follows cursor Y even on same date');
+    const pt1=await tooltip.boundingBox(),x=await guide.getAttribute('x1'),first=await trace();
+    await p.mouse.move(screen[0],y2);await settle();
+    const pt2=await tooltip.boundingBox(),second=await trace();
+    assert.ok(pt2&&pt1&&pt2.y-pt1.y>20,'tooltip follows cursor Y: '+JSON.stringify({width,preset,scheme,plotBox,y1,y2,pt1,pt2,first,second}));
+    await p.mouse.move(screen[0],plotBox.y+2);await settle();
+    const edge=await tooltip.boundingBox();
+    assert.ok(edge.y<=pt1.y&&edge.y>=plotBox.y-1,'tooltip clamps at the upper edge without leaving the frame');
     assert.equal(await guide.getAttribute('x1'),x,'crosshair snaps to date');
     assert.equal(await plot.getAttribute('data-cc-date'),'26.12','hover does not change export context');
     assert.equal(await a.locator('[data-cc-shop-date]').innerText(),'26.12','hover does not change salon context');

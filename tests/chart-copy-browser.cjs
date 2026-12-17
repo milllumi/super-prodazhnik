@@ -85,7 +85,13 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   if(await select.count())await select.selectOption(await select.locator('option').last().getAttribute('value'));
   else await p.locator('#anPace [data-anp]').last().click();
   await (await copyFor(pace)).waitFor();
-  assert.equal(await p.locator('#anPace .chart-copy-btn').count(),1);
+  const daily=p.locator('#anPace .cc-card[data-super-card] .cc-plot');
+  await daily.locator('.cc-grid').first().waitFor({state:'attached'});
+  const weeklyButton=await copyFor(pace),dailyButton=await copyFor(daily);
+  assert.notEqual(await weeklyButton.locator('xpath=ancestor::*[@data-chart-copy-id][1]').getAttribute('data-chart-copy-id'),await dailyButton.locator('xpath=ancestor::*[@data-chart-copy-id][1]').getAttribute('data-chart-copy-id'),'weekly and daily charts have independent controls');
+  assert.equal(await p.locator('#anPace .chart-copy-btn').count(),2,'exactly one copy control per chart after filter redraw');
+  const dailyImage=await checkBlob(daily);
+  assert.ok(dailyImage.size>500,'daily chart exports its own PNG');
   if(mode==='clipboard'){
     const staff=p.locator('[data-an-tab="staff"]'), simTab=p.locator('[data-an-tab="sim"]');
     if(await staff.count()){

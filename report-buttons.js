@@ -84,6 +84,13 @@
     const actions=[...tools.children,...(state?[...state.panel.children]:[])].filter(n=>n.matches(selector));
     const ordered=actions.sort((a,b)=>rank(a)-rank(b));
     const primary=ordered.find(n=>!n.hidden);
+    // Approved Super Card: keep original action nodes and listeners, no overflow.
+    if(tools.closest("#m-cards .cc-card[data-super-card], #m-analytics .cc-card[data-super-card], #m-reports #rpBody[data-super-card-view] .cc-card[data-super-card]")){
+      if(state){if(active===state)close(state);state.trigger.hidden=true;}
+      for(const node of ordered)node.toggleAttribute("data-rb-primary",node===primary);
+      ordered.forEach((node,i)=>{if(tools.children[i]!==node)tools.insertBefore(node,tools.children[i]||null);});
+      return;
+    }
     const menu=ordered.filter(n=>n!==primary);
     const plots=ordered.filter(n=>n.matches('.chart-copy-actions:not(.sd-copy-slot)')).length;
     for(const n of ordered){

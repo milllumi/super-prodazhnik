@@ -38,19 +38,20 @@
     if(run.length>1)runs.push(run);
     return runs;
   }
-  function render({title,labels,actual,plan,unit,tip,id,outletActual,showTrend=true,closure=null}){
+  function render({title,labels,actual,plan,unit,tip,id,outletActual,showTrend=true,closure=null,superCard=false}){
     if(!labels.length)return '';
     const recent=labels.findLastIndex((d,i)=>!!d&&finite(actual[i]));
     const havePlan=Array.isArray(plan)&&plan.some(finite);
     const design={title,labels:labels.map(date),actual,plan:havePlan?plan:null,unit,recent,outletActual,showTrend,closure};
+    if(superCard)design.superCard=true;
     const payload=esc(JSON.stringify(design)), haveTrend=showTrend&&trend(actual).length>0;
-    const trendLabel='Тренд · до 3 дней';
+    const trendLabel=superCard?'Тренд':'Тренд · до 3 дней';
     return `<section class="cc-chart" data-cards-chart="${payload}" aria-label="График: ${esc(title)}">
       <div class="cc-frame">
         <svg class="cc-plot rp-svg" data-card-chart-copy role="img" aria-label="${esc(title)}" aria-describedby="${esc(id)}-chart-help" aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space Escape" viewBox="0 0 640 230"></svg>
         <div class="cc-tip" data-cc-tooltip data-nocap hidden aria-hidden="true"></div>
       </div>
-      <div class="cc-legend"><span class="cc-key">Факт</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}<span class="cc-legend-help">Нажмите на столбец, чтобы закрепить день</span></div>
+      <div class="cc-legend"><span class="cc-key">Факт</span>${superCard?'<span class="cc-key cc-key-latest">Последний день</span>':''}${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}${superCard?'':'<span class="cc-legend-help">Нажмите на столбец, чтобы закрепить день</span>'}</div>
       <span class="cc-sr" id="${esc(id)}-chart-help">Просмотрите дни стрелками, клавишами Home и End. Закрепите день клавишей Enter или Пробел; Escape отменяет закрепление.${haveTrend?' Тренд — скользящее среднее не более чем по трём последовательным известным дням.':''}</span>
       <span class="cc-sr" data-cc-status role="status"></span>
       <template data-cc-export>${design.labels.map((_,k)=>`<desc data-tip="${attr(tip(k))}"></desc>`).join('')}</template>
@@ -77,16 +78,17 @@
     const layout=host.closest('.cc-layout'), shops=layout?.querySelector('.cc-shops');
     const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
     const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
-    const base=width<420?218:240;
+    const base=d.superCard?(width<420?164:217):(width<420?218:240);
     // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
+    const height=!d.superCard&&paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;
     const {w,h,l,r,t,b,x,y,dx,ticks}=geometry(width,height,d);state.geo={x,y,dx,l,t,b,w,h};
     svg.style.height=height+'px';
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-    const labels=ticksFor(d.labels.length,dx,41);
+    if(d.superCard)svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+    const labels=ticksFor(d.labels.length,dx,d.superCard?46:41);
     const curves=d.plan?root.DailyChart?.curve(d.plan,x,y):null;
     const trendValues=Array(d.actual.length).fill(null);
     if(d.showTrend)for(const run of trend(d.actual))for(const point of run)trendValues[point.i]=point.v;
@@ -94,14 +96,34 @@
     const trendPath=d.showTrend?root.DailyChart?.curve(trendValues,x,y).d:null;
     const trendLine=trendPath?`<path class="cc-trend-line" d="${trendPath}" aria-hidden="true"/>`:'';
     const grid=ticks.map(v=>`<line class="cc-grid${v===0?' cc-zero':''}" x1="${l}" y1="${n(y(v))}" x2="${w-r}" y2="${n(y(v))}"/><text class="cc-axis" x="${l-5}" y="${n(y(v)+3)}" text-anchor="end">${esc(tickLabel(v))}</text>`).join('');
-    const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
+    const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar${d.superCard&&i===d.recent?' cc-latest':''}" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
     const plan=curves?(curves.d?`<path class="cc-plan-line chart-plan-curve" d="${curves.d}"/>`:'')+curves.dots.map(([px,py])=>`<circle class="cc-plan-dot" cx="${n(px)}" cy="${n(py)}" r="2.1"/>`).join(''):'';
     const dates=d.labels.map((v,i)=>labels.has(i)?`<text class="cc-axis cc-x" data-cc-axis="${i}" x="${n(x(i))}" y="${h-7}" text-anchor="${i===0&&dx<36?'start':i===d.labels.length-1&&dx<36?'end':'middle'}" dx="${i===0&&dx<36?-dx/2+2:i===d.labels.length-1&&dx<36?dx/2-2:0}">${esc(v)}</text>`:'').join('');
     svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${trendLine}<line class="cc-crosshair" data-cc-crosshair data-nocap aria-hidden="true" visibility="hidden" y1="${t}" y2="${h-b}"/>${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
+
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     select(state,state.i);
+    if(d.superCard){
+      fitDateLabels(state);
+      // Font loading can change glyph advances without resizing the plot.
+      if(document.fonts?.status==='loading')document.fonts.ready.then(()=>{
+        if(svg.isConnected&&charts.get(host)===state)fitDateLabels(state);
+      });
+    }
     if(state.pinned)showTip(state,state.i,null,true);
+  }
+  function fitDateLabels({svg}){
+    const dates=[...svg.querySelectorAll('.cc-x')];
+    if(dates.length<3)return;
+    // Measure CSS pixel bounds (including theme fonts and SVG scaling), not SVG user units.
+    const first=dates[0].getBoundingClientRect(),last=dates.at(-1).getBoundingClientRect();
+    let right=first.right;
+    for(const tick of dates.slice(1,-1)){
+      const b=tick.getBoundingClientRect();
+      if(b.left<right+10||b.right>last.left-10)tick.remove();
+      else right=b.right;
+    }
   }
   function select(s,i){
     const {d,host,svg}=s;
@@ -125,6 +147,7 @@
     svg.querySelector('[data-cc-bar="'+i+'"]')?.classList.add('cc-current');
     svg.querySelector('[data-cc-axis="'+i+'"]')?.classList.add('cc-axis-current');
     const band=svg.querySelector('.cc-selected-band');if(band&&s.geo)band.setAttribute('x',n(s.geo.l+s.geo.dx*i));
+    if(d.superCard)fitDateLabels(s);
   }
   function info({d},i){
     const fact=value(d.actual[i],d.unit),plan=d.plan?value(d.plan[i],d.unit):null;
@@ -139,7 +162,7 @@
     if(tip.dataset.ccIndex!==String(i)||tip.dataset.ccPinned!==String(pinned)){
       const {fact,plan,closure}=info(s,i);
       tip.dataset.ccIndex=String(i);tip.dataset.ccPinned=String(pinned);
-      tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${plan===null?'':`<span>План: ${esc(plan)}</span>`}${closure===null?'':`<span>Выполнение: ${esc(closure)}</span>`}${pinned?'<small>День закреплён</small>':''}`;
+      tip.innerHTML=`<b>${esc(d.labels[i])}</b><span>Факт: ${esc(fact)}</span>${plan===null?'':`<span>План: ${esc(plan)}</span>`}${closure===null?'':`<span>${d.superCard?'':'Выполнение: '}${esc(closure)}</span>`}${pinned?'<small>День закреплён</small>':''}`;
     }
     guide.setAttribute('x1',n(geo.x(i)));guide.setAttribute('x2',n(geo.x(i)));
     tip.hidden=false;
@@ -156,7 +179,16 @@
     const preferRight=cx+gap+w<=frame.clientWidth-pad;
     const preferBelow=cy+gap+h<=frame.clientHeight-pad;
     tip.style.left=clamp(preferRight?cx+gap:cx-gap-w,frame.clientWidth-w)+'px';
-    tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    if(d.superCard&&event&&!pinned){
+      // Map the pointer's full vertical travel to the available tooltip travel.
+      // This stays monotone at both edges, unlike switching above/below the pointer.
+      const travel=Math.max(0,frame.clientHeight-h-2*pad);
+      const ratio=Math.max(0,Math.min(1,cy/Math.max(1,frame.clientHeight)));
+      tip.style.setProperty('top',(pad+ratio*travel)+'px','important');
+    }else{
+      tip.style.removeProperty('top');
+      tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    }
   }
   function hideTip(s){
     s.host.querySelector('[data-cc-tooltip]').hidden=true;
@@ -188,11 +220,13 @@
     }
   }):null;
   function bind(report){
-    if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')))return;
+    if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports'))&&!(report?.id==='anPace'&&report.closest('#m-analytics')))return;
     if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
     for(const host of hosts){
       const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot');
+      // Legacy Details still needs its original chart binding; modern skin stays explicitly scoped.
+      if(d.superCard&&!host.closest('#m-cards,#m-analytics #anPace,#m-reports #rpBody[data-super-card-view]'))continue;
       const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null};
       charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
       svg.addEventListener('click',e=>{const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
