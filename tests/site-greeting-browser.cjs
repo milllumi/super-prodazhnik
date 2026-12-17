@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),path=requir
 const photo='/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYxLjE5LjEwMQD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABLAAEBAAAAAAAAAAAAAAAAAAAABwEBAAAAAAAAAAAAAAAAAAAABhABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIABAAEAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AJmAVGz/2Q==';
 const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+const until=async(label,ready)=>{const deadline=Date.now()+7500;while(!ready()){if(Date.now()>=deadline)throw Error(label+' did not arrive within 7500 ms');await new Promise(r=>setTimeout(r,15));}};
 (async()=>{
  const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://127.0.0.1'), f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!f.startsWith(root+'/'))throw Error();
@@ -28,6 +29,9 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    const fixture={...fixtures[role],name};
    const c=await browser.newContext({viewport:{width:w,height:h},colorScheme:scheme,reducedMotion:outcome==='reduce'?'reduce':'no-preference',serviceWorkers:'block'});
    await c.addInitScript(({preset,scheme})=>{
+    // Every API request in this fixture is intercepted. The isolated CI network
+    // namespace can otherwise report offline and skip the avatar preload entirely.
+    Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});
     localStorage.setItem('login','самозванец');localStorage.setItem('token','fixture-token');localStorage.setItem('ny','0');
     localStorage.setItem('theme:самозванец',JSON.stringify({pre:preset,scheme,layout:true}));
    },{preset,scheme});
@@ -50,7 +54,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
    assert.equal(await greeting.count(),0,'No personal greeting before verification');
    assert.ok(!(await loader.textContent()).includes('самозванец'));
    await p.waitForFunction(()=>document.querySelector('#btnRefresh').classList.contains('spin'));
-   while(!pending.length||!avatarRequests.length)await new Promise(r=>setTimeout(r,15));
+   await until('Initial data and avatar requests',()=>pending.length&&avatarRequests.length);
    assert.equal(avatarRequests[0].token,'fixture-token');
    assert.equal(await loader.locator('.sl5-avatar').count(),0,'No personal portrait before data verification');
    if(outcome==='reduce')assert.equal(await cover.isVisible(),false);
@@ -102,7 +106,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
     assert.equal(await p.getByText(/^Привет, /).count(),0);
     await p.evaluate(k=>setTab(k),role==='tm'?'forecast':'point');
     await p.evaluate(()=>{load(true,true);});
-    await p.waitForFunction(()=>document.querySelector('#btnRefresh').classList.contains('spin')); while(!pending.length)await new Promise(r=>setTimeout(r,15));
+    await p.waitForFunction(()=>document.querySelector('#btnRefresh').classList.contains('spin')); await until('Refresh data request',()=>pending.length);
     assert.equal(await loader.isVisible(),false,'Report and refresh do not replay');
     pending.shift()(fixture);
     await p.waitForFunction(()=>!document.querySelector('#btnRefresh').classList.contains('spin'));
