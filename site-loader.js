@@ -142,7 +142,7 @@
   function finish(){
     if(!active)return;
     const current=active;
-    active=null;clearTimeout(current.timer);clearTimeout(current.intro);clearTimeout(current.final);cancelAnimationFrame(current.frame);
+    active=null;clearTimeout(current.timer);clearTimeout(current.intro);clearTimeout(current.final);clearTimeout(current.readyDeadline);cancelAnimationFrame(current.frame);
     screen.hidden=true;screen.classList.remove('sl-ready','sl5-running','sl5-entering','sl5-exiting','sl5-greeting');
     const white=screen.querySelector('.sl5-white');
     if(white){white.hidden=true;white.replaceChildren();}
@@ -155,7 +155,7 @@
     finish();
     appearance(preferences(typeof get==='function'?get:()=>null));
     if(getComputedStyle(screen).position!=='fixed')return false; // preserve the inline fallback if the stylesheet failed
-    active={app,inert:app?.hasAttribute('inert'),busy:app?.getAttribute('aria-busy'),timer:0,intro:0,final:0,frame:0,start:performance.now(),after:[]};
+    active={app,inert:app?.hasAttribute('inert'),busy:app?.getAttribute('aria-busy'),timer:0,intro:0,final:0,readyDeadline:0,frame:0,start:performance.now(),after:[]};
     app?.setAttribute('inert','');app?.setAttribute('aria-busy','true');
     screen.hidden=false;
     screen.classList.add('sl5-running');
@@ -175,7 +175,9 @@
   function greet(fullName,valid,avatar){
     // Session-bound server response only; callers never use a saved/typed login name.
     const current=active;
-    if(!current||current.greeted||typeof fullName!=='string'||!valid?.())return false;
+    if(!current||current.greeted||typeof fullName!=='string')return false;
+    try{if(!valid?.())return false;}catch(_){finish();return false;}
+    if(document.hidden){finish();return false;}
     const words=fullName.trim().split(/\s+/u);
     const name=words[1]||words[0];
     if(!name||!/^[\p{L}\p{M}][\p{L}\p{M}’'\-]{0,47}$/u.test(name))return false;
@@ -188,32 +190,41 @@
     greeting.append(document.createTextNode(wordsOfGreeting));
     const wave=document.createElement('span');wave.className='sl5-wave';wave.setAttribute('aria-hidden','true');wave.textContent='👋';greeting.append(wave);
     cancelAnimationFrame(current.frame);
-    clearTimeout(current.timer);
-    const allowed=()=>active===current&&valid();
+    // Keep the original absolute 12 s watchdog, even during the welcome.
+    // Once verified data is ready, the decorative transition gets its own bound.
+    // Neither paused CSS animations nor a failed handoff may keep the app inert.
+    const finishCurrent=()=>{if(active===current)finish();};
+    current.readyDeadline=setTimeout(finishCurrent,2200);
+    const allowed=()=>{try{return active===current&&valid();}catch(_){return false;}};
     const greetOnWhite=()=>{
-      if(!allowed()){if(active===current)finish();return;}
-      const card=document.createElement('div');card.className='sl5-greeting-card';
-      if(portrait){portrait.className='sl5-avatar';card.append(portrait);}
-      card.append(greeting);screen.querySelector('.sl5-white').replaceChildren(card);
-      stage(current,'greeting');live.textContent=wordsOfGreeting;
-      current.final=setTimeout(()=>{if(active===current)finish();},reduced.matches?360:890);
+      if(!allowed()||document.hidden){finishCurrent();return;}
+      if(current.phase==='greeting')return;
+      try{
+        const card=document.createElement('div');card.className='sl5-greeting-card';
+        if(portrait){portrait.className='sl5-avatar';card.append(portrait);}
+        card.append(greeting);screen.querySelector('.sl5-white').replaceChildren(card);
+        stage(current,'greeting');live.textContent=wordsOfGreeting;
+        current.final=setTimeout(finishCurrent,reduced.matches?360:890);
+      }catch(_){finishCurrent();}
     };
     if(reduced.matches)greetOnWhite();
     else{
       const exit=()=>{
-        if(!allowed()){if(active===current)finish();return;}
-        clearTimeout(current.intro);stage(current,'loop');measureCover();stage(current,'exiting');
-        const end=screen.querySelector('.sl5-cover-white').getAnimations?.().find(a=>a.animationName==='sl5-whiten');
-        const handoff=()=>{if(current.phase==='exiting'){clearTimeout(current.final);greetOnWhite();}};
-        end?.finished.then(handoff,()=>{});
-        current.final=setTimeout(handoff,end?360:300);
+        if(!allowed()||document.hidden){finishCurrent();return;}
+        try{
+          clearTimeout(current.intro);stage(current,'loop');measureCover();stage(current,'exiting');
+          const end=screen.querySelector('.sl5-cover-white')?.getAnimations?.().find(a=>a.animationName==='sl5-whiten');
+          const handoff=()=>{if(active===current&&current.phase==='exiting'){clearTimeout(current.final);greetOnWhite();}};
+          current.final=setTimeout(handoff,end?360:300);
+          end?.finished.then(handoff,handoff);
+        }catch(_){finishCurrent();}
       };
       current.final=setTimeout(exit,Math.max(0,650-(performance.now()-current.start)));
     }
     return true;
   }
   function preview(pre,scheme){
-    appearance({pre,scheme});screen.hidden=false;
+    finish();appearance({pre,scheme});screen.hidden=false;
     screen.getAnimations?.({subtree:true}).forEach(a=>{a.currentTime=0;a.play();});
   }
   function setBootStatus(text){
@@ -222,7 +233,10 @@
     if(status)status.textContent=text;
     live.textContent=text;
   }
-  const motionVisibility=()=>document.documentElement.toggleAttribute('data-sl-paused',document.hidden);
+  const motionVisibility=()=>{
+    document.documentElement.toggleAttribute('data-sl-paused',document.hidden);
+    if(document.hidden&&active?.greeted)finish();
+  };
   document.addEventListener('visibilitychange',motionVisibility);
   motionVisibility();
   document.addEventListener('keydown',e=>{if(active&&e.key==='Escape')finish();});
