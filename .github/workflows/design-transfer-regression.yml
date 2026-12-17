@@ -1,7 +1,7 @@
 name: Design transfer regression (no deploy)
 on:
   push:
-    branches: ['design/super-card-2.4.5']
+    branches: ['design/super-card-2.4.5', 'integration/super-card-2.4.5-current-main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,7 +49,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/design-qa"
           cp .github/scripts/design-transfer-regression.sh .github/scripts/design-qa-plan.cjs .github/scripts/design-qa-plan.test.cjs "$RUNNER_TEMP/design-qa/"
-          git checkout --detach b93562f63dd2eff5879985c866fafa9b21ed2990
+          git checkout --detach 536a99517f4db83e1f049d5c0f9a754dc5c3214e
           mkdir -p .github/scripts
           cp "$RUNNER_TEMP/design-qa/"* .github/scripts/
       - name: Run existing suites with loopback-only network
