@@ -33,6 +33,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
    await p.evaluate(({preset,scheme})=>{store.set(themeKey(),JSON.stringify({pre:preset,scheme,layout:true}));themeLoad();},{preset,scheme});
    assert.equal(await p.locator('html').getAttribute('data-pre'),preset);
    assert.equal(await p.locator('html').getAttribute('data-theme'),scheme);
+   try{
    if(preset==='comic'&&scheme==='dark'){
      const surfaces=await p.evaluate(()=>{
        // Isolated UI-only fixtures, using the full running site's CSS cascade.
@@ -53,9 +54,11 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.equal(surfaces.length,7);
      assert.ok(surfaces.every(x=>x.bg<.20&&x.contrast>=4.5),JSON.stringify(surfaces));
    }
+   }catch(e){failures++;console.error('FAIL notification surfaces',name,e.message);}
    // Real notification renderer: verify the selected group's count separately
    // from its red parent surface, and reach it by keyboard in both schemes.
    if(role==='tm'){
+     try{
      await p.locator('#btnBell').click();
      const panel=p.locator('#notifPanel');
      await panel.waitFor({state:'visible'});
@@ -100,8 +103,14 @@ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.
      assert.match(changed.number,/^\d+$/);
      await panel.locator('[data-ntg=all]').click();
      }
-     await panel.locator('#ntX').click();
-     await panel.waitFor({state:'hidden'});
+     }catch(e){failures++;console.error('FAIL notification panel',name,e.message);}
+     finally{
+       const panel=p.locator('#notifPanel');
+       if(await panel.isVisible()){
+         await panel.locator('#ntX').click();
+         await panel.waitFor({state:'hidden'});
+       }
+     }
    }
    // UI-only option samples exercise both legacy menu families in the real CSS cascade.
    // Position the isolated menus in-flow for measurement; no renderer/data/selection mutation.
