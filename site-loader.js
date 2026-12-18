@@ -80,13 +80,17 @@
     }
   }
   function stage(current,name){
-    if(active!==current)return;
-    screen.classList.remove('sl5-entering','sl5-exiting','sl5-greeting');
+    if(active!==current)return false;
     const cover=screen.querySelector('.sl5-cover'), white=screen.querySelector('.sl5-white');
+    // Every phase, including the independent intro timer, may encounter a
+    // removed animation node. End this generation instead of throwing.
+    if(!cover||!white){finish();return false;}
+    screen.classList.remove('sl5-entering','sl5-exiting','sl5-greeting');
     cover.hidden=name!=='entering'&&name!=='exiting';
     white.hidden=name!=='greeting';
     if(name!=='loop')screen.classList.add('sl5-'+name);
     current.phase=name;
+    return true;
   }
   const jobKey=key=>Object.hasOwn(jobs,key)?key:'reports';
   function wait(key,text){
@@ -161,9 +165,9 @@
     screen.classList.add('sl5-running');
     const current=active;
     if(!reduced.matches){
-      measureCover();stage(current,'entering');
+      measureCover();if(!stage(current,'entering'))return false;
       current.intro=setTimeout(()=>stage(current,'loop'),500);
-    }else stage(current,'loop');
+    }else if(!stage(current,'loop'))return false;
     current.frame=requestAnimationFrame(()=>{if(active===current)live.textContent='Загружаем данные';});
     // A very slow or stalled network returns control to the existing inline loader/retry.
     current.timer=setTimeout(()=>{
@@ -203,7 +207,8 @@
         const card=document.createElement('div');card.className='sl5-greeting-card';
         if(portrait){portrait.className='sl5-avatar';card.append(portrait);}
         card.append(greeting);screen.querySelector('.sl5-white').replaceChildren(card);
-        stage(current,'greeting');live.textContent=wordsOfGreeting;
+        if(!stage(current,'greeting'))return;
+        live.textContent=wordsOfGreeting;
         current.final=setTimeout(finishCurrent,reduced.matches?360:890);
       }catch(_){finishCurrent();}
     };
@@ -212,7 +217,8 @@
       const exit=()=>{
         if(!allowed()||document.hidden){finishCurrent();return;}
         try{
-          clearTimeout(current.intro);stage(current,'loop');measureCover();stage(current,'exiting');
+          clearTimeout(current.intro);if(!stage(current,'loop'))return;
+          measureCover();if(!stage(current,'exiting'))return;
           const end=screen.querySelector('.sl5-cover-white')?.getAnimations?.().find(a=>a.animationName==='sl5-whiten');
           const handoff=()=>{if(active===current&&current.phase==='exiting'){clearTimeout(current.final);greetOnWhite();}};
           current.final=setTimeout(handoff,end?360:300);
