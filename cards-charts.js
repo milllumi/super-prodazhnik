@@ -75,7 +75,7 @@
     const width=svg.clientWidth; // CSS pixels, stable while the card animates or the page zooms.
     if(width<60)return;
     const compact=!!host.closest('[data-super-card]');
-    const shops=host.closest('.cc-layout')?.querySelector('[data-cc-outlets]');
+    const shops=state.shops;
     if(shops){
       const collapsed=getComputedStyle(shops.querySelector('summary')).display!=='none';
       if(state.outletCollapse!==collapsed){
@@ -90,8 +90,16 @@
       latest.className='cc-key cc-key-latest';latest.textContent='Свежий факт';
       legend.querySelector('.cc-key')?.after(latest);
     }
-    // Continuous sizing: no jumps at breakpoint; enough vertical room without an oversized plot.
-    const height=compact?Math.round(Math.max(164,Math.min(372,112+width*.205))):(width<420?218:240);
+    // Width gives the natural plot height. Only a genuinely side-by-side salon panel can extend it.
+    // The aligned plot card includes its own legend, padding and border; size the SVG to the remainder.
+    const natural=compact?Math.round(Math.max(164,Math.min(372,112+width*.205))):(width<420?218:240);
+    let height=natural;
+    if(compact&&shops?.open&&!state.outletCollapse){
+      const chartBox=host.getBoundingClientRect(), outletBox=shops.getBoundingClientRect();
+      const alongside=outletBox.width>0&&Math.abs(outletBox.top-chartBox.top)<3&&
+        (outletBox.left>=chartBox.right-2||outletBox.right<=chartBox.left+2);
+      if(alongside)height=Math.max(natural,shops.offsetHeight-Math.max(0,host.offsetHeight-svg.clientHeight));
+    }
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;
@@ -212,24 +220,39 @@
     const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse()),i=Math.floor((p.x-s.geo.l)/s.geo.dx);
     return i>=0&&i<s.d.labels.length?i:-1;
   }
+  const outletCharts=new WeakMap();
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{
-    for(const entry of entries){
-      const host=entry.target;
-      if(!host.isConnected){ro.unobserve(host);continue;}
-      const s=charts.get(host)||charts.get(host.querySelector?.('[data-cards-chart]'));if(s)paint(s);
+    const dirty=new Set();
+    for(const {target} of entries){
+      if(!target.isConnected){ro.unobserve(target);continue;}
+      const s=charts.get(target)||outletCharts.get(target);
+      if(s?.host.isConnected)dirty.add(s);
     }
+    for(const s of dirty)paint(s);
   }):null;
+  const outletFor=host=>host.closest('.cc-layout')?.querySelector('[data-cc-outlets]')||null;
+  function observeOutlets(s){
+    const shops=outletFor(s.host);
+    if(shops===s.shops)return;
+    if(s.shops){ro?.unobserve(s.shops);outletCharts.delete(s.shops);}
+    s.shops=shops;s.outletCollapse=undefined;
+    if(shops){outletCharts.set(shops,s);ro?.observe(shops);}
+  }
   function bind(report){
     if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')))return;
     const previous=report._cardsCharts||[];
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
-    if(ro)for(const host of previous)if(!host.isConnected||!hosts.includes(host))ro.unobserve(host);
+    if(ro)for(const host of previous)if(!host.isConnected||!hosts.includes(host)){
+      ro.unobserve(host);
+      const shops=charts.get(host)?.shops;
+      if(shops){ro.unobserve(shops);outletCharts.delete(shops);}
+    }
     for(const host of hosts){
       const existing=charts.get(host),svg=host.querySelector('.cc-plot');
-      if(existing?.svg===svg){paint(existing);continue;}
+      if(existing?.svg===svg){observeOutlets(existing);paint(existing);continue;}
       const d=JSON.parse(host.dataset.cardsChart);
-      const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null};
-      charts.set(host,s);paint(s);ro?.observe(host);
+      const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null,shops:null};
+      charts.set(host,s);observeOutlets(s);paint(s);ro?.observe(host);
       svg.addEventListener('click',e=>{const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
       svg.addEventListener('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;

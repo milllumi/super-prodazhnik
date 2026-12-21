@@ -81,14 +81,17 @@ const empResponse={by:'emp',salons:shops,cards:[
      const q=s=>el.querySelector(s), r=s=>q(s)?.getBoundingClientRect();
      const g=r('.cc-chart'),plot=r('.cc-plot'), rail=r(':scope > .xt'), outlets=r('.cc-shops');
      const dates=[...el.querySelectorAll('.cc-x')].map(e=>e.getBoundingClientRect());
-     return [theme,scheme,{chartH:plot.height,rail:rail.top,chartBottom:g.bottom,chartLeft:g.left,chartRight:g.right,outletLeft:outlets.left,outletTop:outlets.top,outletBottom:outlets.bottom,plotW:plot.width,frameW:r('.cc-frame').width,axis:el.querySelectorAll('.cc-x').length,
+     return [theme,scheme,{chartH:plot.height,rail:rail.top,chartBottom:g.bottom,chartLeft:g.left,chartRight:g.right,outletLeft:outlets.left,outletTop:outlets.top,outletBottom:outlets.bottom,chartTop:g.top,plotW:plot.width,frameW:r('.cc-frame').width,axis:el.querySelectorAll('.cc-x').length,
       latest:el.querySelectorAll('.cc-latest').length,maxpage:document.documentElement.scrollWidth,win:innerWidth,
       overlap:dates.some((x,i)=>i>0&&x.left<dates[i-1].right-.25)}];
    }),[...matrix,['classic','light']]);
    for(const [theme,scheme,geom] of all.slice(0,-1)){
-    assert.ok(geom.chartH>=164&&geom.chartH<=372&&geom.latest===1&&Math.abs(geom.plotW-geom.frameW)<=1&&geom.axis>1&&geom.rail>=Math.max(geom.chartBottom,geom.outletBottom)-1,JSON.stringify(geom));
+    assert.ok(geom.chartH>=164&&(width>730||geom.chartH<=372)&&geom.latest===1&&Math.abs(geom.plotW-geom.frameW)<=1&&geom.axis>1&&geom.rail>=Math.max(geom.chartBottom,geom.outletBottom)-1,JSON.stringify(geom));
     assert.ok(geom.maxpage<=geom.win+1&&!geom.overlap,JSON.stringify(geom));
-    if(width>600)assert.ok(geom.outletLeft>=geom.chartRight,JSON.stringify(geom));
+    if(width>730){
+      assert.ok(geom.outletLeft>=geom.chartRight,JSON.stringify(geom));
+      assert.ok(geom.chartBottom>=geom.outletBottom-2,JSON.stringify(geom));
+    }
     else assert.ok(geom.outletTop>=geom.chartBottom,JSON.stringify(geom));
     console.log('PASS',width,key,theme,scheme,'adaptive 31-day plot, date spacing, action rail');
    }
