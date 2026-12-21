@@ -2,6 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
+<meta name="app-release" content="tm-card-245-cache1">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -1652,6 +1653,7 @@ html[data-theme=dark] .nr-br-t2{--brc:#000;--brt:#fff}html[data-theme=dark] .nr-
 /* Attachment: сотрудники с аттачментом ниже 1 — вся строка красная */
 .dg-t tr.at-low>th,.dg-t tr.at-low>td{background-color:color-mix(in srgb,var(--bad,#d6383d) 17%,var(--card))!important;color:var(--bad,#d6383d)}
 .dg-t tr.at-low>th:first-child{box-shadow:inset 4px 0 0 var(--bad,#d6383d);font-weight:700}.dg-t tr.at-low .dg-c b,.dg-t tr.at-low td b{color:var(--bad,#d6383d)}.dg-t tr.at-low .at-sm{color:inherit;opacity:.8}
+[data-vmr-app-action="btnRefresh"][hidden],#btnRefresh[hidden]{display:none!important}
 #updBar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-radius:99px;background:var(--card,#fff);color:var(--text,#111);box-shadow:0 8px 30px rgba(0,0,0,.22),0 0 0 .5px rgba(120,120,128,.3);font-size:14px;font-weight:600}
 #updBar button{border:0;border-radius:99px;padding:8px 14px;font:inherit;cursor:pointer;background:var(--blue,#0a84ff);color:#fff}#updBar #updX{background:transparent;color:var(--muted,#8a8a8e);padding:6px 8px}
 /* дизайн-аудит: читаемость по правилам DESIGN.md (контраст ≥4.5:1, текст ≥12px) */
@@ -2990,12 +2992,12 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
     <span class="bell-w"><button class="icon-btn" id="btnBell" title="Уведомления" aria-label="Уведомления" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifPanel"><svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.2V10a4.5 4.5 0 0 0-9 0v4.8L6 17z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button><i class="bell-d" id="bellDot" hidden></i></span>
     <span class="bell-w home-tasks-top" hidden><button class="icon-btn" id="btnTasks" title="Задания" aria-label="Задания"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11M9 12h11M9 19h11"/><circle cx="4.5" cy="5" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="4.5" cy="19" r="1.6"/></svg><i class="bell-d" id="tasksDot" hidden></i></button></span>
     <button class="icon-btn" id="btnTheme" title="Оформление" aria-label="Оформление" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePanel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-1.5-2.2.6-1.4-.2-2.8-1.7-2.8"/></svg></button>
-    <button class="icon-btn" id="btnRefresh" title="Обновить"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <button class="icon-btn" id="btnRefresh" title="Обновить данные" aria-label="Обновить данные" hidden disabled><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <button class="icon-btn" id="btnLogout" title="Выйти"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
     <details class="vmr-utility" id="vmrUtility" hidden><summary aria-label="Действия приложения">Ещё</summary><div>
       <button type="button" data-vmr-app-action="btnSearch">Поиск отчётов</button>
       <button type="button" data-vmr-app-action="btnNews">Новости <span data-vmr-news-count hidden>•</span></button>
-      <button type="button" data-vmr-app-action="btnRefresh">Обновить приложение</button>
+      <button type="button" data-vmr-app-action="btnRefresh" hidden disabled>Обновить приложение</button>
       <button type="button" data-vmr-app-action="btnLogout">Выйти</button>
     </div></details>
   </div>
@@ -4668,7 +4670,7 @@ window.TMBonus={
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <link rel="stylesheet" href="cards-charts.css?v=chart-pointer1">
 <link rel="stylesheet" href="sales-details.css?v=1">
-<script src="cards-charts.js?v=chart-pointer1"></script>
+<script src="cards-charts.js?v=sha256-1b8c1a0930735a12f6794f593a4f6b81449202bdf8502b41f10b0085beb3cdd7"></script>
 <link rel="stylesheet" href="tm-period.css?v=chart-pointer1">
 <script src="tm-period.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
@@ -4683,7 +4685,7 @@ window.TMBonus={
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=action-rails1">
-<link rel="stylesheet" href="card-layout.css?v=compact-actions1">
+<link rel="stylesheet" href="card-layout.css?v=sha256-51f84d3130336c02f3835a01b82e1d570126d6ae10776ccad6749f8ad905483f">
 <script src="report-buttons.js?v=compact-actions1"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
@@ -4938,7 +4940,7 @@ function showLogin(msg){
   store.del('token');
   $('#tabnav').hidden=true;
   TABSET='';$('#tabseg').replaceChildren();
-  $('#app').hidden = true; $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
+  $('#app').hidden = true; syncManualSiteRefresh(); $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
 }
 /* Обычный вход использует login; need_pin открывает настройку нового PIN. */
 let LMODE = 'direct', loginFocusGeneration=0;
@@ -5061,7 +5063,17 @@ async function submitLogin_(){
   }
 }
 $('#btnLogout').onclick = ()=>{ if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
+function canManualSiteRefresh(){
+  return !$('#app').hidden&&DATA?.role==='manager'&&DATA.roleTitle==='ТМ'&&!!store.get('token');
+}
+function syncManualSiteRefresh(){
+  const allowed=canManualSiteRefresh();
+  for(const el of document.querySelectorAll('#btnRefresh,[data-vmr-app-action=btnRefresh]')){el.hidden=!allowed;el.disabled=!allowed;}
+  if(!allowed)$('#updBar')?.remove();
+  else globalThis.showSiteUpdateNotice?.();
+}
 $('#btnRefresh').onclick = ()=>{
+  if(!canManualSiteRefresh())return;
   const tab=WRAP.dataset.tab, pane=document.querySelector('.pane:not([hidden])');
   if(tab==='vmr')return loadMyVmr(true);
   if(tab==='pivot')return loadPivot(true);
@@ -5306,6 +5318,7 @@ function setTab(t){
 }
 
 document.querySelectorAll('[data-vmr-app-action]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.vmrAppAction==='btnRefresh'&&!canManualSiteRefresh())return;
   const m=$('#vmrUtility'); if(m)m.open=false;
   document.getElementById(b.dataset.vmrAppAction)?.click();
   if (['vmr','dayres'].includes(WRAP.dataset.tab) && b.dataset.vmrAppAction==='btnRefresh') m?.querySelector('summary')?.focus({preventScroll:true});
@@ -5384,7 +5397,7 @@ function paint(d){
   if (DEMO && DEMO_TM() && !d.dataWarn) d.dataWarn = {other:[{g:'Продукты оператора',n:1,sum:2940},{g:'(не исп) Неактуальные номенклатуры',n:2,sum:600}],noGroup:{n:122,sum:1412888,fixN:122,fixSum:1412888,models:73,top:[{n:'Смартфон Samsung A07s 4/128Gb Black РСТ НЕМАРКИРУЕМЫЙ ТОВАР',sum:96880},{n:'Смартфон Honor X7d 8/256Gb НЕМАРКИРУЕМЫЙ ТОВАР',sum:81990},{n:'Мобильный телефон Olmio X14 Black НЕМАРКИРУЕМЫЙ ТОВАР',sum:60400}]}};
   if (d.role!=='manager' && mvmRecord()) { MVM_FORM?.close(); mvmReset(); }
   MVM_TOKEN=store.get('token');
-  DATA = d; LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
+  DATA = d; syncManualSiteRefresh(); LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
   if (d.role==='manager') renderManager(d); else renderSeller(d);
   applyView();
   if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active==='attach'&&ATTACH_PAGE!=='overview'?'attach-'+ATTACH_PAGE:active);}
@@ -8861,11 +8874,34 @@ if (store.get('token')) start(); else showLogin();
 /* Установка по-прежнему доступна в меню браузера, без кнопки на форме входа. */
 addEventListener('beforeinstallprompt', e => e.preventDefault());
 
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load',()=>{ const hi = ()=>{ try{ navigator.serviceWorker.controller && navigator.serviceWorker.controller.postMessage('hello'); }catch(e){} }; hi(); setTimeout(hi, 4000); });
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.addEventListener('message', ev=>{ if (ev.data!=='shell-updated' || document.getElementById('updBar')) return;
-  const b = document.createElement('div'); b.id = 'updBar'; b.setAttribute('role','status'); b.innerHTML = '<span>Вышла новая версия сайта</span><button type="button" id="updGo">Обновить</button><button type="button" id="updX" aria-label="Закрыть">✕</button>'; document.body.appendChild(b);
-  document.getElementById('updGo').onclick = ()=>location.reload(); document.getElementById('updX').onclick = ()=>b.remove(); });
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  const worker=navigator.serviceWorker, currentRelease=document.querySelector('meta[name=app-release]').content;
+  let registration=null, updateSeen=false, lastCheck=0;
+  // Install for every role. Never interrupt a form in an already open tab.
+  async function checkSiteRelease(){
+    if(!registration||Date.now()-lastCheck<60000||navigator.onLine===false)return;
+    lastCheck=Date.now();try{await registration.update();}catch(_){}
+  }
+  addEventListener('load',async()=>{
+    try{registration=await worker.register('sw.js',{updateViaCache:'none'});}catch(_){return;}
+    // Register checks the existing worker even if the outer app is still on the old page.
+    await checkSiteRelease();
+  });
+  addEventListener('online',checkSiteRelease);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkSiteRelease();});
+  globalThis.showSiteUpdateNotice=()=>{
+    if(!updateSeen||!canManualSiteRefresh()||$('#updBar'))return;
+    const b=document.createElement('div');b.id='updBar';b.setAttribute('role','status');
+    b.innerHTML='<span>Вышла новая версия сайта</span><button type="button" id="updGo">Обновить</button><button type="button" id="updX" aria-label="Закрыть">✕</button>';
+    b.querySelector('#updGo').onclick=()=>{if(canManualSiteRefresh())location.reload();};
+    b.querySelector('#updX').onclick=()=>{updateSeen=false;b.remove();};
+    document.body.appendChild(b);
+  };
+  worker.addEventListener('message',ev=>{
+    if(ev.data?.type!=='shell-activated'||ev.source!==worker.controller||ev.data.release===currentRelease)return;
+    updateSeen=true;globalThis.showSiteUpdateNotice();
+  });
+}
 /* iOS 27: появление блоков при прокрутке, свечение за курсором, состояние шапки */
 (function(){
   const root=document.documentElement;

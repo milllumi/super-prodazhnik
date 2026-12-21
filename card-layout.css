@@ -183,3 +183,99 @@ html[data-pre]:root #app .xt[data-rb-tools]>.chart-copy-actions .chart-copy-btn 
 #app :is(.xt[data-rb-tools] button,.rb-daily-rail button,.rb-overflow-panel button){
   --rb-managed-min:var(--rb-action-h,var(--card-rail-height,34px))
 }
+
+/* Super Card 2.4.5 — shared daily charts, no changes to business rules. */
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) {
+  --cc-fact:#5097dc;--cc-latest:#008b83;--cc-trend-color:#7650d5;--cc-plan-color:#b76b10;
+  --cc-selection:var(--cc-muted);
+  padding:var(--rp-pad,10px);
+}
+@media(prefers-color-scheme:dark){
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card){--cc-fact:#62a6ed;--cc-latest:#37d9c5;--cc-trend-color:#bca4ff;--cc-plan-color:#ffc066}
+}
+html[data-theme="dark"] #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card){--cc-fact:#62a6ed;--cc-latest:#37d9c5;--cc-trend-color:#bca4ff;--cc-plan-color:#ffc066}
+html[data-theme="light"] #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card){--cc-fact:#5097dc;--cc-latest:#008b83;--cc-trend-color:#7650d5;--cc-plan-color:#b76b10}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar{grid-template-columns:minmax(0,1fr)!important;gap:5px!important}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar>[data-rd-title]{grid-column:1/-1;grid-row:1}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar>.cc-layout{grid-column:1/-1;grid-row:2;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:8px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar>.xt[data-rb-tools]{grid-column:1/-1;grid-row:3;justify-self:end;justify-content:flex-end;flex-wrap:nowrap;gap:3px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .rp-dh .rp-big{white-space:normal;overflow-wrap:anywhere;font-size:20px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .rp-dh h2{font-size:16px;line-height:1.2;margin:0}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-chart{padding:4px 5px 2px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shops{min-width:0;border-inline-start:1px solid var(--cc-line);padding-inline-start:8px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-axis{font-family:-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;font-size:11px;letter-spacing:0;font-variant-numeric:tabular-nums}
+/* Keep date glyph advances stable when selected; highlight by color, not a wider weight. */
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-x{font-weight:600!important}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-tip{position:absolute;pointer-events:none!important;transition:none!important;animation:none!important;transform:none!important;bottom:auto;right:auto}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-bar{fill:var(--cc-fact);opacity:.67}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-bar.cc-current{fill:var(--cc-fact);opacity:1}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-bar.cc-latest{fill:var(--cc-latest);opacity:1}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-selected-band{fill:color-mix(in srgb,var(--cc-selection) 8%,transparent);stroke:var(--cc-selection);stroke-width:.7;stroke-dasharray:2 3}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-trend-line{stroke:var(--cc-trend-color);stroke-dasharray:7 5;stroke-width:2.5}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-plan-line{stroke:var(--cc-plan-color);stroke-dasharray:5 4;stroke-width:1.7}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-key::before{background:var(--cc-fact)}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-key-latest::before{background:var(--cc-latest)}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-key-trend::before{background:var(--cc-trend-color)}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-key-plan::before{background:none;border-top-color:var(--cc-plan-color)}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-legend{min-height:0;font-size:10.5px;gap:4px 8px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shop-caption{font-size:11px}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shops :is(.rp-sv,.cc-shop-day){white-space:nowrap}
+@container(max-width:680px){
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar>.cc-layout{grid-template-columns:minmax(0,1fr)}
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shops{border-inline-start:0;padding-inline-start:0}
+}
+@media(max-width:730px){
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar>.cc-layout{grid-template-columns:minmax(0,1fr)}
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card).rd-with-toolbar>.xt[data-rb-tools]{justify-self:stretch;justify-content:space-between;gap:2px;flex-wrap:wrap}
+ html[data-pre]:root #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .xt[data-rb-tools] :is(button[data-x],.chart-copy-btn){font-size:11px!important;min-height:44px!important;min-width:44px;padding:3px 4px!important}
+ html[data-pre]:root #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .xt[data-rb-tools] :is(button[data-x],.chart-copy-btn) svg{display:none!important}
+}
+@media(forced-colors:active){
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-bar.cc-latest{fill:Highlight;stroke:CanvasText!important}
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) :is(.cc-plan-line,.cc-trend-line,.cc-selected-band){stroke:CanvasText}
+}
+
+/* Keep the existing titles, data, breakdown and actions; reposition without adding a route. */
+#app :is(#m-cards .rp-emp,#m-reports #rpBody .rp-dir:not(.sd-card)).card{padding:10px;min-width:0}
+#app :is(#m-cards .rp-emp,#m-reports #rpBody .rp-dir:not(.sd-card)).rd-with-toolbar{
+ display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-rows:auto;
+ gap:5px!important
+}
+#app :is(#m-cards .rp-emp,#m-reports #rpBody .rp-dir:not(.sd-card)).rd-with-toolbar>[data-rd-title]{
+ grid-column:1/-1!important;grid-row:auto!important;min-width:0
+}
+#app :is(#m-cards .rp-emp,#m-reports #rpBody .rp-dir:not(.sd-card)).rd-with-toolbar>.xt[data-rb-tools]{
+ grid-column:1/-1!important;grid-row:auto!important;order:9;justify-self:end;max-width:100%;
+ justify-content:flex-end;flex-wrap:wrap
+}
+#app :is(#m-cards .rp-emp,#m-reports #rpBody .rp-dir:not(.sd-card)).rd-with-toolbar>:not(.xt){grid-column:1/-1;min-width:0}
+#app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-key-trend::before{
+ background:repeating-linear-gradient(90deg,var(--cc-trend-color) 0 4px,transparent 4px 7px)
+}
+#app :is(#m-cards,#m-reports #rpBody) .rp-emp .tbl{max-width:100%;overflow:auto}
+#app #m-reports #rpBody .sd-card .cc-layout:not(:has(.cc-chart)){grid-template-columns:minmax(0,1fr)}
+@media(max-width:730px){
+ #app :is(#m-cards .rp-emp,#m-reports #rpBody .rp-dir:not(.sd-card)) .xt[data-rb-tools] button{min-height:44px}
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shops{
+  border-inline-start:0;padding-inline-start:0;border-block-start:1px solid var(--cc-line);padding-block-start:6px
+ }
+}
+/* Trade empty space below the plot for denser rows; preserve every amount and status. */
+@media(min-width:1000px){
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shops .rp-s{
+  grid-template-rows:auto auto 3px;column-gap:5px;row-gap:0;padding-block:2px
+ }
+ #app :is(#m-cards .cc-card,#m-reports #rpBody .sd-card) .cc-shops .rp-sb{height:3px}
+ #app #m-reports #rpBody .sd-card .cc-shops .rp-sx :is(.rp-gap,.fcp){min-height:0;padding-block:0}
+}
+/* Table/series cards in the same Reports screen use the same flow, without changing their chart type. */
+#app #m-reports #rpBody :is(.rp-mc,.rp-mx,.rp-ser).rd-with-toolbar{
+ grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-rows:auto;gap:5px!important
+}
+#app #m-reports #rpBody :is(.rp-mc,.rp-mx,.rp-ser).rd-with-toolbar>*{
+ grid-column:1/-1!important;grid-row:auto!important;min-width:0
+}
+#app #m-reports #rpBody :is(.rp-mc,.rp-mx,.rp-ser).rd-with-toolbar>.xt[data-rb-tools]{
+ order:9;justify-self:end;max-width:100%;flex-wrap:wrap
+}
+#app #m-reports #rpBody .rp-mc{padding:9px;min-width:0}

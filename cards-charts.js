@@ -77,16 +77,23 @@
     const layout=host.closest('.cc-layout'), shops=layout?.querySelector('.cc-shops');
     const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
     const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
-    const base=width<420?218:240;
+    const compact=!!host.closest('#m-cards .cc-card,#m-reports #rpBody .sd-card');
+    const legend=host.querySelector('.cc-legend');
+    if(compact&&d.recent>=0&&legend&&!legend.querySelector('.cc-key-latest')){
+      const latest=document.createElement('span');
+      latest.className='cc-key cc-key-latest';latest.textContent='Свежий факт';
+      legend.querySelector('.cc-key')?.after(latest);
+    }
+    const base=compact?(width<420?164:217):(width<420?218:240);
     // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
+    const height=!compact&&paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;
     const {w,h,l,r,t,b,x,y,dx,ticks}=geometry(width,height,d);state.geo={x,y,dx,l,t,b,w,h};
     svg.style.height=height+'px';
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-    const labels=ticksFor(d.labels.length,dx,41);
+    const labels=ticksFor(d.labels.length,dx,compact?46:41);
     const curves=d.plan?root.DailyChart?.curve(d.plan,x,y):null;
     const trendValues=Array(d.actual.length).fill(null);
     if(d.showTrend)for(const run of trend(d.actual))for(const point of run)trendValues[point.i]=point.v;
@@ -94,14 +101,29 @@
     const trendPath=d.showTrend?root.DailyChart?.curve(trendValues,x,y).d:null;
     const trendLine=trendPath?`<path class="cc-trend-line" d="${trendPath}" aria-hidden="true"/>`:'';
     const grid=ticks.map(v=>`<line class="cc-grid${v===0?' cc-zero':''}" x1="${l}" y1="${n(y(v))}" x2="${w-r}" y2="${n(y(v))}"/><text class="cc-axis" x="${l-5}" y="${n(y(v)+3)}" text-anchor="end">${esc(tickLabel(v))}</text>`).join('');
-    const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
+    const facts=d.labels.map((_,i)=>{const a=d.actual[i];if(!finite(a))return '';const bw=Math.min(64,Math.max(2,dx*.56));const z=y(0),ya=y(a);return `<rect class="cc-bar${compact&&i===d.recent?' cc-latest':''}" data-cc-bar="${i}" x="${n(x(i)-bw/2)}" y="${n(Math.min(z,ya)-(a===0?1:0))}" width="${n(bw)}" height="${n(Math.max(2,Math.abs(z-ya)))}" rx="${Math.min(3,bw/3)}"/>`;}).join('');
     const plan=curves?(curves.d?`<path class="cc-plan-line chart-plan-curve" d="${curves.d}"/>`:'')+curves.dots.map(([px,py])=>`<circle class="cc-plan-dot" cx="${n(px)}" cy="${n(py)}" r="2.1"/>`).join(''):'';
     const dates=d.labels.map((v,i)=>labels.has(i)?`<text class="cc-axis cc-x" data-cc-axis="${i}" x="${n(x(i))}" y="${h-7}" text-anchor="${i===0&&dx<36?'start':i===d.labels.length-1&&dx<36?'end':'middle'}" dx="${i===0&&dx<36?-dx/2+2:i===d.labels.length-1&&dx<36?dx/2-2:0}">${esc(v)}</text>`:'').join('');
     svg.innerHTML=`${grid}<rect class="cc-selected-band" aria-hidden="true" x="0" y="${t}" width="${n(dx)}" height="${h-b-t}"/>${facts}${plan}${trendLine}<line class="cc-crosshair" data-cc-crosshair data-nocap aria-hidden="true" visibility="hidden" y1="${t}" y2="${h-b}"/>${dates}<g data-cc-export-geometry class="cc-sr" aria-hidden="true"></g>`;
     // Preserve the workbook's chart sheet without legacy floating tooltips.
     svg.querySelector('[data-cc-export-geometry]').append(host.querySelector('[data-cc-export]').content.cloneNode(true));
     select(state,state.i);
+    if(compact){
+      fitDates(svg);
+      if(document.fonts?.status==='loading')document.fonts.ready.then(()=>{if(charts.get(host)===state&&host.isConnected)fitDates(svg);});
+    }
     if(state.pinned)showTip(state,state.i,null,true);
+  }
+  function fitDates(svg){
+    const labels=[...svg.querySelectorAll('.cc-x')];
+    if(labels.length<3)return;
+    const edge=labels.at(-1).getBoundingClientRect().left;
+    let right=labels[0].getBoundingClientRect().right;
+    for(const node of labels.slice(1,-1)){
+      const rect=node.getBoundingClientRect();
+      if(rect.left<right+10||rect.right>edge-10)node.remove();
+      else right=rect.right;
+    }
   }
   function select(s,i){
     const {d,host,svg}=s;

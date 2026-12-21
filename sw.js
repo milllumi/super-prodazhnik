@@ -1,22 +1,49 @@
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}   // push (OneSignal); без интернета оболочка работает как раньше
 // Кэшируется только «оболочка» приложения. Данные таблиц (Apps Script) не кэшируются здесь —
 // они хранятся в браузере самим приложением и обновляются раз в 30 минут.
-const V = 'compact-actions1-super-prodazhnik-receipt-quality-2026-12-06-1-vmr-ui-day2-tasks1-renewed1-theme-screen-wipe1-layout-addon1-seller-salon1-seller-bonus1-profile-avatars1-seller-rating1-tm-filter1-review-filters1-controls-theme1-tm-operator2-avatar-rating2-menu-photo2-seller-nav1-seller-rail1-seller-guide1-daily-plan1-unified-nav1-sidebar26-report-compact1-tm-v3-1-analytics1-chart-png1-chart-actions1-tm-period1-tm-control1-receipt-card1-site-spacing1-cards-chart1-cards-compact1-analytics-staff2-report-motion2-forecast-salon1-loader-motion2-cards-comment2-analytics-v5-report-buttons1-analytics-kpi1-near-aligned1-near-kukmor1-cards-zero1-cards-metric2-controls-followup2-project-qa1-boot-greeting1-load-life1-sl-motion-v6-access-controls1-auth-spacing1-sl-report-all1-dl-protection1-cards-trend1-recon-design1-report-action-rails1-sales-details1-avatar-welcome2-select-theme1-leader-theme1-chart-pointer1-login-clean1-forecast-in-analytics1-report-reuse1-report-fixes2-vmr-speed3-journal-pages1-startup-lite4-tariff-catalog1-journal-sheet1-journal-local1-journal-warm1-direct-login1-entry-load1-mobile-parity1-mobile-controls1-mobile-state1-details-recovery1-login-motion1-entry-neon19-receipt-dashboard1-sl-standard1-attach-dash2-promo-reasons4-drill-points5-device-split6-receipt-review7-vmr-role-targets1-day-matrix1-sheet-plan1-card-rails1-matrix-compact2-fact1-select-center2-clarity1-day-wait-nowrap1-sea-battle8';
-const SHELL = ['sea-battle.css?v=6','sea-battle.js?v=4', 'receipt-reasons.js?v=2', 'receipt-dashboard.css?v=receipt-review7', 'receipt-dashboard.js?v=device-split6', 'analytics-month-risk.css?v=1', 'analytics-month-risk.js?v=1', 'dropdown-theme.css?v=select-skin3', 'chart-pointer.js?v=chart-pointer1', 'chart-pointer.css?v=chart-pointer1', 'sales-details.css?v=1', 'recon-design.css?v=recon-design1', 'dl-protection.css?v=1', 'dl-protection.js?v=1', 'tm-tools.js?v=sl-standard1', 'tm-control-links.js?v=loader-motion2', 'receipt-quality.js?v=journal-warm1', 'salon-near.css?v=near-kukmor1', 'analytics-kpi-forecast.js?v=analytics-kpi1', 'report-buttons.css?v=action-rails1', 'card-layout.css?v=compact-actions1', 'report-buttons.js?v=compact-actions1', 'site-loader.css?v=sl-standard1', 'site-loader.js?v=sl-standard1', 'report-motion.css?v=report-motion3', 'report-motion.js?v=report-motion3', 'cards-compact.css?v=cards-comment2', 'cards-charts.css?v=chart-pointer1', 'cards-charts.js?v=chart-pointer1', 'chart-copy.js?v=compact-actions1', 'site-spacing.css', 'attach-receipt-card.css?v=receipt-card2', 'attach-receipt-card.js?v=receipt-card1', 'tm-control-links.css?v=tm-control1', 'tm-control-access.css?v=access-controls1', 'tm-control-auth.css?v=mobile-controls1', 'tm-control-links.js?v=tm-control1', 'tm-control-access.js?v=tm-control1', 'tm-control-auth.js?v=chart-pointer1', 'tm-period.css?v=chart-pointer1', 'tm-period.js?v=chart-pointer1', 'chart-copy.css?v=chart-actions1', 'chart-copy.js?v=compact-actions1', 'tm-analytics.css?v=analytics-kpi1', 'tm-bonus-overview.css?v=tm-v3-1', 'report-density.css?v=reports-compact2', 'seller-desktop.css?v=sidebar26', 'button-theme.css?v=compact-actions1', 'button-theme.css?v=menu-photo1', 'button-theme.css', 'seller-rating.css?v=mobile-parity1', 'profile-avatars.js?v=avatar-welcome2', 'profile-avatars.js', 'profile-avatars.css?v=menu-photo1', 'profile-avatars.css', 'seller-bonus.js?v=chart-pointer1', 'seller-bonus.css', 'seller-salon.js', 'seller-salon.css', 'theme-forecast.js', 'theme-forecast.css', 'theme-screen-transition.js', 'theme-screen-transition.css', './', 'theme-attach.js?v=receipt-card1', 'theme-attach.js', 'theme-attach.css', 'index.html', 'tm-tools.css?v=mobile-controls1', 'chart-daily.js?v=daily-plan1', 'chart-theme.css?v=daily-plan1', 'chart-theme.css', 'chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2', 'pivot-core.js', 'tm-tools.js', 'saved-slices.js', 'receipt-quality.js', 'receipt-quality.css', 'vmr-offline.js?v=role-targets1', 'vmr-offline.js', 'vmr-workflow.js?v=sl-report-all1', 'vmr-workflow.css', 'vmr-presentation.css', 'day-presentation.css?v=matrix-nowrap1', 'day-presentation.js?v=matrix-nowrap1', 'day-sheet-calculator.js?v=1', 'tasks-presentation.css', 'renewed-theme.css', 'theme-dl.js', 'theme-dl.css?v=action-rails1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-maskable-512.png'];
+const RELEASE = 'tm-card-245-cache1';
+const HOME = new URL('index.html', self.registration.scope);
+const HOME_DIR = new URL('./', self.registration.scope);
+const CACHE_PREFIX = 'super-prodazhnik-shell:' + HOME_DIR.pathname + ':';
+const V = CACHE_PREFIX + RELEASE;
+const SHELL = ['sea-battle.css?v=6','sea-battle.js?v=4', 'receipt-reasons.js?v=2', 'receipt-dashboard.css?v=receipt-review7', 'receipt-dashboard.js?v=device-split6', 'analytics-month-risk.css?v=1', 'analytics-month-risk.js?v=1', 'dropdown-theme.css?v=select-skin3', 'chart-pointer.js?v=chart-pointer1', 'chart-pointer.css?v=chart-pointer1', 'sales-details.css?v=1', 'recon-design.css?v=recon-design1', 'dl-protection.css?v=1', 'dl-protection.js?v=1', 'tm-tools.js?v=sl-standard1', 'tm-control-links.js?v=loader-motion2', 'receipt-quality.js?v=journal-warm1', 'salon-near.css?v=near-kukmor1', 'analytics-kpi-forecast.js?v=analytics-kpi1', 'report-buttons.css?v=action-rails1', 'card-layout.css?v=sha256-51f84d3130336c02f3835a01b82e1d570126d6ae10776ccad6749f8ad905483f', 'report-buttons.js?v=compact-actions1', 'site-loader.css?v=sl-standard1', 'site-loader.js?v=sl-standard1', 'report-motion.css?v=report-motion3', 'report-motion.js?v=report-motion3', 'cards-compact.css?v=cards-comment2', 'cards-charts.css?v=chart-pointer1', 'cards-charts.js?v=sha256-1b8c1a0930735a12f6794f593a4f6b81449202bdf8502b41f10b0085beb3cdd7', 'chart-copy.js?v=compact-actions1', 'site-spacing.css', 'attach-receipt-card.css?v=receipt-card2', 'attach-receipt-card.js?v=receipt-card1', 'tm-control-links.css?v=tm-control1', 'tm-control-access.css?v=access-controls1', 'tm-control-auth.css?v=mobile-controls1', 'tm-control-links.js?v=tm-control1', 'tm-control-access.js?v=tm-control1', 'tm-control-auth.js?v=chart-pointer1', 'tm-period.css?v=chart-pointer1', 'tm-period.js?v=chart-pointer1', 'chart-copy.css?v=chart-actions1', 'chart-copy.js?v=compact-actions1', 'tm-analytics.css?v=analytics-kpi1', 'tm-bonus-overview.css?v=tm-v3-1', 'report-density.css?v=reports-compact2', 'seller-desktop.css?v=sidebar26', 'button-theme.css?v=compact-actions1', 'button-theme.css?v=menu-photo1', 'button-theme.css', 'seller-rating.css?v=mobile-parity1', 'profile-avatars.js?v=avatar-welcome2', 'profile-avatars.js', 'profile-avatars.css?v=menu-photo1', 'profile-avatars.css', 'seller-bonus.js?v=chart-pointer1', 'seller-bonus.css', 'seller-salon.js', 'seller-salon.css', 'theme-forecast.js', 'theme-forecast.css', 'theme-screen-transition.js', 'theme-screen-transition.css', './', 'theme-attach.js?v=receipt-card1', 'theme-attach.js', 'theme-attach.css', 'index.html', 'tm-tools.css?v=mobile-controls1', 'chart-daily.js?v=daily-plan1', 'chart-theme.css?v=daily-plan1', 'chart-theme.css', 'chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2', 'pivot-core.js', 'tm-tools.js', 'saved-slices.js', 'receipt-quality.js', 'receipt-quality.css', 'vmr-offline.js?v=role-targets1', 'vmr-offline.js', 'vmr-workflow.js?v=sl-report-all1', 'vmr-workflow.css', 'vmr-presentation.css', 'day-presentation.css?v=matrix-nowrap1', 'day-presentation.js?v=matrix-nowrap1', 'day-sheet-calculator.js?v=1', 'tasks-presentation.css', 'renewed-theme.css', 'theme-dl.js', 'theme-dl.css?v=action-rails1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-maskable-512.png'];
 // Opt in only explicitly content-addressed shell files. Ordinary ?v= labels can be reused.
 const SEALED = new Set(SHELL.filter(asset => /\?v=sha256-[a-f0-9]{64}$/.test(asset))
   .map(asset => new URL(asset,self.registration.scope).href));
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-const HOME = new URL('index.html', self.registration.scope);
-const HOME_DIR = new URL('./', self.registration.scope);
+self.addEventListener('install', e => { e.waitUntil((async()=>{
+  const shell=await caches.open(V);
+  // A Pages rollout (including the HTTP cache) can briefly serve mixed releases.
+  // Don't activate or remove the offline copy until the complete new shell is ready.
+  await shell.addAll([...new Set(SHELL)].map(file=>new Request(new URL(file,HOME_DIR),{cache:'reload'})));
+  const page=await shell.match(HOME.href);
+  if(!page||(await page.text()).indexOf('<meta name="app-release" content="'+RELEASE+'">')<0)throw Error('Shell release not ready');
+  for(const url of SEALED){
+    const asset=await shell.match(url);
+    if(!asset)throw Error('Shell asset missing');
+    const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await asset.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+    if(actual!==new URL(url).searchParams.get('v').slice(7))throw Error('Shell asset not ready');
+  }
+  await self.skipWaiting();
+})()); });
+async function ownsLegacyCache(key){
+  // Historic TM keys sometimes had a release label before the project name.
+  // Require our exact start page as well: Cache Storage is shared by the origin.
+  if(key.startsWith('super-prodazhnik-shell:')||!/(^|-)super-prodazhnik-/.test(key))return false;
+  const cache=await caches.open(key);
+  return !!(await cache.match(HOME.href)||await cache.match(HOME_DIR.href));
+}
 self.addEventListener('activate', e => {
   e.waitUntil((async()=>{
-    const expired=(await caches.keys()).filter(k=>k!==V&&k.startsWith('super-prodazhnik-'));
+    const keys=(await caches.keys()).filter(k=>k!==V);
+    const expired=(await Promise.all(keys.map(async k=>(k.startsWith(CACHE_PREFIX)||await ownsLegacyCache(k))?k:null))).filter(Boolean);
     await Promise.all(expired.map(k=>caches.delete(k)));
     await self.clients.claim();
     if(expired.length){
       const windows=await self.clients.matchAll({type:'window'});
-      windows.filter(client=>client.url.startsWith(HOME_DIR.href)).forEach(client=>client.postMessage('shell-updated'));
+      windows.filter(client=>client.url.startsWith(HOME_DIR.href)).forEach(client=>{
+        client.postMessage('shell-updated'); // Compat with a tab still running the previous app.
+        client.postMessage({type:'shell-activated',release:RELEASE});
+      });
     }
   })());
 });
@@ -36,6 +63,8 @@ self.addEventListener('fetch', e => {
     if(hit&&!isShell&&SEALED.has(u.href))return hit;
     let changed=false;
     const net=fetch(r,{cache:'no-cache'}).then(async res=>{
+      // Do not write a later (or rolled-back) HTML into the current release cache.
+      if(isHome&&res?.ok&&typeof res.text==='function'&&!(await res.clone().text()).includes('<meta name="app-release" content="'+RELEASE+'">'))return null;
       if(res?.ok){
         const sig=x=>x&&(x.headers.get('etag')||x.headers.get('last-modified')||x.headers.get('content-length')||'');
         changed=!!hit&&sig(hit)!==sig(res);
