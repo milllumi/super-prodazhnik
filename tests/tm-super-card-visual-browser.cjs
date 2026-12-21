@@ -3,12 +3,8 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),base=path.resolve(process.argv[2]||root);
 const clean=s=>s.replace(/\s+/gu,' ').trim();
 const shops=Array.from({length:12},(_,i)=>'Салон '+String(i+1).padStart(2,'0'));
-const days=['01.12.2026','02.12.2026','03.12.2026'];
-const values=[
- [100,120,125,150,155,185,190,195,225,230,240,260],
- [0,null,null,null,null,null,null,null,null,null,null,null],
- Array(12).fill(null)
-];
+const days=Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')+'.12.2026');
+const values=days.map((_,i)=>i>=28?Array(12).fill(null):i===1?[0,...Array(11).fill(null)]:shops.map((_,j)=>i===8&&j===0?-12:100+i*5+10*j));
 const forecast=shops.map(()=> '105%');
 const grid=[
  ['', '4', 'Телефоны', ...shops.map(()=> '1500')],
@@ -25,8 +21,8 @@ const simGrid=[
  ['Плановая конверсия', '10%','15%','12%','']
 ];
 const salonResponse={by:'salons',salons:shops,cards:[
- {title:'Ежедневные продажи устройств с проверкой читаемости длинного названия',dir:'Телефоны',kind:'days',salons:shops,pct:false,days,plan:[1200,0,1800],v:values,tot:values[0],sums:[{label:'Прогноз',vals:shops.map(()=>105)}]},
- {title:'Конверсия по салонам',dir:'СИМ',kind:'days',salons:shops.slice(0,2),pct:true,days,plan:[],v:[[4,5],[0,2],[null,null]],tot:[2,3],sums:[]}
+ {title:'Ежедневные продажи устройств с проверкой читаемости длинного названия',dir:'Телефоны',kind:'days',salons:shops,pct:false,days,plan:days.map((_,i)=>i===1?0:1200+i*10),v:values,tot:values[0],sums:[{label:'Прогноз',vals:shops.map(()=>105)}]},
+ {title:'Конверсия по салонам',dir:'СИМ',kind:'days',salons:shops.slice(0,2),pct:true,days,plan:[],v:days.map((_,i)=>i===0?[4,5]:i===1?[0,2]:[null,null]),tot:[2,3],sums:[]}
 ]};
 const empResponse={by:'emp',salons:shops,cards:[
  {title:'Продажи по сотрудникам',dir:'Телефоны',kind:'emp',rows:[{name:'Длинная фамилия сотрудника Тестов',days:4,n:12},{name:'Тест К.',days:0,n:0}],total:12}
@@ -58,7 +54,7 @@ const empResponse={by:'emp',salons:shops,cards:[
   return {title:el.querySelector('h2').textContent, raw,sheets:cardSheets(el),text:cardText(el),
    actions:[...el.querySelectorAll('button[data-x]')].map(e=>e.dataset.x).sort(),
    shops:[...el.querySelectorAll('.rp-sn')].map(e=>e.textContent),
-   details:!!el.querySelector('[data-tg]'),day:svg.getAttribute('data-cc-date'),
+   day:svg.getAttribute('data-cc-date'),
    fact:svg.getAttribute('data-cc-fact'), plan:svg.getAttribute('data-cc-plan')};
  });
  try{
@@ -85,20 +81,42 @@ const empResponse={by:'emp',salons:shops,cards:[
      const q=s=>el.querySelector(s), r=s=>q(s)?.getBoundingClientRect();
      const g=r('.cc-chart'),plot=r('.cc-plot'), rail=r(':scope > .xt'), outlets=r('.cc-shops');
      const dates=[...el.querySelectorAll('.cc-x')].map(e=>e.getBoundingClientRect());
-     return [theme,scheme,{chartH:plot.height,rail:rail.top,chartBottom:g.bottom,chartLeft:g.left,chartRight:g.right,outletLeft:outlets.left,outletTop:outlets.top,outletBottom:outlets.bottom,
+     return [theme,scheme,{chartH:plot.height,rail:rail.top,chartBottom:g.bottom,chartLeft:g.left,chartRight:g.right,outletLeft:outlets.left,outletTop:outlets.top,outletBottom:outlets.bottom,plotW:plot.width,frameW:r('.cc-frame').width,axis:el.querySelectorAll('.cc-x').length,
       latest:el.querySelectorAll('.cc-latest').length,maxpage:document.documentElement.scrollWidth,win:innerWidth,
       overlap:dates.some((x,i)=>i>0&&x.left<dates[i-1].right-.25)}];
    }),[...matrix,['classic','light']]);
    for(const [theme,scheme,geom] of all.slice(0,-1)){
-    assert.ok(geom.chartH<=221&&geom.latest===1&&geom.rail>=Math.max(geom.chartBottom,geom.outletBottom)-1,JSON.stringify(geom));
+    assert.ok(geom.chartH>=164&&geom.chartH<=372&&geom.latest===1&&Math.abs(geom.plotW-geom.frameW)<=1&&geom.axis>1&&geom.rail>=Math.max(geom.chartBottom,geom.outletBottom)-1,JSON.stringify(geom));
     assert.ok(geom.maxpage<=geom.win+1&&!geom.overlap,JSON.stringify(geom));
     if(width>600)assert.ok(geom.outletLeft>=geom.chartRight,JSON.stringify(geom));
     else assert.ok(geom.outletTop>=geom.chartBottom,JSON.stringify(geom));
-    console.log('PASS',width,key,theme,scheme,'card layout, date spacing, action rail');
+    console.log('PASS',width,key,theme,scheme,'adaptive 31-day plot, date spacing, action rail');
    }
-   if(process.env.SHOTS)await b.screenshot({animations:'disabled',timeout:45000,path:path.join(process.env.SHOTS,`${key}-${width}.png`)});
+   assert.equal(await b.locator('[data-tg]').count(),0,'no detailed-by-day disclosure');
+   assert.equal(await b.evaluate(el=>!!el.querySelector('[data-card-export-data] [data-rp-lazy-grid]')),true);
+   assert.equal(await b.locator('.xt .rb-more:visible').count(),0);
+   for(const action of ['img','txt','xl'])assert.equal(await b.locator('.xt button[data-x='+action+']').isVisible(),true,action);
+   const outlets=b.locator('[data-cc-outlets]');
+   assert.equal(await outlets.evaluate(x=>x.open),width>730);
+   if(width<600){
+    const summary=outlets.locator('summary');await summary.click();assert.equal(await outlets.evaluate(x=>x.open),true);
+    assert.ok(await outlets.locator('.rp-sn').first().isVisible());await summary.click();
+   }
+   if(process.env.SHOTS)await b.screenshot({animations:'disabled',style:'.top,#mnav,.demo-banner,body.isdemo::after{visibility:hidden!important}',timeout:45000,path:path.join(process.env.SHOTS,`${key}-${width}.png`)});
    const v=b.locator('.cc-plot');await v.focus();await v.press('Home');await v.press('Enter');
    assert.deepEqual(await read(b),snapshots[key].pinned,key+' same pinned reading and exports');
+   if(width===1440){
+    const size=()=>v.evaluate(el=>[el.clientWidth,el.clientHeight]);
+    const old=await size();await after.setViewportSize({width:390,height:900});
+    await after.waitForFunction(([key,expected])=>{const el=document.querySelector(key==='reports'?'#rpBody .sd-card .cc-plot':'#m-cards .cc-card .cc-plot');return el.clientWidth<expected&&Math.abs(el.clientWidth-el.viewBox.baseVal.width)<=1;},[key,old[0]]);
+    const mid=await size();assert.ok(mid[0]<old[0]&&mid[1]<old[1],JSON.stringify({old,mid}));
+    assert.equal(await v.getAttribute('data-cc-date'),'01.12','pinned date survives orientation/width change');
+    await after.setViewportSize({width:1440,height:900});
+    await after.waitForFunction(([key,expected])=>{const el=document.querySelector(key==='reports'?'#rpBody .sd-card .cc-plot':'#m-cards .cc-card .cc-plot');return el.clientWidth===expected&&el.viewBox.baseVal.width===expected;},[key,old[0]]);
+    assert.equal(await v.getAttribute('data-cc-date'),'01.12');
+    console.log('PASS',key,'grow and shrink, same pinned date and value');
+   }
+
   }
   await after.locator('#m-cards [data-cpg=emp]').click();
   assert.equal(clean(await after.locator('#m-cards .rp-emp table').first().innerText()),snapshots.emp);

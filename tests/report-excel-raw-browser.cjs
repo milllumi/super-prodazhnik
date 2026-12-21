@@ -64,21 +64,17 @@ try {
     try{return [...mount.querySelectorAll('.sd-card')].map(el=>{
       const before=el.querySelectorAll('table').length, sheet=cardSheets(el)[0].rows;
       if(el.querySelectorAll('table').length!==0)throw Error('export mounted the table');
-      const toggle=el.querySelector('[data-tg]');toggle.focus();toggle.click();
-      const grid=el.querySelector('.rp-gridw'), visible=[...grid.querySelector('tbody tr').children].map(td=>td.textContent);
-      const expanded=toggle.getAttribute('aria-expanded'), after=cardSheets(el)[0].rows;
-      toggle.click();toggle.click();
-      return {sheet,visible,before,expanded,after,same:grid===el.querySelector('.rp-gridw'),tables:el.querySelectorAll('table').length,tab:grid.tabIndex,focus:document.activeElement===toggle};
+      const grid=rpLazyTemplate(el.querySelector('[data-rp-lazy-grid]')).content.querySelector('.rp-gridw');
+      const visible=[...grid.querySelector('tbody tr').children].map(td=>td.textContent);
+      const after=cardSheets(el)[0].rows;
+      return {sheet,visible,before,after,tables:el.querySelectorAll('table').length,disclosures:el.querySelectorAll('[data-tg]').length};
     });}finally{mount.remove();}
   });
   assert.equal(detailed.length,2);
   for(const block of detailed){
     assert.equal(block.before,0);
-    assert.equal(block.tables,1);
-    assert.equal(block.expanded,'true');
-    assert.equal(block.tab,0);
-    assert.equal(block.focus,true);
-    assert.equal(block.same,true);
+    assert.equal(block.tables,0);
+    assert.equal(block.disclosures,0);
     assert.deepEqual(block.after,block.sheet);
   }
   assert.deepEqual(detailed[0].sheet,[
@@ -90,7 +86,6 @@ try {
   assert.deepEqual(detailed[0].visible.slice(0,4),['31','1,2М','98,8к','0']);
   // CDN is blocked in this fixture: exercise the real Excel button and the HTML workbook fallback.
   const pending=p.waitForEvent('download');
-  await a.locator(':scope > .xt > .rb-more').click();
   await a.locator(':scope > .xt [data-x=xl]').click();
   const workbook=await pending, output=await fs.readFile(await workbook.path(),'utf8');
   assert.match(workbook.suggestedFilename(),/\.xls$/);

@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-card-245-cache1">
+<meta name="app-release" content="tm-card-245-scale2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -4670,7 +4670,7 @@ window.TMBonus={
 <link rel="stylesheet" href="chart-copy.css?v=chart-actions1">
 <link rel="stylesheet" href="cards-charts.css?v=chart-pointer1">
 <link rel="stylesheet" href="sales-details.css?v=1">
-<script src="cards-charts.js?v=sha256-1b8c1a0930735a12f6794f593a4f6b81449202bdf8502b41f10b0085beb3cdd7"></script>
+<script src="cards-charts.js?v=sha256-e025da17084bf4ccad0537d15982cf89d94ae42e7129681229975b96821b568e"></script>
 <link rel="stylesheet" href="tm-period.css?v=chart-pointer1">
 <script src="tm-period.js?v=chart-pointer1"></script>
 <link rel="stylesheet" href="tm-control-links.css?v=tm-control1">
@@ -4685,8 +4685,8 @@ window.TMBonus={
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
 <link rel="stylesheet" href="report-buttons.css?v=action-rails1">
-<link rel="stylesheet" href="card-layout.css?v=sha256-51f84d3130336c02f3835a01b82e1d570126d6ae10776ccad6749f8ad905483f">
-<script src="report-buttons.js?v=compact-actions1"></script>
+<link rel="stylesheet" href="card-layout.css?v=sha256-dae26377ddfd11fc318d46a66d306001abc1407a3d0c24bb0cf2350cfa3c71bb">
+<script src="report-buttons.js?v=sha256-a9579e4fca722c73aaf6f8350d8c29e6ac4b947f6df344f753ab80172180a9b2"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
 <script src="tm-control-auth.js?v=chart-pointer1"></script>
@@ -7529,7 +7529,7 @@ function rpFcDyn(days, li, fc){
 // Only true daily source cells follow the chart. The badges and first amount keep their existing monthly scope.
 function sdOutlets(sal,f,col,colors=true){
   const max=Math.max(1,...sal.map(row=>Math.abs(row.total||0))), haveDaily=sal.some(row=>row.days.some(Number.isFinite));
-  return `<section class="cc-shops"><div class="sd-shops-head"><h3>По салонам</h3></div><div class="cc-shop-caption">Итог месяца${haveDaily?' · за <span data-cc-shop-date>—</span>':''}</div>
+  return `<details class="cc-shops" data-cc-outlets open><summary>По салонам</summary><div class="sd-shops-head"><h3>По салонам</h3></div><div class="cc-shop-caption">Итог месяца${haveDaily?' · за <span data-cc-shop-date>—</span>':''}</div>
     <div class="rp-sal" data-copy-chart-graphic="Разбивка по салонам">${sal.map(row=>{
       const nm=rpShort(row.name), gp=row.gap, title=nm+'\nВсего: '+f(row.total)+(gp!=null?'\nОтставание: '+fmt(gp):'')+(row.fcTxt?'\nПрогноз: '+row.fcTxt:'');
       const width=Number.isFinite(row.total)&&row.total!==0?Math.max(2,Math.abs(row.total)/max*100):0;
@@ -7537,7 +7537,7 @@ function sdOutlets(sal,f,col,colors=true){
         <div class="rp-sv num">${f(row.total)}</div>${haveDaily?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за день">—</div>':''}
         ${colors? `<div class="rp-sx">${gp==null?'':`<span class="rp-gap ${gp>0?'bad':'good'}" title="Отклонение от плана на текущую дату">${gp>0?'−':'+'}${fmt(Math.abs(gp))}</span>`}${row.fc==null?'':fcChip(row.fc,row.fcTxt)}</div>`:''}
         <div class="rp-sb" data-tip="${tipA(title)}"><i style="width:0;background:${col}" data-w="${width.toFixed(1)}"></i></div></div>`;
-    }).join('')}</div></section>`;
+    }).join('')}</div></details>`;
 }
 function rpDetails(g){
   const B = rpParseDetails(g);
@@ -7551,7 +7551,7 @@ function rpDetails(g){
     const labels = b.days.map(d=>d[2].slice(0,5)), planDay = b.days.map(d=>rpNum(d[1]));
     const perDay = b.days.map((d,i)=>{ let s=0, any=false; sal.forEach(x=>{ if(x.days[i]!=null){ s+=x.days[i]; any=true; } }); return any?s:null; });
     const sumT=sal.some(row=>Number.isFinite(row.total))?sal.reduce((a,row)=>a+(row.total||0),0):null;
-    const done = perDay.filter(v=>v!=null).length, havePlan=planDay.some(Number.isFinite);
+    const havePlan=planDay.some(Number.isFinite);
     const col = COLORS[Object.keys(DIR_LABELS_RP).find(k=>DIR_LABELS_RP[k]===b.dir.toLowerCase())] || rpPal[bi%rpPal.length];
     const mx = Math.max(1,...sal.flatMap(s=>s.days.map(v=>v||0)));
     const grid = `<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th><th title="План на день">пл</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}${b.ci>=0?'<th title="Закрытие плана дня">%</th>':''}</tr></thead><tbody>${b.days.map((d,i)=>`<tr><th${rpXlDate(d[2])}>${esc(labels[i].slice(0,2))}</th><td class="pl"${rpXlNumber(planDay[i])}>${rpK(planDay[i])}</td>${sal.map(s=>{const v=s.days[i]; return v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`;}).join('')}${b.ci>=0?(()=>{const p=rpNum(d[b.ci]);return p==null?'<td class="z"></td>':`<td class="cl"${rpXlNumber(p)} style="color:${rpCol(p)}">${fmt(p)}</td>`})():''}</tr>`).join('')}</tbody></table>
@@ -7568,11 +7568,10 @@ function rpDetails(g){
       tip:i=>rpTip(i,labels,perDay,options),outletActual:b.days.map((_,i)=>sal.map(x=>x.days[i])),
       showTrend:false,dayReadout:true,closure});
     const plot=chart??(labels.length?'<div class="rp-chart">'+rpBars(perDay,labels,options)+'</div>':'');
-    return `<section class="card rp-dir cc-card sd-card fade" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cap)}</div><h2>${esc(b.dir)}</h2></div>
+    return `<section class="card rp-dir cc-card sd-card fade" data-super-card data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cap)}</div><h2>${esc(b.dir)}</h2></div>
       <div class="rp-big num">${f(sumT)}<small>всего за месяц</small></div></div>
       <div class="cc-layout">${plot}${sdOutlets(sal,f,col)}</div>
-      <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
-      <div hidden>${rpLazyGrid(grid)}<div class="rp-note">Значения в тысячах (к) и миллионах (М). Номера столбцов — салоны из списка ниже; «пл» — план на день${b.ci>=0?', «%» — закрытие плана дня':''}. День ${done} из ${b.days.length}.</div></div></section>`+rpSide(b, bi);
+      <div hidden data-card-export-data>${rpLazyGrid(grid)}</div></section>`+rpSide(b, bi);
   }).join('');
 }
 function rpSide(b, bi){
@@ -7589,10 +7588,9 @@ function rpSide(b, bi){
   const chart=globalThis.CardsCharts?.render({title:S.title,labels,actual:perDay,plan:null,unit:'',id:'sd'+(++RPTX_N),tip:i=>rpTip(i,labels,perDay,options),
     outletActual:rows.map(r=>r.v),showTrend:false,dayReadout:true});
   const plot=chart??(labels.length?'<div class="rp-chart">'+rpBars(perDay,labels,options)+'</div>':'');
-  return `<section class="card rp-dir cc-card sd-card fade"><div class="rp-dh"><div class="eyebrow">${esc(b.dir)}</div><h2>${esc(S.title)}</h2></div>
+  return `<section class="card rp-dir cc-card sd-card fade" data-super-card><div class="rp-dh"><div class="eyebrow">${esc(b.dir)}</div><h2>${esc(S.title)}</h2></div>
     <div class="cc-layout">${plot}${sdOutlets(outlets,f,col,false)}</div>
-    <button class="rp-tg" data-tg type="button">Подробно по дням <span>▾</span></button>
-    <div hidden>${rpLazyGrid(`<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th${rpXlDate(r.d)}>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div hidden data-card-export-data>${rpLazyGrid(`<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${sal.map((s,i)=>`<th title="${esc(s.name)}">${i+1}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr><th${rpXlDate(r.d)}>${esc(lab[ri])}</th>${r.v.map(v=>v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${rpK(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${sal.map((s,i)=>`<li><b>${i+1}</b>${esc(rpShort(s.name))}</li>`).join('')}</ol></div>`)}</div></section>`;
 }
 /* ---------- «Остальные карточки» (защита экрана, ПЗУ, часы, наушники, БП, чистка, пакет, трафик…) только по салонам руководителя ---------- */
@@ -7652,10 +7650,10 @@ function rpDaysCard(cd,i){
   const plotOpts={color:col,line:plan,f,extra:i=>rank.map(j=>cd.v[i][j]!=null?rpShort(cd.salons[j])+': '+f(cd.v[i][j]):null).filter(Boolean)};
   const chart=skin?skin.render({title:cd.title,labels,actual:perDay,plan,unit,tip:i=>rpTip(i,labels,perDay,plotOpts),id:ctxId,
     outletActual:cd.v.map(row=>rank.map(j=>Number.isFinite(row[j])?row[j]:null))}):rpBars(perDay,labels,plotOpts);
-  return `<section class="card rp-dir${skin?' cc-card':''}" data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
+  return `<section class="card rp-dir${skin?' cc-card':''}" ${skin?' data-super-card':''} data-ctx="${ctxId}"><div class="rp-dh"><div><div class="eyebrow">${esc(cd.dir||'Детали продаж')}</div><h2>${esc(cd.title)}</h2></div>
     <div class="rp-big num">${skin?f(grand):grand==null?'—':(pct?fmt(grand)+'%':fmt(grand))}<small>${pct?'в среднем':'всего за месяц'}</small></div></div>
-    ${skin?'<div class="cc-layout">'+chart+'<section class="cc-shops"><h3>По салонам</h3><div class="cc-shop-caption">Итог месяца · за <span data-cc-shop-date></span></div>':'<div class="rp-chart">'+chart+'</div>'}
-    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${(Number.isFinite(tot[j])&&tot[j]!==0?Math.max(2,Math.abs(tot[j])/mxT*100):0).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${skin?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за выбранную дату">—</div>':''}</div>`;}).join('')}</div>${skin?'</section></div>':''}
+    ${skin?'<div class="cc-layout">'+chart+'<details class="cc-shops" data-cc-outlets open><summary>По салонам</summary><h3>По салонам</h3><div class="cc-shop-caption">Итог месяца · за <span data-cc-shop-date></span></div>':'<div class="rp-chart">'+chart+'</div>'}
+    <div class="rp-sal">${rank.map(j=>{const n=cd.salons[j], extras=noSale(j)+chips(j);return `<div class="rp-s"><div class="rp-s-ident${extras?' rp-s-ident-noted':''}"><div class="rp-sn">${esc(rpShort(n))}</div>${extras?`<div class="rp-sx">${extras}</div>`:''}</div><div class="rp-sb" data-tip="${tipA(rpShort(n)+'\nВсего: '+f(tot[j]))}"><i style="width:0;background:${col}" data-w="${(Number.isFinite(tot[j])&&tot[j]!==0?Math.max(2,Math.abs(tot[j])/mxT*100):0).toFixed(1)}"></i></div><div class="rp-sv num">${f(tot[j])}</div>${skin?'<div class="cc-shop-day num" data-cc-shop-day aria-label="Факт за выбранную дату">—</div>':''}</div>`;}).join('')}</div>${skin?'</details></div>':''}
     <div hidden data-card-export-data>${rpLazyGrid(`<div class="tbl rp-gridw"><table class="rp-grid"><thead><tr><th>д</th>${plan?'<th title="План на день">пл</th>':''}${rank.map((j,k)=>`<th title="${esc(cd.salons[j])}">${k+1}</th>`).join('')}</tr></thead><tbody>${cd.v.map((row,ri)=>`<tr><th${rpXlDate(cd.days[ri])}>${esc(labels[ri].slice(0,2))}</th>${plan?`<td class="pl"${rpXlNumber(plan[ri])}>${rpK(plan[ri])}</td>`:''}${rank.map(j=>{const v=row[j];return v==null?'<td class="z"></td>':`<td${rpXlNumber(v)} style="background:color-mix(in srgb,${col} ${Math.round(8+Math.min(1,Math.abs(v)/mx)*52)}%,transparent)">${pct?fmt(v):rpK(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table>
     <ol class="rp-leg">${rank.map((j,k)=>`<li><b>${k+1}</b>${esc(rpShort(cd.salons[j]))}</li>`).join('')}</ol></div>`)}</div></section>`;
 }
@@ -8409,7 +8407,7 @@ addEventListener('resize', ()=>{
     if(tab==='reports'&&!(RPT==='details'&&globalThis.CardsCharts&&$('#rpBody .sd-card [data-cards-chart]')))loadReports();
     if(tab==='dl')loadDL();
     if(tab==='dayres')loadDayPlan();
-    if(tab==='cards')cardsLoad($('#m-cards'));
+    if(tab==='cards'&&!$('#m-cards :is(.cc-plot,.rp-emp)'))cardsLoad($('#m-cards'));
   },300);
 });
 

@@ -137,28 +137,21 @@ const empResponse={by:'emp',salons:shops,cards:[
    }
   };
   const checkDetail=async card=>{
-   const control=card.locator('[data-tg]').first();
-   const content=control.locator('xpath=following-sibling::*[1]');
-   assert.equal(await content.isVisible(),false);
-   assert.equal(await control.getAttribute('aria-expanded'),'false');
-   if(touch)assert.ok((await control.boundingBox()).height>=43,'touch disclosure must retain its target');
-   if(touch)await control.tap();else{await control.focus();await p.keyboard.press('Enter');}
-   await content.waitFor();
-   const table=content.locator('table').first(), shell=table.locator('..');
-   assert.equal(await control.getAttribute('aria-expanded'),'true');
-   assert.equal(await shell.getAttribute('role'),'region');
-   assert.equal(await shell.getAttribute('tabindex'),'0');
-   assert.match(await shell.getAttribute('aria-label'),/^Таблица/);
-   assert.equal(await table.locator('tbody tr').count(),3);
-   assert.ok(await table.locator('thead th').count()>=shops.length);
+   assert.equal(await card.locator('[data-tg],.rp-gridw').count(),0);
+   const blocks=await card.evaluate(e=>cardSheets(e));
+   assert.ok(blocks.some(b=>b.rows.length===4&&b.rows[0][0]==='Дата'&&b.rows[0].length>=shops.length));
+   assert.equal(await card.locator('.rp-gridw').count(),0,'no visible table is mounted by export');
+   const outlet=card.locator('[data-cc-outlets]'), summary=outlet.locator('summary');
+   if(await summary.isVisible()){
+    assert.equal(await outlet.evaluate(e=>e.open),false);
+    assert.ok((await summary.boundingBox()).height>=43);
+    if(touch)await summary.tap();else await summary.press('Enter');
+    assert.equal(await outlet.evaluate(e=>e.open),true);
+    assert.ok(await outlet.locator('.rp-s').first().isVisible());
+    if(touch)await summary.tap();else await summary.press('Enter');
+    assert.equal(await outlet.evaluate(e=>e.open),false);
+   }else assert.equal(await outlet.evaluate(e=>e.open),true);
    await checkNoMainOverflow();
-   if(width<=390){
-    const sc=await shell.evaluate(e=>{e.scrollLeft=e.scrollWidth;return {w:e.clientWidth,scroll:e.scrollWidth,left:e.scrollLeft,ox:getComputedStyle(e).overflowX};});
-    assert.ok(sc.scroll>sc.w&&sc.left>0&&['auto','scroll'].includes(sc.ox),'wide table should scroll inside the card: '+JSON.stringify(sc));
-   }
-   if(touch)await control.tap();else await p.keyboard.press('Enter');
-   assert.equal(await content.isVisible(),false);
-   assert.equal(await control.getAttribute('aria-expanded'),'false');
   };
   await go('reports');
   const reports=p.locator('#m-reports'), mainReport=reports.locator('.rp-dir').first();

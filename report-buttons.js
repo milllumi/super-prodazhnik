@@ -84,6 +84,15 @@
     const actions=[...tools.children,...(state?[...state.panel.children]:[])].filter(n=>n.matches(selector));
     const ordered=actions.sort((a,b)=>rank(a)-rank(b));
     const primary=ordered.find(n=>!n.hidden);
+    // Super Card 2.4.5: original actions in their own wrapped footer, not a «…» menu.
+    if(tools.closest('#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]')){
+      if(state){if(active===state)close(state);state.trigger.hidden=true;}
+      ordered.forEach((element,i)=>{
+        element.toggleAttribute('data-rb-primary',element===primary);
+        if(tools.children[i]!==element)tools.insertBefore(element,tools.children[i]||null);
+      });
+      return;
+    }
     const menu=ordered.filter(n=>n!==primary);
     const plots=ordered.filter(n=>n.matches('.chart-copy-actions:not(.sd-copy-slot)')).length;
     for(const n of ordered){

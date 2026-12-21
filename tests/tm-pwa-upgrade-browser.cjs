@@ -6,9 +6,10 @@ const mimes={'.html':'text/html; charset=utf-8','.js':'application/javascript','
  const baseline=await fs.readFile(path.join(old,'sw.js'),'utf8'), next=await fs.readFile(path.join(candidate,'sw.js'),'utf8');
  // The public predecessor contains a repeated URL in its precache list. Seed an already working old
  // installation with its exact cache name and behavior, deduplicating only that historical fixture.
- const oldWorking=baseline.replace(/c.addAll\(SHELL\)/,'c.addAll([...new Set(SHELL)])');
- assert.notEqual(oldWorking,baseline);
- const legacy=/const V = '([^']+)'/.exec(baseline)?.[1], version=/const RELEASE = '([^']+)'/.exec(next)?.[1], fake=version+'-next';
+ const previousRelease=/const RELEASE = '([^']+)'/.exec(baseline)?.[1], oldMarker=previousRelease||'old';
+ const oldWorking=previousRelease?baseline:baseline.replace(/c.addAll\(SHELL\)/,'c.addAll([...new Set(SHELL)])');
+ const legacy=previousRelease?'super-prodazhnik-shell:'+scope+':'+previousRelease:/const V = '([^']+)'/.exec(baseline)?.[1];
+ const version=/const RELEASE = '([^']+)'/.exec(next)?.[1], fake=version+'-next';
  const index=await fs.readFile(path.join(candidate,'index.html'),'utf8');
  assert.ok(legacy&&version&&index.includes('<meta name="app-release" content="'+version+'">'));
  let state='old';
@@ -21,7 +22,7 @@ const mimes={'.html':'text/html; charset=utf-8','.js':'application/javascript','
    res.setHeader('content-type',mimes[path.extname(file)]||'application/octet-stream');
    res.setHeader('cache-control','no-store');
    if(asset==='index.html'){
-     const marker=state==='old'||state==='split'?'old':state==='next'?fake:version;
+     const marker=state==='old'||state==='split'?oldMarker:state==='next'?fake:version;
      res.end(`<!doctype html><meta name="app-release" content="${marker}"><h1>${marker}</h1>`);
    }else if(asset==='sw.js'){
      const source=state==='old'?oldWorking:state==='next'?next.replace("const RELEASE = '"+version+"'","const RELEASE = '"+fake+"'"):next;
@@ -71,7 +72,7 @@ const mimes={'.html':'text/html; charset=utf-8','.js':'application/javascript','
   const key='super-prodazhnik-shell:'+scope+':'+version;
   const keys=await p.evaluate(()=>caches.keys());
   assert.deepEqual(keys.sort(),[key,'super-prodazhnik-foreign-example','super-prodazhnik-shell:/other/:foreign-v1','unrelated-app'].sort());
-  assert.equal(await p.locator('h1').innerText(),'old','do not force reload active page');
+  assert.equal(await p.locator('h1').innerText(),oldMarker,'do not force reload active page');
   await p.reload();assert.equal(await p.locator('h1').innerText(),version);
   assert.deepEqual(await p.evaluate(async()=>[localStorage.getItem('test-login'),sessionStorage.getItem('test-draft'),(await indexedDB.databases()).some(x=>x.name==='pwa-test-retained')]),['retained','retained',true]);
   const vcss=/card-layout\.css\?v=sha256-[a-f0-9]{64}/.exec(index)[0];

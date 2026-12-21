@@ -37,10 +37,11 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
     await go('reports');
     const card=p.locator('#m-reports .sd-card').first(),plot=card.locator('.cc-plot');
     await plot.waitFor();
-    const details=card.locator('[data-tg]').first();
-    // Open the daily grid, then select an actual day that is not the default.
-    await details.tap();
-    const val=()=>card.evaluate(e=>({tab:document.querySelector('#wrap').dataset.tab,title:e.querySelector('h2').textContent.trim(),open:e.querySelector('[data-tg]').getAttribute('aria-expanded'),pinned:e.querySelector('[data-cards-chart]').hasAttribute('data-cc-pinned'),day:e.querySelector('.cc-plot').dataset.ccDate,recent:JSON.parse(e.querySelector('[data-cards-chart]').dataset.cardsChart).recent,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+    const summary=card.locator('[data-cc-outlets]>summary');
+    // Open the salon summary, then select a day that is not the default.
+    assert.equal(await card.locator('[data-tg]').count(),0);
+    if(await summary.isVisible())await summary.tap();
+    const val=()=>card.evaluate(e=>({tab:document.querySelector('#wrap').dataset.tab,title:e.querySelector('h2').textContent.trim(),open:String(e.querySelector('[data-cc-outlets]').open),pinned:e.querySelector('[data-cards-chart]').hasAttribute('data-cc-pinned'),day:e.querySelector('.cc-plot').dataset.ccDate,recent:JSON.parse(e.querySelector('[data-cards-chart]').dataset.cardsChart).recent,overflow:document.documentElement.scrollWidth>innerWidth+1}));
     await plot.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
     const pt=await plot.evaluate(e=>{
      const attrs=e.querySelector('.cc-grid'),l=Number(attrs.getAttribute('x1')),r=Number(attrs.getAttribute('x2')),d=JSON.parse(e.closest('[data-cards-chart]').dataset.cardsChart);

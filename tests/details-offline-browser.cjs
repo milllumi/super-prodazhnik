@@ -48,8 +48,10 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    await go('reports');
    const body=p.locator('#rpBody'), card=body.locator('.sd-card').first();
    await card.waitFor();
-   const toggle=card.locator('[data-tg]').first();
-   await toggle.tap();assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   const outlets=card.locator('[data-cc-outlets]'),summary=outlets.locator('summary');
+   assert.equal(await card.locator('[data-tg]').count(),0);
+   if(await summary.isVisible())await summary.tap();
+   assert.equal(await outlets.evaluate(e=>e.open),true);
    // Pin an actual non-default day before attempting a refresh.
    const plot=card.locator('svg.cc-plot');
    await plot.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
@@ -66,14 +68,14 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    const note=body.locator('[data-rp-network]');
    await note.locator('time').waitFor();
    assert.ok(await note.getByRole('button',{name:'Повторить'}).isVisible());
-   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   assert.equal(await outlets.evaluate(e=>e.open),true);
    assert.equal(await plot.getAttribute('data-cc-date'),pinned);
    assert.ok(await card.locator('.cc-chart[data-cc-pinned]').isVisible());
    const started=await p.evaluate(()=>__detailsRequests);
    await cx.setOffline(false);
    await note.waitFor({state:'detached'});
    assert.equal(await p.evaluate(()=>__detailsRequests),started+1);
-   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+   assert.equal(await outlets.evaluate(e=>e.open),true);
    assert.equal(await plot.getAttribute('data-cc-date'),pinned);
    // An expired snapshot must not reappear; manual retry works even with an online outage.
    await p.evaluate(()=>{reportReadCache.get(reportReadKey('details')).at=Date.now()-120001;__detailsFault='network';loadReports(true);});
@@ -94,7 +96,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
    await p.evaluate(()=>{__detailsFault='forbidden';loadReports(true);});
    await body.getByText('Не удалось загрузить лист (forbidden).').waitFor();
    assert.equal(await card.count(),0);assert.equal(await note.count(),0);
-   return {preservedDay:pinned,preservedTable:true,autoRetryOnce:true,expiredRemoved:true,manualRetry:true,noBackgroundRetry:true,denialClears:true};
+   return {preservedDay:pinned,preservedOutlets:true,autoRetryOnce:true,expiredRemoved:true,manualRetry:true,noBackgroundRetry:true,denialClears:true};
   });
   assert.deepEqual(error,[]);console.log(JSON.stringify({role,w,h,th,errors:error}));await cx.close();
  }

@@ -55,6 +55,8 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
   const panel=p.locator('#m-reports'),group=panel.locator('.rp-top [data-dd-native]'),select=panel.locator('#rpKind');
   const card=panel.locator('.sd-card').first(),plot=card.locator('.cc-plot');
   await plot.locator('.cc-bar').first().waitFor({state:'attached'});
+  const salonDisclosure=card.locator('[data-cc-outlets]>summary');
+  if(await salonDisclosure.isVisible())await salonDisclosure.click();
   assert.equal(await panel.locator('.rp-top>.dd').count(),0);
   assert.equal(await group.isVisible(),!touch);
   assert.equal(await select.isVisible(),touch);
@@ -109,20 +111,18 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
   assert.equal(await panel.locator('.sd-card').nth(1).locator('.rp-s').count(),2);
   assert.equal(await panel.locator('.sd-card').nth(1).locator('.cc-plan-line').count(),0);
   assert.ok(!(await panel.innerText()).includes('#DIV/0!'));
-  const detail=card.locator('[data-tg]'),tool=card.locator(':scope > .xt');
-  await detail.click();assert.equal(await detail.getAttribute('aria-expanded'),'true');
-  await card.locator('.rp-gridw').waitFor();
+  const tool=card.locator(':scope > .xt');
+  assert.equal(await card.locator('[data-tg],.rp-gridw').count(),0);
   const tabs=await card.evaluate(e=>cardSheets(e));
   assert.ok(tabs.some(t=>t.rows[0][0]==='Дата'&&t.rows[0].includes('План на день')));
   assert.ok(tabs.some(t=>t.name==='График 1'&&t.rows.length===8));
   assert.match(await card.evaluate(e=>cardText(e)),/Лидеры прогноза/);
-  await detail.click();
-  const graph=tool.locator(':scope > .cc-copy-slot .chart-copy-btn'),outlets=tool.locator('.sd-copy-slot .chart-copy-btn'),more=tool.locator(':scope > .rb-more');await graph.waitFor();await outlets.waitFor({state:'attached'});
+  const graph=tool.locator(':scope > .cc-copy-slot .chart-copy-btn'),outlets=tool.locator('.sd-copy-slot .chart-copy-btn');await graph.waitFor();await outlets.waitFor({state:'attached'});
   assert.equal(await card.locator('.chart-copy-btn').count(),2);
   assert.equal(await graph.innerText(),'График');assert.equal(await outlets.innerText(),'Салоны');
   assert.equal(await outlets.getAttribute('title'),'Скопировать только разбивку по салонам');
-  assert.equal(await tool.locator('button:visible').count(),2);
-  assert.deepEqual(await tool.locator('.rb-overflow-panel button').allTextContents(),['Салоны','Карточка','Текст','Excel']);
+  assert.equal(await tool.locator('button:visible').count(),5);
+  assert.equal(await tool.locator('.rb-more:visible').count(),0);
   assert.ok(await tool.locator('button').evaluateAll(a=>a.every(x=>x.scrollWidth<=x.clientWidth+1)));
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(process.env.SALES_SHOTS&&preset==='style'){
@@ -141,13 +141,13 @@ const response={name:'Детали продаж · тест',at:'2026-12-07T18:0
       return {width:bmp.width,height:bmp.height,size:blob.size,captions:[...window.__copyCaptions]};
     });
    };
-   const daily=await image(graph);await more.click();const shopsOnly=await image(outlets);
+   const daily=await image(graph);const shopsOnly=await image(outlets);
    assert.ok(daily.width>shopsOnly.width&&daily.size>800&&shopsOnly.size>800);
    assert.ok(daily.captions.includes('Телефоны')&&daily.captions.includes('Дата: 04.12'));
    assert.ok(shopsOnly.captions.includes('Разбивка по салонам')&&shopsOnly.captions.includes('Итог месяца · за 04.12')&&!shopsOnly.captions.includes('Дата: 04.12'), JSON.stringify(shopsOnly.captions));
   }
   if(width===390&&preset==='style'){
-   await more.click();const d=p.waitForEvent('download');await outlets.click();const saved=await d,b=await fs.readFile(await saved.path());
+   const d=p.waitForEvent('download');await outlets.click();const saved=await d,b=await fs.readFile(await saved.path());
    assert.match(saved.suggestedFilename(),/^Разбивка по салонам.*png$/);
    assert.deepEqual([...b.slice(0,8)],[137,80,78,71,13,10,26,10]);assert.ok(b.length>800);
   }

@@ -72,28 +72,34 @@
   const n=v=>+v.toFixed(2);
   function paint(state){
     const {d,svg,host}=state;
-    const width=Math.round(svg.getBoundingClientRect().width);
+    const width=svg.clientWidth; // CSS pixels, stable while the card animates or the page zooms.
     if(width<60)return;
-    const layout=host.closest('.cc-layout'), shops=layout?.querySelector('.cc-shops');
-    const paired=shops && Math.abs(shops.getBoundingClientRect().top-host.getBoundingClientRect().top)<8;
-    const overhead=(host.querySelector('.cc-legend')?.offsetHeight||0)+13;
-    const compact=!!host.closest('#m-cards .cc-card,#m-reports #rpBody .sd-card');
+    const compact=!!host.closest('[data-super-card]');
+    const shops=host.closest('.cc-layout')?.querySelector('[data-cc-outlets]');
+    if(shops){
+      const collapsed=getComputedStyle(shops.querySelector('summary')).display!=='none';
+      if(state.outletCollapse!==collapsed){
+        if(state.outletCollapse)state.outletMobileOpen=shops.open;
+        state.outletCollapse=collapsed;
+        shops.open=!collapsed||!!state.outletMobileOpen;
+      }
+    }
     const legend=host.querySelector('.cc-legend');
     if(compact&&d.recent>=0&&legend&&!legend.querySelector('.cc-key-latest')){
       const latest=document.createElement('span');
       latest.className='cc-key cc-key-latest';latest.textContent='Свежий факт';
       legend.querySelector('.cc-key')?.after(latest);
     }
-    const base=compact?(width<420?164:217):(width<420?218:240);
-    // The full salon list stays visible/exportable. Size the plot to the adjacent content, not the viewport.
-    const height=!compact&&paired?Math.max(base,Math.min(470,Math.round(shops.getBoundingClientRect().height-overhead))):base;
+    // Continuous sizing: no jumps at breakpoint; enough vertical room without an oversized plot.
+    const height=compact?Math.round(Math.max(164,Math.min(372,112+width*.205))):(width<420?218:240);
     if(state.w===width&&state.h===height)return;
     state.w=width;state.h=height;
     host.querySelector('[data-cc-tooltip]').hidden=true;
     const {w,h,l,r,t,b,x,y,dx,ticks}=geometry(width,height,d);state.geo={x,y,dx,l,t,b,w,h};
     svg.style.height=height+'px';
     svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
-    const labels=ticksFor(d.labels.length,dx,compact?46:41);
+    svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+    const labels=ticksFor(d.labels.length,dx,compact?53:41);
     const curves=d.plan?root.DailyChart?.curve(d.plan,x,y):null;
     const trendValues=Array(d.actual.length).fill(null);
     if(d.showTrend)for(const run of trend(d.actual))for(const point of run)trendValues[point.i]=point.v;
@@ -113,6 +119,7 @@
       if(document.fonts?.status==='loading')document.fonts.ready.then(()=>{if(charts.get(host)===state&&host.isConnected)fitDates(svg);});
     }
     if(state.pinned)showTip(state,state.i,null,true);
+    else if(state.focusI!==null&&document.activeElement===svg)showTip(state,state.focusI);
   }
   function fitDates(svg){
     const labels=[...svg.querySelectorAll('.cc-x')];
@@ -168,17 +175,20 @@
     guide.setAttribute('visibility','visible');
     guide.classList.toggle('cc-crosshair-pinned',pinned);
     const frame=tip.parentElement,box=frame.getBoundingClientRect();
-    const plot=svg.getBoundingClientRect();
-    // Position in CSS coordinates even if the responsive SVG viewBox differs from pixels.
-    const vx=(plot.width/geo.w)*geo.x(i)+plot.left-box.left;
-    const vy=(plot.height/geo.h)*geo.y(d.actual[i]??d.plan?.[i]??0)+plot.top-box.top;
-    const cx=event?event.clientX-box.left:vx,cy=event?event.clientY-box.top:vy;
+    const matrix=svg.getScreenCTM();
+    if(!matrix)return;
+    const cursor=event||new DOMPoint(geo.x(i),geo.y(d.actual[i]??d.plan?.[i]??0)).matrixTransform(matrix);
+    const sx=box.width/Math.max(1,frame.clientWidth),sy=box.height/Math.max(1,frame.clientHeight);
+    const cx=((event?cursor.clientX:cursor.x)-box.left)/(sx||1);
+    const cy=((event?cursor.clientY:cursor.y)-box.top)/(sy||1);
     const pad=4, gap=12, w=tip.offsetWidth,h=tip.offsetHeight;
     const clamp=(v,max)=>Math.max(pad,Math.min(v,max-pad));
     const preferRight=cx+gap+w<=frame.clientWidth-pad;
     const preferBelow=cy+gap+h<=frame.clientHeight-pad;
     tip.style.left=clamp(preferRight?cx+gap:cx-gap-w,frame.clientWidth-w)+'px';
-    tip.style.top=clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h)+'px';
+    const travel=Math.max(0,frame.clientHeight-h-2*pad);
+    const top=event&&!pinned?pad+Math.max(0,Math.min(1,cy/Math.max(1,frame.clientHeight)))*travel:clamp(preferBelow?cy+gap:cy-gap-h,frame.clientHeight-h);
+    tip.style.top=top+'px';
   }
   function hideTip(s){
     s.host.querySelector('[data-cc-tooltip]').hidden=true;
@@ -211,12 +221,15 @@
   }):null;
   function bind(report){
     if(report?.id!=='m-cards'&&!(report?.id==='rpBody'&&report.closest('#m-reports')))return;
-    if(ro)for(const host of report._cardsCharts||[]){ro.unobserve(host);if(host.parentElement)ro.unobserve(host.parentElement);}
+    const previous=report._cardsCharts||[];
     const hosts=Array.from(report.querySelectorAll('[data-cards-chart]'));report._cardsCharts=hosts;
+    if(ro)for(const host of previous)if(!host.isConnected||!hosts.includes(host))ro.unobserve(host);
     for(const host of hosts){
-      const d=JSON.parse(host.dataset.cardsChart),svg=host.querySelector('.cc-plot');
+      const existing=charts.get(host),svg=host.querySelector('.cc-plot');
+      if(existing?.svg===svg){paint(existing);continue;}
+      const d=JSON.parse(host.dataset.cardsChart);
       const s={d,host,svg,i:Math.max(0,d.recent),pinned:false,focusI:null};
-      charts.set(host,s);paint(s);ro?.observe(host);if(host.parentElement)ro?.observe(host.parentElement);
+      charts.set(host,s);paint(s);ro?.observe(host);
       svg.addEventListener('click',e=>{const i=cellOf(s,e);if(i>=0){svg.focus({preventScroll:true});pin(s,i);}});
       svg.addEventListener('pointermove',e=>{
         if(e.pointerType==='touch'||s.pinned)return;
