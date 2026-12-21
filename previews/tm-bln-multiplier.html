@@ -1,0 +1,117 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мультипликатор Билайн · отчёт ТМ</title>
+<style>
+:root{color-scheme:light dark;--paper:#f3f5f8;--card:#fff;--ink:#17243c;--sub:#4c5d76;--line:#d7e0eb;--brand:#1549a0;--blue:#2760d4;--wash:#eaf1ff;--amber:#854414;--warm:#fff0d9}
+@media(prefers-color-scheme:dark){:root{--paper:#0e1524;--card:#151f31;--ink:#eff4ff;--sub:#bac9df;--line:#394964;--brand:#b4ccff;--blue:#8eb0ff;--wash:#203454;--amber:#ffdb9c;--warm:#412d1f}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.48 system-ui,sans-serif}
+main{width:min(1140px,100%);margin:auto;padding:clamp(14px,4.2vw,48px)}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(29px,4.5vw,47px);line-height:1.04;letter-spacing:-.04em;margin:8px 0 7px}
+h2{font-size:19px;margin:0}h3{font-size:15px;margin:0 0 8px}p{margin:5px 0;color:var(--sub)}
+.eyebrow,.tag,.label{font-weight:700;font-size:.81rem}.eyebrow,.tag{color:var(--brand)}.tag{display:inline-block;background:var(--wash);padding:5px 11px;border-radius:20px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:21px 0 13px}
+.metric{min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--card)}
+.metric strong{display:block;font-size:clamp(1.25rem,3vw,1.8rem);line-height:1.2;font-variant-numeric:tabular-nums}
+.metric .label{display:block;color:var(--sub);margin-top:5px}.metric p{font-size:.77rem}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:0 0 20px}.toolbar label{display:grid;gap:3px;color:var(--sub);font-weight:650;font-size:.8rem}
+select,button{font:inherit;color:var(--ink);min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 10px;max-width:100%}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}.group{margin-top:20px}.group>p{margin:5px 0 8px}
+details{margin-top:7px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+summary{list-style:none;padding:12px 15px;cursor:pointer;display:grid;align-items:center;gap:13px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) auto}
+summary::-webkit-details-marker{display:none}.column{min-width:0}.column small{display:block;color:var(--sub)}.value{font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.person .value{font-size:1.05rem}.person small{margin-top:2px}.chevron{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:20px;color:var(--brand);background:var(--wash);font-weight:750}
+details[open] .chevron{transform:rotate(180deg)}.person .warning{display:inline-block;color:var(--amber);background:var(--warm);padding:1px 5px;border-radius:4px}
+.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding:13px 15px 15px}
+.panel article{padding:10px 12px;border:1px solid var(--line);border-radius:9px;min-width:0}.panel .driver{grid-column:1/-1}
+.factline{font-size:1.22rem;font-weight:760}.notes{font-size:.85rem}.track{position:relative;background:var(--line);height:.5rem;border-radius:10px;margin-top:8px}
+.segment{position:absolute;background:var(--blue);border-radius:10px;height:100%;min-width:4px;max-width:100%;transform:translateX(-1px)}
+.trackLabels{display:flex;justify-content:space-between;font-size:.72rem;color:var(--sub);margin-top:2px}
+.factors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.factor{border-top:1px solid var(--line);padding:5px 0}.factor>span:first-child{display:flex;flex-wrap:wrap;gap:4px 8px;justify-content:space-between}
+.factor b{font-variant-numeric:tabular-nums}.footer{margin-top:20px;font-size:.85rem}
+@media(max-width:620px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric:last-child{grid-column:1/-1}.metric{padding:10px}.toolbar label{flex:1 1 43%;min-width:0}.toolbar button{min-height:44px}
+summary{grid-template-columns:repeat(2,minmax(0,1fr)) auto;gap:8px;padding:10px 11px}.person{grid-column:1/3;grid-row:1}.chevron{grid-column:3;grid-row:1}.column{grid-row:2}.panel{grid-template-columns:minmax(0,1fr);padding:10px}.factors{grid-template-columns:minmax(0,1fr)}}
+</style></head>
+<body><main><header><div><div class="eyebrow">SUPER PROдажник / Отчёт ТМ</div><h1>Мультипликатор Билайн</h1><p id="period">Пример за декабрь 2026</p></div><span class="tag">Демо · вымышленные данные</span></header>
+<div id="metrics" class="metrics" aria-label="Сводка по выбранному салону"></div>
+<div class="toolbar"><label>Салон<select id="salon"></select></label><label>Показать<select id="filter"><option value="">Всех сотрудников</option><option value="partial">Неполный прогноз</option><option value="ready">Все показатели есть</option></select></label><label>Сортировка в салоне<select id="sort"><option value="gap" title="По нижней границе диапазона, от большей к меньшей">По разнице до максимума</option><option value="name">По имени</option></select></label><button id="reset" type="button">Сбросить</button></div>
+<p id="status" role="status"></p><div id="report"></div>
+<p class="footer">Разница до максимума считается на текущей расчётной базе. Это прогноз, не начисление. Отдельный KPI СП в отчёт ТМ не входит.</p></main>
+<script id="data" type="application/json">{"state":"ready","period":"2026-12","rows":[{"salon":"Демонстрационный салон","worker":"Пример 01 · СП","role":"СП","progress":{"personalSim":{"sold":0,"plan":40,"asOf":"2026-12-20"},"salon":{"asOf":"2026-12-20","insuranceShareTargetAttainmentPct":0,"creditSharePct":20,"creditTargetSharePct":20}},"forecast":{"low":0.7,"high":0.875,"ceiling":1.4,"gapLow":15750,"gapHigh":21000,"unavailable":["creditShare","insurance"],"factors":[{"label":"Личный план SIM","delta":-20,"min":-20,"max":10,"parts":[]},{"label":"Конверсия SIM салона","delta":5,"min":-10,"max":5,"parts":[]},{"label":"Телефоны, руб.","delta":null,"min":-5,"max":-2.5,"parts":[]},{"label":"Аксессуары + услуги, руб.","delta":0,"min":-10,"max":10,"parts":[]},{"label":"Доля страхования","delta":null,"min":-10,"max":5,"parts":[]},{"label":"Фокусные KPI оператора","delta":0,"min":0,"max":0,"parts":[{"label":"Актив 1–15","pct":104},{"label":"Выручка 1М","pct":105},{"label":"MNP","pct":100}]}]}},{"salon":"Демонстрационный салон","worker":"Пример 02 · ПТТ","role":"ПТТ","progress":{"personalSim":{"sold":40,"plan":40,"asOf":"2026-12-20"},"salon":{"asOf":"2026-12-20","insuranceShareTargetAttainmentPct":0,"creditSharePct":20,"creditTargetSharePct":20}},"forecast":{"low":1.1,"high":1.1,"ceiling":1.4,"gapLow":9000,"gapHigh":9000,"unavailable":[],"factors":[{"label":"Личный план SIM","delta":0,"min":-20,"max":10,"parts":[]},{"label":"Конверсия SIM салона","delta":5,"min":-10,"max":5,"parts":[]},{"label":"Телефоны, руб.","delta":5,"min":-5,"max":10,"parts":[]},{"label":"Аксессуары + услуги, руб.","delta":0,"min":-10,"max":10,"parts":[]},{"label":"Доля страхования","delta":0,"min":-10,"max":5,"parts":[]},{"label":"Фокусные KPI оператора","delta":0,"min":0,"max":0,"parts":[{"label":"Актив 1–15","pct":104},{"label":"Выручка 1М","pct":105},{"label":"MNP","pct":100}]}]}}],"omitted":0}</script>
+<script>
+const $=id=>document.getElementById(id);
+const packet=JSON.parse($('data').textContent);
+const rows=packet.state==='ready'&&Array.isArray(packet.rows)?packet.rows:[];
+const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3,minimumFractionDigits:0});
+const val=v=>typeof v==='number'&&Number.isFinite(v);
+const asCoef=x=>val(x)?'×'+fmt.format(x):'Нет данных';
+const ceiling=x=>val(x)?'×'+x.toFixed(2).replace('.',','):'Нет данных';
+const rub=x=>val(x)?fmt.format(x)+' ₽':'Нет данных';
+const pct=x=>val(x)?fmt.format(x)+'%':'нет данных';
+const pp=x=>val(x)?(x>0?'+':'')+fmt.format(x)+' п. п.':'нет данных';
+const range=(a,b,f)=>!val(a)||!val(b)?'Нет данных':a===b?f(a):f(a)+' – '+f(b);
+const missing={creditShare:'прогноз доли кредитов',insurance:'прогноз доли страховок',phones:'прогноз по телефонам',sim:'личный показатель SIM',conversion:'прогноз конверсии SIM',accserv:'прогноз аксессуаров и услуг',focus:'прогноз фокусных KPI'};
+const dateText=x=>x ? x.slice(8,10)+'.'+x.slice(5,7) : null;
+function node(tag,text='',cls=''){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function option(label,value){const n=node('option',label);n.value=value;return n}
+$('salon').append(option('Все мои салоны',''));
+for(const s of [...new Set(rows.map(r=>r.salon))])$('salon').append(option(s,s));
+function partial(r){const f=r.forecast;return !val(f.low)||!val(f.high)||f.low!==f.high||f.unavailable.length>0}
+function stat(label,value,note){const a=node('div','','metric');a.append(node('strong',value),node('span',label,'label'),node('p',note));return a}
+function column(label,value){const a=node('div','','column');a.append(node('small',label),node('div',value,'value'));return a}
+function section(r){
+ const f=r.forecast,p=r.progress,d=node('details'),head=node('summary'),person=node('div','','person');
+ person.append(node('div',r.worker,'value'));
+ const role=node('small',r.role+' ');if(partial(r))role.append(node('span','Неполный прогноз','warning'));person.append(role);
+ const chevron=node('span','⌄','chevron');chevron.setAttribute('aria-hidden','true');
+ head.append(person,column('Прогноз коэффициента',range(f.low,f.high,asCoef)),column('Разница до '+ceiling(f.ceiling),range(f.gapLow,f.gapHigh,rub)),chevron);
+ const panel=node('div','','panel'),fact=node('article'),forecast=node('article');
+ const sd=dateText(p.personalSim.asOf),sd2=dateText(p.salon.asOf);
+ const sold=val(p.personalSim.sold)?fmt.format(p.personalSim.sold)+(val(p.personalSim.plan)?' из '+fmt.format(p.personalSim.plan):'')+' SIM':'Нет данных по SIM';
+ fact.append(node('h3','Текущий факт'),node('div',sold,'factline'),node('p','Проданные SIM без исключений'+(sd?' · на '+sd:''),'notes'),
+  node('p',sd2?'Данные салона на '+sd2:'Данные салона не подтверждены','notes'),
+  node('p','Выполнение плана по доле страховок: '+pct(p.salon.insuranceShareTargetAttainmentPct),'notes'),
+  node('p','Доля кредитов: '+pct(p.salon.creditSharePct)+(val(p.salon.creditTargetSharePct)?' · цель '+pct(p.salon.creditTargetSharePct):''),'notes'));
+ forecast.append(node('h3','Прогноз и максимум'),node('div',range(f.low,f.high,asCoef),'factline'));
+ if(val(f.low)&&val(f.high)&&f.ceiling>.7){
+  const pos=x=>Math.min(100,Math.max(0,(x-.7)/(f.ceiling-.7)*100));
+  const t=node('div','','track'),seg=node('span','','segment'),l=node('div','','trackLabels');
+  t.setAttribute('aria-hidden','true');seg.style.left=Math.min(99,pos(f.low))+'%';seg.style.width=Math.max(0,pos(f.high)-pos(f.low))+'%';t.append(seg);
+  l.append(node('span','×0,70'),node('span','Максимум '+ceiling(f.ceiling)));forecast.append(t,l);
+ }
+ forecast.append(node('p',f.unavailable.length?'Не хватает: '+f.unavailable.map(k=>missing[k]??k).join(', '):'Данные для прогноза есть','notes'));
+ panel.append(fact,forecast);
+ if(f.factors.length){
+  const dr=node('article','','driver'),fl=node('div','','factors');dr.append(node('h3','Что меняет коэффициент'));
+  for(const z of f.factors){const item=node('div','','factor'),line=node('span');
+   line.append(node('span',z.label),node('b',val(z.delta)?pp(z.delta):range(z.min,z.max,pp)));item.append(line);
+   if(z.parts?.length)item.append(node('p',z.parts.map(x=>x.label+' '+pct(x.pct)).join(' · '),'notes'));fl.append(item);}
+  dr.append(fl);panel.append(dr);
+ }
+ d.append(head,panel);return d;
+}
+function render(){
+ const s=$('salon').value, filter=$('filter').value, mode=$('sort').value;
+ const base=rows.filter(x=>!s||x.salon===s);
+ const filtered=base.filter(x=>!filter||(filter==='partial'?partial(x):!partial(x)));
+ const n=base.filter(partial).length, metrics=$('metrics'), report=$('report');
+ metrics.replaceChildren();report.replaceChildren();
+ if(packet.state!=='ready'){$('status').textContent='Отчёт недоступен.';return;}
+ metrics.append(stat('Сотрудников',String(base.length),'В выбранных салонах'),stat('Неполный прогноз',String(n),'Не по всем показателям есть данные'),stat('Максимальный коэффициент','×1,40','Потолок по правилам Билайн'));
+ $('status').textContent=filtered.length?'Показано '+filtered.length+' из '+base.length+'.'+(mode==='gap'?' Сортировка по нижней границе разницы.':'')+(packet.omitted?' По отчёту пропущено записей без подтверждённых данных: '+packet.omitted+'.':''):'Нет сотрудников по выбранным фильтрам.'+(packet.omitted?' В отчёте есть записи без подтверждённых данных: '+packet.omitted+'.':'');
+ for(const salon of [...new Set(filtered.map(r=>r.salon))]){
+  const list=filtered.filter(r=>r.salon===salon).sort((a,b)=>{
+   if(mode==='gap'){const av=a.forecast.gapLow,bv=b.forecast.gapLow;
+    if(val(av)!==val(bv))return val(av)?-1:1;
+    if(val(av)&&av!==bv)return bv-av;}
+   return a.worker.localeCompare(b.worker,'ru');
+  });
+  const g=node('section','','group');g.append(node('h2',salon),node('p','Нажми на строку сотрудника, чтобы увидеть расчёт.'));
+  for(const r of list)g.append(section(r));report.append(g);
+ }
+}
+for(const k of ['salon','filter','sort'])$(k).addEventListener('change',render);
+$('reset').addEventListener('click',()=>{$('salon').value='';$('filter').value='';$('sort').value='gap';render();});
+render();
+</script></body></html>
