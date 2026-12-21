@@ -6,7 +6,10 @@ assert.match(get('.codex/agents/report-card-guardian.toml'),/^name\s*=\s*"report
 const page=get('index.html'),server=get('Code.gs');
 const pick=(start,end)=>page.slice(page.indexOf(start),page.indexOf(end,page.indexOf(start)+start.length));
 const day=pick('function rpDaysCard','let CPG='), emp=pick('function rpEmpCard','function rpPivotCard');
-for(const v of ['rp-dh','rp-sal','rp-sv','cc-shops','data-card-export-data','rpCardsText','rp-ns'])assert.ok(day.includes(v),'Salon card lost '+v);
+const outlets=pick('function superCardOutlets','function sdOutlets');
+assert.match(day,/superCardOutlets\(/,'Cards must use the shared salon table');
+for(const v of ['cc-shops','data-cc-shop-day','data-cc-shop-date','data-xl="skip"','rp-sal','rp-sv'])assert.ok(outlets.includes(v),'Salon table lost '+v);
+for(const v of ['rp-dh','rp-sal','rp-sv','data-card-export-data','rpCardsText','rp-ns'])assert.ok(day.includes(v),'Salon card lost '+v);
 assert.ok(!day.includes('Подробно по дням'),'Removed daily disclosure returned to Cards');
 for(const v of ['Сотрудник','Дней','Продаж','За смену'])assert.ok(emp.includes(v),'Employee card lost '+v);
 assert.match(server,/if \(!u\.manager\) return \{ error: 'forbidden' \}/,'manager guard is missing');

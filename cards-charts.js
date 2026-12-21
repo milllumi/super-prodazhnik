@@ -38,19 +38,26 @@
     if(run.length>1)runs.push(run);
     return runs;
   }
-  function render({title,labels,actual,plan,unit,tip,id,outletActual,showTrend=true,closure=null}){
+  const monthNames=['янв.','фев.','мар.','апр.','мая','июн.','июл.','авг.','сен.','окт.','ноя.','дек.'];
+  function shortDate(label){
+    const m=/^(\d{2})\.(\d{2})$/.exec(label||'');
+    return m&&monthNames[+m[2]-1]?+m[1]+' '+monthNames[+m[2]-1]:label||'';
+  }
+  function render({title,labels,actual,plan,unit,tip,id,outletActual,showTrend=true,closure=null,reference=false,kpis=''}){
     if(!labels.length)return '';
     const recent=labels.findLastIndex((d,i)=>!!d&&finite(actual[i]));
     const havePlan=Array.isArray(plan)&&plan.some(finite);
     const design={title,labels:labels.map(date),actual,plan:havePlan?plan:null,unit,recent,outletActual,showTrend,closure};
     const payload=esc(JSON.stringify(design)), haveTrend=showTrend&&trend(actual).length>0;
     const trendLabel='Тренд · до 3 дней';
+    const legend=`<div class="cc-legend"><span class="cc-key">Факт</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}<span class="cc-legend-help">Нажмите на столбец, чтобы закрепить день</span></div>`;
     return `<section class="cc-chart" data-cards-chart="${payload}" aria-label="График: ${esc(title)}">
+      ${reference?(kpis+`<div class="cc-chart-strip"><div class="cc-reference-readout" data-cc-reference-readout><b data-cc-reference-date></b><small>Факт</small><strong data-cc-reference-fact></strong>${haveTrend?'<small>Тренд</small><strong data-cc-reference-trend></strong>':''}</div>${legend}</div>`):''}
       <div class="cc-frame">
         <svg class="cc-plot rp-svg" data-card-chart-copy role="img" aria-label="${esc(title)}" aria-describedby="${esc(id)}-chart-help" aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter Space Escape" viewBox="0 0 640 230"></svg>
         <div class="cc-tip" data-cc-tooltip data-nocap hidden aria-hidden="true"></div>
       </div>
-      <div class="cc-legend"><span class="cc-key">Факт</span>${havePlan?'<span class="cc-key cc-key-plan">План</span>':''}${haveTrend?`<span class="cc-key cc-key-trend" title="Скользящее среднее по последним трём дням с фактом; линия прерывается там, где нет данных.">${trendLabel}</span>`:''}<span class="cc-legend-help">Нажмите на столбец, чтобы закрепить день</span></div>
+      ${reference?'':legend}
       <span class="cc-sr" id="${esc(id)}-chart-help">Просмотрите дни стрелками, клавишами Home и End. Закрепите день клавишей Enter или Пробел; Escape отменяет закрепление.${haveTrend?' Тренд — скользящее среднее не более чем по трём последовательным известным дням.':''}</span>
       <span class="cc-sr" data-cc-status role="status"></span>
       <template data-cc-export>${design.labels.map((_,k)=>`<desc data-tip="${attr(tip(k))}"></desc>`).join('')}</template>
@@ -87,12 +94,13 @@
     const legend=host.querySelector('.cc-legend');
     if(compact&&d.recent>=0&&legend&&!legend.querySelector('.cc-key-latest')){
       const latest=document.createElement('span');
-      latest.className='cc-key cc-key-latest';latest.textContent='Свежий факт';
+      latest.className='cc-key cc-key-latest';latest.textContent=host.querySelector('[data-cc-reference-readout]')?'Последний':'Свежий факт';
       legend.querySelector('.cc-key')?.after(latest);
     }
     // Width gives the natural plot height. Only a genuinely side-by-side salon panel can extend it.
     // The aligned plot card includes its own legend, padding and border; size the SVG to the remainder.
-    const natural=compact?Math.round(Math.max(164,Math.min(372,112+width*.205))):(width<420?218:240);
+    const reference=host.querySelector('[data-cc-reference-readout]');
+    const natural=reference?(matchMedia('(max-width:730px)').matches?156:217):compact?Math.round(Math.max(164,Math.min(372,112+width*.205))):(width<420?218:240);
     let height=natural;
     if(compact&&shops?.open&&!state.outletCollapse){
       const chartBox=host.getBoundingClientRect(), outletBox=shops.getBoundingClientRect();
@@ -150,7 +158,7 @@
     if(Array.isArray(d.outletActual)){
       const shops=host.parentElement?.querySelector('.cc-shops');
       const date=shops?.querySelector('[data-cc-shop-date]');
-      if(date)date.textContent=d.labels[i];
+      if(date){date.dataset.ccDay=d.labels[i];date.textContent=host.querySelector('[data-cc-reference-readout]')?shortDate(d.labels[i]):d.labels[i];}
       shops?.querySelectorAll('[data-cc-shop-day]').forEach((el,j)=>{
         const v=value(d.outletActual[i]?.[j],d.unit);
         el.textContent=v;
@@ -161,6 +169,13 @@
     svg.querySelector('.cc-axis-current')?.classList.remove('cc-axis-current');
     svg.querySelector('[data-cc-bar="'+i+'"]')?.classList.add('cc-current');
     svg.querySelector('[data-cc-axis="'+i+'"]')?.classList.add('cc-axis-current');
+    const readout=host.querySelector('[data-cc-reference-readout]');
+    if(readout){
+      readout.querySelector('[data-cc-reference-date]').textContent=shortDate(d.labels[i]);
+      readout.querySelector('[data-cc-reference-fact]').textContent=fact;
+      const t=readout.querySelector('[data-cc-reference-trend]');
+      if(t)t.textContent=value(trend(d.actual).flat().find(p=>p.i===i)?.v,d.unit);
+    }
     const band=svg.querySelector('.cc-selected-band');if(band&&s.geo)band.setAttribute('x',n(s.geo.l+s.geo.dx*i));
   }
   function info({d},i){
@@ -274,5 +289,5 @@
       });
     }
   }
-  root.CardsCharts={render,bind,unit,value,trend};
+  root.CardsCharts={render,bind,unit,value,trend,shortDate};
 })(globalThis);

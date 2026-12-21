@@ -62,6 +62,7 @@
   // DL and standalone charts keep their own controls. Reparent only the
   // report families that present chart and card exports together.
   function actionRail(el){
+    if(el.matches('#m-reports .sd-card[data-super-card] .cc-outlet-scroll'))return null;
     if(!el.closest('#m-cards,#m-reports,#m-analytics,#m-results,#m-days,#m-attach'))return null;
     return el.closest('.hx')?.querySelector(':scope > .xt[data-rb-tools]')||null;
   }
@@ -155,6 +156,27 @@
     clone.setAttribute('width',String(width));clone.setAttribute('height',String(height));
     const box=source.viewBox.baseVal;
     if(!box.width||!box.height)clone.setAttribute('viewBox','0 0 '+width+' '+height);
+    if(source.matches('[data-card-chart-copy]')&&box.width>0){
+      // Image decoding can use fallback glyphs. Reserve disjoint slots at SVG scale.
+      const fit=(key,lo,hi)=>{
+        const labels=[...clone.querySelectorAll(key)];
+        if(!labels.length)return;
+        const css=getComputedStyle(source.querySelector(key)),g=document.createElement('canvas').getContext('2d');
+        g.font=[css.fontStyle,css.fontWeight,css.fontSize,css.fontFamily].join(' ');
+        const gap=4;
+        for(let i=0;i<labels.length;i++){
+          const item=labels[i], x=t=>number(t.getAttribute('x'))+number(t.getAttribute('dx'));
+          const at=x(item), prev=labels[i-1],next=labels[i+1];
+          const left=prev?(x(prev)+at)/2+gap:lo, right=next?(at+x(next))/2-gap:hi;
+          const anchor=item.getAttribute('text-anchor')||item.style.textAnchor||'start';
+          const available=Math.max(0,anchor==='middle'?2*Math.min(at-left,right-at):anchor==='end'?at-left:right-at);
+          const advance=Math.max(g.measureText(item.textContent).width,item.textContent.length*number(css.fontSize)*.62);
+          if(available<9){item.remove();continue;}
+          if(advance>available){item.setAttribute('textLength',String(available));item.setAttribute('lengthAdjust','spacingAndGlyphs');}
+        }
+      };
+      fit('.cc-x',box.x+2,box.x+box.width-2);
+    }
     return clone;
   }
   function transparent(color){return !color||color==='transparent'||/^(?:rgba\([^)]*,\s*0\s*\)|color\([^)]*\/\s*0\s*\))$/.test(color)}
@@ -189,18 +211,30 @@
     if(r>0&&g.roundRect){g.beginPath();g.roundRect(b.x,b.y,b.width,b.height,r);g.fill();}
     else g.fillRect(b.x,b.y,b.width,b.height);
   }
-  function drawText(g,node,style,origin){
+  function drawText(g,node,style,origin,fitText=false){
     const value=node.textContent;
     if(!value.trim()||style.fontSize==='0px')return;
     const range=document.createRange(), spans=[];
     const words=value.matchAll(/\S+/gu);
     for(const word of words){
       range.setStart(node,word.index);range.setEnd(node,word.index+word[0].length);
-      // A word normally occupies one line. The selected live regions retain axis labels and plot rows.
-      for(const bounds of range.getClientRects()){
-        if(bounds.width<=0||bounds.height<=0)continue;
-        spans.push([bounds,word[0]]);
+      const boxes=[...range.getClientRects()];
+      if(!fitText){for(const b of boxes)if(b.width>0&&b.height>0)spans.push([b,word[0]]);continue;}
+      if(boxes.length<=1){
+        const b=boxes[0];if(b?.width>0&&b.height>0)spans.push([b,word[0]]);
+        continue;
       }
+      // A wrapped word produces one rect per line. Draw just its characters on that line.
+      let part='',at=word.index,last=null;
+      for(const char of word[0]){
+        range.setStart(node,at);range.setEnd(node,at+=char.length);
+        const b=range.getBoundingClientRect();
+        if(!(b.width>0&&b.height>0))continue;
+        if(last&&Math.abs(last.top-b.top)>1){spans.push([last,part]);part='';last=null;}
+        last=last?{left:last.left,top:last.top,width:b.right-last.left,right:b.right,height:Math.max(last.height,b.height)}:b;
+        part+=char;
+      }
+      if(last&&part)spans.push([last,part]);
     }
     const size=number(style.fontSize)||12;
     g.font=[style.fontStyle,style.fontWeight,style.fontSize,style.fontFamily].join(' ');
@@ -208,7 +242,8 @@
     for(const [b,t] of spans){
       const m=g.measureText(t);
       const ascent=m.fontBoundingBoxAscent||size*.8, descent=m.fontBoundingBoxDescent||size*.2;
-      g.fillText(t,b.left-origin.left,b.top-origin.top+(b.height-ascent-descent)/2+ascent);
+      const x=b.left-origin.left,y=b.top-origin.top+(b.height-ascent-descent)/2+ascent;
+      if(fitText)g.fillText(t,x,y,b.width);else g.fillText(t,x,y);
     }
   }
   function vectorImage(svg,w,h){
@@ -217,10 +252,10 @@
       const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('SVG'));im.src=src;
     });
   }
-  async function paintHTML(element,g,origin){
+  async function paintHTML(element,g,origin,fitText=false){
     // Repaint visual primitives from the plot only, directly to Canvas. No foreignObject dependency on iOS.
     async function walk(el){
-      if(el.matches(ignored)||el.hidden)return;
+      if(el.matches(ignored)||el.hidden||fitText&&el.matches('.cc-sr,.sr-only,[data-cc-export]'))return;
       const css=getComputedStyle(el);
       if(css.visibility==='hidden'||css.display==='none'||number(css.opacity)===0)return;
       const r=el.getBoundingClientRect(),b={x:r.left-origin.left,y:r.top-origin.top,width:r.width,height:r.height};
@@ -230,6 +265,16 @@
       }
       g.save();g.globalAlpha*=Number(css.opacity)||1;
       rect(g,b,css);
+      if(fitText&&el.matches('.cc-key')){
+        const dot=getComputedStyle(el,'::before'),w=number(dot.width),h=Math.max(number(dot.height),number(dot.borderTopWidth));
+        const y=b.y+(b.height-h)/2;
+        if(w>0&&h>0){
+          if(dot.backgroundImage!=='none'||number(dot.borderTopWidth)>0){
+            fill(css.getPropertyValue(el.matches('.cc-key-plan')?'--cc-plan-color':'--cc-trend-color'),g);
+            for(let x=0;x<w;x+=5)g.fillRect(b.x+x,y,Math.min(3,w-x),h);
+          }else if(!transparent(dot.backgroundColor)){fill(dot.backgroundColor,g);g.fillRect(b.x,y,w,h);}
+        }
+      }
       for(const [name,x,y,w,h] of [
         ['top',b.x,b.y,b.width,number(css.borderTopWidth)],['bottom',b.x,b.y+b.height-number(css.borderBottomWidth),b.width,number(css.borderBottomWidth)],
         ['left',b.x,b.y,number(css.borderLeftWidth),b.height],['right',b.x+b.width-number(css.borderRightWidth),b.y,number(css.borderRightWidth),b.height]
@@ -237,8 +282,9 @@
         if(w>0&&h>0){fill(css.getPropertyValue('border-'+name+'-color'),g);g.fillRect(x,y,w,h);}
       }
       for(const node of el.childNodes){
+        if(fitText&&el.matches('details:not([open])')&&node.nodeName!=='SUMMARY')continue;
         if(node.nodeType===Node.ELEMENT_NODE)await walk(node);
-        else if(node.nodeType===Node.TEXT_NODE)drawText(g,node,css,origin);
+        else if(node.nodeType===Node.TEXT_NODE)drawText(g,node,css,origin,fitText);
       }
       g.restore();
     }
@@ -305,7 +351,7 @@
       rows.push((el.dataset.ccPlan?'План: '+normalText(el.dataset.ccPlan)+' · ':'')+'Факт: '+normalText(el.dataset.ccFact));
       if(el.querySelector('.cc-trend-line'))rows.push('Тренд: скользящее среднее до 3 известных дней');
     }else if(el.matches('#m-reports .sd-card .rp-sal')){
-      const caption=normalText(el.closest('.cc-shops')?.querySelector('.cc-shop-caption')?.textContent);
+      const caption=normalText(el.closest('.cc-shops')?.querySelector('.cc-shop-caption,[data-cc-shop-date]')?.textContent);
       if(caption)rows.push(caption);
     }else if(recent&&seen(recent)){
       const date=normalText(recent.querySelector('.chart-last-date b')?.textContent);
@@ -363,9 +409,24 @@
     if(staff)paintStaff(el,staff,g,w,h);
     else if(el instanceof SVGSVGElement)g.drawImage(await vectorImage(el,w,h),0,0,w,h);
     else if(el instanceof HTMLCanvasElement)g.drawImage(el,0,0,w,h);
-    else await paintHTML(el,g,origin);
+    else await paintHTML(el,g,origin,el.matches('.cc-outlet-scroll'));
     return await new Promise((resolve,reject)=>cv.toBlob(b=>b&&b.size?resolve(b):reject(new Error('png')),'image/png'));
   }
+  function superCardPng(card){
+    // Use fixed canvas layers measured on the live card, never a cloned CSS grid reflow.
+    const rect=card.getBoundingClientRect(), footer=card.querySelector(':scope > .xt')?.getBoundingClientRect();
+    const outlet=card.querySelector('details[open] .cc-outlet-scroll');
+    const over=outlet?Math.max(0,outlet.scrollWidth-outlet.clientWidth):0;
+    const w=Math.ceil(rect.width+over),h=Math.ceil(Math.min(rect.height,footer?footer.top-rect.top+2:rect.height));
+    const scale=Math.min(2,Math.sqrt(maxArea/(w*h)),maxSide/Math.max(w,h));
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.floor(w*scale));cv.height=Math.max(1,Math.floor(h*scale));
+    const g=cv.getContext('2d');g.scale(cv.width/w,cv.height/h);
+    const radius=Math.min(number(getComputedStyle(card).borderTopLeftRadius),w/2,h/2);
+    if(radius>0&&g.roundRect){g.beginPath();g.roundRect(0,0,w,h,radius);g.clip();}
+    backingColor(card,g,w,h);
+    return paintHTML(card,g,rect,true).then(()=>new Promise((resolve,reject)=>cv.toBlob(b=>b?.size?resolve(b):reject(new Error('png')),'image/png')));
+  }
+  globalThis.SuperCardImage=Object.freeze({png:superCardPng});
   function feedback(message){
     if(typeof globalThis.xToast==='function'){globalThis.xToast(message);return;}
     let note=document.querySelector('#chartCopyStatus');

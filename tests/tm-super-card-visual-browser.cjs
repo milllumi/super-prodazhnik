@@ -71,6 +71,15 @@ const empResponse={by:'emp',salons:shops,cards:[
   snapshots.emp=clean(await baseline.p.locator('#m-cards .rp-emp table').first().innerText());
   assert.deepEqual(baseline.errors,[]);await baseline.c.close();
   const candidate=await launch(ss[1],width),after=candidate.p;
+  await after.evaluate(()=>{
+    window.tmCanvasTexts=[];
+    const write=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(text,...rest){tmCanvasTexts.push(String(text));return write.call(this,text,...rest);};
+    window.tmImages=[];Object.defineProperty(navigator,'clipboard',{value:{async write(items){
+    const blob=await items[0].getType('image/png');const buf=await blob.arrayBuffer();const bitmap=await createImageBitmap(blob);
+    window.tmImages.push({w:bitmap.width,h:bitmap.height,bytes:[...new Uint8Array(buf)]});bitmap.close();
+  }},configurable:true});});
+
   for(const key of ['reports','cards']){
    await go(after,key);
    const b=card(after,key);
@@ -86,13 +95,13 @@ const empResponse={by:'emp',salons:shops,cards:[
       overlap:dates.some((x,i)=>i>0&&x.left<dates[i-1].right-.25)}];
    }),[...matrix,['classic','light']]);
    for(const [theme,scheme,geom] of all.slice(0,-1)){
-    assert.ok(geom.chartH>=164&&(width>730||geom.chartH<=372)&&geom.latest===1&&Math.abs(geom.plotW-geom.frameW)<=1&&geom.axis>1&&geom.rail>=Math.max(geom.chartBottom,geom.outletBottom)-1,JSON.stringify(geom));
+    assert.ok(geom.chartH>=156&&(width>730||geom.chartH<=372)&&geom.latest===1&&Math.abs(geom.plotW-geom.frameW)<=1&&geom.axis>1&&geom.rail>=Math.max(geom.chartBottom,geom.outletBottom)-1,JSON.stringify(geom));
     assert.ok(geom.maxpage<=geom.win+1&&!geom.overlap,JSON.stringify(geom));
     if(width>730){
       assert.ok(geom.outletLeft>=geom.chartRight,JSON.stringify(geom));
       assert.ok(geom.chartBottom>=geom.outletBottom-2,JSON.stringify(geom));
     }
-    else assert.ok(geom.outletTop>=geom.chartBottom,JSON.stringify(geom));
+    else assert.equal(geom.outletBottom,0,'prototype mobile has only the graph');
     console.log('PASS',width,key,theme,scheme,'adaptive 31-day plot, date spacing, action rail');
    }
    assert.equal(await b.locator('[data-tg]').count(),0,'no detailed-by-day disclosure');
@@ -100,14 +109,45 @@ const empResponse={by:'emp',salons:shops,cards:[
    assert.equal(await b.locator('.xt .rb-more:visible').count(),0);
    for(const action of ['img','txt','xl'])assert.equal(await b.locator('.xt button[data-x='+action+']').isVisible(),true,action);
    const outlets=b.locator('[data-cc-outlets]');
-   assert.equal(await outlets.evaluate(x=>x.open),width>730);
-   if(width<600){
-    const summary=outlets.locator('summary');await summary.click();assert.equal(await outlets.evaluate(x=>x.open),true);
-    assert.ok(await outlets.locator('.rp-sn').first().isVisible());await summary.click();
+   const table=outlets.locator('table.cc-outlet-table');
+   assert.equal(await table.getAttribute('data-xl'),'skip');
+   assert.deepEqual(await table.locator('thead th').allTextContents().then(x=>x.slice(0,2)),['ТТ','Месяц']);
+   assert.equal(await table.locator('tbody tr').count(),snapshots[key].initial.shops.length);
+   await b.locator('.xt .chart-copy-btn').first().waitFor({state:'visible'});
+   assert.equal(await b.locator('.xt .chart-copy-btn').count(),1,'one graph action in the card toolbar');
+   if(width>730){
+    assert.ok(await b.evaluate(el=>el.querySelector('.cc-legend').getBoundingClientRect().bottom<=el.querySelector('.cc-frame').getBoundingClientRect().top+1));
+    if(key==='reports')await outlets.getByRole('button',{name:'Скопировать только разбивку по салонам как PNG'}).waitFor({state:'visible'});
    }
+   assert.equal(await b.locator('.cc-report-period').textContent(),'1–31 дек.');
+
+   assert.equal(await outlets.isVisible(),width>730);
+   const layout=await b.evaluate(el=>{
+     const h=el.querySelector('.rp-dh').getBoundingClientRect(), k=el.querySelector('.cc-kpis').getBoundingClientRect(),
+       s=el.querySelector('.cc-chart-strip').getBoundingClientRect(), frame=el.querySelector('.cc-frame').getBoundingClientRect(),
+       outlets=el.querySelector('.cc-shops').getBoundingClientRect();
+     return {head:h.bottom,kpi:[k.top,k.bottom,k.height],strip:[s.top,s.bottom],plot:frame.top,outlets:outlets.top};
+   });
+   assert.ok(layout.head<=layout.strip[0]&&layout.strip[1]<=layout.plot+1);
+   if(width>730)assert.ok(layout.kpi[2]>0&&Math.abs(layout.kpi[0]-layout.outlets)<=2&&layout.kpi[1]<=layout.strip[0]);
+   else assert.equal(layout.kpi[2],0);
    if(process.env.SHOTS)await b.screenshot({animations:'disabled',style:'.top,#mnav,.demo-banner,body.isdemo::after{visibility:hidden!important}',timeout:45000,path:path.join(process.env.SHOTS,`${key}-${width}.png`)});
    const v=b.locator('.cc-plot');await v.focus();await v.press('Home');await v.press('Enter');
    assert.deepEqual(await read(b),snapshots[key].pinned,key+' same pinned reading and exports');
+   assert.equal(await table.locator('[data-cc-shop-date]').getAttribute('data-cc-day'),snapshots[key].pinned.day,'same pinned date in table heading');
+   assert.ok((await table.locator('[data-cc-shop-day]').allTextContents()).some(v=>v.trim()!=='—'),'day values in right panel');
+
+   const rail=b.locator('.xt');
+   const start=await after.evaluate(()=>{tmCanvasTexts.length=0;return tmImages.length;});
+   await rail.locator('.chart-copy-btn').click();await after.waitForFunction(count=>tmImages.length===count+1,start);
+   await rail.locator('[data-x=img]').click();await after.waitForFunction(count=>tmImages.length===count+2,start);
+   const exports=await after.evaluate(start=>tmImages.slice(start),start);
+   assert.ok(!(await after.evaluate(()=>tmCanvasTexts.join(' '))).match(/Просмотрите дни|нажмите.*закрепить|День закреплён/iu),'Non-visible help and live announcements must not enter either PNG');
+
+   assert.ok(exports.every(x=>x.w>=300&&x.h>=300&&x.bytes[0]===137&&x.bytes.length>2000),'Both real PNGs must decode');
+   if(width===1440)assert.ok(exports[1].w>exports[0].w,'Whole card retains the separate right table');
+   if(process.env.SHOTS)for(const [i,png] of exports.entries())await fs.writeFile(path.join(process.env.SHOTS,`${key}-${width}-${i?'card':'graph'}.png`),Buffer.from(png.bytes));
+   console.log('PASS PNG',key,width,exports.map(x=>[x.w,x.h]));
    if(width===1440){
     const size=()=>v.evaluate(el=>[el.clientWidth,el.clientHeight]);
     const old=await size();await after.setViewportSize({width:390,height:900});

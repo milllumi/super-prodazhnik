@@ -294,3 +294,162 @@ html[data-theme="light"] #app :is(#m-cards .cc-card[data-super-card],#m-reports 
  #app :is(#m-cards,#m-reports #rpBody) [data-cc-outlets]>h3,
  #app :is(#m-cards,#m-reports #rpBody) [data-cc-outlets] .sd-shops-head>h3{display:none}
 }
+
+/* Super Card 2.4.5: one compact reading surface, a salon table, and a separate action rail. */
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .rp-dh{
+ align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .rp-dh .rp-big{
+ font-variant-numeric:tabular-nums;margin:0;text-align:start
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-chart{
+ display:flex;flex-direction:column;border:0;border-radius:0;padding:0;gap:3px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-legend{
+ order:-1;justify-content:end;align-items:center;padding:2px 3px 4px;min-height:20px;
+ border-block-end:1px solid var(--cc-line)
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-head{
+ display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-block-end:2px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-head h3{margin:0;font-size:12px}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-head span{
+ white-space:nowrap;font-size:10px;color:var(--cc-muted)
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-scroll{
+ display:block;overflow-x:auto;max-inline-size:100%
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table{
+ border-collapse:collapse;inline-size:100%;font-size:11.5px;line-height:1.25;font-variant-numeric:tabular-nums
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-s{
+ display:table-row;padding:0;border:0
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table :is(th,td){
+ display:table-cell;padding:4px;vertical-align:middle;text-align:end;border-block-end:1px solid var(--cc-line)
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table tr>:first-child{
+ padding-inline-start:0;text-align:start
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table thead th{
+ color:var(--cc-muted);font-size:10px;white-space:nowrap
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-sn{
+ font-weight:650;white-space:normal;overflow-wrap:normal;word-break:normal;overflow:visible
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table :is(.rp-sv,.cc-shop-day){
+ white-space:nowrap;overflow-wrap:normal
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-sx>*{
+ display:inline-block;max-inline-size:none;margin-inline-start:2px;font-size:10px;line-height:1.2
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .cc-outlet-meter{
+ display:inline-block;width:25px;height:3px;margin-inline-start:4px;vertical-align:middle
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools]{
+ border-block-start:1px solid var(--cc-line);inline-size:100%;padding-block-start:3px
+}
+@media(max-width:730px){
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-head h3{display:none}
+}
+#app #m-reports #rpBody .sd-card[data-super-card] .cc-outlet-head .sd-copy-slot{margin:0;order:2}
+#app #m-reports #rpBody .sd-card[data-super-card] .cc-outlet-head .sd-copy-slot button{
+ min-height:24px;min-width:24px;padding:2px 6px;font-size:10px
+}
+@media(max-width:730px){
+ #app #m-reports #rpBody .sd-card[data-super-card] .cc-outlet-head .sd-copy-slot button{min-height:44px}
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .rp-dh:has(.cc-report-period){
+ display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;align-items:baseline
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-report-period{
+ color:var(--cc-muted);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap;justify-self:end
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .rp-dh:has(.cc-report-period) .rp-big{
+ grid-column:1/-1
+}
+
+/* Original Super Card 2.4.5 composition: title/date, left KPI and plot, right table, separate actions. */
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]).rd-with-toolbar>.cc-layout{
+ gap:12px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .rp-dh h2{
+ font-size:17px;font-weight:650;letter-spacing:-.025em
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-chart-strip{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;min-width:0;margin-block-start:4px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-chart-strip .cc-legend{
+ order:0;border:0;min-height:0;padding:0;gap:4px 8px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-kpis{
+ display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 14px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-kpi{
+ display:flex;gap:6px;align-items:baseline;white-space:nowrap;font-size:11px;color:var(--cc-muted)
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-kpi+.cc-kpi{
+ border-inline-start:1px solid var(--cc-line);padding-inline-start:14px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-kpi strong{
+ color:var(--cc-ink);font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.025em
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-kpi:first-child strong{font-size:22px}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-reference-readout{
+ display:flex;flex-wrap:wrap;min-height:24px;padding:2px 6px;gap:2px 7px;align-items:center;
+ font-size:12px;color:var(--cc-ink);font-variant-numeric:tabular-nums
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-reference-readout small{
+ font-size:10px;color:var(--cc-muted)
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table :is(th,td){padding-block:2px}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-sv{font-weight:550}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-sx :is(.fcp,.rp-gap,.rp-ns){
+ background:transparent!important;padding:0!important;border:0!important;box-shadow:none
+}
+#app #m-reports #rpBody .sd-card[data-super-card] .cc-outlet-head .sd-copy-slot{position:absolute;inset-block-start:0;inset-inline-end:39px;opacity:0}
+#app #m-reports #rpBody .sd-card[data-super-card] .cc-outlet-head{position:relative}
+#app #m-reports #rpBody .sd-card[data-super-card] .cc-outlet-head:is(:hover,:focus-within) .sd-copy-slot{opacity:1}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools] .chart-copy-btn{
+ background:var(--track);color:var(--cc-ink)
+}
+@media(min-width:731px){
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-shops{padding-inline-start:12px}
+}
+@media(max-width:730px){
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) :is(.cc-kpis,.cc-shops,.cc-report-period){display:none}
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-chart-strip{
+  grid-template-columns:1fr;margin:0
+ }
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-chart-strip .cc-legend{justify-content:start;grid-row:1}
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-reference-readout{padding-inline:3px;min-height:23px}
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .rp-dh h2{font-size:15px}
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-chart-strip .cc-key-plan{order:4}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools]{
+ padding-block-start:0;gap:3px
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools] button[data-x]{
+ border-color:transparent;box-shadow:none;background:transparent
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools] button[data-x]:is(:focus-visible,:hover){
+ background:var(--track)
+}
+@media(min-width:731px){
+ #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools]{
+  --rb-action-h:30px
+ }
+}
+@media(max-width:730px){
+ html[data-pre]:root #app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .xt[data-rb-tools] :is(button[data-x],.chart-copy-btn) svg{
+  display:inline-block!important;width:13px;height:13px;flex-shrink:0
+ }
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table tbody tr :is(th,td){
+ background:transparent
+}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-sn{font-weight:550}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card]) .cc-outlet-table .rp-sx .fcp{color:var(--c,var(--cc-ink))}
+#app :is(#m-cards .cc-card[data-super-card],#m-reports #rpBody .sd-card[data-super-card])>.xt[data-rb-tools]{
+ --rb-line:transparent
+}
