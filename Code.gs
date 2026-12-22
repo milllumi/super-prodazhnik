@@ -119,6 +119,9 @@ function doPost(e) {
     else if (req.action === 'setpin') out = setpin_(req);
     else if (req.action === 'login') out = login_(req);
     else if (req.action === 'tm_pin_reset') out = tmPinReset_(req);
+    else if (req.action === 'pin_reset_request') out = pinRecoveryRequest_(req);
+    else if (req.action === 'pin_reset_request_status') out = pinRecoveryStatus_(req);
+    else if (req.action === 'pin_reset_request_cancel') out = pinRecoveryCancel_(req);
     else if (req.action === 'pin_reset_status') out = pinResetStatus_(req);
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
@@ -256,8 +259,8 @@ function authTokenKey_(token) {
     return t.key;
   } catch(e){return null;}
 }
-// A reset-only device proof is issued after successful PIN authentication.
-// A previous live session can claim pending reset even before the new client is installed.
+// Compatibility only: requests already reset under v104 may finish using their previous proof.
+// No new trusted-device proof is issued or required by the approval workflow.
 function pinResetDeviceList_(key){
   try{
     const raw=PropertiesService.getScriptProperties().getProperty('pinreset:devices:'+key);
@@ -271,18 +274,6 @@ function pinResetDeviceValid_(key,proof,generation){
   const digest=pinResetDeviceHash_(key,proof);
   return pinResetDeviceList_(key).some(x=>x.digest===digest&&x.generation===generation);
 }
-function pinResetDeviceReady_(key){
-  const state=pinResetState_(key),gen=state?.pending?state.previousGeneration:(state?.generation||'');
-  return typeof gen==='string'&&pinResetDeviceList_(key).some(d=>d.generation===gen&&d.expires>Date.now()+60000);
-}
-function pinResetDeviceIssue_(user){
-  const state=pinResetState_(user.key),generation=state?.generation||'';
-  if(state?.pending)return null;
-  const proof=Utilities.getUuid(),list=pinResetDeviceList_(user.key).filter(x=>x.generation===generation).slice(-4);
-  list.push({digest:pinResetDeviceHash_(user.key,proof),generation,expires:Date.now()+30*86400000});
-  PropertiesService.getScriptProperties().setProperty('pinreset:devices:'+user.key,JSON.stringify(list));
-  return proof;
-}
 function pinResetClaim_(ss,token,device,login){
   try{
     let key='',generation='';
@@ -294,30 +285,20 @@ function pinResetClaim_(ss,token,device,login){
     let matches=key?users.filter(a=>a.key===key&&a.roleTitle!=='ТМ'):[];
     if(matches.length===1){
       const state=pinResetState_(key);
-      if(state?.pending&&typeof state.previousGeneration==='string'&&generation===state.previousGeneration)return matches[0];
+      if(state?.pending&&!state.requestId&&typeof state.previousGeneration==='string'&&generation===state.previousGeneration)return matches[0];
     }
     if(typeof login!=='string'||!login)return null;
     matches=users.filter(a=>a.key===norm_(login)&&a.roleTitle!=='ТМ');
     if(matches.length!==1)return null;
     key=matches[0].key;
     const state=pinResetState_(key);
-    return state?.pending&&typeof state.previousGeneration==='string'&&pinResetDeviceValid_(key,device,state.previousGeneration)?matches[0]:null;
+    return state?.pending&&!state.requestId&&typeof state.previousGeneration==='string'&&pinResetDeviceValid_(key,device,state.previousGeneration)?matches[0]:null;
   }catch(e){return null;}
 }
 function pinResetStatus_(req) {
   const token=req.token,key=authTokenKey_(token);
   if(key){
-    if(req.resume===true)return {status:'active'};
-    const state=pinResetState_(key),gen=state?.generation||'';
-    if(pinResetDeviceValid_(key,req.device,gen))return {status:'active'};
-    const lock=LockService.getScriptLock();lock.waitLock(10000);
-    try{
-      const ctx={},user=sessionUser_(ss_(),token,ctx);
-      if(!user)return {error:'auth'};
-      if(user.roleTitle==='ТМ')return {status:'active'};
-      const proof=pinResetDeviceIssue_(user);
-      return proof?{status:'active',resetIdentity:user.name,resetDevice:proof}:{status:'active'};
-    }catch(_){return {status:'active'};}finally{lock.releaseLock();}
+    return {status:'active'};
   }
   const user=pinResetClaim_(ss_(),token,req.device,req.login);
   return user?{status:'reset',name:user.name}:{error:'auth'};
@@ -328,7 +309,6 @@ function newToken_(user) {
   CacheService.getScriptCache().put('t:' + token, JSON.stringify({ key: user.key,generation:state?.generation||'' }), CONFIG.TOKEN_TTL);
   CacheService.getScriptCache().remove(lockKey_(user));
   const result={token:token,role:user.manager?'manager':'seller',roleTitle:user.roleTitle,canLinks:user.roleTitle==='ТМ'};
-  try{const proof=user.roleTitle==='ТМ'?null:pinResetDeviceIssue_(user);if(proof){result.resetIdentity=user.name;result.resetDevice=proof;}}catch(_){}
   return result;
 }
 function start_(req) {
@@ -348,8 +328,12 @@ function setpin_(req) {
     if(isLocked_(f.user))return {error:'locked'};
     const state=pinResetState_(f.user.key);
     if(state?.pending){
-      const claimant=pinResetClaim_(ss,req.resetToken,req.resetDevice,req.login);
-      if(!claimant||claimant.key!==f.user.key)return {error:'reset_required'};
+      if(state.requestId){
+        if(!pinRecoveryApproved_(f.user,state,req.requestId,req.requestProof))return {error:'reset_required'};
+      }else{
+        const claimant=pinResetClaim_(ss,req.resetToken,req.resetDevice,req.login);
+        if(!claimant||claimant.key!==f.user.key)return {error:'reset_required'};
+      }
     }else if(hasPin_(f.user))return {error:'already_set'};
     PropertiesService.getScriptProperties().setProperty('pin:'+f.user.key,hash_(f.user,pin));
     const sh=ss.getSheetByName(CONFIG.SHEET_ACCESS);
@@ -397,6 +381,84 @@ function tmPinTargets_(ss,actor,access) {
   }catch(e){return new Set();}
   return out;
 }
+// A recovery request is non-destructive until an authorised TM approves its
+// exact identifier. The secret never leaves the requesting browser except to
+// this API over HTTPS; only its keyed digest is persisted.
+const PIN_REQUEST_TTL_=20*60*1000, PIN_APPROVAL_TTL_=20*60*1000, PIN_REQUEST_LIMIT_=4;
+function pinRecoveryProofValid_(proof){return typeof proof==='string'&&/^[a-f0-9]{64}$/.test(proof);}
+function pinRecoveryIdValid_(id){return typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id);}
+function pinRecoveryDigest_(user,proof){return hash_(user,'pin-recovery-v1:'+proof);}
+function pinRecoveryKey_(key){return 'pinreset:requests:v1:'+key;}
+function pinRecoveryRequests_(user,state){
+  try{
+    const v=JSON.parse(PropertiesService.getScriptProperties().getProperty(pinRecoveryKey_(user.key))||'[]');
+    return Array.isArray(v)?v.filter(x=>x&&pinRecoveryIdValid_(x.id)&&typeof x.digest==='string'&&x.expires>Date.now()&&x.baseGeneration===(state?.generation||'')):[];
+  }catch(_){return [];}
+}
+function pinRecoverySave_(user,list){
+  const p=PropertiesService.getScriptProperties(),key=pinRecoveryKey_(user.key);
+  if(list.length)p.setProperty(key,JSON.stringify(list));else p.deleteProperty(key);
+}
+function pinRecoveryApproved_(user,state,id,proof){
+  return !!(state?.pending&&pinRecoveryIdValid_(id)&&state.requestId===id&&state.approvalExpires>Date.now()&&
+    pinRecoveryProofValid_(proof)&&state.requestDigest===pinRecoveryDigest_(user,proof));
+}
+function pinRecoveryPublic_(r){return {id:r.id,label:r.id.slice(0,8).toUpperCase(),created:r.created,expires:r.expires};}
+function pinRecoveryPublicState_(f,state,proof,id){
+  if(pinRecoveryApproved_(f,state,id,proof))return {status:'approved',name:f.name,id:state.requestId,label:state.requestId.slice(0,8).toUpperCase(),expires:state.approvalExpires};
+  if(!pinRecoveryProofValid_(proof)||!pinRecoveryIdValid_(id))return {error:'request_expired'};
+  const digest=pinRecoveryDigest_(f,proof);
+  const x=pinRecoveryRequests_(f,state).find(r=>r.id===id&&r.digest===digest);
+  return x?{status:'waiting',name:f.name,...pinRecoveryPublic_(x)}:{error:'request_expired'};
+}
+function pinRecoveryUser_(req,ss){
+  if(typeof req.login!=='string'||req.login.length>200)return null;
+  const f=findUser_(readAccessRaw_(ss),req.login);
+  return f.status==='ok'&&f.user.roleTitle!=='ТМ'?f.user:null;
+}
+function pinRecoveryRequest_(req){
+  if(!pinRecoveryProofValid_(req.proof))return {error:'bad_request'};
+  if(!pinResetIssuanceEnabled_())return {error:'reset_disabled'};
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const ss=ss_(),u=pinRecoveryUser_(req,ss);
+    if(!u)return {error:'no_access'};
+    const state=pinResetState_(u.key);
+    if(!state?.pending&&!PropertiesService.getScriptProperties().getProperty('pin:'+u.key))return {error:'need_pin'};
+    const digest=pinRecoveryDigest_(u,req.proof), now=Date.now();
+    // Recover an approval even when the response creating the original request was lost.
+    if(pinRecoveryApproved_(u,state,state?.requestId,req.proof))
+      return pinRecoveryPublicState_(u,state,req.proof,state.requestId);
+    const list=pinRecoveryRequests_(u,state);
+    const prior=list.find(x=>x.digest===digest);
+    if(prior)return {status:'waiting',name:u.name,...pinRecoveryPublic_(prior)};
+    if(list.length>=PIN_REQUEST_LIMIT_)return {error:'request_limit'};
+    const row={id:Utilities.getUuid(),digest,baseGeneration:state?.generation||'',created:now,expires:now+PIN_REQUEST_TTL_};
+    pinRecoverySave_(u,list.concat(row));
+    return {status:'waiting',name:u.name,...pinRecoveryPublic_(row)};
+  }catch(e){return {error:'storage'};}finally{lock.releaseLock();}
+}
+function pinRecoveryStatus_(req){
+  if(!pinRecoveryProofValid_(req.proof)||!pinRecoveryIdValid_(req.requestId))return {error:'request_expired'};
+  try{
+    const u=pinRecoveryUser_(req,ss_());
+    return u?pinRecoveryPublicState_(u,pinResetState_(u.key),req.proof,req.requestId):{error:'request_expired'};
+  }catch(_){return {error:'storage'};}
+}
+function pinRecoveryCancel_(req){
+  if(!pinRecoveryProofValid_(req.proof)||!pinRecoveryIdValid_(req.requestId))return {error:'request_expired'};
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const u=pinRecoveryUser_(req,ss_());
+    if(!u)return {error:'request_expired'};
+    const state=pinResetState_(u.key);
+    if(pinRecoveryApproved_(u,state,req.requestId,req.proof))return pinRecoveryPublicState_(u,state,req.proof,req.requestId);
+    const list=pinRecoveryRequests_(u,state),digest=pinRecoveryDigest_(u,req.proof);
+    if(!list.some(r=>r.id===req.requestId&&r.digest===digest))return {error:'request_expired'};
+    pinRecoverySave_(u,list.filter(r=>r.id!==req.requestId));
+    return {status:'cancelled'};
+  }catch(_){return {error:'storage'};}finally{lock.releaseLock();}
+}
 function tmPinReset_(req) {
   const lock=LockService.getScriptLock();
   lock.waitLock(10000);
@@ -409,13 +471,19 @@ function tmPinReset_(req) {
     if(typeof req.target!=='string'||!key||key===actor.key)return {error:'forbidden'};
     const matches=access.filter(a=>a.key===key);
     if(matches.length!==1||!tmPinTargets_(ss,actor,access).has(key))return {error:'forbidden'};
-    const t=matches[0];
-    const previous=pinResetState_(key);
-    if(previous?.pending)return {ok:true,pending:true};
-    if(!pinResetDeviceReady_(key))return {error:'no_trusted_device'};
-    pinResetWrite_(key,{generation:Utilities.getUuid(),previousGeneration:previous?.generation||'',pending:true,by:actor.key,issued:Date.now()});
-    CacheService.getScriptCache().remove(lockKey_(t));
-    cacheDrop_('access');
+    const t=matches[0], previous=pinResetState_(key);
+    if(!pinRecoveryIdValid_(req.requestId))return {error:'request_required'};
+    if(req.decision!=='approve'&&req.decision!=='reject')return {error:'bad_request'};
+    if(req.decision==='approve'&&previous?.pending&&previous.requestId===req.requestId&&previous.approvalExpires>Date.now())return {ok:true,pending:true};
+    const list=pinRecoveryRequests_(t,previous), r=list.find(x=>x.id===req.requestId);
+    if(!r)return {error:'request_expired'};
+    if(req.decision==='reject'){pinRecoverySave_(t,list.filter(x=>x.id!==r.id));return {ok:true,rejected:true};}
+    // One atomic durable state write both revokes all old sessions and authorizes
+    // this specific request. Other pending requests become stale by generation.
+    pinResetWrite_(key,{generation:Utilities.getUuid(),pending:true,requestId:r.id,requestDigest:r.digest,approvalExpires:Date.now()+PIN_APPROVAL_TTL_,by:actor.key,issued:Date.now()});
+    // Cleanup is optional for correctness: old requests are generation-isolated.
+    try{pinRecoverySave_(t,[]);}catch(_){}
+    try{CacheService.getScriptCache().remove(lockKey_(t));cacheDrop_('access');}catch(_){}
     authLog_(t,'Сброс PIN ТМ','ТМ: '+actor.name);
     return {ok:true,pending:true};
   }catch(e){return {error:'storage'};}finally{lock.releaseLock();}
@@ -3046,7 +3114,11 @@ function authLogGet_(req) {
     v.forEach(function (r) { if (r[0] instanceof Date) rows.push([Utilities.formatDate(r[0], 'Europe/Moscow', "yyyy-MM-dd'T'HH:mm:ss'+03:00'"), String(r[1]), String(r[2]), String(r[3]), String(r[4])]); });
   }
   const access=readAccessRaw_(ss), targets=pinResetIssuanceEnabled_()?tmPinTargets_(ss,u,access):new Set();
-  const users=access.map(a=>({name:a.name,role:a.roleTitle,pin:hasPin_(a),resetPending:!!pinResetState_(a.key)?.pending,canReset:targets.has(a.key),resetDeviceReady:targets.has(a.key)&&pinResetDeviceReady_(a.key)}));
+  const users=access.map(a=>{
+    const state=pinResetState_(a.key), canReset=targets.has(a.key);
+    return {name:a.name,role:a.roleTitle,pin:hasPin_(a),resetPending:!!state?.pending,canReset,
+      resetRequests:canReset?pinRecoveryRequests_(a,state).map(pinRecoveryPublic_):[]};
+  });
   return { rows: rows, users: users, now: new Date().toISOString(),pinResetAvailable:pinResetIssuanceEnabled_() };
 }
 
