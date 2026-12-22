@@ -440,10 +440,13 @@ function pinRecoveryRequest_(req){
 }
 function pinRecoveryStatus_(req){
   if(!pinRecoveryProofValid_(req.proof)||!pinRecoveryIdValid_(req.requestId))return {error:'request_expired'};
+  const lock=LockService.getScriptLock();let locked=false;
   try{
     const u=pinRecoveryUser_(req,ss_());
-    return u?pinRecoveryPublicState_(u,pinResetState_(u.key),req.proof,req.requestId):{error:'request_expired'};
-  }catch(_){return {error:'storage'};}
+    if(!u)return {error:'request_expired'};
+    lock.waitLock(10000);locked=true;
+    return pinRecoveryPublicState_(u,pinResetState_(u.key),req.proof,req.requestId);
+  }catch(_){return {error:'storage'};}finally{if(locked)lock.releaseLock();}
 }
 function pinRecoveryCancel_(req){
   if(!pinRecoveryProofValid_(req.proof)||!pinRecoveryIdValid_(req.requestId))return {error:'request_expired'};
