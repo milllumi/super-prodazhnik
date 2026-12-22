@@ -1,7 +1,7 @@
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}   // push (OneSignal); без интернета оболочка работает как раньше
 // Кэшируется только «оболочка» приложения. Данные таблиц (Apps Script) не кэшируются здесь —
 // они хранятся в браузере самим приложением и обновляются раз в 30 минут.
-const RELEASE = 'tm-pin-request4';
+const RELEASE = 'tm-pin-request5';
 const HOME = new URL('index.html', self.registration.scope);
 const HOME_DIR = new URL('./', self.registration.scope);
 const CACHE_PREFIX = 'super-prodazhnik-shell:' + HOME_DIR.pathname + ':';
