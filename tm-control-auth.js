@@ -21,7 +21,7 @@
       const key=d.toDateString(), all=new Set();map.set(key,all);days.push({d,id:isoDay(d),all});
     }
     for(const entry of S.ev){
-      if(entry.ev==='ошибка PIN')continue;
+      if(entry.ev==='ошибка PIN'||entry.ev==='Сброс PIN ТМ')continue;
       map.get(entry.t.toDateString())?.add(entry.name);
     }
     return days.map(({d,id,all})=>({d,id,n:all.size}));
@@ -67,7 +67,7 @@
       const i=ctx.userIndex.get(x.name);
       return `<tr><th scope="row"><button type="button" class="tma-person" data-tma-person="${i}" title="${esc(x.name)}" aria-label="История входов: ${esc(x.name)}">${esc(short2(x.name))}</button>${x.gone?'<small>Нет в «Доступе»</small>':''}</th>
       <td>${esc(x.role)||'—'}</td><td>${x.last?badge(auAgo(x.last.t,ctx.S.now),detail(x))+'<small><time datetime="'+x.last.t.toISOString()+'">'+auFmt(x.last.t)+'</time></small>':'Ни разу'}</td>
-      <td class="num">${number(x.days)}</td><td class="num">${number(x.logins)}</td><td class="num">${x.fails?badge(number(x.fails),'warn'):'0'}</td><td>${esc(x.dev)||'—'}</td><td>${x.pin?'Задан':'Не задан'}</td></tr>`;
+      <td class="num">${number(x.days)}</td><td class="num">${number(x.logins)}</td><td class="num">${x.fails?badge(number(x.fails),'warn'):'0'}</td><td>${esc(x.dev)||'—'}</td><td><span>${ctx.accounts.get(x.name)?.resetPending?'Ожидает нового PIN':x.pin?'Задан':'Не задан'}</span>${!x.gone&&ctx.accounts.get(x.name)?.canReset===true&&!ctx.accounts.get(x.name)?.resetPending?`<br><button type="button" class="chipb" style="margin-top:5px;text-align:center;min-height:44px" data-tma-reset="${i}">Сбросить PIN</button>`:''}</td></tr>`;
     }).join('')||'<tr><td class="tma-empty" colspan="8">Нет сотрудников по фильтру</td></tr>';
   }
   function eventRows(ctx){
@@ -87,7 +87,7 @@
     }
     const S=auStats(r),key=scope(), prior=active?.key===key?active:null;
     const userIndex=new Map(S.rows.map((x,i)=>[x.name,i]));
-    const ctx=active={S,key,userIndex,period:prior?.period??7,day:prior?.day,filter:prior?.filter||'all',search:prior?.search||'',who:userIndex.has(prior?.who)?prior.who:null,days:chartData(S)};
+    const ctx=active={S,key,userIndex,accounts:new Map((r.users||[]).map(u=>[u.name,u])),period:prior?.period??7,day:prior?.day,filter:prior?.filter||'all',search:prior?.search||'',who:userIndex.has(prior?.who)?prior.who:null,days:chartData(S)};
     const active7=S.rows.filter(x=>x.last&&x.last.t>=S.d7).length;
     const never=S.rows.filter(x=>!x.last&&!x.gone).length, total=S.rows.filter(x=>!x.gone).length;
     const errors7=S.ev.filter(e=>e.ev==='ошибка PIN'&&e.t>=S.d7).length;
@@ -100,12 +100,25 @@
       <div data-tma-chart>${plot(ctx)}</div></section>
       <section class="tma-card"><div class="tma-cardhead"><div><h2>Кто и когда заходил</h2><p class="tma-muted">Выберите сотрудника, чтобы открыть его историю.</p></div></div>
       <div class="tma-tools"><label class="tma-sr" for="tmaSearch">Поиск сотрудника</label><input id="tmaSearch" type="search" class="tma-field" placeholder="Поиск сотрудника" value="${esc(ctx.search)}"><label class="tma-sr" for="tmaFilter">Фильтр сотрудников</label><select class="tma-field" id="tmaFilter">${FILTER_LABELS.map(([id,text])=>`<option value="${id}"${ctx.filter===id?' selected':''}>${text}</option>`).join('')}</select></div>
-      <div class="tma-tablewrap" tabindex="0" role="region" aria-label="Таблица входов сотрудников"><table class="tma-table"><thead><tr><th scope="col">Сотрудник</th><th scope="col">Роль</th><th scope="col">Последняя активность</th><th scope="col">Дней (30 д)</th><th scope="col">Входов (30 д)</th><th scope="col">Ошибок PIN (30 д)</th><th scope="col">Устройство</th><th scope="col">PIN</th></tr></thead><tbody data-tma-staff>${staffRows(ctx)}</tbody></table></div></section></div>
+      <div data-tma-reset-status role="status" aria-live="polite"></div><div class="tma-tablewrap" tabindex="0" role="region" aria-label="Таблица входов сотрудников"><table class="tma-table"><thead><tr><th scope="col">Сотрудник</th><th scope="col">Роль</th><th scope="col">Последняя активность</th><th scope="col">Дней (30 д)</th><th scope="col">Входов (30 д)</th><th scope="col">Ошибок PIN (30 д)</th><th scope="col">Устройство</th><th scope="col">PIN</th></tr></thead><tbody data-tma-staff>${staffRows(ctx)}</tbody></table></div></section></div>
       <aside class="tma-card tma-history" id="auHist" aria-labelledby="tmaHistoryHead"><div class="tma-cardhead"><div><h2 id="tmaHistoryHead" tabindex="-1">${ctx.who==null?'Последние события':esc(short2(ctx.who))}</h2><p class="tma-muted">История сотрудника или всех сотрудников.</p></div></div>
       <label class="tma-sr" for="tmaWho">Сотрудник в журнале</label><select class="tma-field" id="tmaWho">${options(ctx)}</select>
       <div class="tma-events" data-tma-events aria-label="События журнала">${eventRows(ctx)}</div>
-      <p class="tma-muted tma-foot">Вход, создание PIN, ошибка PIN и визит. Визиты фиксируются не чаще раза в час. IP-адреса не сохраняются.</p></aside>
+      <p class="tma-muted tma-foot">Вход, создание PIN, сброс ТМ, ошибка PIN и визит. Визиты фиксируются не чаще раза в час. IP-адреса не сохраняются.</p></aside>
       </div></div>`;
+  }
+  async function resetPin(ctx,person,button,valid,refresh,host){
+    const account=ctx.accounts.get(person),msg=host.querySelector('[data-tma-reset-status]');
+    if(!valid()||!account?.canReset||account.resetPending||button.disabled||typeof DEMO==='undefined'||DEMO)return;
+    button.disabled=true;button.textContent='Сбрасываем…';msg.textContent='';
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),30000);
+    try{
+      const r=await api({action:'tm_pin_reset',token:store.get('token'),target:person},{signal:ac.signal});
+      if(!valid())return;
+      if(r?.ok){account.resetPending=true;msg.textContent='PIN сброшен. Сотрудник установит новый PIN при следующем входе.';button.textContent='Ожидает нового PIN';refresh();return;}
+      msg.textContent=({forbidden:'Сотрудник вне вашего доступа.',auth:'Сеанс завершён.',reset_disabled:'Сброс временно недоступен.',no_trusted_device:'Сброс пока не выполнен: у сотрудника нет подтверждённого устройства. Нужна проверка личности.'})[r?.error]||'Сброс не подтверждён.';
+    }catch(_){if(valid())msg.textContent='Ответ не получен. Обновите журнал перед повтором.';}
+    finally{clearTimeout(timer);if(valid()&&!account.resetPending){button.disabled=false;button.textContent='Сбросить PIN';}}
   }
   function bind(){
     const host=document.getElementById('m-auth'), ctx=active;
@@ -141,6 +154,7 @@
         host.querySelectorAll('[data-tma-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
         host.querySelector('[data-tma-chart]').innerHTML=plot(ctx);
       }else if(button.hasAttribute('data-tma-day'))daySelect(button.dataset.tmaDay);
+      else if(button.hasAttribute('data-tma-reset'))resetPin(ctx,ctx.S.rows[Number(button.dataset.tmaReset)]?.name,button,valid,()=>loadAuth(true),host);
       else if(button.hasAttribute('data-tma-person'))updateWho(button.dataset.tmaPerson,true);
     };
     host.onkeydown=e=>{

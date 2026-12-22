@@ -6,7 +6,7 @@
  *   РТТ, УТТ (и ТМ)         -> вид руководителя салона + калькулятор бонуса
  * Кого нет в списке — не войдёт. Список можно менять в любой момент: права проверяются при каждом запросе.
  * PIN (4 цифры) сотрудник придумывает сам при первом входе. PIN хранится только в виде хеша в свойствах скрипта.
- * Сброс PIN: в колонке C напротив сотрудника поставьте любой знак (например «да») — при следующем входе он задаст новый PIN.
+ * Сброс PIN через ТМ: одна кнопка; прежний сеанс только для установки нового PIN, доступ к отчётам закрыт.
  * В колонке D скрипт сам отмечает «PIN задан».
  *
  * САЛОНЫ руководителей (РТТ/УТТ) берутся из таблицы «KPI ОСС текущий месяц» (ссылка на вкладке «Ссылки»),
@@ -118,6 +118,8 @@ function doPost(e) {
     if (req.action === 'start') out = start_(req);
     else if (req.action === 'setpin') out = setpin_(req);
     else if (req.action === 'login') out = login_(req);
+    else if (req.action === 'tm_pin_reset') out = tmPinReset_(req);
+    else if (req.action === 'pin_reset_status') out = pinResetStatus_(req);
     else if (req.action === 'data') out = data_(req);
     else if (req.action === 'data_warning') out = dataWarningRequest_(req);
     else if (/^avatar_(self|admin|admin_get|list|set|delete)$/.test(req.action)) out = avatarRequest_(req);
@@ -218,61 +220,205 @@ function hash_(user, pin) {
   const raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt_() + '|' + user.key + '|' + pin);
   return raw.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
 }
-function hasPin_(user) { return !user.reset && !!PropertiesService.getScriptProperties().getProperty('pin:' + user.key); }
+function pinResetState_(key) {
+  const raw=PropertiesService.getScriptProperties().getProperty('pinreset:v1:'+key);
+  if (!raw) return null;
+  try {
+    const x=JSON.parse(raw);
+    if (typeof x.generation==='string' && typeof x.pending==='boolean') return x;
+  } catch(e) {}
+  return {generation:'invalid',pending:true};
+}
+function pinResetWrite_(key,state) {
+  PropertiesService.getScriptProperties().setProperty('pinreset:v1:'+key,JSON.stringify(state));
+}
+// Enable issuance only after the new frontend is deployed and verified.
+// Turning this off never undoes revocation or prevents a pending reset from completing.
+function pinResetIssuanceEnabled_() {
+  return PropertiesService.getScriptProperties().getProperty('TM_PIN_RESET_ENABLED')==='1';
+}
+function hasPin_(user) { return !user.reset && !pinResetState_(user.key)?.pending && !!PropertiesService.getScriptProperties().getProperty('pin:' + user.key); }
 function lockKey_(user) { return 'f:' + user.key; }
 function isLocked_(user) { return Number(CacheService.getScriptCache().get(lockKey_(user)) || 0) >= CONFIG.MAX_FAILS; }
 function fail_(user) {
   const c = CacheService.getScriptCache();
   c.put(lockKey_(user), String(Number(c.get(lockKey_(user)) || 0) + 1), 600);
 }
-function newToken_(user) {
-  const token = Utilities.getUuid();
-  CacheService.getScriptCache().put('t:' + token, JSON.stringify({ key: user.key }), CONFIG.TOKEN_TTL);
-  CacheService.getScriptCache().remove(lockKey_(user));
-  return { token: token, role: user.manager ? 'manager' : 'seller', roleTitle: user.roleTitle, canLinks: user.roleTitle === 'ТМ' };
-}
-
-// шаг 1: что показать после ввода фамилии — ввод PIN или создание PIN
-function start_(req) {
-  const ss = ss_();
-  const f = findUser_(readAccess_(ss), req.login);
-  if (f.status === 'ambiguous') return { error: 'ambiguous' };
-  if (f.status === 'none') return { error: 'no_access' };
-  if (isLocked_(f.user)) return { error: 'locked' };
-  return { status: hasPin_(f.user) ? 'enter' : 'set' };
-}
-// первый вход: сотрудник сам задаёт PIN
-function setpin_(req) {
-  const ss = ss_();
-  const f = findUser_(readAccess_(ss), req.login);
-  if (f.status === 'ambiguous') return { error: 'ambiguous' };
-  if (f.status !== 'ok') return { error: 'no_access' };
-  const pin = String(req.pin || '');
-  if (!/^\d{4}$/.test(pin)) return { error: 'bad_pin_format' };
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+function authTokenKey_(token) {
+  if(typeof token!=='string'||!token)return null;
   try {
-    if (hasPin_(f.user)) return { error: 'already_set' };
-    PropertiesService.getScriptProperties().setProperty('pin:' + f.user.key, hash_(f.user, pin));
-    const sh = ss.getSheetByName(CONFIG.SHEET_ACCESS);
-    sh.getRange(f.user.row, 3).clearContent();                                   // снять отметку «сбросить PIN»
+    const raw=CacheService.getScriptCache().get('t:'+token);
+    if(!raw)return null;
+    const t=JSON.parse(raw);
+    if(typeof t.key!=='string'||!t.key)return null;
+    const state=pinResetState_(t.key);
+    if(state?.pending || (t.generation||'')!==(state?.generation||''))return null;
+    return t.key;
+  } catch(e){return null;}
+}
+// A reset-only device proof is issued after successful PIN authentication.
+// A previous live session can claim pending reset even before the new client is installed.
+function pinResetDeviceList_(key){
+  try{
+    const raw=PropertiesService.getScriptProperties().getProperty('pinreset:devices:'+key);
+    const list=JSON.parse(raw||'[]');
+    return Array.isArray(list)?list.filter(x=>x&&typeof x.digest==='string'&&typeof x.generation==='string'&&x.expires>Date.now()):[];
+  }catch(_){return [];}
+}
+function pinResetDeviceHash_(key,proof){return hash_({key},'reset-device-v1:'+proof);}
+function pinResetDeviceValid_(key,proof,generation){
+  if(typeof proof!=='string'||!(/^[a-f0-9-]{36}$/i.test(proof)))return false;
+  const digest=pinResetDeviceHash_(key,proof);
+  return pinResetDeviceList_(key).some(x=>x.digest===digest&&x.generation===generation);
+}
+function pinResetDeviceReady_(key){
+  const state=pinResetState_(key),gen=state?.pending?state.previousGeneration:(state?.generation||'');
+  return typeof gen==='string'&&pinResetDeviceList_(key).some(d=>d.generation===gen&&d.expires>Date.now()+60000);
+}
+function pinResetDeviceIssue_(user){
+  const state=pinResetState_(user.key),generation=state?.generation||'';
+  if(state?.pending)return null;
+  const proof=Utilities.getUuid(),list=pinResetDeviceList_(user.key).filter(x=>x.generation===generation).slice(-4);
+  list.push({digest:pinResetDeviceHash_(user.key,proof),generation,expires:Date.now()+30*86400000});
+  PropertiesService.getScriptProperties().setProperty('pinreset:devices:'+user.key,JSON.stringify(list));
+  return proof;
+}
+function pinResetClaim_(ss,token,device,login){
+  try{
+    let key='',generation='';
+    if(typeof token==='string'&&token){
+      const raw=CacheService.getScriptCache().get('t:'+token);
+      if(raw){const t=JSON.parse(raw);key=t.key;generation=t.generation||'';}
+    }
+    const users=readAccessRaw_(ss);
+    let matches=key?users.filter(a=>a.key===key&&a.roleTitle!=='ТМ'):[];
+    if(matches.length===1){
+      const state=pinResetState_(key);
+      if(state?.pending&&typeof state.previousGeneration==='string'&&generation===state.previousGeneration)return matches[0];
+    }
+    if(typeof login!=='string'||!login)return null;
+    matches=users.filter(a=>a.key===norm_(login)&&a.roleTitle!=='ТМ');
+    if(matches.length!==1)return null;
+    key=matches[0].key;
+    const state=pinResetState_(key);
+    return state?.pending&&typeof state.previousGeneration==='string'&&pinResetDeviceValid_(key,device,state.previousGeneration)?matches[0]:null;
+  }catch(e){return null;}
+}
+function pinResetStatus_(req) {
+  const token=req.token,key=authTokenKey_(token);
+  if(key){
+    if(req.resume===true)return {status:'active'};
+    const state=pinResetState_(key),gen=state?.generation||'';
+    if(pinResetDeviceValid_(key,req.device,gen))return {status:'active'};
+    const lock=LockService.getScriptLock();lock.waitLock(10000);
+    try{
+      const ctx={},user=sessionUser_(ss_(),token,ctx);
+      if(!user)return {error:'auth'};
+      if(user.roleTitle==='ТМ')return {status:'active'};
+      const proof=pinResetDeviceIssue_(user);
+      return proof?{status:'active',resetIdentity:user.name,resetDevice:proof}:{status:'active'};
+    }catch(_){return {status:'active'};}finally{lock.releaseLock();}
+  }
+  const user=pinResetClaim_(ss_(),token,req.device,req.login);
+  return user?{status:'reset',name:user.name}:{error:'auth'};
+}
+function newToken_(user) {
+  const token = Utilities.getUuid(), state=pinResetState_(user.key);
+  if(state?.pending)return {error:'reset_required'};
+  CacheService.getScriptCache().put('t:' + token, JSON.stringify({ key: user.key,generation:state?.generation||'' }), CONFIG.TOKEN_TTL);
+  CacheService.getScriptCache().remove(lockKey_(user));
+  const result={token:token,role:user.manager?'manager':'seller',roleTitle:user.roleTitle,canLinks:user.roleTitle==='ТМ'};
+  try{const proof=user.roleTitle==='ТМ'?null:pinResetDeviceIssue_(user);if(proof){result.resetIdentity=user.name;result.resetDevice=proof;}}catch(_){}
+  return result;
+}
+function start_(req) {
+  const f=findUser_(readAccessRaw_(ss_()),req.login);
+  if(f.status!=='ok')return {error:f.status==='ambiguous'?'ambiguous':'no_access'};
+  if(isLocked_(f.user))return {error:'locked'};
+  if(pinResetState_(f.user.key)?.pending)return {error:'reset_required'};
+  return {status:hasPin_(f.user)?'enter':'set'};
+}
+function setpin_(req) {
+  const ss=ss_(), pin=String(req.pin||'');
+  if(!/^\d{4}$/.test(pin))return {error:'bad_pin_format'};
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const f=findUser_(readAccessRaw_(ss),req.login);
+    if(f.status!=='ok')return {error:f.status==='ambiguous'?'ambiguous':'no_access'};
+    if(isLocked_(f.user))return {error:'locked'};
+    const state=pinResetState_(f.user.key);
+    if(state?.pending){
+      const claimant=pinResetClaim_(ss,req.resetToken,req.resetDevice,req.login);
+      if(!claimant||claimant.key!==f.user.key)return {error:'reset_required'};
+    }else if(hasPin_(f.user))return {error:'already_set'};
+    PropertiesService.getScriptProperties().setProperty('pin:'+f.user.key,hash_(f.user,pin));
+    const sh=ss.getSheetByName(CONFIG.SHEET_ACCESS);
+    sh.getRange(f.user.row,3).clearContent();
     cacheDrop_('access');
-    sh.getRange(f.user.row, 4).setValue('PIN задан ' + Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm'));
-  } finally { lock.releaseLock(); }
-  authLog_(f.user, 'PIN задан', req.dev);
-  return newToken_(f.user);
+    sh.getRange(f.user.row,4).setValue('PIN задан '+Utilities.formatDate(new Date(),'Europe/Moscow','dd.MM.yyyy HH:mm'));
+    if(state?.pending)pinResetWrite_(f.user.key,{generation:state.generation,pending:false,by:state.by,issued:state.issued,completed:Date.now()});
+    authLog_(f.user,'PIN задан',req.dev);
+    return newToken_(f.user);
+  }finally{lock.releaseLock();}
 }
 function login_(req) {
-  const ss = ss_();
-  const f = findUser_(readAccess_(ss), req.login);
-  if (f.status === 'ambiguous') return { error: 'ambiguous' };
-  if (f.status !== 'ok') return { error: 'no_access' };
-  if (isLocked_(f.user)) return { error: 'locked' };
-  if (!hasPin_(f.user)) return { error: 'need_pin' };
-  const stored = PropertiesService.getScriptProperties().getProperty('pin:' + f.user.key);
-  if (hash_(f.user, String(req.pin || '').trim()) !== stored) { fail_(f.user); authLog_(f.user, 'ошибка PIN', req.dev); return { error: 'bad_credentials' }; }
-  authLog_(f.user, 'вход', req.dev);
-  return newToken_(f.user);
+  const ss=ss_(), lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const f=findUser_(readAccessRaw_(ss),req.login);
+    if(f.status!=='ok')return {error:f.status==='ambiguous'?'ambiguous':'no_access'};
+    if(isLocked_(f.user))return {error:'locked'};
+    if(pinResetState_(f.user.key)?.pending)return {error:'reset_required'};
+    if(!hasPin_(f.user))return {error:'need_pin'};
+    const stored=PropertiesService.getScriptProperties().getProperty('pin:'+f.user.key);
+    if(hash_(f.user,String(req.pin||'').trim())!==stored){fail_(f.user);authLog_(f.user,'ошибка PIN',req.dev);return {error:'bad_credentials'};}
+    authLog_(f.user,'вход',req.dev);return newToken_(f.user);
+  }finally{lock.releaseLock();}
+}
+// Only live, unambiguous accounts with all their assigned salons in the TM's territory.
+function tmPinTargets_(ss,actor,access) {
+  const out=new Set();
+  if(!actor||!actor.manager||actor.roleTitle!=='ТМ'||access.filter(a=>a.key===actor.key).length!==1)return out;
+  try{
+    const b=attTaskBindings_(ss,access,true), own=b.allowed.get(actor.key);
+    if(!own||!own.size)return out;
+    const roster=sheetByName_(ss,'Показатели сотрудников');
+    const rows=roster&&roster.getLastRow()>0?roster.getRange(1,1,roster.getLastRow(),8).getDisplayValues():[];
+    const tms=access.filter(a=>a.roleTitle==='ТМ');
+    avatarUniqueAccess_(access).forEach(a=>{
+      if(a.key===actor.key||a.roleTitle==='ТМ')return;
+      if(a.manager){
+        const assigned=b.allowed.get(a.key);
+        if(assigned?.size&&Array.from(assigned).every(sh=>own.has(sh)&&b.tmOf.get(sh)===actor.key))out.add(a.key);
+      }else if(CONFIG.SELLER_ROLES.indexOf(norm_(a.roleTitle))>=0){
+        const matches=rows.filter(r=>norm_(r[7])===a.key);
+        if(matches.length&&matches.every(r=>{const tm=attTaskPerson_(tms,r[0],true),sh=norm_(r[6]);return tm&&tm.key===actor.key&&own.has(sh)&&b.tmOf.get(sh)===actor.key;}))out.add(a.key);
+      }
+    });
+  }catch(e){return new Set();}
+  return out;
+}
+function tmPinReset_(req) {
+  const lock=LockService.getScriptLock();
+  lock.waitLock(10000);
+  try{
+    const ss=ss_(),ctx={},actor=sessionUser_(ss,req.token,ctx);
+    if(!actor)return {error:'auth'};
+    if(!actor.manager||actor.roleTitle!=='ТМ')return {error:'forbidden'};
+    if(!pinResetIssuanceEnabled_())return {error:'reset_disabled'};
+    const access=ctx.access, key=norm_(req.target);
+    if(typeof req.target!=='string'||!key||key===actor.key)return {error:'forbidden'};
+    const matches=access.filter(a=>a.key===key);
+    if(matches.length!==1||!tmPinTargets_(ss,actor,access).has(key))return {error:'forbidden'};
+    const t=matches[0];
+    const previous=pinResetState_(key);
+    if(previous?.pending)return {ok:true,pending:true};
+    if(!pinResetDeviceReady_(key))return {error:'no_trusted_device'};
+    pinResetWrite_(key,{generation:Utilities.getUuid(),previousGeneration:previous?.generation||'',pending:true,by:actor.key,issued:Date.now()});
+    CacheService.getScriptCache().remove(lockKey_(t));
+    cacheDrop_('access');
+    authLog_(t,'Сброс PIN ТМ','ТМ: '+actor.name);
+    return {ok:true,pending:true};
+  }catch(e){return {error:'storage'};}finally{lock.releaseLock();}
 }
 
 function dataWarning_(ss) {
@@ -286,12 +432,11 @@ function dataWarningRequest_(req) {
   return {ok:true,warning:dataWarning_(ss)};
 }
 function data_(req) {
-  const raw = CacheService.getScriptCache().get('t:' + req.token);
-  if (!raw) return { error: 'auth' };
-  const key = JSON.parse(raw).key;
+  const key=authTokenKey_(req.token);
+  if(!key)return {error:'auth'};
   const ss = ss_();
   const access = readAccessRaw_(ss);
-  const user = access.filter(function (a) { return a.key === key; })[0];
+  const matches=access.filter(a=>a.key===key), user=matches.length===1?matches[0]:null;
   if (!user) return { error: 'auth' };                // убрали из списка «Доступ» — доступ закрыт сразу
   AUTH_LIVE_ = true; AUTH_SHOPS_ = null;
   // VMR watch runs on the authenticated background poll or the scheduled warmer.
@@ -671,10 +816,10 @@ function grantsSet_(req) {
 
 /* ---------- ссылки: редактировать может только ТМ ---------- */
 function sessionUser_(ss, token, context) {
-  const raw = CacheService.getScriptCache().get('t:' + token);
-  if (!raw) return null;
-  const key = JSON.parse(raw).key, access = readAccessRaw_(ss);
-  const user = access.filter(function (a) { return a.key === key; })[0] || null;
+  const key=authTokenKey_(token);
+  if(!key)return null;
+  const access=readAccessRaw_(ss),matches=access.filter(a=>a.key===key);
+  const user=matches.length===1?matches[0]:null;
   if (user) {
     AUTH_LIVE_ = true;
     if (context) context.access = access;
@@ -2900,9 +3045,9 @@ function authLogGet_(req) {
     const n = Math.min(4000, sh.getLastRow() - 1), v = sh.getRange(sh.getLastRow() - n + 1, 1, n, 5).getValues();
     v.forEach(function (r) { if (r[0] instanceof Date) rows.push([Utilities.formatDate(r[0], 'Europe/Moscow', "yyyy-MM-dd'T'HH:mm:ss'+03:00'"), String(r[1]), String(r[2]), String(r[3]), String(r[4])]); });
   }
-  const props = PropertiesService.getScriptProperties();
-  const users = readAccess_(ss).map(function (a) { return { name: a.name, role: a.roleTitle, pin: !!props.getProperty('pin:' + a.key) }; });
-  return { rows: rows, users: users, now: new Date().toISOString() };
+  const access=readAccessRaw_(ss), targets=pinResetIssuanceEnabled_()?tmPinTargets_(ss,u,access):new Set();
+  const users=access.map(a=>({name:a.name,role:a.roleTitle,pin:hasPin_(a),resetPending:!!pinResetState_(a.key)?.pending,canReset:targets.has(a.key),resetDeviceReady:targets.has(a.key)&&pinResetDeviceReady_(a.key)}));
+  return { rows: rows, users: users, now: new Date().toISOString(),pinResetAvailable:pinResetIssuanceEnabled_() };
 }
 
 /* ---------- вложения новостей (хранятся кусками base64 на листе «Вложения новостей») ---------- */
@@ -4543,11 +4688,8 @@ function avatarRatingKeys_(access) {
 function avatarActor_(req) {
   const token = req.token;
   if (typeof token !== 'string' || !/^[a-f0-9-]{36}$/i.test(token)) return null;
-  const raw = CacheService.getScriptCache().get('t:' + token);
-  if (!raw) return null;
-  let key = '';
-  try { key = JSON.parse(raw).key; } catch (e) { return null; }
-  if (typeof key !== 'string' || !key) return null;
+  const key=authTokenKey_(token);
+  if(!key)return null;
   const ss = ss_(), access = avatarUniqueAccess_(readAccessRaw_(ss));
   const actor = access.find(function (u) { return u.key === key; });
   if (!actor || actor.reset) return null;
