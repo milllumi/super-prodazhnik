@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   let active=null;
-  const FILTER_LABELS=[['all','Все сотрудники'],['w7','Были за 7 дней'],['old','Не заходили 14+ дней'],['never','Ни разу не заходили'],['fail','Были ошибки PIN']];
+  const FILTER_LABELS=[['all','Все сотрудники'],['w7','Были за 7 дней'],['old','Не заходили 14+ дней'],['never','Ни разу не заходили'],['fail','Были ошибки PIN'],['requests','Заявки на PIN']];
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const norm=s=>String(s??'').toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s+/gu,' ').trim();
   const cap=80;
@@ -56,9 +56,17 @@
   }
   function displayRows(ctx){
     const {S}=ctx, now=S.now;
-    const filter={all:()=>true,w7:x=>x.last&&x.last.t>=S.d7,old:x=>!x.last||x.last.t<now-14*864e5,never:x=>!x.last,fail:x=>x.fails>0}[ctx.filter]||(()=>true);
+    const filter={all:()=>true,w7:x=>x.last&&x.last.t>=S.d7,old:x=>!x.last||x.last.t<now-14*864e5,never:x=>!x.last,fail:x=>x.fails>0,requests:x=>ctx.accounts.get(x.name)?.resetRequests?.length>0}[ctx.filter]||(()=>true);
     const query=norm(ctx.search), terms=query?query.split(' '):[];
-    return S.rows.filter(x=>filter(x)&&terms.every(w=>norm(x.name+' '+x.role).includes(w))).sort((a,b)=>(b.last?b.last.t:0)-(a.last?a.last.t:0));
+    return S.rows.filter(x=>filter(x)&&terms.every(w=>norm(x.name+' '+x.role).includes(w))).sort((a,b)=>Number(!!ctx.accounts.get(b.name)?.resetRequests?.length)-Number(!!ctx.accounts.get(a.name)?.resetRequests?.length)||(b.last?b.last.t:0)-(a.last?a.last.t:0));
+  }
+  function resetRequests(ctx,x,i){
+    const account=ctx.accounts.get(x.name);
+    if(x.gone||account?.canReset!==true)return '';
+    const rows=Array.isArray(account.resetRequests)?account.resetRequests:[];
+    return rows.map(r=>`<div style="border-top:1px solid var(--line,#bbb);margin-top:5px;padding-top:5px"><small>Заявка ${esc(r.label)} · ${esc(auFmt(new Date(r.created)))}</small><div style="display:flex;flex-wrap:wrap;gap:4px">
+      <button type="button" class="chipb" style="text-align:center;min-height:44px" data-tma-reset="${i}" data-request="${esc(r.id)}" data-decision="approve">Подтвердить</button>
+      <button type="button" class="chipb" style="text-align:center;min-height:44px" data-tma-reset="${i}" data-request="${esc(r.id)}" data-decision="reject">Отклонить</button></div></div>`).join('');
   }
   function staffRows(ctx){
     const rows=displayRows(ctx);
@@ -67,7 +75,7 @@
       const i=ctx.userIndex.get(x.name);
       return `<tr><th scope="row"><button type="button" class="tma-person" data-tma-person="${i}" title="${esc(x.name)}" aria-label="История входов: ${esc(x.name)}">${esc(short2(x.name))}</button>${x.gone?'<small>Нет в «Доступе»</small>':''}</th>
       <td>${esc(x.role)||'—'}</td><td>${x.last?badge(auAgo(x.last.t,ctx.S.now),detail(x))+'<small><time datetime="'+x.last.t.toISOString()+'">'+auFmt(x.last.t)+'</time></small>':'Ни разу'}</td>
-      <td class="num">${number(x.days)}</td><td class="num">${number(x.logins)}</td><td class="num">${x.fails?badge(number(x.fails),'warn'):'0'}</td><td>${esc(x.dev)||'—'}</td><td><span>${ctx.accounts.get(x.name)?.resetPending?'Ожидает нового PIN':x.pin?'Задан':'Не задан'}</span>${!x.gone&&ctx.accounts.get(x.name)?.canReset===true&&!ctx.accounts.get(x.name)?.resetPending?`<br><button type="button" class="chipb" style="margin-top:5px;text-align:center;min-height:44px" data-tma-reset="${i}">Сбросить PIN</button>`:''}</td></tr>`;
+      <td class="num">${number(x.days)}</td><td class="num">${number(x.logins)}</td><td class="num">${x.fails?badge(number(x.fails),'warn'):'0'}</td><td>${esc(x.dev)||'—'}</td><td><span>${ctx.accounts.get(x.name)?.resetPending?'Ожидает нового PIN':x.pin?'Задан':'Не задан'}</span>${resetRequests(ctx,x,i)}</td></tr>`;
     }).join('')||'<tr><td class="tma-empty" colspan="8">Нет сотрудников по фильтру</td></tr>';
   }
   function eventRows(ctx){
@@ -98,8 +106,8 @@
       <section class="tma-card"><div class="tma-cardhead"><div><h2>Активность по дням</h2><p class="tma-muted">Уникальные сотрудники, входы и визиты без ошибок PIN.</p></div>
       <div class="tma-segment" role="group" aria-label="Период графика">${[7,30].map(n=>`<button type="button" data-tma-period="${n}" aria-pressed="${ctx.period===n}">${n} дней</button>`).join('')}</div></div>
       <div data-tma-chart>${plot(ctx)}</div></section>
-      <section class="tma-card"><div class="tma-cardhead"><div><h2>Кто и когда заходил</h2><p class="tma-muted">Выберите сотрудника, чтобы открыть его историю.</p></div></div>
-      <div class="tma-tools"><label class="tma-sr" for="tmaSearch">Поиск сотрудника</label><input id="tmaSearch" type="search" class="tma-field" placeholder="Поиск сотрудника" value="${esc(ctx.search)}"><label class="tma-sr" for="tmaFilter">Фильтр сотрудников</label><select class="tma-field" id="tmaFilter">${FILTER_LABELS.map(([id,text])=>`<option value="${id}"${ctx.filter===id?' selected':''}>${text}</option>`).join('')}</select></div>
+      <section class="tma-card"><div class="tma-cardhead"><div><h2>Кто и когда заходил</h2><p class="tma-muted">Выберите сотрудника, чтобы открыть его историю. Подтверждайте только заявку, номер которой назвал лично сотрудник.</p></div></div>
+      <div class="tma-tools"><button type="button" class="chipb" data-tma-reload-requests>Обновить заявки</button><label class="tma-sr" for="tmaSearch">Поиск сотрудника</label><input id="tmaSearch" type="search" class="tma-field" placeholder="Поиск сотрудника" value="${esc(ctx.search)}"><label class="tma-sr" for="tmaFilter">Фильтр сотрудников</label><select class="tma-field" id="tmaFilter">${FILTER_LABELS.map(([id,text])=>`<option value="${id}"${ctx.filter===id?' selected':''}>${text}</option>`).join('')}</select></div>
       <div data-tma-reset-status role="status" aria-live="polite"></div><div class="tma-tablewrap" tabindex="0" role="region" aria-label="Таблица входов сотрудников"><table class="tma-table"><thead><tr><th scope="col">Сотрудник</th><th scope="col">Роль</th><th scope="col">Последняя активность</th><th scope="col">Дней (30 д)</th><th scope="col">Входов (30 д)</th><th scope="col">Ошибок PIN (30 д)</th><th scope="col">Устройство</th><th scope="col">PIN</th></tr></thead><tbody data-tma-staff>${staffRows(ctx)}</tbody></table></div></section></div>
       <aside class="tma-card tma-history" id="auHist" aria-labelledby="tmaHistoryHead"><div class="tma-cardhead"><div><h2 id="tmaHistoryHead" tabindex="-1">${ctx.who==null?'Последние события':esc(short2(ctx.who))}</h2><p class="tma-muted">История сотрудника или всех сотрудников.</p></div></div>
       <label class="tma-sr" for="tmaWho">Сотрудник в журнале</label><select class="tma-field" id="tmaWho">${options(ctx)}</select>
@@ -109,16 +117,23 @@
   }
   async function resetPin(ctx,person,button,valid,refresh,host){
     const account=ctx.accounts.get(person),msg=host.querySelector('[data-tma-reset-status]');
-    if(!valid()||!account?.canReset||account.resetPending||button.disabled||typeof DEMO==='undefined'||DEMO)return;
-    button.disabled=true;button.textContent='Сбрасываем…';msg.textContent='';
+    const requestId=button.dataset.request,decision=button.dataset.decision;
+    if(!valid()||!account?.canReset||!account.resetRequests?.some(r=>r.id===requestId)||button.disabled||typeof DEMO==='undefined'||DEMO)return;
+    const siblings=button.parentElement.querySelectorAll('button'),old=button.textContent;
+    siblings.forEach(b=>b.disabled=true);button.textContent='Проверяем…';msg.textContent='';
     const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),30000);
     try{
-      const r=await api({action:'tm_pin_reset',token:store.get('token'),target:person},{signal:ac.signal});
+      const r=await api({action:'tm_pin_reset',token:store.get('token'),target:person,requestId,decision},{signal:ac.signal});
       if(!valid())return;
-      if(r?.ok){account.resetPending=true;msg.textContent='PIN сброшен. Сотрудник установит новый PIN при следующем входе.';button.textContent='Ожидает нового PIN';refresh();return;}
-      msg.textContent=({forbidden:'Сотрудник вне вашего доступа.',auth:'Сеанс завершён.',reset_disabled:'Сброс временно недоступен.',no_trusted_device:'Сброс пока не выполнен: у сотрудника нет подтверждённого устройства. Нужна проверка личности.'})[r?.error]||'Сброс не подтверждён.';
+      if(r?.ok){
+        account.resetRequests=account.resetRequests.filter(x=>x.id!==requestId);
+        if(decision==='approve'){account.resetPending=true;msg.textContent='Заявка подтверждена. Сотрудник установит новый PIN на устройстве, с которого отправил заявку.';}
+        else msg.textContent='Заявка отклонена. PIN не изменён.';
+        refresh();return;
+      }
+      msg.textContent=({forbidden:'Сотрудник вне вашего доступа.',auth:'Сеанс завершён.',reset_disabled:'Сброс временно недоступен.',request_expired:'Заявка больше не действует. Обновите журнал.'})[r?.error]||'Действие не подтверждено.';
     }catch(_){if(valid())msg.textContent='Ответ не получен. Обновите журнал перед повтором.';}
-    finally{clearTimeout(timer);if(valid()&&!account.resetPending){button.disabled=false;button.textContent='Сбросить PIN';}}
+    finally{clearTimeout(timer);if(valid()&&account.resetRequests?.some(r=>r.id===requestId)){siblings.forEach(b=>b.disabled=false);button.textContent=old;}}
   }
   function bind(){
     const host=document.getElementById('m-auth'), ctx=active;
@@ -154,6 +169,7 @@
         host.querySelectorAll('[data-tma-period]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
         host.querySelector('[data-tma-chart]').innerHTML=plot(ctx);
       }else if(button.hasAttribute('data-tma-day'))daySelect(button.dataset.tmaDay);
+      else if(button.hasAttribute('data-tma-reload-requests'))loadAuth(true);
       else if(button.hasAttribute('data-tma-reset'))resetPin(ctx,ctx.S.rows[Number(button.dataset.tmaReset)]?.name,button,valid,()=>loadAuth(true),host);
       else if(button.hasAttribute('data-tma-person'))updateWho(button.dataset.tmaPerson,true);
     };

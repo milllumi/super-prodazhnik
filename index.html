@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-pin-reset3">
+<meta name="app-release" content="tm-pin-request4">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -2964,6 +2964,11 @@ html[data-entry] #login[data-entry-paused] .entry-brand::after{
     </div>
     <button class="btn" id="btnLogin" type="submit">Войти</button>
     <div class="err" id="loginErr" role="alert"></div>
+    <div id="pinRecovery" hidden style="text-align:center;margin-top:8px">
+      <button class="btn ghost" id="btnPinRecovery" type="button" hidden>Запросить восстановление PIN</button>
+      <p id="pinRecoveryStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere;margin:0;font-size:13px;line-height:1.45"></p>
+      <button class="linkbtn" id="btnPinRecoveryDismiss" type="button" hidden>Вернуться ко входу</button>
+    </div>
     <div id="demoEntry"><div class="demo-or"><span>или</span></div><button class="btn ghost" id="btnIntranet" type="button">Я из интранета</button></div>
     <div id="stepDemo" hidden>
       <p style="margin:0 0 4px;font-weight:600">Демо-доступ: выберите роль</p>
@@ -4689,7 +4694,7 @@ window.TMBonus={
 <script src="report-buttons.js?v=sha256-a9579e4fca722c73aaf6f8350d8c29e6ac4b947f6df344f753ab80172180a9b2"></script>
 <script src="tm-control-links.js?v=loader-motion2"></script>
 <script src="tm-control-access.js?v=tm-control1"></script>
-<script src="tm-control-auth.js?v=sha256-4a2d220acdc17cbd6a0bf8913af6566fbcd91af0cee0bd27c70cbe4b055ab1d0"></script>
+<script src="tm-control-auth.js?v=sha256-837c832a38f7b501c68017a71d5ad6d5db1878c009cf5beec40a0e18ddf6b64f"></script>
 <script src="chart-daily.js?v=daily-plan1"></script>
 <script>
 /* ================== НАСТРОЙКА ==================
@@ -4945,7 +4950,7 @@ function showLogin(msg){
   $('#app').hidden = true; syncManualSiteRefresh(); $('#login').hidden = false; applyDemoUI(); demoStep(false); $('#loginErr').textContent = msg||'';
 }
 /* Обычный вход использует login; need_pin открывает настройку нового PIN. */
-let LMODE = 'direct', loginFocusGeneration=0, PIN_RESET_TICKET=null, PIN_RESET_JOB=null;
+let LMODE = 'direct', loginFocusGeneration=0, PIN_RESET_TICKET=null, PIN_RESET_JOB=null, PIN_RECOVERY_JOB=null;
 function clearPinResetTicket_(){PIN_RESET_TICKET=null;try{sessionStorage.removeItem('super:pin-reset-ticket');}catch(_){}}
 function rememberPinResetDevice_(r){
   if(r?.resetIdentity&&r?.resetDevice)store.set('super:pin-reset-device',JSON.stringify({name:r.resetIdentity,proof:r.resetDevice}));
@@ -4974,18 +4979,106 @@ function pinResetCheck_(token,resume=false){
       if(r?.status==='reset'&&typeof r.name==='string'&&r.name){
         enterForcedPinReset_(token,r.name,device?.name===r.name?device:null);return true;
       }
-      if(resume&&r?.error==='auth'){clearPinResetTicket_();}
+      if(r?.error==='auth'){
+        if(!resume&&token){
+          clearPinResetTicket_();DATA=null;GATE_DONE=false;load.once=0;
+          showLogin('Сеанс завершён. Если ТМ подтвердил восстановление, продолжите в той вкладке, где отправили заявку.');
+          return true;
+        }
+        if(resume)clearPinResetTicket_();
+      }
       return false;
     }catch(_){return false;}
     finally{clearTimeout(timeout);if(PIN_RESET_JOB===job)PIN_RESET_JOB=null;}
   })();
   return job.promise;
 }
+const PIN_RECOVERY_STORAGE='super:pin-recovery-v4';
+function pinRecoveryRead_(){try{
+  const x=JSON.parse(sessionStorage.getItem(PIN_RECOVERY_STORAGE)||'null');
+  return x&&typeof x.login==='string'&&typeof x.proof==='string'&&/^[a-f0-9]{64}$/.test(x.proof)?x:null;
+}catch(_){return null;}}
+function pinRecoveryWrite_(x){try{x?sessionStorage.setItem(PIN_RECOVERY_STORAGE,JSON.stringify(x)):sessionStorage.removeItem(PIN_RECOVERY_STORAGE);}catch(_){}}
+function pinRecoveryShow_(message='',offer=true,waiting=false){
+  $('#pinRecovery').hidden=false;
+  $('#btnPinRecovery').hidden=!offer;$('#btnPinRecoveryDismiss').hidden=!waiting;
+  $('#btnLogin').disabled=waiting;$('#inLogin').readOnly=waiting;$('#demoEntry').hidden=waiting;
+  $('#pinRecoveryStatus').textContent=message;
+}
+function pinRecoveryClear_(){
+  pinRecoveryWrite_(null);$('#pinRecovery').hidden=true;$('#btnLogin').disabled=false;$('#inLogin').readOnly=false;$('#demoEntry').hidden=false;
+  $('#pinRecoveryStatus').textContent='';$('#btnPinRecovery').hidden=true;$('#btnPinRecoveryDismiss').hidden=true;
+}
+function pinRecoveryAccept_(x,r){
+  const current=pinRecoveryRead_();
+  if(!current||current.proof!==x.proof||$('#login').hidden||LMODE!=='direct')return;
+  if(r?.status==='approved'){
+    const next={login:r.name||x.login,proof:x.proof,id:r.id};
+    pinRecoveryWrite_(next);
+    $('#inLogin').value=next.login;
+    PIN_RESET_TICKET={name:next.login,requestId:next.id,requestProof:next.proof};
+    $('#btnLogin').disabled=false;$('#inLogin').readOnly=false;loginStep('reset',next.login);return;
+  }
+  if(r?.status==='waiting'){
+    const next={login:r.name||x.login,proof:x.proof,id:r.id};
+    pinRecoveryWrite_(next);
+    $('#inLogin').value=next.login;
+    pinRecoveryShow_('Заявка '+r.label+' ожидает подтверждения ТМ. Сообщите номер заявки руководителю. PIN пока не изменён.',false,true);
+    return;
+  }
+  if(['request_expired','no_access','need_pin'].includes(r?.error)){
+    pinRecoveryWrite_(null);pinRecoveryShow_(r.error==='need_pin'?'PIN ещё не задан. Нажмите «Войти».':'Заявка больше не действует. При необходимости отправьте новую.',true,false);
+  }else if(r?.error==='request_limit'){pinRecoveryWrite_(null);pinRecoveryShow_('Слишком много открытых заявок. Попросите ТМ отклонить лишние или попробуйте через 20 минут.');}
+  else if(r?.error==='reset_disabled'){pinRecoveryWrite_(null);pinRecoveryShow_('Восстановление временно недоступно. Обратитесь к ТМ.');}
+  else if(r?.error)pinRecoveryShow_('Не удалось получить статус. Повторите запрос.',true,false);
+}
+async function pinRecoverySend_(create=false){
+  if(DEMO||LMODE!=='direct'||$('#login').hidden||PIN_RECOVERY_JOB)return;
+  let x=pinRecoveryRead_();
+  if(create){
+    const login=$('#inLogin').value.trim();if(!login){pinRecoveryShow_('Введите фамилию и имя.');$('#inLogin').focus();return;}
+    if(!x||x.login!==login){
+      try{
+        const proof=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+        x={login,proof,id:null};pinRecoveryWrite_(x);
+        if(!pinRecoveryRead_())throw Error('session storage unavailable');
+      }catch(_){pinRecoveryShow_('Нужен браузер с доступом к данным текущей вкладки.');return;}
+    }
+  }
+  if(!x)return;
+  const job={};PIN_RECOVERY_JOB=job;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  if(create){$('#btnPinRecovery').disabled=true;pinRecoveryShow_('Отправляем заявку…',false,true);}
+  try{
+    const r=await api({action:x.id?'pin_reset_request_status':'pin_reset_request',login:x.login,proof:x.proof,requestId:x.id},{signal:controller.signal});
+    if(PIN_RECOVERY_JOB===job)pinRecoveryAccept_(x,r);
+  }catch(_){if(create&&pinRecoveryRead_()?.proof===x.proof)pinRecoveryShow_('Нет связи. Повторите запрос позже.');}
+  finally{clearTimeout(timer);if(PIN_RECOVERY_JOB===job){PIN_RECOVERY_JOB=null;$('#btnPinRecovery').disabled=false;}}
+}
+$('#btnPinRecovery').onclick=()=>void pinRecoverySend_(true);
+$('#btnPinRecoveryDismiss').onclick=async()=>{
+  if(PIN_RECOVERY_JOB)return;
+  const x=pinRecoveryRead_();
+  if(!x?.id){pinRecoveryClear_();$('#inLogin').focus();return;}
+  const job={};PIN_RECOVERY_JOB=job;$('#btnPinRecoveryDismiss').disabled=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const r=await api({action:'pin_reset_request_cancel',login:x.login,proof:x.proof,requestId:x.id},{signal:controller.signal});
+    if(pinRecoveryRead_()?.proof!==x.proof)return;
+    if(r?.status==='approved'){pinRecoveryAccept_(x,r);return;}
+    if(r?.status==='cancelled'||r?.error==='request_expired'){pinRecoveryClear_();$('#loginErr').textContent='';$('#inLogin').focus();}
+    else pinRecoveryShow_('Не удалось отменить заявку. Попробуйте ещё раз.',false,true);
+  }catch(_){pinRecoveryShow_('Нет связи. Попробуйте отменить заявку ещё раз.',false,true);}
+  finally{clearTimeout(timer);$('#btnPinRecoveryDismiss').disabled=false;if(PIN_RECOVERY_JOB===job)PIN_RECOVERY_JOB=null;}
+};
+setInterval(()=>{if(!document.hidden&&pinRecoveryRead_()?.id&&LMODE==='direct'&&!$('#login').hidden)void pinRecoverySend_();},10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pinRecoveryRead_())void pinRecoverySend_();});
 function resumePinReset_(){
+  if(pinRecoveryRead_()){void pinRecoverySend_();return;}
   let item=null;try{item=JSON.parse(sessionStorage.getItem('super:pin-reset-ticket')||'null');}catch(_){}
   if(item?.token||localPinResetDevice_()?.proof)void pinResetCheck_(item?.token||'',true);
 }
-function pollPinReset_(){if(document.hidden||PIN_RESET_TICKET)return;const token=store.get('token');if(!$('#app').hidden&&token&&DATA?.roleTitle!=='ТМ')void pinResetCheck_(token);else if(!token&&localPinResetDevice_()?.proof&&!$('#inLogin').value&&!$('#btnLogin').disabled)void pinResetCheck_('',true);}
+function pollPinReset_(){if(document.hidden||PIN_RESET_TICKET||pinRecoveryRead_())return;const token=store.get('token');if(!$('#app').hidden&&token&&DATA?.roleTitle!=='ТМ')void pinResetCheck_(token);else if(!token&&localPinResetDevice_()?.proof&&!$('#inLogin').value&&!$('#btnLogin').disabled)void pinResetCheck_('',true);}
 setInterval(pollPinReset_,30000);
 document.addEventListener('visibilitychange',pollPinReset_);
 window.addEventListener('storage',e=>{
@@ -5008,7 +5101,7 @@ const onlyDigits = e => { e.target.value = e.target.value.replace(/\D/g,'').slic
 $('#inPin').addEventListener('input', onlyDigits); $('#inPin2').addEventListener('input', onlyDigits);
 function loginStep(mode, who){
   const generation=++loginFocusGeneration, reset=mode==='reset', setup=mode==='set'||reset;
-  LMODE=mode; $('#loginErr').textContent=''; clearLoginFields_();
+  LMODE=mode; $('#loginErr').textContent=''; clearLoginFields_();$('#pinRecovery').hidden=true;
   $('#stepName').hidden=setup; $('#stepPin').hidden=false; $('#loginWho').hidden=!setup; $('#btnBack').hidden=reset; $('#demoEntry').hidden=reset;
   $('#entryPinConfirm').hidden=!setup; $('#inPin2').hidden=!setup; $('#inPin').value=''; $('#inPin2').value='';
   $('#inLogin').required=!setup; $('#inPin').required=setup; $('#inPin2').required=setup;
@@ -5022,7 +5115,7 @@ function loginStep(mode, who){
 }
 $('#btnBack').onclick=()=>{clearPinResetTicket_();loginStep('direct');shellFocus($('#inLogin'));};
 function demoStep(on){
-  if(on){loginFocusGeneration++;['stepName','stepPin'].forEach(i=>{$('#'+i).hidden=true;});}
+  if(on){loginFocusGeneration++;['stepName','stepPin','pinRecovery'].forEach(i=>{$('#'+i).hidden=true;});}
   $('#stepDemo').hidden=!on; $('#demoEntry').hidden=on; $('#btnLogin').hidden=on; $('#loginErr').textContent='';
   if(on){$('#loginLead').hidden=false;$('#loginLead').textContent='Это демонстрационный доступ: данные условные, ничего не сохраняется в таблицу.';}
   else loginStep('direct');
@@ -5042,7 +5135,7 @@ const LERR = {
   bad_pin_format:'PIN должен состоять ровно из 4 цифр.',
   already_set:'PIN уже задан. Введите его, а если забыли, попросите руководителя сбросить.',
   need_pin:'PIN ещё не задан.',
-  reset_required:'ТМ сбросил PIN. Откройте сайт на прежнем устройстве. Если оно недоступно, обратитесь к ТМ.',
+  reset_required:'Для установки нового PIN запросите подтверждение ТМ.',
   server:'Ошибка на сервере. Попробуйте ещё раз через минуту.',
   bad_request:'Сервер не понял запрос. Обновите страницу и попробуйте снова.',
 };
@@ -5050,7 +5143,7 @@ function loginDenied(login){
   if(/^ТМ(?:\s|[.:-])/iu.test(login))return 'Доступ не выдан. Попробуйте ввести свою фамилию и имя без приставки «ТМ».';
   return 'Доступ не выдан для «'+login+'». Проверьте написание или попросите руководителя добавить вас в список «Доступ».';
 }
-$('#inLogin').addEventListener('input',e=>{loginEdit_(e);$('#loginErr').textContent='';});
+$('#inLogin').addEventListener('input',e=>{loginEdit_(e);$('#loginErr').textContent='';const x=pinRecoveryRead_();if(x&&x.login!==e.target.value.trim())pinRecoveryClear_();});
 // Pause only the ambient loops; input and one-shot branding are independent.
 (()=>{
   const screen=$('#login'), idleMs=1600, reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -5073,7 +5166,7 @@ $('#inLogin').addEventListener('input',e=>{loginEdit_(e);$('#loginErr').textCont
 $('#loginForm').addEventListener('submit',e=>{e.preventDefault();submitLogin_();});
 async function submitLogin_(){
   const form=$('#loginForm'), b=$('#btnLogin');
-  if(b.disabled||!$('#stepDemo').hidden)return;
+  if(b.disabled||PIN_RECOVERY_JOB||!$('#stepDemo').hidden)return;
   const mode=LMODE, login=$('#inLogin').value.trim(), pin=$('#inPin').value;
   const err=$('#loginErr');err.textContent='';clearLoginFields_();
   const reject=(message,field,invalid=true)=>{
@@ -5095,20 +5188,20 @@ async function submitLogin_(){
   let entered=false;
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),25000);
   try{
-    const r=await api(lookupOnly?{action:'start',login}:{action:mode==='direct'?'login':'setpin',login,pin,...(mode==='reset'?{resetToken:PIN_RESET_TICKET.token,resetDevice:PIN_RESET_TICKET.device}:{})},{signal:controller.signal});
-    if(lookupOnly&&r?.status==='enter'){reject('Введите PIN.',$('#inPin'));}
+    const r=await api(lookupOnly?{action:'start',login}:{action:mode==='direct'?'login':'setpin',login,pin,...(mode==='reset'?{resetToken:PIN_RESET_TICKET.token,resetDevice:PIN_RESET_TICKET.device,requestId:PIN_RESET_TICKET.requestId,requestProof:PIN_RESET_TICKET.requestProof}:{})},{signal:controller.signal});
+    if(lookupOnly&&r?.status==='enter'){reject('Введите PIN.',$('#inPin'));pinRecoveryShow_();}
     else if(lookupOnly&&r?.status==='set'){loginStep('set',login);reject(LERR.need_pin,$('#inPin'),false);}
     else if(r?.token){
-      clearPinResetTicket_();store.del('super:pin-reset-device');rememberPinResetDevice_(r);store.set('token',r.token);store.set('login',login.toLowerCase());DATA=null;entered=true;start();
+      clearPinResetTicket_();pinRecoveryClear_();store.del('super:pin-reset-device');rememberPinResetDevice_(r);store.set('token',r.token);store.set('login',login.toLowerCase());DATA=null;entered=true;start();
     }else if(r?.error==='reset_required'){
-      clearPinResetTicket_();loginStep('direct');reject(LERR.reset_required,$('#inPin'),false);
+      clearPinResetTicket_();pinRecoveryClear_();loginStep('direct');reject(LERR.reset_required,$('#inPin'),false);pinRecoveryShow_();
     }else if(r?.error==='already_set'||r?.error==='need_pin'){
       loginStep(r.error==='already_set'?'direct':'set',login);reject(LERR[r.error],$('#inPin'),false);
     }else{
       const checkName=['locked','no_access','ambiguous'].includes(r?.error);
       if(checkName)loginStep('direct');
       reject(r?.error==='no_access'?loginDenied(login):LERR[r?.error]||'Не удалось войти. Попробуйте ещё раз.',checkName?$('#inLogin'):$('#inPin'),['no_access','ambiguous','bad_credentials','bad_pin_format'].includes(r?.error));
-      if(r?.error==='bad_credentials')$('#inPin').select();
+      if(r?.error==='bad_credentials'){$('#inPin').select();pinRecoveryShow_();}else if(r?.error==='locked')pinRecoveryShow_();
     }
   }catch(err){
     reject('Сервер не ответил. Проверьте интернет и попробуйте ещё раз.',$('#inPin'),false);
@@ -5119,7 +5212,7 @@ async function submitLogin_(){
     else if(b.textContent==='Проверяем…')b.textContent=idleLabel;
   }
 }
-$('#btnLogout').onclick = ()=>{ clearPinResetTicket_();store.del('super:pin-reset-device'); if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
+$('#btnLogout').onclick = ()=>{ pinRecoveryClear_();clearPinResetTicket_();store.del('super:pin-reset-device'); if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
 function canManualSiteRefresh(){
   return !$('#app').hidden&&DATA?.role==='manager'&&DATA.roleTitle==='ТМ'&&!!store.get('token');
 }
