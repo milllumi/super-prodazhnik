@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -4817,6 +4817,12 @@ function lib(k){
 }
 const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','reference_list','tm_report','cards_get','recon_get','dl_bonus','vmr_mine','vmr_manual_get','attach','attach_tasks','receipt_dashboard','receipt_quality','sea_battle','grants_get','auth_log','links_get','tariffs_get','tm_sheets','pulse_data']);
 
+const APP_SAFE_EXTRA_READS=new Set(['avatar_self','avatar_admin','avatar_admin_get','avatar_list','news_file','notif_list','vmr_coach_get','pin_reset_status','pin_reset_request_status','reference_media_status','reference_play_meta','reference_play_chunk','reference_stream_meta','reference_stream_part']);
+function apiReplaySafe_(body){
+  return APP_READS.has(body.action)||APP_SAFE_EXTRA_READS.has(body.action)||body.action==='news_read'||
+    (body.action==='news_add'&&body.newsWriteVersion===1&&/^[a-f0-9]{32}$/.test(String(body.opId||'')))||
+    (body.action==='news_moderate'&&body.newsWriteVersion===1&&['approve','reject'].includes(body.decision));
+}
 async function api(body, opts){
   if (DEMO) return demoApi(body);
   try{ body.dev = devInfo(); }catch(e){}
@@ -4830,7 +4836,7 @@ async function api(body, opts){
     for(let i=0;i<2;i++){
       let r;
       try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),...(/^reference_(?:play|stream)_/.test(body.action)?{cache:'no-store'}:{}),signal:controller?.signal||callerSignal});}
-      catch(e){if(opts?.signal||controller?.signal.aborted)throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
+      catch(e){if(opts?.signal||controller?.signal.aborted||!apiReplaySafe_(body))throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
       if(body.action==='cards_get'||body.action==='recon_get'){
         if(r.status===401||r.status===403)return {error:r.status===401?'auth':'forbidden'};
         if(!r.ok)return {error:r.status>=500||r.status===429?'report_unavailable':'report_rejected'};
@@ -4941,7 +4947,7 @@ function showLogin(msg){referenceMountTicket++;globalThis.ReferenceGuide?.close(
   mvmReset();
   try{ ATTR=null; TASK_RECEIPTS=null; ATTACH_PAGE='overview'; ATT_UI={f:'all',per:'',salon:'',wk:'',listWeek:'',listMgr:'',listLimit:0}; DLSRC=null; DLV='rate'; DLB=DLBG=null; DL_GENERATION++; SEL='all'; DIRSEL='all'; RPT='details'; GV=false; }catch(e){}
   try{ VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false}; VMR_OWN=false; VMR_H=[]; if(typeof resetTmTools==='function') resetTmTools(); }catch(e){}
-  try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
+  try{NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;newsResetTransient_();GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));}catch(e){}
   ['content','mgrView','newsView'].forEach(id=>{const el=document.getElementById(id);if(el)el.hidden=true;});
   ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
@@ -5632,7 +5638,7 @@ function paint(d){
   if(accessChanged){
     vmrReadReset();
     vmrUiScopeReset_();
-    rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
+    rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_REQ=null;NEWS_T=0;NEWS_FORM=false;bootNewsJob=null;newsResetTransient_();const newsView=$('#newsView');if(newsView)newsView.innerHTML='';
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
     ['vmrc','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
@@ -6318,7 +6324,44 @@ function renderSummary(d){
   animate();
 }
 /* ---------- новости ---------- */
-let NEWS = null, NEWS_FORM = false;
+let NEWS = null, NEWS_FORM = false, NEWS_WRITE=null;
+function newsScope_(){return JSON.stringify([store.get('login'),store.get('token'),Boolean(DEMO),store.get('demoName')||'',DATA?reportDataScope(DATA):'boot']);}
+async function newsWriteReady_(scope){
+  try{const r=await api({action:'news_list',token:store.get('token'),gateOnly:true});return scope===newsScope_()&&r?.newsWriteVersion===1;}catch(_){return false;}
+}
+function newsWriteState_(){if(NEWS_WRITE&&NEWS_WRITE.scope!==newsScope_())NEWS_WRITE=null;return NEWS_WRITE;}
+function newsResetTransient_(){NEWS_WRITE=null;NF=[];NF_CACHE.clear();NF_CACHE_SCOPE='';}
+function newsOperationId_(){const bytes=crypto.getRandomValues(new Uint8Array(16));return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');}
+function newsWritePaint_(){
+  const job=newsWriteState_(),f=$('#nForm');if(!job||!f)return;
+  f.querySelector('#nTitle').value=job.body.title;f.querySelector('#nText').value=job.body.text;
+  f.querySelectorAll('input,textarea,#nClip,#nCancel,[data-rm]').forEach(x=>{x.disabled=true;});
+  const submit=f.querySelector('button[type="submit"]');if(submit){submit.disabled=job.busy;submit.textContent=job.busy?'Отправляем…':'Проверить отправку';}
+  const msg=f.querySelector('#nMsg');if(msg)msg.textContent=job.busy?'Отправляем…':'Результат не подтверждён. Повторная проверка использует тот же идентификатор.';
+}
+function newsWriteUnlock_(){
+ const f=$('#nForm');if(!f)return;
+ f.querySelectorAll('input,textarea,#nClip,#nCancel,[data-rm]').forEach(x=>{x.disabled=false;});
+ const submit=f.querySelector('button[type="submit"]');if(submit){submit.disabled=false;submit.textContent=NEWS?.canModerate?'Опубликовать':'Отправить на модерацию';}
+}
+async function newsSubmit_(event){
+  event.preventDefault();const f=event.currentTarget;if(!f?.isConnected)return;
+  let job=newsWriteState_();if(job?.busy)return;
+  if(!job){job={scope:newsScope_(),body:{action:'news_add',token:store.get('token'),opId:newsOperationId_(),newsWriteVersion:1,title:$('#nTitle').value,text:$('#nText').value,files:NF.map(x=>({name:x.name,mime:x.mime,data:x.data}))},busy:false,started:false};NEWS_WRITE=job;}
+  job.busy=true;newsWritePaint_();
+  const ready=await newsWriteReady_(job.scope);
+  if(job!==NEWS_WRITE||job.scope!==newsScope_()||$('#app').hidden)return;
+  if(!ready){
+    job.busy=false;if(job.started)newsWritePaint_();else{NEWS_WRITE=null;newsWriteUnlock_();}
+    const msg=$('#nMsg');if(msg)msg.textContent='Сервер не подтвердил безопасную отправку. Повторите после обновления ленты.';return;
+  }
+  job.started=true;let x;try{x=await api(job.body);}catch(_){x=null;}
+  if(job!==NEWS_WRITE||job.scope!==newsScope_()||$('#app').hidden)return;
+  job.busy=false;
+  if(x?.ok&&typeof x.id==='string'&&x.id){NEWS_WRITE=null;NEWS_FORM=false;NF=[];if(WRAP.dataset.tab==='news'){await loadNews();if(job.scope!==newsScope_()||WRAP.dataset.tab!=='news'||$('#app').hidden)return;if(x.status==='на модерации'){const mm=document.createElement('div');mm.className='card fade';mm.textContent='Спасибо! Новость отправлена на модерацию ТМ.';$('#newsView').prepend(mm);}}else{NEWS=null;NEWS_T=0;}return;}
+  if(!x||!['bad_file','too_many','bad_value','bad_request'].includes(x.error)){newsWritePaint_();return;}
+  NEWS_WRITE=null;newsWriteUnlock_();const msg=$('#nMsg');if(msg)msg.textContent=x.error==='bad_file'?'Файлы не приняты: проверьте тип и размер (до 1 МБ, всего до 2 МБ).':x.error==='too_many'?'Слишком много предложений на модерации (макс. 5).':'Проверьте заголовок (3–100 символов) и текст.';
+}
 const seenKey = ()=>'newsSeen';
 /* один общий запрос ленты: вход, шлюз и вкладка «Новости» не дублируют друг друга */
 let NEWS_REQ = null, NEWS_T = 0;
@@ -6374,12 +6417,12 @@ function checkNewsDot(){
 }
 async function loadNews(){
   const el=$('#newsView');if(!el)return;
-  const token=store.get('token'),who=store.get('login'),request=loadNews.sequence=(loadNews.sequence||0)+1;
+  const token=store.get('token'),who=store.get('login'),scope=newsScope_(),request=loadNews.sequence=(loadNews.sequence||0)+1;
   const warm=!!NEWS;
   if(!warm)el.innerHTML=reportWait('news','Загружаем новости…');else renderNews();
   const done=warm?globalThis.SiteBootLoader?.track?.(el,'news','Обновляем новости…'):null;
   let r;try{r=await newsFetch(true);}catch(_){}finally{done?.();}
-  if(token!==store.get('token')||who!==store.get('login')||request!==loadNews.sequence||$('#app').hidden)return;
+  if(token!==store.get('token')||who!==store.get('login')||scope!==newsScope_()||request!==loadNews.sequence||$('#app').hidden)return;
   if(!r||r.error){
     if(NEWS)return;
     el.innerHTML='<div class="card empty" role="status">Не удалось загрузить новости. <button type="button" class="chipb">Повторить</button></div>';
@@ -6487,17 +6530,14 @@ function renderNews(){
     <div class="news">${(()=>{ const v = pub.filter(x=>NEWS_G==='all'||(NEWS_G==='upd')===(newsKind(x)==='feat')); return v.length?v.map(card).join(''):'<div class="card empty">В этой группе пока нет новостей.</div>'; })()}</div>`;
   el.querySelectorAll('[data-ng]').forEach(b=>b.onclick=()=>{ NEWS_G=b.dataset.ng; renderNews(); });
   const nn = $('#nNew'); if (nn) nn.onclick = ()=>{NEWS_FORM=true;NF=[];renderNews();$('#nTitle').focus()};
-  nfBind(); nfShow(el);
-  const nc = $('#nCancel'); if (nc) nc.onclick = ()=>{NEWS_FORM=false;NF=[];renderNews()};
-  const f = $('#nForm'); if (f) f.onsubmit = async e=>{
-    e.preventDefault(); const m = $('#nMsg'); m.textContent='…';
-    const x = await api({action:'news_add', token:store.get('token'), title:$('#nTitle').value, text:$('#nText').value, files:NF.map(f=>({name:f.name,mime:f.mime,data:f.data}))});
-    if (x.ok){ NEWS_FORM=false; NF=[]; await loadNews(); if (x.status==='на модерации'){ const mm=document.createElement('div'); mm.className='card fade'; mm.textContent='Спасибо! Новость отправлена на модерацию ТМ.'; $('#newsView').prepend(mm); } }
-    else m.textContent = x.error==='bad_file' ? 'Файлы не приняты: проверьте тип и размер (до 1 МБ, всего до 2 МБ).' : x.error==='too_many' ? 'Слишком много предложений на модерации (макс. 5).' : 'Проверьте заголовок (3–100 символов) и текст.';
-  };
+  nfBind(); nfShow(el);newsWritePaint_();
+  const nc = $('#nCancel'); if (nc) nc.onclick = ()=>{if(newsWriteState_())return;NEWS_FORM=false;NF=[];renderNews()};
+  const f = $('#nForm'); if (f) f.onsubmit = newsSubmit_;
   el.querySelectorAll('.nact [data-d]').forEach(b=>b.onclick=async ()=>{
-    const id = b.closest('.ncard').dataset.id;
-    await api({action:'news_moderate', token:store.get('token'), id, decision:b.dataset.d}); loadNews();
+    if(b.disabled)return;const id=b.closest('.ncard').dataset.id,scope=newsScope_(),btns=[...b.closest('.nact').querySelectorAll('button')];btns.forEach(x=>x.disabled=true);
+    try{if(!await newsWriteReady_(scope)){if(scope===newsScope_())xToast('Сервер не подтвердил безопасную модерацию. Обновите ленту.');return;}const r=await api({action:'news_moderate',token:store.get('token'),id,decision:b.dataset.d,newsWriteVersion:1});if(scope!==newsScope_())return;if(!r?.ok)xToast('Действие не подтверждено. Проверьте ленту.');if(WRAP.dataset.tab==='news')loadNews();}
+    catch(_){if(scope===newsScope_()){xToast('Действие не подтверждено. Проверьте ленту.');if(WRAP.dataset.tab==='news')loadNews();}}
+    finally{if(scope===newsScope_())btns.forEach(x=>{if(x.isConnected)x.disabled=false;});}
   });
 }
 /* ---------- ссылки (только ТМ) ---------- */
@@ -6727,19 +6767,30 @@ function demoApi(b){
   if (b.action==='news_list'){
     const tm = DEMO_TM();
     const rd = (store.get('demoRead')||'').split(',').filter(Boolean);
-    return Promise.resolve({canModerate:tm, items: DEMO_NEWS.filter(x=>x.status==='опубликовано'||tm||x.mine).map(x=>Object.assign({}, x, {read:rd.includes(x.id), must:x.status==='опубликовано', readers: tm&&x.status==='опубликовано' ? (x.readers||[{n:'Иванов Пётр',r:'Продавец',t:'12.11.2026 09:14'},{n:'Смирнова Анна',r:'Продавец',t:'12.11.2026 09:02'}]).concat(rd.includes(x.id)?[{n:(store.get('demoName')||'ТМ Демо'),r:'ТМ',t:'сейчас'}]:[]) : undefined}))});
+    return Promise.resolve({canModerate:tm, newsWriteVersion:1, items: DEMO_NEWS.filter(x=>x.status==='опубликовано'||tm||x.mine).map(x=>Object.assign({}, x, {read:rd.includes(x.id), must:x.status==='опубликовано', readers: tm&&x.status==='опубликовано' ? (x.readers||[{n:'Иванов Пётр',r:'Продавец',t:'12.11.2026 09:14'},{n:'Смирнова Анна',r:'Продавец',t:'12.11.2026 09:02'}]).concat(rd.includes(x.id)?[{n:(store.get('demoName')||'ТМ Демо'),r:'ТМ',t:'сейчас'}]:[]) : undefined}))});
   }
   if (b.action==='news_read'){ const rd = (store.get('demoRead')||'').split(',').filter(Boolean); (b.ids||[]).forEach(i=>{ if (!rd.includes(i)) rd.push(i); }); store.set('demoRead', rd.join(',')); return Promise.resolve({ok:true,saved:(b.ids||[]).length}); }
   if (b.action==='news_file') return Promise.resolve(DEMO_FILES[b.id] ? DEMO_FILES[b.id] : {error:'not_found'});
   if (b.action==='news_add'){
-    const tm = DEMO_TM();
+    const tm = DEMO_TM(),actor=String(store.get('demoName')||'Демо'),op=String(b.opId||'');
+    if(!op)return Promise.resolve({error:'news_client_update'});
+    if(!/^[a-f0-9]{32}$/.test(op))return Promise.resolve({error:'bad_request'});
+    const previous=DEMO_NEWS.find(x=>x.demoOp===op&&x.demoActor===actor);
+    if(previous)return Promise.resolve({ok:true,id:previous.id,status:previous.status,replayed:true});
+    const id='n'+Date.now()+Math.random().toString(16).slice(2,10);
     const fl = (b.files||[]).map((f,i)=>{ const id = 'f'+Date.now()+i; DEMO_FILES[id] = f; return {id, name:f.name, mime:f.mime, size:Math.round(f.data.length*3/4)}; });
-    DEMO_NEWS.unshift({id:'n'+Date.now(),date:'12.11.2026 09:00',author:(store.get('demoName')||'Демо'),title:b.title,text:b.text,status:tm?'опубликовано':'на модерации',mine:true,files:fl});
-    return Promise.resolve({ok:true,status:tm?'опубликовано':'на модерации'});
+    DEMO_NEWS.unshift({id,demoOp:op,demoActor:actor,date:'12.11.2026 09:00',author:(store.get('demoName')||'Демо'),title:b.title,text:b.text,status:tm?'опубликовано':'на модерации',mine:true,files:fl});
+    return Promise.resolve({ok:true,id,status:tm?'опубликовано':'на модерации'});
   }
   if (b.action==='news_moderate'){
-    const i = DEMO_NEWS.findIndex(x=>x.id===b.id);
-    if (i>=0){ if (b.decision==='delete') DEMO_NEWS.splice(i,1); else DEMO_NEWS[i].status = b.decision==='approve'?'опубликовано':'отклонено'; }
+    if(!DEMO_TM())return Promise.resolve({error:'forbidden'});
+    const i = DEMO_NEWS.findIndex(x=>x.id===b.id);if(i<0)return Promise.resolve({error:'not_found'});
+    const status=b.decision==='approve'?'опубликовано':'отклонено';
+    if(b.decision==='delete')DEMO_NEWS.splice(i,1);
+    else if(!['approve','reject'].includes(b.decision))return Promise.resolve({error:'bad_request'});
+    else if(DEMO_NEWS[i].status===status)return Promise.resolve({ok:true,replayed:true});
+    else if(DEMO_NEWS[i].status!=='на модерации')return Promise.resolve({error:'op_conflict'});
+    else DEMO_NEWS[i].status=status;
     return Promise.resolve({ok:true});
   }
   if (b.action==='links_get'){
@@ -10342,28 +10393,32 @@ function demoAuthLog(){
 
 /* ---- вложения к новостям (как в Telegram: скрепка, перетаскивание, вставка из буфера) ---- */
 let NF = [];
-const NF_MAX = 3, NF_OK = /^(image\/(jpeg|png|webp|gif)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.[a-z.]+|vnd\.ms-(excel|powerpoint)|zip)|text\/(plain|csv))$/, NF_CACHE = {};
+const NF_MAX = 3, NF_OK = /^(image\/(jpeg|png|webp|gif)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.[a-z.]+|vnd\.ms-(excel|powerpoint)|zip)|text\/(plain|csv))$/, NF_CACHE = new Map();
+let NF_CACHE_SCOPE='';
 const nfSize = n => n>=1048576 ? (n/1048576).toFixed(1)+' МБ' : Math.max(1,Math.round(n/1024))+' КБ';
 const nfIcon = n => ((String(n).split('.').pop()||'file').slice(0,4)).toUpperCase();
 function nfRead(file){ return new Promise((res,rej)=>{ const r = new FileReader(); r.onload = ()=>res(String(r.result).split(',')[1]||''); r.onerror = rej; r.readAsDataURL(file); }); }
 function nfImg(file){ return new Promise((res,rej)=>{ const im = new Image(), u = URL.createObjectURL(file); im.onload = ()=>{ const k = Math.min(1, 1280/Math.max(im.width,im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width*k); c.height = Math.round(im.height*k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); c.toBlob(b=>b?res(b):rej(),'image/jpeg',.82); }; im.onerror = rej; im.src = u; }); }
 async function nfAdd(files, msg){
+  const draft=NF,scope=newsScope_(),valid=()=>NEWS_FORM&&NF===draft&&scope===newsScope_()&&!newsWriteState_();
+  if(!valid())return;
   for (const f of Array.from(files)){
+    if(!valid())return;
     if (NF.length>=NF_MAX){ msg('Можно прикрепить не больше '+NF_MAX+' файлов'); break; }
     try{
       let blob = f, mime = f.type, name = f.name || ('Фото '+(NF.length+1));
       if (!NF_OK.test(mime)){ msg('Тип файла не поддерживается: '+(f.name||mime)); continue; }
       if (mime.startsWith('image/') && mime!=='image/gif'){ blob = await nfImg(f); mime = 'image/jpeg'; name = name.replace(/\.\w+$/,'')+'.jpg'; if (!/\.\w+$/.test(name)) name += '.jpg'; }
       if (blob.size>1000000){ msg('Файл «'+name+'» больше 1 МБ'); continue; }
-      NF.push({name, mime, size:blob.size, data:await nfRead(blob)}); msg('');
-    }catch(e){ msg('Не удалось прочитать файл'); }
+      const data=await nfRead(blob);if(!valid())return;if(NF.length>=NF_MAX){msg('Можно прикрепить не больше '+NF_MAX+' файлов');break;}NF.push({name,mime,size:blob.size,data});msg('');
+    }catch(e){if(valid())msg('Не удалось прочитать файл');}
   }
-  nfRender();
+  if(valid())nfRender();
 }
 function nfRender(){
   const box = $('#nfAtt'); if (!box) return;
   box.innerHTML = NF.map((f,i)=>`<div class="nf-chip">${f.mime.startsWith('image/')?`<img alt="" src="data:${f.mime};base64,${f.data}">`:`<div class="fi">${esc(nfIcon(f.name))}</div>`}<span>${esc(f.name)}<small>${nfSize(f.size)}</small></span><button type="button" data-rm="${i}" aria-label="Убрать">×</button></div>`).join('');
-  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ NF.splice(+b.dataset.rm,1); nfRender(); });
+  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(newsWriteState_())return;NF.splice(+b.dataset.rm,1);nfRender();});
 }
 function nfBind(){
   const f = $('#nForm'); if (!f) return; const msg = t=>{ const m = $('#nMsg'); if (m) m.textContent = t||''; };
@@ -10374,9 +10429,18 @@ function nfBind(){
   f.addEventListener('drop', e=>{ if (e.dataTransfer&&e.dataTransfer.files.length){ e.preventDefault(); nfAdd(e.dataTransfer.files, msg); } });
   nfRender();
 }
-async function nfFetch(id){ if (!NF_CACHE[id]) NF_CACHE[id] = api({action:'news_file', token:store.get('token'), id}); return NF_CACHE[id]; }
+async function nfFetch(id){
+  const scope=newsScope_();if(NF_CACHE_SCOPE!==scope){NF_CACHE.clear();NF_CACHE_SCOPE=scope;}
+  if(!NF_CACHE.has(id)){
+    let req;const token=store.get('token');
+    const discard=()=>{if(NF_CACHE.get(id)===req)NF_CACHE.delete(id);return null;};
+    req=Promise.resolve().then(()=>scope===newsScope_()&&scope===NF_CACHE_SCOPE?api({action:'news_file',token,id}):null).then(r=>scope===newsScope_()&&scope===NF_CACHE_SCOPE&&r?.data&&!r.error?r:discard(),discard);
+    NF_CACHE.set(id,req);
+  }
+  const r=await NF_CACHE.get(id);return scope===newsScope_()&&scope===NF_CACHE_SCOPE?r:null;
+}
 function nfShow(root){
-  root.querySelectorAll('img[data-fid]').forEach(im=>{ nfFetch(im.dataset.fid).then(r=>{ if (r&&r.data&&/^image\/(jpeg|png|webp|gif)$/.test(r.mime)) im.src = 'data:'+r.mime+';base64,'+r.data; else im.alt = 'не удалось загрузить'; }).catch(()=>{}); im.onclick = ()=>{ if (!im.src.startsWith('data:')) return; const lb = document.createElement('div'); lb.className = 'n-lb'; lb.innerHTML = '<img alt="">'; lb.firstChild.src = im.src; lb.onclick = ()=>lb.remove(); (root.id==='newsGate'?root:document.body).appendChild(lb); }; });
+  root.querySelectorAll('img[data-fid]').forEach(im=>{ nfFetch(im.dataset.fid).then(r=>{ if (r&&r.data&&/^image\/(jpeg|png|webp|gif)$/.test(r.mime)) im.src = 'data:'+r.mime+';base64,'+r.data; else im.alt = 'не удалось загрузить'; }).catch(()=>{}); im.onclick = async ()=>{if(!im.src.startsWith('data:')){const r=await nfFetch(im.dataset.fid);if(!im.isConnected||!r?.data||!/^image\/(jpeg|png|webp|gif)$/.test(r.mime))return;im.src='data:'+r.mime+';base64,'+r.data;} const lb = document.createElement('div'); lb.className = 'n-lb'; lb.innerHTML = '<img alt="">'; lb.firstChild.src = im.src; lb.onclick = ()=>lb.remove(); (root.id==='newsGate'?root:document.body).appendChild(lb); }; });
   root.querySelectorAll('button[data-dl]').forEach(b=>b.onclick = async ()=>{ const r = await nfFetch(b.dataset.dl); if (!r||!r.data) return; const bin = atob(r.data), u8 = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([u8],{type:r.mime})); a.download = r.name||'file'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); });
 }
 function nfHtml(x){ const fl = x.files||[]; if (!fl.length) return ''; return '<div class="n-files">'+fl.map(f=>/^image\/(jpeg|png|webp|gif)$/.test(f.mime)?`<img class="n-img" alt="${esc(f.name)}" data-fid="${esc(f.id)}">`:`<button type="button" class="n-file" data-dl="${esc(f.id)}">📄 ${esc(f.name)} <small>${nfSize(f.size)}</small></button>`).join('')+'</div>'; }

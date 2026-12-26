@@ -709,7 +709,7 @@ function newsGateView_(v,reads,u,tm,now) {
     let files=[];try{if(r[8])files=JSON.parse(r[8]);}catch(e){}
     items.push({id:id,date:r[1],author:short_(r[2]),role:r[3],title:r[4],text:r[5],status:status,mine:mine,files:files,read:false,must:true});
   }
-  return {gateOnly:true,items:items,published:published,pending:pending};
+  return {gateOnly:true,items:items,published:published,pending:pending,newsWriteVersion:1};
 }
 function newsList_(req) {
   const ss = ss_();
@@ -734,7 +734,7 @@ function newsList_(req) {
     items.push(it);
   }
   items.reverse();
-  return { canModerate: tm, items: items.slice(0, 120) };
+  return { canModerate: tm, items: items.slice(0, 120), newsWriteVersion:1 };
 }
 function newsRead_(req) {
   const ss = ss_();
@@ -753,24 +753,41 @@ function newsRead_(req) {
     return { ok: true, saved: add.length };
   } finally { lock.releaseLock(); }
 }
+function newsAddOpId_(key,op) {
+  if(!/^[a-f0-9]{32}$/.test(op))return '';
+  const hash=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(['news-add',key,op]),Utilities.Charset.UTF_8);
+  return 'n-'+hash.map(function(b){return ('0'+(b&255).toString(16)).slice(-2);}).join('').slice(0,40);
+}
 function newsAdd_(req) {
   const ss = ss_();
   const u = sessionUser_(ss, req.token);
   if (!u) return { error: 'auth' };
+  const op=String(req.opId||''),stableId=op?newsAddOpId_(u.key,op):'';
+  if(!op)return {error:'news_client_update',message:'Обновите сайт. Новость не отправлена.'};
+  if(!stableId)return {error:'bad_request'};
   const title = String(req.title || '').trim(), text = String(req.text || '').trim();
   if (title.length < 3 || title.length > 100 || text.length < 1 || text.length > 1500) return { error: 'bad_value' };
   const tm = u.roleTitle === 'ТМ';
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    const sh = newsSheet_(ss);
+    const sh = newsSheet_(ss), v=(!tm||stableId)?sh.getDataRange().getDisplayValues():null;
+    if(stableId){
+      const existing=v.slice(1).filter(function(r){return String(r[0])===stableId;});
+      if(existing.length){
+        if(existing.length!==1||norm_(existing[0][2])!==u.key)return {error:'op_conflict'};
+        // The original outcome is authoritative; never write a second row or notify again.
+        newsDrop_();
+        return {ok:true,status:norm_(existing[0][6]),id:stableId,replayed:true};
+      }
+    }
     if (!tm) {
-      const v = sh.getDataRange().getDisplayValues();
       const pend = v.filter(function (r, i) { return i > 0 && norm_(r[2]) === u.key && norm_(r[6]) === ST_MOD; }).length;
       if (pend >= 5) return { error: 'too_many' };
     }
     const row = sh.getLastRow() + 1;
-    const id = Utilities.getUuid().slice(0, 8);
+    const id = stableId;
     const when = Utilities.formatDate(new Date(), 'Europe/Moscow', 'dd.MM.yyyy HH:mm');
+    if(stableId)dropFiles_(ss,stableId); // clear unattached chunks from a previous incomplete attempt
     const meta = saveFiles_(ss, id, req.files);
     if (meta === null) return { error: 'bad_file' };
     if (!sh.getRange(1, 9).getValue()) sh.getRange(1, 9).setValue('Вложения');
@@ -779,7 +796,7 @@ function newsAdd_(req) {
     if (tm) { const rs = newsReadSheet_(ss), rr = rs.getRange(rs.getLastRow() + 1, 1, 1, 5); rr.setNumberFormat('@'); rr.setValues([[id, u.key, u.name, u.roleTitle, when]]); }
     if (tm) notifyMany_(ss, [{ to: '*', kind: 'news', title: '🚀 Скорее беги в приложение!', text: 'Там новая штука появилась 👀', tab: 'news' }]);
     newsDrop_();
-    return { ok: true, status: tm ? ST_PUB : ST_MOD };
+    return { ok: true, status: tm ? ST_PUB : ST_MOD, id:id };
   } finally { lock.releaseLock(); }
 }
 function newsModerate_(req) {
@@ -793,6 +810,8 @@ function newsModerate_(req) {
   try {
     const sh = newsSheet_(ss), v = sh.getDataRange().getDisplayValues();
     for (let i = 1; i < v.length; i++) if (String(v[i][0]) === String(req.id)) {
+      if(d==='approve'&&norm_(v[i][6])===ST_PUB||d==='reject'&&norm_(v[i][6])===ST_REJ)return {ok:true,replayed:true};
+      if(d!=='delete'&&norm_(v[i][6])!==ST_MOD)return {error:'op_conflict'};
       if (d === 'delete') { sh.deleteRow(i + 1); dropFiles_(ss, String(req.id)); }
       else { sh.getRange(i + 1, 7).setValue(d === 'approve' ? ST_PUB : ST_REJ); sh.getRange(i + 1, 8).setValue(u.name); if (d === 'approve') notifyMany_(ss, [{ to: '*', kind: 'news', title: '🚀 Скорее беги в приложение!', text: 'Там новая штука появилась 👀', tab: 'news' }]); }
       newsDrop_();
