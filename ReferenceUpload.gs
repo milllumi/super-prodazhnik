@@ -2,7 +2,7 @@
  * private Drive upload. OAuth tokens and resumable session URIs stay server-side.
  * Independent feature flag reference:upload-enabled, explicit folder property.
  */
-const REF_UPLOAD_PREFIX_='reference:upload:v1:', REF_UPLOAD_CHUNK_=2*1024*1024, REF_UPLOAD_MAX_=32*1024*1024;
+const REF_UPLOAD_PREFIX_='reference:upload:v1:', REF_UPLOAD_CHUNK_=2*1024*1024, REF_UPLOAD_MAX_=512*1024*1024;
 const REF_UPLOAD_MIME_=['video/mp4','video/webm','video/quicktime','image/jpeg','image/png','image/gif','image/webp'];
 function refUploadMagic_(mime,bytes){
  const b=bytes.map(x=>x&255),eq=(i,...a)=>a.every((x,j)=>b[i+j]===x);

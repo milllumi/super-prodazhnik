@@ -10,7 +10,12 @@ function privateNode(m,kind,alt,access){
    action.disabled=true;let prepared=null;
    try{
     if(!access||!globalThis.ReferencePrivateMedia)throw Error('Сначала сохрани материал как черновик.');
-    prepared=await globalThis.ReferencePrivateMedia.prepare(m.href,access,p=>{status.textContent='Подготовка: '+Math.round(p*100)+'%'});
+    const progress=p=>{status.textContent='Подготовка: '+Math.round(p*100)+'%'};
+    if(kind==='video'&&globalThis.ReferenceStream){
+     status.textContent='Подключение защищённого потока…';
+     try{prepared=await globalThis.ReferenceStream.prepare(m.href,access,progress)}
+     catch(e){if(e.code!=='worker_unavailable'&&e.message!=='Потоковое видео пока недоступно.')throw e;try{prepared=await globalThis.ReferencePrivateMedia.prepare(m.href,access,progress)}catch(fallback){if(e.code==='worker_unavailable')throw e;throw fallback}}
+    }else prepared=await globalThis.ReferencePrivateMedia.prepare(m.href,access,progress);
     if(access.signal.aborted||!access.valid()||!stage.isConnected){prepared.revoke();return}
     if(!prepared.mime.startsWith(kind+'/')){prepared.revoke();throw Error('Неверный тип файла.')}
     const media=kind==='video'?el('video',{src:prepared.url,controls:'',playsinline:'',preload:'metadata',controlslist:'nodownload noremoteplayback',disablepictureinpicture:''}):el('img',{src:prepared.url,alt:alt||''});
@@ -18,8 +23,8 @@ function privateNode(m,kind,alt,access){
     const stop=()=>{if(stopped)return;stopped=true;clearInterval(timer);window.removeEventListener('storage',verify);document.removeEventListener('visibilitychange',verify);try{media.pause?.();media.removeAttribute('src');media.load?.();media.remove()}catch(_){}prepared.revoke()};
     const verify=()=>{if(access.signal.aborted||!access.valid()||!stage.isConnected)stop()};
     access.signal.addEventListener('abort',stop,{once:true});window.addEventListener('storage',verify);document.addEventListener('visibilitychange',verify);timer=setInterval(verify,1000);
-    stage.replaceChildren(media);status.textContent='Доступно в рабочей сессии';
-    if(kind==='video')media.play().catch(()=>{});
+    stage.replaceChildren(media);status.textContent=prepared.stream?'Поток · доступно в рабочей сессии':'Доступно в рабочей сессии';
+    if(kind==='video'){media.addEventListener('error',()=>{if(stopped)return;stop();stage.replaceChildren(action);action.disabled=false;status.textContent='Не удалось открыть видео. Повтори попытку.'},{once:true});media.play().catch(()=>{})}
    }catch(e){if(!access?.signal.aborted){status.textContent=e?.message||'Файл недоступен.';action.disabled=false}}
  });
  stage.append(el('span',{class:'ref-rich-provider'},['Закрытый файл']),action);wrap.append(stage,status);return wrap;

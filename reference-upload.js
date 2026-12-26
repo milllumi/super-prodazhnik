@@ -5,7 +5,7 @@ const ext={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/web
 function b64(bytes){let text='';for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(text)}
 const fail=r=>({auth:'Сессия истекла.',forbidden:'Загрузку разрешено выполнять только ТМ.',reference_upload_unavailable:'Загрузку пока не подключили к Google Диску.',bad_file:'Формат или размер файла не поддерживается.',upload_expired:'Сессия загрузки истекла. Выбери файл заново.',upload_missing:'Загрузку не удалось восстановить.',upload_limit:'Сначала заверши начатые загрузки.'})[r?.error]||'Загрузка не подтверждена.';
 async function upload(file,request,progress=()=>{},signal){
- if(!file?.name||file.size<12||file.size>32*1024*1024)throw Error('Максимальный размер — 32 МБ.');
+ if(!file?.name||file.size<12||file.size>512*1024*1024)throw Error('Максимальный размер — 512 МБ.');
  const mime=mimetypes.includes(file.type)?file.type:ext[file.name.split('.').at(-1).toLowerCase()];
  if(!mime||mime.startsWith('image/')&&file.size>15*1024*1024)throw Error('Неподдерживаемый тип файла.');
  const check=()=>{if(signal?.aborted)throw Error('Загрузка отменена.')};

@@ -139,6 +139,7 @@ function doPost(e) {
     else if (req.action === 'reference_list' || req.action === 'reference_write') out = referenceRequest_(req);
     else if (['reference_media_begin','reference_media_chunk','reference_media_status'].includes(req.action)) out = referenceUploadRequest_(req);
     else if (['reference_play_meta','reference_play_chunk'].includes(req.action)) out = referencePrivateMediaRequest_(req);
+    else if (['reference_stream_meta','reference_stream_part'].includes(req.action)) out = referenceStreamRequest_(req);
     else if (req.action === 'news_list') out = newsList_(req);
     else if (req.action === 'news_add') out = newsAdd_(req);
     else if (req.action === 'news_read') out = newsRead_(req);
