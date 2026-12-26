@@ -9,11 +9,7 @@ const REF_DEFAULT_CATS_=[['all','Все темы','◈'],['services','Услуг
 function refStr_(x,max,required){
  if(typeof x!=='string')return null;const t=x.trim();return t.length>max||required&&!t?null:t;
 }
-function refMedia_(v){
- if(typeof v!=='string')return null;
- const s=v.trim(),m=s.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,150})\/(?:view|preview)(?:\?usp=(?:sharing|drive_link))?$/);
- return m?'https://drive.google.com/file/d/'+m[1]+'/preview':null;
-}
+function refMedia_(v){const media=RefSchema.resolve(v);return media?media.href:null;}
 function refValidId_(x){return typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)}
 function refMoscowDay_(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
 function refState_(){return {revision:0,categories:REF_DEFAULT_CATS_.map(x=>x.slice()),items:[],ops:Object.create(null)}}
@@ -58,13 +54,19 @@ function refChange_(s,req){
  }
  if(cmd==='material_save'){
   if(!refValidId_(id)||!s.categories.some(x=>x[0]===req.cat&&x[0]!=='all')||!['video','article'].includes(req.type)||!['draft','published'].includes(req.status))return {error:'bad_value'};
-  const title=refStr_(req.title,100,true),summary=refStr_(req.summary,220,true),body=refStr_(req.body,12000,true),keywords=refStr_(req.keywords,240,false);
+  const title=refStr_(req.title,100,true),summary=refStr_(req.summary,220,true),keywords=refStr_(req.keywords,240,false);
+  let body=refStr_(req.body,12000,req.type==='article'),rich=null;
+  if(body&&body.startsWith(RefSchema.prefix)){
+    rich=RefSchema.unpack(body);if(!rich)return {error:'bad_value'};
+    body=RefSchema.pack(rich);
+    if(!body||req.type==='article'&&!RefSchema.text(rich).trim()&&!rich.some(n=>['img','video','figure'].includes(n.tag)))return {error:'bad_value'};
+  }
   if(title===null||summary===null||body===null||keywords===null)return {error:'bad_value'};
   const link=req.type==='video'?refMedia_(req.link):'';
   if(req.type==='video'&&req.status==='published'&&!link)return {error:'bad_media'};
   if(req.type==='video'&&req.link&&!link)return {error:'bad_media'};
   if(!s.items.some(x=>x.id===id)&&s.items.length>=500)return {error:'capacity'};
-  return {item:{id,cat:req.cat,type:req.type,title,summary,body,keywords,status:req.status,link:link||'',updated:refMoscowDay_(),duration:req.type==='video'?'Видео':Math.max(1,Math.ceil(body.length/900))+' мин',color:'violet'}};
+  return {item:{id,cat:req.cat,type:req.type,title,summary,body,keywords,status:req.status,link:link||'',updated:refMoscowDay_(),duration:req.type==='video'?'Видео':Math.max(1,Math.ceil((rich?RefSchema.text(rich).length:body.length)/900))+' мин',color:'violet'}};
  }
  if(cmd==='material_status'){
   const x=s.items.find(x=>x.id===id);if(!x||!['draft','published'].includes(req.status))return {error:'bad_value'};

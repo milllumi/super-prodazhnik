@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference3">
+<meta name="app-release" content="tm-reference5-private">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -4820,7 +4820,7 @@ async function api(body, opts){
     let last;
     for(let i=0;i<2;i++){
       let r;
-      try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:opts?.signal||controller?.signal});}
+      try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),...(/^reference_play_/.test(body.action)?{cache:'no-store'}:{}),signal:opts?.signal||controller?.signal});}
       catch(e){if(opts?.signal||controller?.signal.aborted)throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
       if(body.action==='cards_get'||body.action==='recon_get'){
         if(r.status===401||r.status===403)return {error:r.status===401?'auth':'forbidden'};
@@ -12570,6 +12570,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-copy.js?v=sha256-029f55668556633c3522bc7b4e4326884f3466fc5de52a2214a9fed0adb1d0da" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=sl-standard1"></script>
-<link rel="stylesheet" href="reference.css?v=sha256-249edc3482260582b46eb13b24a85cf6bd47d52f97aed8b11234a193fb0dc2a0"><script src="reference.js?v=sha256-1e8f94e35ab4bc62304075d6e2201a84a22e6e92cbe0eabf1e4a82a4ff4bbb2b"></script>
+<link rel="stylesheet" href="reference.css?v=sha256-249edc3482260582b46eb13b24a85cf6bd47d52f97aed8b11234a193fb0dc2a0"><script src="reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb"></script><script src="reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637"></script><script src="reference-rich.js?v=sha256-f41689f125f2fd4aeb49194766ae714cde8cf703ea2e4a40e4fb27918c1d5fa0"></script><script src="reference-upload.js?v=sha256-805a563e55c4dac94d2b4e1bb7ebb5dc9d6a94deef1f2370c1bc26618e4ef622"></script><link rel="stylesheet" href="reference-rich.css?v=sha256-df758fe7f99bdb73d913cda138e04ba65f83f39b5fb2f34ee8df27743a5eeae2"><script src="reference.js?v=sha256-104e907ad20ed41393bce01e61e0df72fec8709453ceb4591aac80d8e706f1fd"></script>
 </body>
 </html>
