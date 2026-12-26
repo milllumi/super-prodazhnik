@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference2">
+<meta name="app-release" content="tm-reference3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -5334,11 +5334,11 @@ function buildTabs(role,d){ menuInit(); try{ themeLoad(); }catch(e){}
 function applyView(){
   const n = WRAP.dataset.tab==='news';
   $('#newsView').hidden = !n;
-  if (n){ $('#content').hidden = true; $('#mgrView').hidden = true; }
+  if (n||WRAP.dataset.tab==='reference'){ $('#content').hidden = true; $('#mgrView').hidden = true; }
 }
 function lcParse(str){ const m=String(str||'').match(/^(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); return m ? {d:m[1]+'.'+m[2]+'.'+m[3], t:m[4]!=null ? m[4].padStart(2,'0')+':'+m[5] : ''} : null; }
 function lcFor(d){ let lc = lcParse(d && d.lastCheck); if (!lc && d && d.updated && DEMO){ const x=new Date(new Date(d.updated).getTime()-40*60000); lc={d:x.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'}), t:x.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}; } return lc; }
-function updLine(d){ const el=$('#updLine'); if (!el) return; if (WRAP.dataset.tab==='receiptquality'){el.hidden=true;return;} d=d||DATA; const lc=lcFor(d); if (!d||(!lc&&!d.updated)){ el.hidden=true; return; } el.hidden=false;
+function updLine(d){ const el=$('#updLine'); if (!el) return; if (WRAP.dataset.tab==='receiptquality'||WRAP.dataset.tab==='reference'){el.hidden=true;return;} d=d||DATA; const lc=lcFor(d); if (!d||(!lc&&!d.updated)){ el.hidden=true; return; } el.hidden=false;
   const dt = d.updated ? new Date(d.updated) : null, two = n=>String(n).padStart(2,'0');
   const upd = dt && !isNaN(dt) ? two(dt.getDate())+'.'+two(dt.getMonth()+1)+'.'+dt.getFullYear()+' в '+two(dt.getHours())+':'+two(dt.getMinutes()) : '';
   const chk = lc ? lc.d+(lc.t?' в '+lc.t:'') : '';
@@ -5385,7 +5385,7 @@ function syncDesignShell(t){
   const host=docked?rail:$('#content');
   if(rating.parentNode!==host)host.append(rating);
   rail.hidden=!docked;
-  rating.hidden=docked&&(t==='news'||!DATA);
+  rating.hidden=docked&&(t==='news'||t==='reference'||!DATA);
   const attachNav=$('#attachSellerNav');
   if(attachNav){
     attachNav.hidden=!seller;
@@ -5466,7 +5466,7 @@ function setTab(t){
   {
     if (t==='bonus') ensureCalc();
     if (t==='tmbonus') ensureTmb();
-    { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='seabattle'||t==='dayres'); }
+    { const mh=$('#mgrHead'); if (mh) mh.hidden = (t==='tmbonus'||t==='links'||t==='dl'||t==='teambonus'||t==='dayplan'||t==='analytics'||t==='auth'||t==='access'||t==='vmr'||t==='attach'||t==='pulse'||t==='pivot'||t==='tariffs'||t==='receiptquality'||t==='seabattle'||t==='dayres'||t==='reference'); }
     if (t==='links') loadLinks();
     else globalThis.TMControlLinks?.dismiss($('#m-links'));
     if(t!=='access')$('#m-access dialog[open]')?.close();
@@ -5881,7 +5881,7 @@ function renderSeller(d){
     const token=store.get('token'), who=store.get('login');
     loadMyVmr().then(()=>{ if (ROLE==='seller' && token===store.get('token') && who===store.get('login')) tasksRefresh(); }).catch(()=>{});
   }
-  $('#loading').hidden = true; $('#content').hidden = false;
+  $('#loading').hidden = true; $('#content').hidden = WRAP.dataset.tab==='reference';
   globalThis.ThemeAvatars?.refresh($('#ratingCard'));
   homeBind(); tasksRefresh(); homeWarmSellerTasks(d); nyTimerSync();
   animate();
@@ -5966,7 +5966,7 @@ function dataWarnMain_(d){
 }
 function renderManager(d){
   switchRole('manager',d);
-  $('#content').hidden = true; $('#mgrView').hidden = false;
+  $('#content').hidden = true; $('#mgrView').hidden = WRAP.dataset.tab==='reference';
   if (SEL!=='all' && !d.salons[+SEL]) SEL='all';
   const A = aggregate(d);
   const withPlan = A.dirs.filter(x=>x.plan>0);
@@ -12570,6 +12570,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-copy.js?v=sha256-029f55668556633c3522bc7b4e4326884f3466fc5de52a2214a9fed0adb1d0da" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=sl-standard1"></script>
-<link rel="stylesheet" href="reference.css?v=sha256-09317f41a7e525c1782f50fbb9ef0c4f433fdabcf2a541b248424920f81d4dea"><script src="reference.js?v=sha256-1e8f94e35ab4bc62304075d6e2201a84a22e6e92cbe0eabf1e4a82a4ff4bbb2b"></script>
+<link rel="stylesheet" href="reference.css?v=sha256-249edc3482260582b46eb13b24a85cf6bd47d52f97aed8b11234a193fb0dc2a0"><script src="reference.js?v=sha256-1e8f94e35ab4bc62304075d6e2201a84a22e6e92cbe0eabf1e4a82a4ff4bbb2b"></script>
 </body>
 </html>
