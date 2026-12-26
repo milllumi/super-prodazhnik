@@ -136,6 +136,7 @@ function doPost(e) {
     else if (req.action === 'recon_get') out = reconGet_(req);
     else if (req.action === 'pulse_data') out = pulseData_(req);
     else if (req.action === 'maint') out = maintReq_(req);
+    else if (req.action === 'reference_list' || req.action === 'reference_write') out = referenceRequest_(req);
     else if (req.action === 'news_list') out = newsList_(req);
     else if (req.action === 'news_add') out = newsAdd_(req);
     else if (req.action === 'news_read') out = newsRead_(req);
