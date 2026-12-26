@@ -1,0 +1,54 @@
+#referenceView .ref-rich{display:grid;gap:8px;margin-top:8px;min-width:0}
+#referenceView .ref-rich-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;position:sticky;top:56px;z-index:2}
+#referenceView .ref-rich-btn{min-width:44px;min-height:44px;padding:5px 10px;font-weight:650}
+#referenceView .ref-rich-toolbar .ref-rich-btn{font-size:14px}
+#referenceView .ref-rich-edit,#referenceView .ref-article{overflow-wrap:anywhere;line-height:1.55;font-size:16px;min-width:0}
+#referenceView .ref-rich-edit{min-height:220px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);outline:0}
+#referenceView .ref-rich-edit:focus{border-color:var(--ref-accent,var(--blue));box-shadow:0 0 0 2px color-mix(in srgb,var(--ref-accent,var(--blue)) 20%,transparent)}
+#referenceView .ref-rich-edit:empty:before{content:attr(data-placeholder);color:var(--muted)}
+#referenceView :is(.ref-rich-edit,.ref-article) :is(p,h3,h4,blockquote,pre,figure,ul,ol){margin:0 0 14px}
+#referenceView :is(.ref-rich-edit,.ref-article) h3{font-size:25px;line-height:1.2}
+#referenceView :is(.ref-rich-edit,.ref-article) h4{font-size:20px;line-height:1.25}
+#referenceView :is(.ref-rich-edit,.ref-article) blockquote{border-inline-start:3px solid var(--ref-accent,var(--blue));padding:6px 12px;color:var(--muted);background:var(--bg);border-radius:0 10px 10px 0}
+#referenceView :is(.ref-rich-edit,.ref-article) pre{background:var(--bg);padding:12px;border-radius:10px;overflow:auto;white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}
+#referenceView :is(.ref-rich-edit,.ref-article) ul,#referenceView :is(.ref-rich-edit,.ref-article) ol{padding-inline-start:24px}
+#referenceView :is(.ref-rich-edit,.ref-article) a{color:var(--ref-accent,var(--blue));text-decoration:underline}
+#referenceView .ref-rich-insert{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#referenceView .ref-rich-insert[hidden]{display:none}
+#referenceView .ref-rich-insert-actions{display:flex;gap:8px;flex-wrap:wrap}
+#referenceView .ref-rich-msg,#referenceView .ref-rich-muted{font-size:13px;color:var(--muted);min-height:0}
+#referenceView .ref-rich-token{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;margin:12px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+#referenceView .ref-rich-token small{flex:1;min-width:0;word-break:break-all}
+#referenceView .ref-rich-token button{margin-left:auto}
+#referenceView .ref-embed{display:grid;gap:8px;margin:12px 0;min-width:0}
+#referenceView .ref-embed-stage{display:grid;place-items:center;place-content:center;gap:9px;min-height:200px;background:#171b28;border-radius:12px;overflow:hidden;color:#eff3ff}
+#referenceView .ref-embed-stage:has(iframe),#referenceView .ref-embed-stage:has(video){display:block;aspect-ratio:16/9}
+#referenceView .ref-embed-stage iframe,#referenceView .ref-embed-stage video{width:100%;height:100%;min-height:200px;display:block;border:0}
+#referenceView .ref-embed img{max-width:100%;height:auto;border-radius:12px;display:block}
+#referenceView .ref-rich-provider{font-size:12px;font-weight:650}
+#referenceView .ref-rich-link{justify-self:start;text-decoration:none}
+#referenceView .ref-article figcaption{text-align:center;color:var(--muted);font-size:13px}
+#referenceView .ref-article hr{border:0;border-top:1px solid var(--line)}
+#referenceView .ref-inline-cat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#referenceView .ref-file-field{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#referenceView .ref-file-status{color:var(--muted);font-size:13px}
+#referenceView .ref-editor-dialog{width:min(900px,calc(100% - 24px))}
+@media(max-width:650px){#referenceView .ref-rich-toolbar{top:0;gap:3px}#referenceView .ref-rich-btn{min-width:44px;min-height:44px}#referenceView .ref-rich-edit{padding:10px}#referenceView .ref-embed-stage:has(iframe){aspect-ratio:auto;height:300px}#referenceView .ref-embed-stage iframe{height:300px}}
+/* Compact article metadata, full-width writing surface. */
+#referenceView .ref-editor-dialog .ref-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:12px}
+#referenceView .ref-editor-dialog .ref-form>label:has([name="title"]),#referenceView .ref-editor-dialog .ref-form>[data-new-cat-box],#referenceView .ref-editor-dialog .ref-form>[data-rich-box],#referenceView .ref-editor-dialog .ref-form>[data-video-fields],#referenceView .ref-editor-dialog .ref-form>.ref-actions,#referenceView .ref-editor-dialog .ref-form>.ref-preview{grid-column:1/-1}
+#referenceView .ref-editor-dialog .ref-form>[data-rich-box] h3{margin:8px 0}
+#referenceView .ref-editor-dialog .ref-form>label:has([name="summary"]) textarea{min-height:44px;height:44px}
+#referenceView .ref-editor-dialog .ref-form>.ref-actions{position:sticky;bottom:0;background:var(--card);padding:10px 0;margin:0;z-index:3;justify-content:flex-end;border-top:1px solid var(--line)}
+#referenceView .ref-editor-dialog .ref-form>[data-video-fields]{display:grid;gap:8px}
+#referenceView .ref-editor-dialog .ref-form [hidden]{display:none!important}
+#referenceView .ref-editor-dialog .ref-rich-edit{min-height:290px}
+@media(max-width:650px){#referenceView .ref-editor-dialog .ref-form{grid-template-columns:1fr}#referenceView .ref-editor-dialog .ref-form>.ref-actions{justify-content:stretch}#referenceView .ref-editor-dialog .ref-form>.ref-actions .ref-button{flex:1;min-width:110px;white-space:normal}}
+#referenceView :is(.ref-rich-edit,.ref-article) aside{font-size:19px;font-style:italic;line-height:1.4;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:13px 10px;color:var(--muted);margin:8px 0}
+@media(max-width:650px){
+  #referenceView .ref-rich-toolbar{top:64px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  #referenceView .ref-rich-toolbar .ref-rich-btn{flex:0 0 44px}
+  #referenceView .ref-editor-dialog .ref-form>.ref-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #referenceView .ref-editor-dialog .ref-form>.ref-actions .ref-button{font-size:14px;min-width:0;word-break:normal;overflow-wrap:normal;padding:8px}
+  #referenceView .ref-editor-dialog .ref-form>.ref-actions button[type=submit]{grid-column:1/-1}
+}
