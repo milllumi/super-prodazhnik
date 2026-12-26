@@ -6,7 +6,7 @@ const searchAliases = [
  ['esim','есим','эсим','э-сим','e-сим','е-сим','e sim','электронная сим','виртуальная сим'],
  ['sim','сим','симка','симкарта','simcard','sim карта','сим карта','сим-карта'],
  ['mnp','мнп','перенос номера','смена оператора','сохранение номера'],
- ['combo','комбо','combo sim','комплект'],
+ ['combo','комбо','combo sim','комбо sim','комбо сим','combo сим'],
  ['android','андроид'],['iphone','айфон','ios','айос'],['wifi','вайфай','wi-fi','вай-фай'],
  ['internet','интернет','мобильный интернет','моб интернет'],
  ['smartphone','смартфон','телефон','мобильник'],
@@ -17,6 +17,7 @@ const searchAliases = [
  ['installment','рассрочка','рассрочки','рассрочку','рассрочке','рассрочек'],
  ['tradein','trade in','trade-in','трейд ин','трейд-ин','трейдин','обмен устройства'],
  ['settings','настройка','настройки','настроить','настройку','настроек'],
+ ['оформление','оформить','оформлять','оформлял','оформили'],
  ['activation','активация','активировать','активации'],
  ['payment','оплата','оплатить','платеж','платежи'],
  ['tariff','тариф','тарифы','тарифа'],['password','пароль','пароля','пароли']
@@ -57,7 +58,7 @@ function kbUnits(words,stem=kbStem){
   if(kbAliasFirst.has(words[i])||kbAliasFirst.has(wordStems[i]))for(let size=Math.min(kbAliasMax,words.length-i);size>=1;size--){
    const part=words.slice(i,i+size);
    const canonical=kbAliasRaw.get(part.join(' '))||kbAliasStem.get(wordStems.slice(i,i+size).join(' '));
-   if(canonical){found={key:canonical,kind:'alias',size};break}
+   if(canonical){found={key:canonical,kind:'alias',size,surface:part.join(' ')};break}
   }
   if(found){out.push(found);i+=found.size}
   else {if(!stopWords.has(words[i])&&words[i].length<=64)out.push({key:words[i],kind:'word',size:1});i++}
@@ -80,14 +81,33 @@ function kbKeyboard(w){
  const src=/[a-z]/.test(w)?en:ru,dst=src===en?ru:en;
  return Array.from(w,c=>src.includes(c)?dst[src.indexOf(c)]:c).join('');
 }
+function kbMixedAlias(w){
+ if(!/[a-z]/.test(w)||!/[а-я]/.test(w))return '';
+ if(/^[mм][nн][pп]$/.test(w))return 'mnp';
+ if(/^[sс][iи][mм]$/.test(w))return 'sim';
+ if(/^[eеэ][sс][iи][mм]$/.test(w))return 'esim';
+ return '';
+}
+function kbPackageService(units){
+ return units.some((u,i)=>i>0&&u.kind==='alias'&&u.key==='service'&&units[i-1].kind==='alias'&&units[i-1].key==='package');
+}
 function kbParseQuery(q){
  const text=String(q??'').slice(0,200),phrases=[];
  const rest=text.replace(/"([^"]+)"|«([^»]+)»/g,(_m,a,b)=>{
   const words=kbWords(a??b);if(words.length)phrases.push(words.slice(0,20));return ' ';
  });
  const words=kbWords(rest).slice(0,20);
+ // Preserve a bounded, known wrong-layout word containing an internal
+ // punctuation key (e.g. rjv,j → комбо); never alter the literal query.
+ const layout=normalized(rest).split(/\s+/).map(w=>{
+  if(!/^[a-z]{1,16}(?:[,.][a-z]{1,16}){1,2}$/.test(w)||w.length>32)return w;
+  const switched=kbKeyboard(w);
+  return kbAliasVocabulary.has(switched)?switched:w;
+ }).join(' ');
+ const alternate=kbWords(layout).slice(0,20);
+ const layoutWords=alternate.join(' ')!==words.join(' ')?alternate:null;
  const seen=new Set(),terms=kbUnits(words).filter(t=>{const k=t.kind+':'+t.key;if(seen.has(k))return false;seen.add(k);return true}).slice(0,16);
- return{phrases,terms,words};
+ return{phrases,terms,words,layoutWords};
 }
 function kbContainsPhrase(field,phrase){
  // Word boundaries and order, not substring matching.
@@ -96,7 +116,7 @@ function kbContainsPhrase(field,phrase){
  return false;
 }
 function kbBuildIndex(items,categoryFor){
- const raw=new Map(),stems=new Map(),aliases=new Map(),docs=new Map(),stemMemo=new Map();
+ const raw=new Map(),stems=new Map(),aliases=new Map(),aliasExact=new Map(),docs=new Map(),stemMemo=new Map();
  function stem(w){if(stemMemo.has(w))return stemMemo.get(w);const v=kbStem(w);if(stemMemo.size<25000)stemMemo.set(w,v);return v;}
  function add(index,key,id,weight){
   let post=index.get(key);if(!post)index.set(key,post=new Map());
@@ -108,12 +128,15 @@ function kbBuildIndex(items,categoryFor){
   const fieldValues=[[item.title,12],[item.keywords,10],[item.summary,4],[rich?globalThis.ReferenceSchema.text(rich):item.body,1],[categoryFor(item),2]];
   const fields=[];
   for(const [text,weight]of fieldValues){
-   const words=kbWords(text),dedup=new Set(words);fields.push({words,weight});
+   const words=kbWords(text),dedup=new Set(words),units=kbUnits(words,stem);fields.push({words,weight,servicePackage:kbPackageService(units)});
    for(const w of dedup)if(w.length<=64){
     add(raw,w,item.id,weight);
     if(!stopWords.has(w))add(stems,stem(w),item.id,weight);
    }
-   for(const u of kbUnits(words,stem))if(u.kind==='alias')add(aliases,u.key,item.id,weight);
+   for(const u of units)if(u.kind==='alias'){
+    add(aliases,u.key,item.id,weight);
+    if(weight>=10)add(aliasExact,u.key+'\u001f'+u.surface,item.id,weight);
+   }
   }
   docs.set(item.id,fields);
  }
@@ -122,10 +145,14 @@ function kbBuildIndex(items,categoryFor){
  for(const w of vocabulary){let b=buckets.get(w.length);if(!b)buckets.set(w.length,b=[]);b.push(w)}
  const memo=new Map();
  function postings(t,prefix=false){
-  const key=t.kind+':'+t.key+':'+(prefix?'p':'');
+  const key=t.kind+':'+t.key+':'+(t.surface||'')+':'+(prefix?'p':'');
   if(memo.has(key))return memo.get(key);
   const out=new Map(),merge=(post,quality)=>{for(const[id,weight]of post||[])out.set(id,Math.max(out.get(id)||0,weight*quality))};
-  if(t.kind==='alias')merge(aliases.get(t.key),4);
+  if(t.kind==='alias'){
+   merge(aliases.get(t.key),4);
+   // Direct title/keyword alias evidence outranks a synonymous phrase.
+   merge(aliasExact.get(t.key+'\u001f'+t.surface),7);
+  }
   else{
    merge(raw.get(t.key),5);
    merge(stems.get(stem(t.key)),3);
@@ -155,9 +182,10 @@ function kbBuildIndex(items,categoryFor){
    }
    intersect(post);if(!resultSet.size)return[];
   }
-  const whole=parsed.words;
+  const whole=parsed.words,packageService=kbPackageService(parsed.terms);
   return list.map((item,order)=>{
    if(item?.status!=='published'||!resultSet.has(item.id)||!docs.has(item.id))return null;
+   if(packageService&&!docs.get(item.id).some(f=>f.servicePackage))return null;
    let score=resultSet.get(item.id);
    if(whole.length>1){let phrase=0;for(const f of docs.get(item.id))if(kbContainsPhrase(f.words,whole))phrase=Math.max(phrase,f.weight);score+=phrase*5;}
    return{item,order,score};
@@ -170,6 +198,8 @@ function kbBuildIndex(items,categoryFor){
   const candidates=w=>{
    if(stopWords.has(w)||visibleWord(w))return[{word:w,cost:0}];
    const options=new Map([[w,0]]);
+   const mixed=kbMixedAlias(w);
+   if(mixed&&present(aliases.get(mixed)))options.set(mixed,1);
    const switched=kbWords(kbKeyboard(w)).join(' ');
    if(switched&&switched!==w&&(visibleWord(switched)||kbAliasVocabulary.has(switched)))options.set(switched,1);
    if(w.length>=4&&w.length<=64&&/^[a-zа-я]+$/.test(w)){
@@ -183,8 +213,8 @@ function kbBuildIndex(items,categoryFor){
    return [...options].map(([word,cost])=>({word,cost}));
   };
   // Bounded search: at most 48 candidate phrases, no arbitrary substitutions.
-  let beam=[{words:[],cost:0}];
-  for(const w of parsed.words){
+  let beam=[{words:[],cost:parsed.layoutWords?1:0}];
+  for(const w of parsed.layoutWords||parsed.words){
    const options=candidates(w);
    beam=beam.flatMap(x=>options.map(c=>({words:[...x.words,c.word],cost:x.cost+c.cost})))
       .sort((a,b)=>a.cost-b.cost||a.words.join(' ').localeCompare(b.words.join(' '),'ru')).slice(0,48);
@@ -302,8 +332,8 @@ function mount(host,opts){
   }
   else if(view==='all')list=list.slice().sort((a,b)=>String(b.updated).localeCompare(String(a.updated)));
   get('.ref-body').innerHTML='<div class="ref-hero"><h2>Что нужно настроить?</h2><label class="ref-search"><span aria-hidden="true">⌕</span><input id="ref-query" type="search" maxlength="200" aria-label="Поиск материалов" placeholder="Например, eSIM, Комбо, перенос номера…" value="'+e(query)+'"><button class="ref-button" type="button" data-clear aria-label="Очистить поиск">×</button></label>'+correctionHtml+'</div><div class="ref-categories">'+state.categories.map(([id,n,icon])=>'<button class="ref-button ref-category '+(category===id?'ref-on':'')+'" data-cat="'+e(id)+'" aria-pressed="'+(category===id)+'"><b>'+e(icon)+'</b>'+e(n)+'</button>').join('')+'</div><div class="ref-bar"><h2 aria-live="polite">'+(query.trim()?'Результаты поиска · '+list.length:view==='favorites'?'Избранное':view==='recent'?'Недавние материалы':'Недавно обновлённые')+'</h2><div class="ref-filters">'+[['all','Все'],['video','Видео'],['article','Статьи']].map(([k,n])=>'<button class="ref-button '+(kind===k?'ref-on':'')+'" data-kind="'+k+'" aria-pressed="'+(kind===k)+'">'+n+'</button>').join('')+'</div></div><div class="ref-grid">'+(list.length?list.map(x=>'<article class="ref-card"><button class="ref-thumb" data-open="'+e(x.id)+'" aria-label="Открыть '+e(x.title)+'"><span>'+ (x.type==='video'?'▶ Видео':'▤ Статья')+'</span><b>'+ (x.type==='video'?'▶':'▤')+'</b><small>'+e(x.duration)+'</small></button><div class="ref-cardbody"><small>'+e(getCat(x.cat))+'</small><button class="ref-title" data-open="'+e(x.id)+'">'+e(x.title)+'</button><p>'+e(x.summary)+'</p><div class="ref-foot"><span>'+e(x.updated)+'</span><button class="ref-button" data-fav="'+e(x.id)+'" aria-pressed="'+fav.includes(x.id)+'" aria-label="Избранное">'+(fav.includes(x.id)?'★':'☆')+'</button></div></div></article>').join(''):'<div class="ref-empty ref-card">'+(query.trim()?'Ничего не найдено. Попробуй другой запрос.':'Материалов пока нет.')+'</div>')+'</div>';
-  function applyQuery(ev){const cursor=ev.target.selectionStart;query=ev.target.value;searchOriginal=false;renderCatalog();const field=get('#ref-query');field.focus({preventScroll:true});try{field.setSelectionRange(cursor,cursor)}catch(_){}}
-  get('#ref-query').oninput=ev=>{if(!ev.isComposing)applyQuery(ev)};get('#ref-query').oncompositionend=applyQuery;
+  function applyQuery(ev){if(!valid()||!state||!ev.target?.isConnected||ev.target!==get('#ref-query'))return;const cursor=ev.target.selectionStart;query=ev.target.value;searchOriginal=false;renderCatalog();const field=get('#ref-query');field.focus({preventScroll:true});try{field.setSelectionRange(cursor,cursor)}catch(_){}}
+  get('#ref-query').oninput=ev=>{if(!ev.isComposing)applyQuery(ev)};get('#ref-query').addEventListener('compositionend',applyQuery);
  }
  function renderAdmin(){if(!state.canManage)return;get('.ref-body').innerHTML='<div class="ref-bar"><h2>Материалы</h2><span>'+state.items.length+'</span><button class="ref-button" data-refresh>Обновить</button></div><div class="ref-card">'+state.items.map(x=>'<div class="ref-row"><div><small>'+ (x.status==='published'?'Опубликовано':'Черновик')+'</small><b>'+e(x.title)+'</b><small>'+e(getCat(x.cat))+'</small></div><button class="ref-button" data-edit="'+e(x.id)+'">Редактировать</button><button class="ref-button" data-toggle="'+e(x.id)+'">'+(x.status==='published'?'Снять':'Опубликовать')+'</button></div>').join('')+'</div><div class="ref-bar"><h2>Категории</h2><button class="ref-button ref-primary" data-category-new>＋ Категория</button></div><div class="ref-card">'+state.categories.slice(1).map(([id,n,icon],i)=>{const count=state.items.filter(x=>x.cat===id).length;return '<div class="ref-row"><div><b>'+e(icon)+' '+e(n)+'</b><small>Материалов: '+count+'</small></div><button class="ref-button" data-rename="'+e(id)+'">Переименовать</button><button class="ref-button" data-up="'+e(id)+'" '+(i===0?'disabled':'')+' aria-label="Выше">↑</button><button class="ref-button" data-down="'+e(id)+'" '+(i===state.categories.length-2?'disabled':'')+' aria-label="Ниже">↓</button><button class="ref-button" data-delete="'+e(id)+'" '+(count?'disabled':'')+'>Удалить</button></div>'}).join('')+'</div>'}
  function modal(title,body,video=false){

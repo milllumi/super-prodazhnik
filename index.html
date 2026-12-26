@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1-refsearch2-ime1-inputscope1">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -5436,7 +5436,7 @@ function reportWait(key,text){
   return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
 /* ---------- optional reference assets; no request before opening Reference ---------- */
-const REFERENCE_ASSET_GROUPS = [["reference.css?v=sha256-0f0c4eefeb492718b0b7f38e5f3b722979b9a5e604336fa95a87dc305b591881", "reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb", "reference-rich.css?v=sha256-df8c78fd58937f0899d425e3ee7f4e1a3c2b12cbccb30f930c8973717dcd743e"], ["reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637", "reference-stream.js?v=sha256-654fe99d83fd54933fc954affdfbb8474f863272c83149c86d9322ea98c889fe", "reference-rich.js?v=sha256-cb739e0b56974afe3aa12e52af207e141c3e78b3ed43d888d40363b6295ef08e", "reference-upload.js?v=sha256-a1d17a09b2b94d1747c5342afdba52a5f41866aa4b0e8107eeee8e94d2cb376f"], ["reference.js?v=sha256-6b8002056c81a069bc22ddfd935dc95ba761ddcbb9487678ca9bd7ccad134d59"]];
+const REFERENCE_ASSET_GROUPS = [["reference.css?v=sha256-0f0c4eefeb492718b0b7f38e5f3b722979b9a5e604336fa95a87dc305b591881", "reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb", "reference-rich.css?v=sha256-df8c78fd58937f0899d425e3ee7f4e1a3c2b12cbccb30f930c8973717dcd743e"], ["reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637", "reference-stream.js?v=sha256-654fe99d83fd54933fc954affdfbb8474f863272c83149c86d9322ea98c889fe", "reference-rich.js?v=sha256-cb739e0b56974afe3aa12e52af207e141c3e78b3ed43d888d40363b6295ef08e", "reference-upload.js?v=sha256-a1d17a09b2b94d1747c5342afdba52a5f41866aa4b0e8107eeee8e94d2cb376f"], ["reference.js?v=sha256-0fa21b4006d06d0d28e66e9541e51bb3c5ff1a0abff9a41d4901c827e9bf9e03"]];
 const referenceAssetLoads = new Map();
 let referenceAssetsJob = null, referenceMountTicket = 0;
 function referenceAsset_(url){
