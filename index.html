@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -10454,10 +10454,10 @@ const rvD = d => d ? String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCM
 function rvWeek(rows,w){ const r = rows.find(x=>x.w===w && x.dt); if (!r) return w+' нед'; const mon = new Date(r.dt.getTime() - ((r.dt.getUTCDay()+6)%7)*864e5), sun = new Date(mon.getTime()+6*864e5); return w+' нед · '+rvD(mon)+'–'+rvD(sun); }
 const rvOffers = r => `<div class="vm-off"><span class="${r.combo==null?'na':r.combo?'y':'n'}">🎁 Комбо: ${r.combo==null?'нет данных':r.combo?'предложено':'не предложено'}</span><span class="${r.inst==null?'na':r.inst?'y':'n'}">💳 Рассрочка: ${r.inst==null?'нет данных':r.inst?'предложена':'не предложена'}</span></div>`;
 function rvItem(r, who){ const miss = VMR_CR.filter(([k])=>r.cr[k]===0).map(([k,l])=>l);
-  const ri = RV_ROWS.push(r)-1; return `<div class="vm-ri" data-ri="${ri}" tabindex="0" role="button" title="Открыть анкету полностью">${vmrScoreBadge(r.s)}<div><b>${esc(who ? (short2(r.fio)||'—') : vmrTT(r.tt))}</b>${who?leadTags(r.fio):''}${who?' · '+esc(vmrTT(r.tt)):''}<small>${esc(r.scen||'')}${r.d?' · '+esc(r.d):''}${r.w?' · '+r.w+' нед':''} · ${r.source==='manual'?'Ручной замер':'Отчёт ММБ'}</small>${miss.length?`<div class="vm-miss">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</div>`:''}${who?rvOffers(r):''}</div>${/^https?:/i.test(r.link)?`<a class="chipb" href="${esc(r.link)}" target="_blank" rel="noopener">Видео</a>`:''}</div>`; }
+  const ri = rvRegister_(r); return `<div class="vm-ri" data-ri="${ri}" tabindex="0" role="button" title="Открыть анкету полностью">${vmrScoreBadge(r.s)}<div><b>${esc(who ? (short2(r.fio)||'—') : vmrTT(r.tt))}</b>${who?leadTags(r.fio):''}${who?' · '+esc(vmrTT(r.tt)):''}<small>${esc(r.scen||'')}${r.d?' · '+esc(r.d):''}${r.w?' · '+r.w+' нед':''} · ${r.source==='manual'?'Ручной замер':'Отчёт ММБ'}</small>${miss.length?`<div class="vm-miss">${miss.map(m=>`<em>${esc(m)}</em>`).join('')}</div>`:''}${who?rvOffers(r):''}</div>${/^https?:/i.test(r.link)?`<a class="chipb" href="${esc(r.link)}" target="_blank" rel="noopener">Видео</a>`:''}</div>`; }
 function vmrReviewRows(list,who){
   return `<table class="vmr-list-table"><thead><tr><th>Дата</th><th>Салон</th><th>ВМР</th><th>Источник</th><th>Действие</th></tr></thead><tbody>${list.map(r=>{
-    const i=RV_ROWS.push(r)-1;
+    const i=rvRegister_(r);
     return `<tr><td>${esc(r.d||'Без даты')}</td><td><strong title="${esc(r.tt)}">${esc(vmrTT(r.tt))}</strong>${who&&r.fio?`<small>${esc(r.fio)}${leadTags(r.fio)}</small>`:''}</td><td>${vmrScoreBadge(r.s,1)}</td><td>${r.source==='manual'?'Ручной замер':'Отчёт ММБ'}</td><td><button type="button" data-ri="${i}">Открыть проверку</button>${/^https?:/i.test(r.link)?` <a href="${esc(r.link)}" target="_blank" rel="noopener">Видео</a>`:''}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
@@ -10655,7 +10655,7 @@ function vmrUiScopeReset_(){
   MV_EMP_CACHE=null; MV_EMP_REQ=null; TASKS_PREF=false; TASK_TAB=null;
   TASK_VMR_SCOPE=''; TASK_VMR_LIMIT=25; TASK_VMR_FILTER=emptyTaskVmrFilter(); TASK_REVIEW_FILTER=emptyTaskVmrFilter();
   VMR_REVIEW_SCOPE=''; VMR_REVIEW_FILTER={}; TASK_REVIEW_LIMIT=20; TASK_VMR_FILTER_OPEN=false; TASK_REVIEW_FILTER_OPEN=false;
-  RV_ROWS.length=0; VMR_H=[];
+  RV_ROWS.clear(); VMR_H=[];
   // Close in stack order to restore inert/focus; close events never reopen former scope.
   for(const modal of [...TASK_MODALS].reverse())modal.dispatchEvent(new Event('close'));
   document.querySelectorAll('.vm-modal').forEach(modal=>modal.dispatchEvent(new Event('close')));
@@ -12424,7 +12424,28 @@ function pushAsk(){
 }
 
 /* ---- полная анкета ВМР (по клику на проверку) ---- */
-const RV_ROWS = [];
+// Only connected legacy review controls retain a row. IDs are never reused.
+const RV_ROWS = new Map();
+let RV_NEXT=0, RV_PRUNE_QUEUED=false;
+function rvRegister_(row){
+  const id=++RV_NEXT;
+  RV_ROWS.set(id,{row,scope:vmrUiScope_()});
+  if(!RV_PRUNE_QUEUED){
+    RV_PRUNE_QUEUED=true;
+    queueMicrotask(()=>{
+      RV_PRUNE_QUEUED=false;
+      const connected=new Set([...document.querySelectorAll('.vm-ri[data-ri],button[data-ri]')].map(el=>Number(el.dataset.ri)));
+      const scope=vmrUiScope_();
+      for(const [key,record] of RV_ROWS)if(record.scope!==scope||!connected.has(key))RV_ROWS.delete(key);
+    });
+  }
+  return id;
+}
+function rvRowFor_(el){
+  if(!el?.isConnected)return null;
+  const item=RV_ROWS.get(Number(el.dataset.ri));
+  return item?.scope===vmrUiScope_()?item.row:null;
+}
 function vmrCoachMount(container,review,row){
   const module=globalThis.VMRWorkflow;if(!module||!container)return;
   const token=store.get('token'), login=store.get('login'), demo=DEMO, manager=vmrRole()!=='seller', scope=vmrUiScope_();
@@ -12461,7 +12482,7 @@ function vmrOpen(r){
   m.querySelector('.icon-btn').onclick=close; m.querySelector('.icon-btn').focus({preventScroll:true});
   if (r.fio && r.d) vmrCoachMount(m.querySelector('.vm-mb'),{source:'official',tt:r.tt,fio:r.fio,date:r.d,scen:r.scen,score:r.s},r);
 }
-document.addEventListener('click', e=>{ const it = e.target.closest('.vm-ri[data-ri],button[data-ri]'); if (!it || !it.isConnected || e.target.closest('a')) return; const r = RV_ROWS[+it.dataset.ri]; if (r) vmrOpen(r); });
+document.addEventListener('click', e=>{ const it = e.target.closest('.vm-ri[data-ri],button[data-ri]'); if (!it || e.target.closest('a')) return; const r = rvRowFor_(it); if (r) vmrOpen(r); });
 document.addEventListener('keydown', e=>{ if ((e.key==='Enter'||e.key===' ') && e.target.matches && e.target.matches('.vm-ri[data-ri]')){ e.preventDefault(); e.target.click(); } });
 
 /* =================== Рейтинг: общий и по направлениям, титулы лидеров =================== */
