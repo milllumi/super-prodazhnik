@@ -6,7 +6,7 @@ const norm=s=>String(s??'').normalize('NFC').replace(/\s+/g,' ').trim().toLocale
 const escapeDisplay=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const decodeDisplay=s=>String(s??'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
 function exactDate(row){
- const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(row.d??'').trim());if(!m)return null;
+ const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})\.?$/.exec(String(row.d??'').trim());if(!m)return null;
  const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));
  if(d.getUTCFullYear()!==+m[3]||d.getUTCMonth()+1!==+m[2]||d.getUTCDate()!==+m[1])return null;
  return d.toISOString().slice(0,10)

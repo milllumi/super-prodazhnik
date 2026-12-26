@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -9636,7 +9636,7 @@ function vmr19DefaultView(role){
 let vmr19Load;
 function vmr19LoadModule(){
  if(globalThis.VMR19)return Promise.resolve();
- if(!vmr19Load)vmr19Load=new Promise((finish,fail)=>{const s=document.createElement('script');s.src='vmr-dashboard-v19.js?v=sha256-76b6d14e377215d0d1987c27255573125d994a862e8972fc931b97d963217bc8';s.integrity='sha256-drbRTjdyFdDRmHwnJVVzEl2ZSoYuiXL8kxuX2WMhe8g=';s.crossOrigin='anonymous';s.onload=()=>globalThis.VMR19?finish():fail(Error('VMR module not ready'));s.onerror=()=>{s.remove();fail(Error('VMR module not ready'))};document.head.append(s)}).catch(e=>{vmr19Load=null;throw e});
+ if(!vmr19Load)vmr19Load=new Promise((finish,fail)=>{const s=document.createElement('script');s.src='vmr-dashboard-v19.js?v=sha256-d47e4084e0e4854a9164beaa2927e494276e6d91b5aa7b44d3f5b264da1b888e';s.integrity='sha256-1H5AhODkhUqRZL6qKSfklCdubZG1qntE0/WyZNobiI4=';s.crossOrigin='anonymous';s.onload=()=>globalThis.VMR19?finish():fail(Error('VMR module not ready'));s.onerror=()=>{s.remove();fail(Error('VMR module not ready'))};document.head.append(s)}).catch(e=>{vmr19Load=null;throw e});
  return vmr19Load;
 }
 function vmr19Mount(el){
