@@ -1,0 +1,60 @@
+/* Use existing site's theme tokens; no new themes or globals. */
+#referenceView {--ref-accent:var(--accent,var(--blue));--ref-radius:var(--r,20px);color:var(--text);min-width:0}
+#referenceView [hidden]{display:none!important}
+#referenceView button:disabled{opacity:.42;cursor:not-allowed}
+#referenceView .ref-header,#referenceView .ref-bar,#referenceView .ref-foot,#referenceView .ref-modalhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#referenceView h1{margin:0;font-size:clamp(28px,3vw,40px);letter-spacing:-.04em}
+#referenceView h2{margin:0;font-size:20px;letter-spacing:-.02em}
+#referenceView p,#referenceView small,#referenceView .ref-muted{color:var(--muted);margin:4px 0}
+#referenceView .ref-button{border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--text);font:inherit;font-weight:650;min-height:44px;padding:8px 12px;display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:5px;cursor:pointer}
+#referenceView .ref-primary{background:var(--ref-accent);color:#fff;border-color:transparent}
+#referenceView .ref-on{background:color-mix(in srgb,var(--ref-accent) 15%,var(--card));border-color:var(--ref-accent)}
+#referenceView .ref-button:focus-visible,#referenceView input:focus-visible,#referenceView select:focus-visible,#referenceView textarea:focus-visible{outline:2px solid var(--ref-accent);outline-offset:2px}
+#referenceView .ref-nav,#referenceView .ref-filters,#referenceView .ref-actions{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
+#referenceView .ref-hero,#referenceView .ref-card{border:1px solid var(--line);border-radius:var(--ref-radius);background:var(--card);box-shadow:var(--shadow);overflow:hidden}
+#referenceView .ref-hero{padding:21px}
+#referenceView .ref-search{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:13px;background:var(--bg);margin-top:11px}
+#referenceView .ref-search input{border:0;background:transparent;color:inherit;width:100%;min-width:0;min-height:44px;font:inherit}
+#referenceView .ref-search input::-webkit-search-cancel-button{display:none}
+#referenceView .ref-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:14px 0}
+#referenceView .ref-category{flex-direction:column;min-height:80px;overflow-wrap:anywhere}
+#referenceView .ref-category b{font-size:22px;color:var(--ref-accent)}
+#referenceView .ref-bar{margin:20px 0 12px}
+#referenceView .ref-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+#referenceView .ref-card{min-width:0}
+#referenceView .ref-thumb{background:linear-gradient(130deg,var(--ref-accent),#322b71);color:#fff;border:0;width:100%;height:145px;position:relative;display:grid;place-items:center;cursor:pointer}
+#referenceView .ref-thumb b{font-size:48px;color:white}
+#referenceView .ref-thumb span,#referenceView .ref-thumb small{position:absolute;background:#0006;color:white;font-size:12px;line-height:1;border-radius:6px;padding:6px 8px;top:10px;left:11px}
+#referenceView .ref-thumb small{top:auto;left:auto;bottom:10px;right:11px}
+#referenceView .ref-cardbody{padding:13px;display:grid;gap:8px}
+#referenceView .ref-title{border:0;background:transparent;color:var(--text);font:inherit;font-weight:750;text-align:left;padding:0;cursor:pointer;overflow-wrap:anywhere}
+#referenceView .ref-empty{grid-column:1/-1;text-align:center;padding:35px;color:var(--muted)}
+#referenceView .ref-row{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#referenceView .ref-row:last-child{border-bottom:0}
+#referenceView .ref-row>div{flex:1;min-width:190px}
+#referenceView .ref-row b,#referenceView .ref-row small{display:block;overflow-wrap:anywhere}
+#referenceView .ref-dialog{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:var(--ref-radius);padding:0;width:min(720px,calc(100% - 24px));max-height:88dvh;overflow:auto}
+#referenceView .ref-dialog::backdrop{background:#12102299}
+#referenceView .ref-modalhead{padding:12px 18px;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);z-index:1}
+#referenceView .ref-modalbody{padding:20px;overflow-wrap:anywhere}
+#referenceView .ref-steps>div{display:flex;align-items:flex-start;gap:12px;padding:12px;background:var(--bg);border-radius:10px;margin:9px 0;white-space:pre-wrap}
+#referenceView .ref-steps b{color:var(--ref-accent)}
+#referenceView .ref-player{display:grid;place-items:center;aspect-ratio:16/9;background:#171729;border-radius:15px;overflow:hidden}
+#referenceView .ref-player iframe{border:0;width:100%;height:100%}
+#referenceView .ref-form{display:grid;gap:12px}
+#referenceView .ref-form label{display:grid;gap:5px;font-weight:650}
+#referenceView .ref-form input,#referenceView .ref-form textarea,#referenceView .ref-form select{min-width:0;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit}
+#referenceView .ref-status,#referenceView .ref-msg{color:var(--muted)}
+@media(max-width:1050px){#referenceView .ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#referenceView .ref-grid{grid-template-columns:1fr}#referenceView .ref-thumb{height:160px}#referenceView .ref-categories{display:flex;overflow:auto;scrollbar-width:thin}#referenceView .ref-category{min-width:110px}#referenceView .ref-header{align-items:flex-start}#referenceView .ref-row>div{width:100%;flex:auto}}
+#referenceView .ref-preview{padding:14px}
+/* Small screens: Google Drive's embedded player requires a taller viewport for its controls. */
+@media(max-width:650px){
+  #referenceView .ref-player.ref-playing{aspect-ratio:auto;min-height:300px;grid-template-rows:minmax(0,1fr)}
+  #referenceView .ref-player iframe{min-width:0;min-height:0;height:300px}
+  #referenceView .ref-modalhead{flex-wrap:nowrap}
+  #referenceView .ref-modalhead>b{min-width:0;overflow-wrap:anywhere}
+  #referenceView .ref-modalhead>.ref-button{flex:none}
+}
+
+#referenceView .ref-video-external{margin-top:8px;text-decoration:none}
