@@ -17,9 +17,12 @@ async function upload(file,request,progress=()=>{},signal){
   let next;try{next=await request({action:'reference_media_chunk',id,offset:s.offset,data:b64(bytes)},signal)}catch(_){next={error:'upload_retry'}}
   if(next?.ok){if(next.offset<=s.offset&&!next.done)throw Error('Сервер не подтвердил часть файла.');s=next;retries=0;progress(s.offset/file.size);continue}
   if(!['upload_retry','upload_offset','busy'].includes(next?.error))throw Error(fail(next));
-  if(++retries>3)throw Error('Не удалось возобновить загрузку.');
-  await new Promise(r=>setTimeout(r,500*retries));check();const status=await request({action:'reference_media_status',id},signal);
-  if(!status?.ok){if(status?.error==='busy'||status?.error==='upload_retry')continue;throw Error(fail(status))}
+  let status; do{
+   if(++retries>3)throw Error('Не удалось возобновить загрузку.');
+   await new Promise(r=>setTimeout(r,500*retries));check();
+   try{status=await request({action:'reference_media_status',id},signal)}catch(_){check();status={error:'upload_retry'}}
+   check();if(!status?.ok&&!['busy','upload_retry'].includes(status?.error))throw Error(fail(status));
+  }while(!status?.ok);
   if(status.offset<s.offset)throw Error('Сервер вернул устаревшие данные.');
   s=status;progress(s.offset/file.size)
  }

@@ -2,7 +2,13 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference6-stream">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19">
+<style>/* VMR review: the content, not the underlying page, scrolls. */
+.vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
+.vm-modal .vm-mh{flex:0 0 auto}
+.vm-modal .vm-mb{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+@media(max-width:700px){.vm-modal .vm-mc{max-height:min(94vh,calc(100dvh - env(safe-area-inset-top,0px) - 6px))}.vm-modal .vm-mb{padding-bottom:max(16px,env(safe-area-inset-bottom))}}
+</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -4814,13 +4820,16 @@ const APP_READS=new Set(['data','data_warning','daily_sheet_plan','news_list','r
 async function api(body, opts){
   if (DEMO) return demoApi(body);
   try{ body.dev = devInfo(); }catch(e){}
-  const controller=!opts?.signal&&APP_READS.has(body.action)?new AbortController():null;
+  const callerSignal=opts?.signal;
+  const controller=(body.action==='reference_list'||(!callerSignal&&APP_READS.has(body.action)))?new AbortController():null;
+  const relay=controller&&callerSignal?()=>controller.abort(callerSignal.reason):null;
+  if(relay){if(callerSignal.aborted)relay();else callerSignal.addEventListener('abort',relay,{once:true});}
   const deadline=controller?setTimeout(()=>controller.abort(),60000):0;
   try{
     let last;
     for(let i=0;i<2;i++){
       let r;
-      try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),...(/^reference_(?:play|stream)_/.test(body.action)?{cache:'no-store'}:{}),signal:opts?.signal||controller?.signal});}
+      try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),...(/^reference_(?:play|stream)_/.test(body.action)?{cache:'no-store'}:{}),signal:controller?.signal||callerSignal});}
       catch(e){if(opts?.signal||controller?.signal.aborted)throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
       if(body.action==='cards_get'||body.action==='recon_get'){
         if(r.status===401||r.status===403)return {error:r.status===401?'auth':'forbidden'};
@@ -4831,7 +4840,7 @@ async function api(body, opts){
       return reply; // Keep the deadline active until the response body has been read.
     }
     throw last;
-  }finally{clearTimeout(deadline);}
+  }finally{clearTimeout(deadline);if(relay)callerSignal.removeEventListener('abort',relay);}
 }
 
 /* Shared keyboard rules for shell dialogs; keep native report dialogs independent. */
@@ -4916,7 +4925,7 @@ function shellClosePopovers(){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 let tmMobileHistory_=null;
-function showLogin(msg){globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;
+function showLogin(msg){referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;
   tmMobileHistory_=null;
   vmrReadReset();
   globalThis.SiteBootLoader?.finish();
@@ -5236,7 +5245,7 @@ async function submitLogin_(){
     else if(b.textContent==='Проверяем…')b.textContent=idleLabel;
   }
 }
-$('#btnLogout').onclick = ()=>{ globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;pinRecoveryClear_();clearPinResetTicket_();store.del('super:pin-reset-device'); if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
+$('#btnLogout').onclick = ()=>{ referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;pinRecoveryClear_();clearPinResetTicket_();store.del('super:pin-reset-device'); if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
 function canManualSiteRefresh(){
   return !$('#app').hidden&&DATA?.role==='manager'&&DATA.roleTitle==='ТМ'&&!!store.get('token');
 }
@@ -5422,6 +5431,64 @@ sellerDesktop.addEventListener('change',()=>{
 function reportWait(key,text){
   return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
+/* ---------- optional reference assets; no request before opening Reference ---------- */
+const REFERENCE_ASSET_GROUPS = [["reference.css?v=sha256-0f0c4eefeb492718b0b7f38e5f3b722979b9a5e604336fa95a87dc305b591881", "reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb", "reference-rich.css?v=sha256-df8c78fd58937f0899d425e3ee7f4e1a3c2b12cbccb30f930c8973717dcd743e"], ["reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637", "reference-stream.js?v=sha256-654fe99d83fd54933fc954affdfbb8474f863272c83149c86d9322ea98c889fe", "reference-rich.js?v=sha256-696f72c5ed338d540051261e048962c3ccd718b69181736b451f83e87cbfb3f2", "reference-upload.js?v=sha256-a1d17a09b2b94d1747c5342afdba52a5f41866aa4b0e8107eeee8e94d2cb376f"], ["reference.js?v=sha256-9410f23fe2b6a4d8af2e33010e7bddd7e61156045beeaf396d8bc2044126483f"]];
+const referenceAssetLoads = new Map();
+let referenceAssetsJob = null, referenceMountTicket = 0;
+function referenceAsset_(url){
+  if(referenceAssetLoads.has(url))return referenceAssetLoads.get(url);
+  const css=url.split('?')[0].endsWith('.css');
+  const el=document.createElement(css?'link':'script');
+  // The new service worker can take over while an older app tab is still open.
+  // Never run or style with a different version served under the older URL.
+  const hash=/[?&]v=sha256-([a-f0-9]{64})$/.exec(url)?.[1];
+  if(hash)el.integrity='sha256-'+btoa(String.fromCharCode(...hash.match(/../g).map(h=>parseInt(h,16))));
+  if(css){el.rel='stylesheet';el.href=url;}else{el.async=false;el.src=url;}
+  const job=new Promise((resolve,reject)=>{
+    el.onload=()=>resolve();
+    el.onerror=()=>{el.remove();reject(new Error('reference_asset'));};
+    document.head.append(el);
+  }).catch(err=>{referenceAssetLoads.delete(url);throw err;});
+  referenceAssetLoads.set(url,job);
+  return job;
+}
+function ensureReferenceAssets_(){
+  if(!referenceAssetsJob){
+    const job=REFERENCE_ASSET_GROUPS.reduce((prior,group)=>prior.then(()=>Promise.all(group.map(referenceAsset_))),Promise.resolve())
+      .then(()=>{if(typeof globalThis.ReferenceGuide?.mount!=='function')throw new Error('reference_app');})
+      .catch(err=>{
+        if(referenceAssetsJob===job)referenceAssetsJob=null;
+        if(!globalThis.ReferenceGuide?.mount){
+          for(const [url] of referenceAssetLoads)if(url.split('?')[0]==='reference.js')referenceAssetLoads.delete(url);
+        }
+        throw err;
+      });
+    referenceAssetsJob=job;
+  }
+  return referenceAssetsJob;
+}
+function openReference_(){
+  const host=$('#referenceView'), token=store.get('token'), who=store.get('login'), ticket=++referenceMountTicket;
+  if(!host||!token)return;
+  const valid=()=>ticket===referenceMountTicket&&!$('#app').hidden&&!host.hidden&&WRAP.dataset.tab==='reference'&&store.get('token')===token&&store.get('login')===who;
+  const loader=()=>reportWait('reference','Загружаем справочник…');
+  host.innerHTML=loader();
+  ensureReferenceAssets_().then(()=>{
+    if(!valid())return;
+    globalThis.ReferenceGuide.mount(host,{
+      request:(body,signal)=>api({...body,token},{signal}),
+      valid,
+      localKey:String(who||'').toLowerCase(),
+      loader,
+      onAuth:()=>showLogin('Сессия истекла. Войдите снова.')
+    });
+  }).catch(()=>{
+    if(!valid())return;
+    host.innerHTML='<div class="card empty" role="status">Не удалось загрузить справочник. Если сайт недавно обновился, обновите страницу. <button type="button" class="chipb">Повторить</button></div>';
+    host.querySelector('button').onclick=openReference_;
+  });
+}
+
 function setTab(t){
   if(t==='seabattle'&&(ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks))return;
   const legacyRisk=t==='forecast'||t==='analytics-risk';
@@ -5429,7 +5496,7 @@ function setTab(t){
   if(legacyRisk)t=openRisk?'analytics':'main';
   const previousReportRoute=WRAP.dataset.tab;
   if(t==='reference'&&!DATA)return;
-  if(t!=='reference'){globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;}
+  if(t!=='reference'){referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;}
   const receiptPage=t==='attach-analytics'&&receiptDashVisible();
   const commentsPage=t==='attach-comments'&&receiptDashVisible();
   if(receiptPage||commentsPage)t='attach';
@@ -5494,14 +5561,7 @@ function setTab(t){
   if(t==='reference'){
     $('#content').hidden=true;$('#mgrView').hidden=true;
     $('#referenceView').hidden=false;
-    const token=store.get('token'),who=store.get('login');
-    globalThis.ReferenceGuide?.mount($('#referenceView'),{
-      request:(body,signal)=>api({...body,token},{signal}),
-      valid:()=>!$('#app').hidden&&WRAP.dataset.tab==='reference'&&!!token&&store.get('token')===token&&store.get('login')===who,
-      localKey:String(who||'').toLowerCase(),
-      loader:()=>reportWait('reference','Загружаем справочник…'),
-      onAuth:()=>showLogin('Сессия истекла. Войдите снова.')
-    });
+    openReference_();
   }else if(previousReportRoute==='reference'&&t!=='news'&&DATA){ if(ROLE==='manager')$('#mgrView').hidden=false;else $('#content').hidden=false; }
   if(ROLE==='seller')globalThis.ThemeAvatars?.refresh($('#ratingCard'),true);
   globalThis.ReportMotion?.show(previousReportRoute,t,ROLE);
@@ -9565,7 +9625,44 @@ function anVmrClassic(all,partial=false){
   const rev = vmrRevCard(base,vmrRole(),showYear);
   return prefix+`<div class="stack">${head}${dyn}${t1}${t2}${t3}${t4}${rev}</div>`;
 }
+let vmr19LegacyScope='';
+function vmr19DefaultView(role){
+ if(!['tm','manager'].includes(role)||!Array.isArray(DATA?.kpiShops)||!DATA.kpiShops.length)return false;
+ if(role==='tm'&&DATA.roleTitle!=='ТМ'||role==='manager'&&!['РТТ','УТТ'].includes(DATA.roleTitle))return false;
+ if(vmr19LegacyScope===vmrScopeKey(role))return false;
+ // Existing saved slices and custom global filters remain in their original report; never silently ignore them.
+ return !['y','m','w','src','sc','fio','period','quality'].some(k=>VMRS[k]&&VMRS[k]!=='all')&&!(VMRS.tt||[]).length&&(!VMRS.tm||VMRS.tm==='all'||vmrTmKey(VMRS.tm).split(' ')[0]===vmrTmKey(DATA.name).split(' ')[0]);
+}
+let vmr19Load;
+function vmr19LoadModule(){
+ if(globalThis.VMR19)return Promise.resolve();
+ if(!vmr19Load)vmr19Load=new Promise((finish,fail)=>{const s=document.createElement('script');s.src='vmr-dashboard-v19.js?v=sha256-76b6d14e377215d0d1987c27255573125d994a862e8972fc931b97d963217bc8';s.integrity='sha256-drbRTjdyFdDRmHwnJVVzEl2ZSoYuiXL8kxuX2WMhe8g=';s.crossOrigin='anonymous';s.onload=()=>globalThis.VMR19?finish():fail(Error('VMR module not ready'));s.onerror=()=>{s.remove();fail(Error('VMR module not ready'))};document.head.append(s)}).catch(e=>{vmr19Load=null;throw e});
+ return vmr19Load;
+}
+function vmr19Mount(el){
+ const host=el.querySelector('[data-vmr19-host]');if(!host)return false;
+ const role=vmrRole(),scope=vmrScopeKey(role),token=store.get('token'),login=store.get('login');
+ const valid=()=>host.isConnected&&!$('#app')?.hidden&&scope===vmrScopeKey(vmrRole())&&token===store.get('token')&&login===store.get('login')&&ANCACHE.vmrScope===scope&&!ANCACHE.vmrReviewPartial;
+ if(!globalThis.VMR19){
+  if(!valid())return true;host.textContent='Открываем отчёт ВМР…';
+  vmr19LoadModule().then(()=>{if(valid())vmr19Mount(el)}).catch(()=>{if(!valid())return;vmr19LegacyScope=scope;el.innerHTML=anVmr(ANCACHE.vmrStats,false);vmrBind();const m=document.createElement('p');m.className='sub';m.textContent='Новый вид не загрузился. Доступен прежний отчёт.';el.prepend(m)});return true;
+ }
+ if(role==='manager'&&!globalThis.VMR19.boundRowsValid(ANCACHE.vmrStats,DATA.kpiShops)){
+  el.replaceChildren();const info=document.createElement('p');info.className='sub';info.setAttribute('role','status');info.textContent='Не удалось подтвердить салоны в отчёте. Обновите источники ВМР.';el.append(info);return true;
+ }
+ const legacy=()=>{if(!valid())return;vmr19LegacyScope=scope;el.innerHTML=anVmr(ANCACHE.vmrStats,false);vmrBind()};
+ const sources=()=>{if(!valid())return;const extra=el.closest('#vmrc,#m-vmr')?.querySelector('.vmr-extra');if(extra){extra.open=true;extra.scrollIntoView({block:'start'});extra.querySelector('summary')?.focus({preventScroll:true})}else{const button=el.closest('#vmrc,#m-vmr')?.querySelector('#vmrHistory');button?.scrollIntoView({block:'center'});button?.focus({preventScroll:true})}};
+ const manual=()=>{if(!valid())return;if(TASK_OPEN)$('#tasksModal')?.dispatchEvent(new Event('close'));TASK_TAB='vmr';tasksOpen()};
+ try{
+  if(globalThis.VMR19.mount(host,{role,roleTitle:DATA.roleTitle,actorName:DATA.name,boundShops:DATA.kpiShops,rows:ANCACHE.vmrStats,complete:!ANCACHE.vmrReviewPartial,valid,legacy,sources,manual,openReview:r=>{if(valid())vmrOpen(r)}})){
+   const slices=el.closest('#vmrc,#m-vmr')?.querySelector('[data-vmr-slices]');if(slices)slices.hidden=true;return true
+  }
+ }catch(e){console.warn('VMR dashboard unavailable; retaining previous report')}
+ vmr19LegacyScope=scope;el.innerHTML=anVmr(ANCACHE.vmrStats,false);vmrBind();const warning=document.createElement('p');warning.className='sub';warning.textContent='Новый отчёт временно недоступен: требуется сверить привязки или даты. Показан прежний отчёт.';el.prepend(warning);return true
+}
+
 function anVmr(all,partial=false){
+  if(!partial&&all?.length&&vmr19DefaultView(vmrRole()))return '<div data-vmr19-host></div>';
   if (!renewedDesign()) return anVmrClassic(all,partial);
   if (!all || !all.length) return '<div class="card empty">Нет доступных проверок ВМР.</div>';
   const tms=vmrTmOptions(all);
@@ -9681,6 +9778,11 @@ function anVmr(all,partial=false){
 }
 function vmrBind(){
   const el = $('#anVmr'); if (!el) return;
+  if(vmr19Mount(el))return;
+  const slices=el.closest('#vmrc,#m-vmr')?.querySelector('[data-vmr-slices]');if(slices)slices.hidden=false;
+  if(!ANCACHE.vmrReviewPartial&&['tm','manager'].includes(vmrRole())&&['ТМ','РТТ','УТТ'].includes(DATA?.roleTitle)&&Array.isArray(DATA?.kpiShops)&&DATA.kpiShops.length){
+    const reset=document.createElement('button');reset.type='button';reset.className='chipb';reset.textContent='Новый отчёт ВМР';reset.onclick=()=>{vmr19LegacyScope='';VMRS={tm:null,y:'all',m:'all',sc:'all',tt:[],w:'all',src:'all',fio:'all',dd:false};el.innerHTML=anVmr(ANCACHE.vmrStats,false);vmrBind()};el.prepend(reset)
+  }
   const redraw=()=>{ el.classList.add('vm-still'); el.innerHTML=anVmr(ANCACHE.vmrStats,ANCACHE.vmrReviewPartial); vmrBind(); };
   const button=el.querySelector('[data-vmr-filters]');
   const dialog=el.querySelector('#vmrFilters');
@@ -12266,7 +12368,7 @@ function vmrOpen(r){
       <tr class="tot"><td>Итоговая оценка</td><td class="r"><b style="color:${vmrColor(r.s)}">${vmrScoreText(r.s,2)} · ${vmrState(r.s)}</b></td></tr>${rest.map(x=>`<tr><td>${esc(x[0])}</td><td class="t">${esc(x[1])}</td></tr>`).join('')}
       <tr class="cm"><td colspan="2"><b>💬 Комментарий</b><div>${cm?esc(cm).replace(/\n/g,'<br>'):'<span class="muted">Комментария нет</span>'}</div></td></tr></tbody></table>
       ${/^https?:/i.test(r.link)?`<a class="btn" style="margin-top:12px;display:inline-flex" href="${esc(r.link)}" target="_blank" rel="noopener">🎥 Открыть видео</a>`:''}<div class="note-s" style="margin-top:8px">Заполнено пунктов: ${used}. «—» — пункт не применялся в этой проверке.</div></div></div>`;
-  const opener=document.activeElement;
+  const opener=document.activeElement?.shadowRoot?.activeElement||document.activeElement;
   document.body.appendChild(m);
   const close=taskModalControls(m,opener);
   m.querySelector('.icon-btn').onclick=close; m.querySelector('.icon-btn').focus({preventScroll:true});
@@ -12570,6 +12672,6 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-copy.js?v=sha256-029f55668556633c3522bc7b4e4326884f3466fc5de52a2214a9fed0adb1d0da" defer></script>
 <script src="pivot-core.js"></script>
 <script src="tm-tools.js?v=sl-standard1"></script>
-<link rel="stylesheet" href="reference.css?v=sha256-249edc3482260582b46eb13b24a85cf6bd47d52f97aed8b11234a193fb0dc2a0"><script src="reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb"></script><script src="reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637"></script><script src="reference-stream.js?v=sha256-654fe99d83fd54933fc954affdfbb8474f863272c83149c86d9322ea98c889fe"></script><script src="reference-rich.js?v=sha256-593bd3475a05b883dd536ecd5cd80b45b60a4b53c5dccd5dba1f262a21ef7cd0"></script><script src="reference-upload.js?v=sha256-1093c82d832ff41f2199102d23724daaf67de44df7b9ee4ad9b4ae590339ff3d"></script><link rel="stylesheet" href="reference-rich.css?v=sha256-df758fe7f99bdb73d913cda138e04ba65f83f39b5fb2f34ee8df27743a5eeae2"><script src="reference.js?v=sha256-31b49b982dbfd5a4935c56c12fe44d8415d247c60284f218504d64eab150674a"></script>
+
 </body>
 </html>

@@ -58,9 +58,9 @@ function userScopeSignature_(user, shops, access) {
     (access || []).map(function (a) { return [a.key, norm_(a.roleTitle), !!a.manager]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })
   ]);
 }
-function userDataKey_(ss, user, access) {
+function userDataKey_(ss, user, access, calcRevision) {
   const shops = (kpiShops_(ss, access) || {})[user.key] || [];
-  const revision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
+  const revision = calcRevision === undefined ? PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '' : calcRevision;
   const nearKukmorRev = user.manager && shops.some(function (name) { return nearKukmorOwner_(name); }) ? '|near-kukmor2' : '';
   const nearYamRev = user.manager && shops.some(function (name) { return nearYamashevaAllowed_(name, user.roleTitle); }) ? '|near-yamasheva-t2-v1' : '';
   const nearRev = nearKukmorRev + nearYamRev;
@@ -76,11 +76,31 @@ function freshAllowed_(action) {
 function softDrop_(req) {                                   // «Обновить» во время чужого пересчёта: сбрасываем только личный ответ, общие модели уже пересчитываются
   try { if (req.action === 'data' && req.token) { const ss = ss_(), user = sessionUser_(ss, req.token); if (user) cacheDrop_(userDataKey_(ss, user, readAccessRaw_(ss))); } } catch (e) {}
 }
-function cacheDrop_(key) { try { CacheService.getScriptCache().remove('c:' + CACHE_EPOCH + ':' + key); } catch (e) {} }
-function cachePut_(key, ttl, val) {              // записать значение в тот же кэш, что читает cached_ (gzip, кусками)
+// App data read memo: only shared calculation snapshots, only one authenticated data request.
+const DATA_READ_MEMO_KEYS_ = new Set(['kpi:id','plan','dl:model','salons','mplan','sched','sales:rows3','sales:agg2','sales:details','goals:table','income','sales:income']);
+const DATA_READ_MEMO_LIMIT_ = 4 * 1024 * 1024; // code units, not an unbounded copy of the workbook
+let DATA_READ_MEMO_ = null;
+function dataReadMemoForget_(key) {
+  const memo = DATA_READ_MEMO_;
+  if (memo && memo.values[key] !== undefined) {
+    memo.units -= memo.values[key].length;
+    delete memo.values[key];
+  }
+}
+function dataReadMemoRemember_(key, json) {
+  const memo = DATA_READ_MEMO_;
+  if (!memo || !DATA_READ_MEMO_KEYS_.has(key) || typeof json !== 'string') return;
+  dataReadMemoForget_(key);
+  if (memo.units + json.length > DATA_READ_MEMO_LIMIT_) return;
+  memo.values[key] = json;
+  memo.units += json.length;
+}
+function cacheDrop_(key) { dataReadMemoForget_(key); try { CacheService.getScriptCache().remove('c:' + CACHE_EPOCH + ':' + key); } catch (e) {} }
+function cachePut_(key, ttl, val, json) {              // записать значение в тот же кэш, что читает cached_ (gzip, кусками)
+  dataReadMemoForget_(key);
   key = CACHE_EPOCH + ':' + key;
   try {
-    const c = CacheService.getScriptCache(), b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(val), 'text/plain', 'v.json')).getBytes());
+    const c = CacheService.getScriptCache(), b64 = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(json === undefined ? JSON.stringify(val) : json, 'text/plain', 'v.json')).getBytes());
     const SZ = 90000, n = Math.ceil(b64.length / SZ), o = {};
     for (let i = 0; i < n; i++) o['c:' + key + ':' + i] = b64.substr(i * SZ, SZ);
     o['c:' + key] = String(n);
@@ -89,6 +109,8 @@ function cachePut_(key, ttl, val) {              // записать значе�
 }
 function cached_(key, ttl, fn) {
   const rawKey = key;
+  const memoJson = DATA_READ_MEMO_ && DATA_READ_MEMO_.values[rawKey];
+  if (typeof memoJson === 'string') return JSON.parse(memoJson); // independent object for each consumer
   key = CACHE_EPOCH + ':' + key;
   const c = CacheService.getScriptCache();
   // пересчёт «с нуля» (FRESH_) раньше пересчитывал одну и ту же модель при КАЖДОМ обращении внутри запуска — отсюда тайм-ауты 6 минут.
@@ -101,12 +123,20 @@ function cached_(key, ttl, fn) {
         const ks = []; for (let i = 0; i < n; i++) ks.push('c:' + key + ':' + i);
         const parts = c.getAll(ks); let s = '';
         for (let i = 0; i < n && s !== null; i++) s = parts[ks[i]] == null ? null : s + parts[ks[i]];
-        if (s !== null) return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(s), 'application/x-gzip')).getDataAsString());
+        if (s !== null) {
+          const json = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(s), 'application/x-gzip')).getDataAsString();
+          const val = JSON.parse(json);
+          dataReadMemoRemember_(rawKey, json);
+          return val;
+        }
       }
     } catch (e) {}
   }
   const val = fn();
-  cachePut_(rawKey, ttl, val);
+  let json;
+  if (DATA_READ_MEMO_ && DATA_READ_MEMO_KEYS_.has(rawKey)) { try { json = JSON.stringify(val); } catch (_) {} }
+  cachePut_(rawKey, ttl, val, json);
+  dataReadMemoRemember_(rawKey, json);
   if (FRESH_) { try { const js = JSON.stringify(val); if (js !== undefined) MEM_[key] = js; } catch (e) {} }
   return val;
 }
@@ -516,15 +546,22 @@ function data_(req) {
   const matches=access.filter(a=>a.key===key), user=matches.length===1?matches[0]:null;
   if (!user) return { error: 'auth' };                // убрали из списка «Доступ» — доступ закрыт сразу
   AUTH_LIVE_ = true; AUTH_SHOPS_ = null;
+  const priorDataReadMemo = DATA_READ_MEMO_;
+  DATA_READ_MEMO_ = FRESH_ ? null : {values: Object.create(null), units: 0};
+  try { return dataForAuthorizedUser_(req, key, ss, access, user); }
+  finally { DATA_READ_MEMO_ = priorDataReadMemo; }
+}
+function dataForAuthorizedUser_(req, key, ss, access, user) {
   // VMR watch runs on the authenticated background poll or the scheduled warmer.
   // Never perform it synchronously in the first work-screen response.
   try { const vk = 'vis:' + key, cc = CacheService.getScriptCache(); if (!cc.get(vk)) { cc.put(vk, '1', 3600); authLog_(user, 'визит', req.dev); } } catch (e) {}
-  const accessRevision = userDataKey_(ss, user, access);
+  const calcRevision = PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '';
+  const accessRevision = userDataKey_(ss, user, access, calcRevision);
   const out0 = cached_(accessRevision, TTL_, function () {
     const d = user.manager ? managerData_(ss, user, access) : sellerData_(ss, user, access);
-    d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d;
+    d.updated = new Date().toISOString(); return d;
   });
-  const lead = leadersLive_(ss, access), out = Object.assign({}, out0, { leaders: lead, accessRevision: accessRevision, calcRevision: PropertiesService.getScriptProperties().getProperty('TARIFFS_REV') || '' });
+  const lead = leadersLive_(ss, access), out = Object.assign({}, out0, { leaders: lead, accessRevision: accessRevision, calcRevision: calcRevision });
   if(user.roleTitle==='ТМ'){
     if(req.deferWarnings===true)out.warningDeferred=true;
     else try{const warning=dataWarning_(ss);if(warning)out.dataWarn=warning;}catch(e){}
@@ -534,7 +571,7 @@ function data_(req) {
   const res = Object.assign({}, out, { guest: { until: new Date(g.until).toISOString(), sections: g.secs } });
   if (['dayres', 'dayplan', 'analytics'].some(function (k) { return g.secs.indexOf(k) >= 0; })) {      // «вид ТМ»: данные по всей сети ТМ
     const tmU = access.filter(function (a) { return a.roleTitle === 'ТМ' && a.manager; })[0];
-    if (tmU) res.tmData = cached_(userDataKey_(ss, tmU, access), TTL_, function () { const d = managerData_(ss, tmU, access); d.leaders = leaders_(ss, access); d.updated = new Date().toISOString(); return d; }); if (res.tmData) res.tmData = Object.assign({}, res.tmData, { leaders: lead });
+    if (tmU) res.tmData = cached_(userDataKey_(ss, tmU, access, calcRevision), TTL_, function () { const d = managerData_(ss, tmU, access); d.updated = new Date().toISOString(); return d; }); if (res.tmData) res.tmData = Object.assign({}, res.tmData, { leaders: lead });
   }
   return res;
 }

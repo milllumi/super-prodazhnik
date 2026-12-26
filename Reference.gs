@@ -29,7 +29,7 @@ function refRead_(sh){
 }
 function refPublic_(s,tm){
  return {ok:true,revision:s.revision,canManage:tm,categories:s.categories,
-  items:s.items.filter(x=>tm||x.status==='published').map(x=>({id:x.id,cat:x.cat,type:x.type,title:x.title,summary:x.summary,body:x.body,keywords:x.keywords,status:x.status,link:x.link,updated:x.updated,duration:x.duration,color:x.color}))};
+  items:s.items.filter(x=>tm||x.status==='published').map(x=>({id:x.id,cat:x.cat,type:x.type,title:x.title,summary:x.summary,body:x.body,keywords:x.keywords,status:x.status,link:x.link,updated:x.updated,duration:x.duration,color:x.color,author:x.type==='article'?(x.author||''):''}))};
 }
 function refChange_(s,req){
  const id=req.id,cmd=req.command,ev={};
@@ -54,19 +54,23 @@ function refChange_(s,req){
  }
  if(cmd==='material_save'){
   if(!refValidId_(id)||!s.categories.some(x=>x[0]===req.cat&&x[0]!=='all')||!['video','article'].includes(req.type)||!['draft','published'].includes(req.status))return {error:'bad_value'};
-  const title=refStr_(req.title,100,true),summary=refStr_(req.summary,220,true),keywords=refStr_(req.keywords,240,false);
+  const title=refStr_(req.title,100,true),keywords=refStr_(req.keywords,240,false);
+  const prior=s.items.find(x=>x.id===id);
+  const author=req.type==='article'?refStr_(req.author===undefined?(prior?.author||''):req.author,120,false):'';
+  let summary=refStr_(req.type==='article'&&req.summary===undefined?(prior?.summary||''):req.summary,220,req.type==='video');
   let body=refStr_(req.body,12000,req.type==='article'),rich=null;
   if(body&&body.startsWith(RefSchema.prefix)){
     rich=RefSchema.unpack(body);if(!rich)return {error:'bad_value'};
     body=RefSchema.pack(rich);
     if(!body||req.type==='article'&&!RefSchema.text(rich).trim()&&!rich.some(n=>['img','video','figure'].includes(n.tag)))return {error:'bad_value'};
   }
-  if(title===null||summary===null||body===null||keywords===null)return {error:'bad_value'};
+  if(title===null||summary===null||body===null||keywords===null||author===null)return {error:'bad_value'};
+  if(!summary&&req.type==='article')summary=(rich?RefSchema.text(rich):body).replace(/\s+/g,' ').slice(0,200).trim()||'Статья с медиа';
   const link=req.type==='video'?refMedia_(req.link):'';
   if(req.type==='video'&&req.status==='published'&&!link)return {error:'bad_media'};
   if(req.type==='video'&&req.link&&!link)return {error:'bad_media'};
   if(!s.items.some(x=>x.id===id)&&s.items.length>=500)return {error:'capacity'};
-  return {item:{id,cat:req.cat,type:req.type,title,summary,body,keywords,status:req.status,link:link||'',updated:refMoscowDay_(),duration:req.type==='video'?'Видео':Math.max(1,Math.ceil((rich?RefSchema.text(rich).length:body.length)/900))+' мин',color:'violet'}};
+  return {item:{id,cat:req.cat,type:req.type,title,summary,body,keywords,author,status:req.status,link:link||'',updated:refMoscowDay_(),duration:req.type==='video'?'Видео':Math.max(1,Math.ceil((rich?RefSchema.text(rich).length:body.length)/900))+' мин',color:'violet'}};
  }
  if(cmd==='material_status'){
   const x=s.items.find(x=>x.id===id);if(!x||!['draft','published'].includes(req.status))return {error:'bad_value'};
@@ -95,7 +99,9 @@ function referenceRequest_(req){
   if(!refValidId_(req.opId)||!Number.isSafeInteger(req.revision)||req.revision<0)return {error:'bad_request'};
   // Same request may be resent by existing api() after transport failure.
   // Never apply it twice; reject reuse of an operation ID with different data.
-  const signature=JSON.stringify([req.command,req.id,req.name,req.direction,req.cat,req.type,req.title,req.summary,req.body,req.keywords,req.status,req.link]);
+  const sigParts=[req.command,req.id,req.name,req.direction,req.cat,req.type,req.title,req.summary,req.body,req.keywords,req.status,req.link];
+  if(req.author!==undefined)sigParts.push(['author',req.author]);
+  const signature=JSON.stringify(sigParts);
   const prior=s.ops[req.opId];
   if(prior)return prior.signature===signature?refPublic_(s,true):{error:'operation_conflict'};
   if(s.revision!==req.revision)return {error:'revision_conflict'};

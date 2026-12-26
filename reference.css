@@ -61,3 +61,32 @@
 
 /* Keep reference isolated when a background KPI refresh re-renders reports. */
 #wrap[data-tab="reference"] #mgrView,#wrap[data-tab="reference"] #content{display:none!important}
+
+/* Open UI / native modal surface: video is its own viewport on narrow touch displays.
+   Catalog and desktop keep their original navigation. */
+#referenceView .ref-video-page{box-sizing:border-box;overflow-x:hidden;overscroll-behavior:contain}
+#referenceView .ref-video-page .ref-modalhead{flex-wrap:nowrap}
+#referenceView .ref-video-page .ref-modalhead>b{flex:1;min-width:0;overflow-wrap:anywhere}
+#referenceView .ref-video-page [data-video-host],#referenceView .ref-video-page [data-article-host],#referenceView .ref-video-page .ref-embed,#referenceView .ref-video-page .ref-embed-stage{min-width:0;max-width:100%;box-sizing:border-box}
+#referenceView .ref-video-page .ref-embed-stage>video,#referenceView .ref-video-page .ref-embed-stage>iframe{max-width:100%;min-width:0;object-fit:contain}
+@media(max-width:650px){
+ html:has(#referenceView .ref-video-page[open]){overflow:hidden;overscroll-behavior:none}
+ #referenceView .ref-video-page{position:fixed;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:var(--bg);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+ #referenceView .ref-video-page .ref-modalhead{padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));align-items:center;gap:10px;box-sizing:border-box}
+ #referenceView .ref-video-page .ref-modalbody{padding:12px max(12px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));min-width:0;overflow-x:hidden;box-sizing:border-box}
+ #referenceView .ref-video-page .ref-embed-stage:has(video){aspect-ratio:auto;min-height:0;max-height:68dvh;display:grid;place-items:center}
+ #referenceView .ref-video-page .ref-embed-stage:has(video) video{width:100%;height:auto;max-height:68dvh;min-height:0;object-fit:contain}
+ #referenceView .ref-video-page .ref-embed-stage:has(iframe){aspect-ratio:16/9;min-height:180px}
+ #referenceView .ref-video-page .ref-embed-stage:has(iframe) iframe{height:100%;width:100%;min-height:0}
+}
+
+#referenceView .ref-button:is([data-clear],[data-fav]){min-width:44px}
+
+#referenceView .ref-search-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-top:8px;color:var(--muted);font-size:.875em}
+#referenceView .ref-search-notice span{min-width:0;overflow-wrap:anywhere}
+#referenceView .ref-search-notice strong{color:var(--text)}
+/* Open UI / 44px targets, focus and tested preset contrast. */
+#referenceView .ref-primary{background:#0759aa;background:color-mix(in srgb,var(--ref-accent) 80%,black)}
+#referenceView .ref-button{min-inline-size:44px}
+#referenceView .ref-title{min-block-size:44px}
+#referenceView :is(.ref-thumb,.ref-title):focus-visible{outline:2px solid var(--ref-accent);outline-offset:-3px}
