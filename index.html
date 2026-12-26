@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1-refsearch2-ime1-inputscope1">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1-refsearch2-ime1-inputscope1-exportscope1-pivotscope1-oldtablock3">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -4729,6 +4729,44 @@ const store = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}
 let DEMO = !API_URL || store.get('demoMode')==='1';
 const byDate = (a,b) => Number(a.slice(0,2)) - Number(b.slice(0,2));
 let DATA = null, SEL = 'all', DIRSEL = 'all', ROLE = 'seller';
+let oldTabLocked_=false, oldTabIdentity_=null;
+const oldTabControllers_=new Set();
+let sharedExportIdentity=null, sharedExportEpoch=0, sharedExportNeedsReload=false;
+function sharedExportRevoke_(){sharedExportIdentity=null;sharedExportEpoch++;sharedExportNeedsReload=false;}
+function sharedExportInvalidate_(){sharedExportRevoke_();sharedExportNeedsReload=true;}
+function sharedExportBind_(data,token,login){
+  if(sharedExportNeedsReload)return;
+  const scope=reportDataScope(data),prior=sharedExportIdentity;
+  if(prior&&(prior.token!==token||prior.login!==login)){sharedExportInvalidate_();return;}
+  if(!prior||prior.scope!==scope)sharedExportEpoch++;
+  sharedExportIdentity={data,token,login,scope};
+}
+function sharedExportLive_(){
+  const s=sharedExportIdentity;
+  return !sharedExportNeedsReload&&!!s&&!!DATA&&DATA===s.data&&!!s.token&&!!s.login&&store.get('token')===s.token&&store.get('login')===s.login&&!$('#app').hidden&&reportDataScope(DATA)===s.scope;
+}
+function sharedExportContext_(card,xl=false){
+  if(!card?.isConnected||!sharedExportLive_()||(xl&&!canXl()))return null;
+  const epoch=sharedExportEpoch,guest=!!GV;
+  if(guest&&!(Date.parse(DATA.guest?.until)>Date.now()))return null;
+  return ()=>epoch===sharedExportEpoch&&sharedExportLive_()&&(!xl||canXl())&&(!guest||Date.parse(DATA.guest?.until)>Date.now());
+}
+function requireSharedExport_(current){
+  if(!current?.())throw Object.assign(Error('Export scope changed'),{code:'export_scope_changed'});
+}
+function sharedExportNotice_(){if(!$('#app').hidden)xToast(sharedExportNeedsReload?'Сеанс изменился в другой вкладке. Обновите страницу для экспорта.':'Сеанс или доступ изменился. Откройте отчёт заново.');}
+window.addEventListener('storage',e=>{
+  if(e.storageArea===localStorage&&(e.key===null||e.key==='token'||e.key==='login')&&(e.key===null||e.oldValue!==e.newValue))sharedExportInvalidate_();
+});
+let pivotAcceptedIdentity=null;
+function pivotIdentityKey_(data,token,login){return JSON.stringify([token,login,reportDataScope(data),data.month,data.calcRevision]);}
+function pivotAcceptIdentity_(data,session){
+  if(!session||store.get('token')!==session.token||store.get('login')!==session.login){pivotAcceptedIdentity=null;return;}
+  pivotAcceptedIdentity={data,token:session.token,login:session.login,key:pivotIdentityKey_(data,session.token,session.login)};
+}
+window.addEventListener('storage',e=>{
+  if(e.storageArea===localStorage&&(e.key===null||e.key==='token'||e.key==='login')&&(e.key===null||e.oldValue!==e.newValue))pivotAcceptedIdentity=null;
+});
 
 const MVM_LOCAL = window.VmrOffline?.make(()=>window.sessionStorage);
 let MVM_STATUS = '', MVM_SEND = null, MVM_FORM = null, MVM_RETRY = 0, MVM_FAILS = 0, MVM_TOKEN = '';
@@ -4824,30 +4862,39 @@ function apiReplaySafe_(body){
     (body.action==='news_moderate'&&body.newsWriteVersion===1&&['approve','reject'].includes(body.decision));
 }
 async function api(body, opts){
+  if(!oldTabCheck_())throw new DOMException('Tab session changed','AbortError');
   if (DEMO) return demoApi(body);
   try{ body.dev = devInfo(); }catch(e){}
   const callerSignal=opts?.signal;
   const boundedReference=/^reference_(?:list|write|media_(?:begin|chunk|status)|play_(?:meta|chunk)|stream_(?:meta|part))$/.test(body.action);
   const controller=(boundedReference||(!callerSignal&&APP_READS.has(body.action)))?new AbortController():null;
+  if(controller)oldTabControllers_.add(controller);
   const relay=controller&&callerSignal?()=>controller.abort(callerSignal.reason):null;
   if(relay){if(callerSignal.aborted)relay();else callerSignal.addEventListener('abort',relay,{once:true});}
   const deadline=controller?setTimeout(()=>controller.abort(),60000):0;
   try{
     let last;
     for(let i=0;i<2;i++){
+      if(!oldTabCheck_())throw new DOMException('Tab session changed','AbortError');
       let r;
       try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),...(/^reference_(?:play|stream)_/.test(body.action)?{cache:'no-store'}:{}),signal:controller?.signal||callerSignal});}
-      catch(e){if(boundedReference||opts?.signal||controller?.signal.aborted||!apiReplaySafe_(body))throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
+      catch(e){if(!oldTabCheck_())throw new DOMException('Tab session changed','AbortError');if(boundedReference||opts?.signal||controller?.signal.aborted||!apiReplaySafe_(body))throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
+      if(!oldTabCheck_())throw new DOMException('Tab session changed','AbortError');
       if(body.action==='cards_get'||body.action==='recon_get'){
         if(r.status===401||r.status===403)return {error:r.status===401?'auth':'forbidden'};
         if(!r.ok)return {error:r.status>=500||r.status===429?'report_unavailable':'report_rejected'};
       }
       const reply=await r.json();
-      if(reply?.error==='auth'&&body.token&&body.action!=='pin_reset_status'&&store.get('token')===body.token&&await pinResetCheck_(body.token))return {error:'pin_reset_required'};
+      if(!oldTabCheck_())throw new DOMException('Tab session changed','AbortError');
+      if(reply?.error==='auth'&&body.token&&body.action!=='pin_reset_status'&&store.get('token')===body.token){
+        const reset=await pinResetCheck_(body.token);
+        if(!oldTabCheck_())throw new DOMException('Tab session changed','AbortError');
+        if(reset)return {error:'pin_reset_required'};
+      }
       return reply; // Keep the deadline active until the response body has been read.
     }
     throw last;
-  }finally{clearTimeout(deadline);if(relay)callerSignal.removeEventListener('abort',relay);}
+  }finally{if(controller)oldTabControllers_.delete(controller);clearTimeout(deadline);if(relay)callerSignal.removeEventListener('abort',relay);}
 }
 
 /* Shared keyboard rules for shell dialogs; keep native report dialogs independent. */
@@ -4932,7 +4979,7 @@ function shellClosePopovers(){
 /* ---------- вход / выход ---------- */
 function applyDemoUI(){ const on=!!DEMO && !$('#app').hidden; document.body.classList.toggle('isdemo',on); document.body.classList.toggle('demo-tm',on&&DEMO_TM()); const b=$('#demoBanner'); if (b) b.hidden=!on; }
 let tmMobileHistory_=null;
-function showLogin(msg){referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;
+function showLogin(msg){if(!oldTabCheck_())return;oldTabIdentity_=null;sharedExportRevoke_();pivotAcceptedIdentity=null;referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;
   tmMobileHistory_=null;
   vmrReadReset();
   globalThis.SiteBootLoader?.finish();
@@ -5114,7 +5161,41 @@ function resumePinReset_(){
 function pollPinReset_(){if(document.hidden||PIN_RESET_TICKET||pinRecoveryRead_())return;const token=store.get('token');if(!$('#app').hidden&&token&&DATA?.roleTitle!=='ТМ')void pinResetCheck_(token);else if(!token&&localPinResetDevice_()?.proof&&!$('#inLogin').value&&!$('#btnLogin').disabled)void pinResetCheck_('',true);}
 setInterval(pollPinReset_,30000);
 document.addEventListener('visibilitychange',pollPinReset_);
+function oldTabCheck_(){
+  if(oldTabLocked_)return false;
+  const a=oldTabIdentity_,app=$('#app');
+  if(a&&app&&!app.hidden&&(store.get('token')!==a.token||store.get('login')!==a.login)){lockOldSessionTab_();return false;}
+  return true;
+}
+window.addEventListener('pageshow',oldTabCheck_);
+window.addEventListener('focus',oldTabCheck_);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)oldTabCheck_();});
+function lockOldSessionTab_(){
+  const app=$('#app');if(oldTabLocked_||!app||app.hidden)return;
+  oldTabLocked_=true;oldTabIdentity_=null;app.hidden=true;$('#login').hidden=true;
+  for(const controller of oldTabControllers_)controller.abort();oldTabControllers_.clear();
+  const css=document.createElement('style');css.textContent='html[data-old-session-locked] body>:not(#oldSessionNotice){display:none!important} #oldSessionNotice{position:fixed;inset:0;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;background:var(--bg,#11141c);color:var(--text,#f3f5fc);z-index:2147483647} #oldSessionNotice h1{font-size:clamp(22px,6vw,32px);margin:0} #oldSessionNotice p{max-width:38ch;margin:0 auto} #oldSessionNotice button{min-height:44px;margin:0 auto}';
+  document.head.append(css);document.documentElement.dataset.oldSessionLocked='1';
+  const notice=document.createElement('main');notice.id='oldSessionNotice';notice.setAttribute('aria-labelledby','oldSessionTitle');
+  const title=document.createElement('h1');title.id='oldSessionTitle';title.textContent='Сеанс изменился';
+  const text=document.createElement('p');text.textContent='Рабочие данные в этой вкладке закрыты. Обновите страницу, чтобы продолжить с действующим сеансом.';
+  const button=document.createElement('button');button.type='button';button.className='chipb';button.textContent='Обновить страницу';button.onclick=()=>location.reload();
+  notice.append(title,text,button);document.body.append(notice);
+  DATA=null;load.sequence=(load.sequence||0)+1;clearInterval(timer);
+  referenceMountTicket++;try{globalThis.ReferenceGuide?.close();}catch(_){}if($('#referenceView'))$('#referenceView').hidden=true;
+  try{vmrReadReset();vmrUiScopeReset_();}catch(_){}
+  try{tmControlReset();}catch(_){}
+  try{if(typeof resetTmTools==='function')resetTmTools();}catch(_){}
+  document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close();}catch(_){}});
+  ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','referenceView','mgrHead','m-results','m-dayres','m-days','m-summary','m-diag','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle','m-pulse','m-teambonus','m-links'].forEach(id=>{const el=document.getElementById(id);if(el)el.replaceChildren();});
+  ['thWho','upd','updLine'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='';});
+  document.querySelectorAll('.nt-toast,.n-lb,.nt-pan').forEach(el=>el.remove());
+  button.focus({preventScroll:true});
+}
 window.addEventListener('storage',e=>{
+  if(oldTabLocked_)return;
+  const changed=e.storageArea===localStorage&&(e.key===null||e.key==='token'||e.key==='login')&&(e.key===null||e.oldValue!==e.newValue);
+  if(changed&&!$('#app').hidden){lockOldSessionTab_();return;}
   if(e.key==='token'&&!e.newValue&&!$('#app').hidden){
     if(e.oldValue)void pinResetCheck_(e.oldValue,true).then(on=>{if(!on&&!store.get('token'))showLogin('Сеанс завершён.');});
   }else if(e.key==='token'&&e.newValue&&PIN_RESET_TICKET){clearPinResetTicket_();DATA=null;start();}
@@ -5249,7 +5330,7 @@ async function submitLogin_(){
     else if(b.textContent==='Проверяем…')b.textContent=idleLabel;
   }
 }
-$('#btnLogout').onclick = ()=>{ referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;pinRecoveryClear_();clearPinResetTicket_();store.del('super:pin-reset-device'); if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
+$('#btnLogout').onclick = ()=>{ if(!oldTabCheck_())return;oldTabIdentity_=null;referenceMountTicket++;globalThis.ReferenceGuide?.close();$('#referenceView').hidden=true;pinRecoveryClear_();clearPinResetTicket_();store.del('super:pin-reset-device'); if(sellerSectionInUrl())try{history.replaceState(null,'',location.pathname+location.search);}catch(_){} GATE_DONE=false; load.once=0; store.del('token'); store.del('bonus:team'); store.del('bonus:dl'); store.del('bonus:dlg'); TBD=null; DLB=null; DLBG=null; if (store.get('demoMode')==='1'){ store.del('demoMode'); DEMO = !API_URL; } rpClear(); DATA=null; $('#content').hidden=true; $('#mgrView').hidden=true; $('#loading').hidden=false; showLogin(); };
 function canManualSiteRefresh(){
   return !$('#app').hidden&&DATA?.role==='manager'&&DATA.roleTitle==='ТМ'&&!!store.get('token');
 }
@@ -5494,6 +5575,7 @@ function openReference_(){
 }
 
 function setTab(t){
+  if(!oldTabCheck_())return;
   if(t==='seabattle'&&(ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks))return;
   const legacyRisk=t==='forecast'||t==='analytics-risk';
   const openRisk=legacyRisk&&ROLE==='manager';
@@ -5618,6 +5700,8 @@ $('#btnNews').onclick = ()=>{
 /* ---------- загрузка ---------- */
 let timer;
 function start(){
+  if(!oldTabCheck_())return;
+  oldTabIdentity_={token:store.get('token'),login:store.get('login')};
   $('#login').hidden=true;$('#app').hidden=false;
   delete document.documentElement.dataset.entry;
   try{themeLoad();}catch(e){}
@@ -5633,7 +5717,7 @@ function start(){
 let LAST=0;
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && store.get('token') && !$('#app').hidden && Date.now()-LAST>30*60*1000) load(true); });
 
-function paint(d){
+function paint(d,acceptedSession=null){
   const accessChanged=!!DATA&&reportDataScope(DATA)!==reportDataScope(d);
   if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
@@ -5652,7 +5736,7 @@ function paint(d){
   if (DEMO && DEMO_TM() && !d.dataWarn) d.dataWarn = {other:[{g:'Продукты оператора',n:1,sum:2940},{g:'(не исп) Неактуальные номенклатуры',n:2,sum:600}],noGroup:{n:122,sum:1412888,fixN:122,fixSum:1412888,models:73,top:[{n:'Смартфон Samsung A07s 4/128Gb Black РСТ НЕМАРКИРУЕМЫЙ ТОВАР',sum:96880},{n:'Смартфон Honor X7d 8/256Gb НЕМАРКИРУЕМЫЙ ТОВАР',sum:81990},{n:'Мобильный телефон Olmio X14 Black НЕМАРКИРУЕМЫЙ ТОВАР',sum:60400}]}};
   if (d.role!=='manager' && mvmRecord()) { MVM_FORM?.close(); mvmReset(); }
   MVM_TOKEN=store.get('token');
-  DATA = d; syncManualSiteRefresh(); LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
+  DATA = d; if(acceptedSession)pivotAcceptIdentity_(d,acceptedSession); syncManualSiteRefresh(); LEADERS = d.leaders || (DEMO ? {all:'Иванов Пётр',serv:'Смирнова Анна',smart:'Иванов Пётр',acc:'Попова Мария',screen:'Смирнова Анна',ins:'Орлова Дарья',sim:'Соколов Артём'} : {}); if (d.role==='seller') leadNotify(d.name);
   if (d.role==='manager') renderManager(d); else renderSeller(d);
   applyView();
   if(accessChanged){const active=WRAP.dataset.tab;if([...$('#tabseg').querySelectorAll('button')].some(b=>b.dataset.tab===active))setTab(active==='attach'&&ATTACH_PAGE!=='overview'?'attach-'+ATTACH_PAGE:active);}
@@ -5660,6 +5744,7 @@ function paint(d){
 }
 let dataLoadJob=null;
 function load(silent, fresh, afterSave){
+  if(!oldTabCheck_())return Promise.resolve();
   const token=store.get('token');
   if(!token){showLogin();return Promise.resolve();}
   const identity=store.get('login'), pending=dataLoadJob;
@@ -5686,15 +5771,15 @@ async function loadData(silent,fresh,token,identity){
   },7000) : 0;
   let startupName='';
   const startupAvatar=initial&&!DEMO?globalThis.ThemeAvatars?.prefetchStartup?.(token,identity):null;
-  const current=()=>store.get('token')===token&&store.get('login')===identity&&load.sequence===sequence&&!$('#app').hidden;
+  const current=()=>oldTabCheck_()&&store.get('token')===token&&store.get('login')===identity&&load.sequence===sequence&&!$('#app').hidden;
   try{
     const d = await api({action:'data', token, fresh:!!fresh, deferWarnings:initial&&!fresh||undefined});
     if(!current()) return;
     if (d.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
     if (d.error) throw new Error(d.error);
-    LAST = Date.now();
+    oldTabIdentity_={token,login:identity};LAST = Date.now();
     const inlinePending=$('#loading [data-sl-report=boot],#loading .sl-fallback');if(inlinePending)inlinePending.remove();
-    paint(d); store.del('dc');
+    paint(d,{token,login:identity}); sharedExportBind_(d,token,identity); store.del('dc');
     startupName=d.name;
     if(d.warningDeferred===true&&d.roleTitle==='ТМ')void updateDeferredDataWarning(d,token,current);
     // Mandatory news and the avatar editor must not cover the initial welcome.
@@ -8574,8 +8659,8 @@ async function cardToBlob(card){
 function rrClip(g, w, h, r){ r = Math.max(0, Math.min(r, w/2, h/2)); g.beginPath(); g.moveTo(r,0); g.arcTo(w,0,w,h,r); g.arcTo(w,h,0,h,r); g.arcTo(0,h,0,0,r); g.arcTo(0,0,w,0,r); g.closePath(); g.clip(); }
 function clipCanvas(cv, r){ const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const g = o.getContext('2d'); rrClip(g, o.width, o.height, r); g.drawImage(cv,0,0); return o; }
 function rgbaOf(v){ const c=document.createElement('canvas').getContext('2d'); c.fillStyle='#000'; c.fillStyle=v; c.fillRect(0,0,1,1); const p=c.getImageData(0,0,1,1).data; return `rgba(${p[0]},${p[1]},${p[2]},${(p[3]/255).toFixed(3)})`; }
-async function cardToBlobH2C(card){
-  await lib('h2c'); document.documentElement.classList.add('xp');
+async function cardToBlobH2C(card,current=()=>true,source=card.innerHTML){
+  await lib('h2c'); requireSharedExport_(current); if(!card.isConnected||card.innerHTML!==source)throw Error('Card changed'); document.documentElement.classList.add('xp');
   const saved = [];
   card.querySelectorAll('*').forEach(el=>{ const st = el.getAttribute('style')||''; if (/color-mix|gradient/.test(st) || /fcp/.test(el.className&&el.className.baseVal===undefined?el.className:'')){ saved.push([el,st]); const cs=getComputedStyle(el); el.style.backgroundImage='none'; el.style.backgroundColor=rgbaOf(cs.getPropertyValue('--c')||cs.backgroundColor); } });
   try{
@@ -8592,6 +8677,7 @@ async function cardToBlobH2C(card){
         sc.querySelectorAll('thead,th').forEach(th=>{th.style.position='static';});
       }} : {};
     const cv = await window.html2canvas(card,{...fullMatrix,backgroundColor:bodyBg, scale:Math.min(3,Math.max(2,devicePixelRatio||1)), ignoreElements:el=>el.hasAttribute&&el.hasAttribute('data-nocap')});
+    requireSharedExport_(current);
     const rad = (parseFloat(getComputedStyle(card).borderTopLeftRadius)||0) * (cv.width / Math.max(1, card.getBoundingClientRect().width));
     return await new Promise((res,rej)=>clipCanvas(cv, rad).toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'));
   } finally { document.documentElement.classList.remove('xp'); saved.forEach(([el,st])=>el.setAttribute('style',st)); }
@@ -8610,7 +8696,8 @@ function dlTableHTML(P, idx){
   const body=P.rows.map(r=>`<tr><th class="l">${esc(r.n)}</th>${idx.map(i=>r.c[i]).join('')}</tr>`).join('');
   return `<div class="tbl mtable dr-wide" style="overflow:visible"><table class="dr-t2 dl-t"><thead><tr><th rowspan="2" class="l">Сотрудник</th>${top}</tr><tr>${sub}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
-async function dlExportBlobs(card){
+async function dlExportBlobs(card,current=()=>true){
+  requireSharedExport_(current);
   const P = dlParts(card.querySelector('.dl-t')), all = P.cols.map((_,i)=>i);
   const grp = g => all.filter(i=>P.cols[i].g===g), place = all.filter(i=>!P.cols[i].g && /Место/.test(P.cols[i].l));
   // в картинки не попадают ТТ, часы и разница в часах; РТТ/УТТ (без места в рейтинге) не выводятся
@@ -8619,12 +8706,13 @@ async function dlExportBlobs(card){
     {t:'План на день · План на месяц · Факт', idx:place.concat(grp('План на день'), grp('План на месяц'), grp('Факт'))},
     {t:'Качество · Прогноз · Итог', idx:place.concat(grp('Качество'), grp('Прогноз'), grp('Итог'))}
   ].filter(p=>p.idx.length>place.length);
-  const ey = card.querySelector('.eyebrow'), h2 = card.querySelector('h2'), out = [];
+  const ey = card.querySelector('.eyebrow')?.innerHTML, h2 = card.querySelector('h2')?.innerHTML, out = [];
   for (const p of parts){
+    requireSharedExport_(current);
     const off = document.createElement('section'); off.className='card rp-dl dl-export'; off.setAttribute('style','position:fixed;left:-30000px;top:0;width:max-content;max-width:none;margin:0;padding:16px 18px');
-    off.innerHTML = `${ey?`<div class="eyebrow">${ey.innerHTML} · ${p.t}</div>`:''}${h2?`<h2>${h2.innerHTML}</h2>`:''}${dlTableHTML(P,p.idx)}`;
+    off.innerHTML = `${ey?`<div class="eyebrow">${ey} · ${p.t}</div>`:''}${h2?`<h2>${h2}</h2>`:''}${dlTableHTML(P,p.idx)}`;
     document.body.appendChild(off);
-    try{ out.push(await cardToBlob(off)); } finally { off.remove(); }
+    try{const blob=await cardToBlob(off);requireSharedExport_(current);out.push(blob);} finally { off.remove(); }
   }
   return out;
 }
@@ -8639,41 +8727,51 @@ async function to169(blob){
     return await new Promise((res,rej)=>cv.toBlob(x=>x?res(x):rej(new Error('blob')),'image/png'));
   }catch(e){ return blob; }
 }
-const makeBlob = card => card.matches('[data-super-card]')&&card.querySelector('.cc-plot')&&globalThis.SuperCardImage
-  ? SuperCardImage.png(card)
-  : cardToBlob(card).catch(()=>cardToBlobH2C(card));
+const makeBlob = (card,current=()=>true) => {
+  requireSharedExport_(current);
+  const source=card.innerHTML;
+  return card.matches('[data-super-card]')&&card.querySelector('.cc-plot')&&globalThis.SuperCardImage
+    ? SuperCardImage.png(card)
+    : cardToBlob(card).catch(()=>{requireSharedExport_(current);if(!card.isConnected||card.innerHTML!==source)throw Error('Card changed');return cardToBlobH2C(card,current,source);});
+};
 function cardText(card){ const f = card && card.dataset && RPTX[card.dataset.ctx]; try{ return f ? f() : ''; }catch(e){ return ''; } }
 async function copyCardText(card, btn){
+  const current=sharedExportContext_(card);if(!current){sharedExportNotice_();return;}
   const t = cardText(card); if (!t){ xToast('Нет данных для текста'); return; }
-  try{ await navigator.clipboard.writeText(t); xToast('Текст скопирован — вставляйте в чат'); }
-  catch(e){ const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); xToast('Текст скопирован'); }catch(_){ xToast('Не удалось скопировать текст'); } ta.remove(); }
+  try{requireSharedExport_(current);await navigator.clipboard.writeText(t);requireSharedExport_(current);xToast('Текст скопирован — вставляйте в чат');}
+  catch(e){if(!current()){sharedExportNotice_();return;}const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText='position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try{requireSharedExport_(current);document.execCommand('copy');xToast('Текст скопирован');}catch(_){xToast('Не удалось скопировать текст');}finally{ta.remove();}}
 }
 async function copyCard(card, btn){
+  const current=sharedExportContext_(card);if(!current){sharedExportNotice_();return;}
   btn.classList.add('busy');
+  const file=fileBase(card),check=()=>requireSharedExport_(current);let imageTask=null;
+  const snapshot=()=>{check();if(!imageTask){imageTask=Promise.resolve(makeBlob(card,current)).then(blob=>{check();return blob;});void imageTask.catch(()=>{});}return imageTask;};
   try{
+    check();
     if (card.querySelector('.dl-t')){
-      // два отдельных снимка; в буфер помещается один, поэтому второй копируется следующим нажатием
-      const blobs = await dlExportBlobs(card), canC = !!(navigator.clipboard && window.ClipboardItem);
-      if (!blobs.length) throw new Error('empty');
-      if (canC){
-        const k = (card._dlStep||0) % blobs.length; card._dlStep = k+1;
-        try{ await navigator.clipboard.write([new ClipboardItem({'image/png': blobs[k]})]); xToast(blobs.length>1 ? `Скопирован снимок ${k+1} из ${blobs.length} — нажмите ещё раз для следующего` : 'Скопировано — вставляйте в чат'); return; }
-        catch(e){ if (e && e.name==='NotAllowedError') throw e; }
+      const blobs=await dlExportBlobs(card,current), canC=!!(navigator.clipboard&&window.ClipboardItem);check();
+      if(!blobs.length)throw Error('empty');
+      if(canC){
+        const k=(card._dlStep||0)%blobs.length;
+        try{check();await navigator.clipboard.write([new ClipboardItem({'image/png':blobs[k]})]);check();card._dlStep=k+1;xToast(blobs.length>1?`Скопирован снимок ${k+1} из ${blobs.length} — нажмите ещё раз для следующего`:'Скопировано — вставляйте в чат');return;}
+        catch(e){check();if(e?.name==='NotAllowedError')throw e;}
       }
-      blobs.forEach((bl,i)=>saveBlob(bl, fileBase(card)+(blobs.length>1?' '+(i+1):'')+'.png')); xToast('Снимки сохранены файлами'); return;
+      blobs.forEach((bl,i)=>{check();saveBlob(bl,file+(blobs.length>1?' '+(i+1):'')+'.png');});xToast('Снимки сохранены файлами');return;
     }
-    const canClip = !!(navigator.clipboard && window.ClipboardItem);
-    if (canClip){
-      try{ const tx = cardText(card), it = {'image/png': makeBlob(card)}; if (tx) it['text/plain'] = new Blob([tx], {type:'text/plain'});
-        try{ await navigator.clipboard.write([new ClipboardItem(it)]); }catch(e2){ if (!tx || (e2 && e2.name==='NotAllowedError')) throw e2; await navigator.clipboard.write([new ClipboardItem({'image/png': makeBlob(card)})]); }
-        xToast(tx ? 'Скопировано: картинка и текст' : 'Скопировано — вставляйте в чат'); return; }
-      catch(e){ if (e && e.name==='NotAllowedError') throw e; }
+    const canClip=!!(navigator.clipboard&&window.ClipboardItem);
+    if(canClip){
+      try{
+        const tx=cardText(card),img=snapshot(),it={'image/png':img};
+        if(tx){const text=img.then(()=>{check();return new Blob([tx],{type:'text/plain'});});void text.catch(()=>{});it['text/plain']=text;}
+        try{check();await navigator.clipboard.write([new ClipboardItem(it)]);}
+        catch(e){check();if(!tx||e?.name==='NotAllowedError')throw e;await navigator.clipboard.write([new ClipboardItem({'image/png':snapshot()})]);}
+        check();xToast(tx?'Скопировано: картинка и текст':'Скопировано — вставляйте в чат');return;
+      }catch(e){check();if(e?.name==='NotAllowedError')throw e;}
     }
-    const blob = await makeBlob(card); saveBlob(blob, fileBase(card)+'.png'); xToast(canClip ? 'Скопировать не удалось — файл сохранён' : 'Браузер не копирует картинки — файл сохранён');
-  }catch(e){ console.error(e); xToast('Не удалось сделать картинку'); }
-  finally{ btn.classList.remove('busy'); }
+    const blob=await snapshot();check();saveBlob(blob,file+'.png');xToast(canClip?'Скопировать не удалось — файл сохранён':'Браузер не копирует картинки — файл сохранён');
+  }catch(e){if(!current())sharedExportNotice_();else{console.error(e);xToast('Не удалось сделать картинку');}}
+  finally{btn.classList.remove('busy');}
 }
-
 /* --- Excel: все таблицы карточки, список салонов и точки диаграмм --- */
 function xlVal(t){ t=String(t==null?'':t).replace(/[ \s]+/g,' ').trim(); const u=t.replace(/\s?(₽|шт)$/,'').replace(/\s(?=\d{3}(\D|$))/g,''); return /^-?\d+([.,]\d+)?$/.test(u) ? Number(u.replace(',','.')) : t; }
 function tableGrid(t){
@@ -8711,24 +8809,24 @@ function cardSheets(card){
   return out;
 }
 async function xlCard(card, btn){
-  if (!canXl()) return;
-  btn.classList.add('busy');
+  const current=sharedExportContext_(card,true);if(!current){sharedExportNotice_();return;}
+  const check=()=>requireSharedExport_(current);btn.classList.add('busy');
   try{
-    const sheets = cardSheets(card); if (!sheets.length){ xToast('В этом блоке нет данных для таблицы'); return; }
-    const file = fileBase(card);
+    check();const sheets=cardSheets(card).map(s=>({name:s.name,rows:s.rows.map(r=>r.slice())}));if(!sheets.length){xToast('В этом блоке нет данных для таблицы');return;}
+    const file=fileBase(card);
     try{
-      await lib('xlsx');
+      await lib('xlsx');check();
       const wb = XLSX.utils.book_new();
       sheets.forEach(s=>{ const ws = XLSX.utils.aoa_to_sheet(s.rows); ws['!cols'] = s.rows[0].map((_,c)=>({wch: Math.min(40, Math.max(8, ...s.rows.map(r=>String(r[c]==null?'':r[c]).length)))})); XLSX.utils.book_append_sheet(wb, ws, s.name); });
-      const buf = XLSX.write(wb,{bookType:'xlsx',type:'array'});
-      saveBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), file+'.xlsx');
+      const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+      check();saveBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),file+'.xlsx');
     }catch(e){
-      const h = '<html><head><meta charset="utf-8"></head><body>'+sheets.map(s=>`<h3>${esc(s.name)}</h3><table border="1">${s.rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v==null?'':v))+'</td>').join('')+'</tr>').join('')}</table>`).join('<br>')+'</body></html>';
-      saveBlob(new Blob(['﻿'+h],{type:'application/vnd.ms-excel'}), file+'.xls');
+      check();const h='<html><head><meta charset="utf-8"></head><body>'+sheets.map(s=>`<h3>${esc(s.name)}</h3><table border="1">${s.rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(String(v==null?'':v))+'</td>').join('')+'</tr>').join('')}</table>`).join('<br>')+'</body></html>';
+      check();saveBlob(new Blob(['﻿'+h],{type:'application/vnd.ms-excel'}),file+'.xls');
     }
     xToast('Файл скачан');
-  }catch(e){ console.error(e); xToast('Не удалось скачать файл'); }
-  finally{ btn.classList.remove('busy'); }
+  }catch(e){if(!current())sharedExportNotice_();else{console.error(e);xToast('Не удалось скачать файл');}}
+  finally{btn.classList.remove('busy');}
 }
 
 /* --- масштабирование: при смене ширины экрана графики перерисовываются под новый размер --- */
@@ -12779,7 +12877,7 @@ document.addEventListener('app-chart-palette-change',()=>{try{themeApply(true);}
 <script src="chart-theme.js?v=sha256-34fdbce7ad2f65c1875439680615b0391e6777e301ab6576e2d7ae5117707fd2"></script>
 <script src="chart-copy.js?v=sha256-029f55668556633c3522bc7b4e4326884f3466fc5de52a2214a9fed0adb1d0da" defer></script>
 <script src="pivot-core.js"></script>
-<script src="tm-tools.js?v=sl-standard1"></script>
+<script src="tm-tools.js?v=sha256-7f47d2c8e96849fdef041990109d1f70e03138e409c4296de79773d6c83ce536" integrity="sha256-f0fSyOloSf3vBBmQEJ0fcOAxOOQJxClt55dz1sg85TY=" crossorigin="anonymous"></script>
 
 </body>
 </html>

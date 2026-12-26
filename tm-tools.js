@@ -6,35 +6,49 @@
   const tm = () => !!(DATA && DATA.roleTitle === 'ТМ' && DATA.canLinks);
   const owner = () => store.get('login') || '';
   const operations = { sum: 'Сумма', avg: 'Среднее исходных строк', min: 'Минимум', max: 'Максимум', count: 'Количество строк', distinct: 'Уникальные сотрудники' };
-  let state = { sequence: 0, owner: '', source: 'sales', dataset: null, result: null, config: null };
+  let state = { sequence: 0, owner: '', scope: '', source: 'sales', dataset: null, result: null, config: null };
+  function pivotScope(){
+    const a=typeof pivotAcceptedIdentity==='undefined'?null:pivotAcceptedIdentity, token=store.get('token'),login=owner();
+    if(!tm()||!a||!token||!login||a.data!==DATA||a.token!==token||a.login!==login||$tool('app')?.hidden)return '';
+    return pivotIdentityKey_(DATA,token,login)===a.key?a.key:'';
+  }
+  const pivotCurrent=()=>!!state.scope&&state.scope===pivotScope()&&state.owner===owner();
+  const pivotReady=()=>pivotCurrent()&&!!state.result;
+  window.addEventListener('storage',e=>{
+    if(e.storageArea!==localStorage||(e.key!==null&&e.key!=='token'&&e.key!=='login')||(e.key!==null&&e.oldValue===e.newValue))return;
+    state={sequence:state.sequence+1,source:'sales',owner:'',scope:'',dataset:null,result:null,config:null};
+    const host=$tool('m-pivot');if(host){host.replaceChildren();if(!host.hidden)message(host,'Сеанс изменился. Обновите данные и откройте сводную снова.');}
+  });
   const newTariffState = sequence => ({sequence,owner:'',data:null,edits:new Map(),discovery:'idle',busy:false,blocked:false,notice:''});
   let tariffState = newTariffState(0);
   const defaults = id => ({ row: 'salon', row2: '', col: id === 'sales' ? 'direction' : '', metric: id === 'vmr' ? 'score' : 'money', op: id === 'vmr' ? 'avg' : 'sum', filters: { from: '', to: '', field: '', value: '' } });
   const options = (values, selected) => values.map(([key, label]) => `<option value="${E(key)}"${key === selected ? ' selected' : ''}>${E(label)}</option>`).join('');
   const message = (host, text) => { if (host) host.innerHTML = `<div class="card empty" role="status">${E(text)}</div>`; };
   const errText = code => ({
-    auth: 'Сессия истекла. Войдите снова.', forbidden: 'Раздел доступен только ТМ.',
+    auth: 'Сессия истекла. Войдите снова.', forbidden: 'Раздел доступен только ТМ.', pivot_scope_changed:'Данные или доступ изменились. Обновите сайт и откройте сводную снова.',
     vmr_source: 'Не удалось прочитать источник ВМР. Обновите Apps Script и проверьте доступ к источнику.',
     missing_tariffs: 'В книге отсутствует лист «Разбивка по тарифам».', sales_tariffs_unavailable:'Не удалось проверить новые SIM-тарифы в продажах. Справочник доступен.', conflict: 'Справочник изменён другим пользователем. Обновите его перед сохранением.',
     unknown_group: 'Для выбранной группы нет настроенной ставки.', bad_addon: 'Проверьте группу и доплату абонемента.',
     bad_request: 'Сервер отклонил запрос. Проверьте конфигурацию и версию Apps Script.'
   }[code] || 'Не удалось загрузить данные. Повторите попытку.');
-  async function dataset(id, force) {
+  async function dataset(id, force, scope) {
+    if(pivotScope()!==scope)throw Error('auth');const token=store.get('token'),login=owner();
     // Sales use precisely the authorized payload this session already uses in «Месяц».
     // Changing source or explicitly refreshing keeps the original server check.
     const reuseSales=id==='sales'&&!force&&DATA?.canLinks&&DATA.roleTitle==='ТМ'&&
       LAST>0&&Date.now()-LAST<=120000&&Boolean(store.get('token'));
-    const current=reuseSales?DATA:await api({action:'data',token:store.get('token')});
+    const current=reuseSales?DATA:await api({action:'data',token});
+    if(pivotScope()!==scope)throw Error('auth');
     if(!current||current.error) throw new Error(current&&current.error||'network');
     if(current.roleTitle!=='ТМ'||!current.canLinks) throw new Error('forbidden');
+    if(pivotIdentityKey_(current,token,login)!==scope)throw Error('pivot_scope_changed');
     if (id === 'sales') return Object.assign(P.sales(current), { sourceName: 'Дневной факт салонов', note: 'Рубли и SIM считаются раздельно. Месячный план не дублируется по дням.' });
-    const token=store.get('token');
     if (id === 'vmr') {
       const [report,manual] = await Promise.all([
         api({action:'tm_report',name:'vmr',token,fresh:!!force}).catch(()=>null),
         api({action:'vmr_manual_get',token,statsOnly:true}).catch(()=>null)
       ]);
-      if(token!==store.get('token') || [report,manual].some(x=>x?.error==='auth')) throw new Error('auth');
+      if(pivotScope()!==scope || [report,manual].some(x=>x?.error==='auth')) throw new Error('auth');
       const official = report && !report.error && Array.isArray(report.grid) ? (report.grid.length?vmrParse(report.grid):[]) : null;
       const eligible = manual && !manual.error && manual.tm && Array.isArray(manual.items) ? manual : null;
       if (!official && !eligible) throw new Error(report?.error || 'vmr_source');
@@ -46,6 +60,7 @@
       return Object.assign(P.vmr(rows),{sourceName:'ВМР: анкеты ММБ и ручные замеры',note:'Среднее считается по отдельным проверкам, не как среднее средних. '+status,at:report?.at || manual?.at});
     }
     const report = await api({ action: 'tm_report', name:'dl', token, fresh: !!force });
+    if(pivotScope()!==scope)throw Error('auth');
     if (!report || report.error) throw new Error(report && report.error || 'network');
     const rows = anParseDL(report.grid);
     if (!rows) throw new Error('schema');
@@ -58,22 +73,24 @@
   async function loadPivot(force, config) {
     const host = $tool('m-pivot'); if (!host) return;
     if (!tm()) { state.dataset = null; state.result = null; return message(host, 'Сводная таблица доступна только ТМ.'); }
+    const scope=pivotScope();if(!scope){state.dataset=null;state.result=null;return message(host,'Сеанс изменился. Обновите данные и откройте сводную снова.');}
     const id = config && config.source || state.source || 'sales', login = owner(), sequence = ++state.sequence;
+    state.dataset=null;state.result=null;
     const opening=globalThis.SiteBootLoader?.wait?.('pivot','Загружаем данные для сводной таблицы…'); if(opening)host.innerHTML=opening;else message(host,'Загружаем данные для сводной таблицы…');
     try {
-      const data = await dataset(id, force);
-      if (!tm() || owner() !== login || sequence !== state.sequence) return;
-      state = Object.assign(state, { owner: login, source: id, dataset: data, result: null, config: config || (state.owner === login && state.source === id && state.config) || defaults(id) });
+      const data = await dataset(id, force, scope);
+      if (pivotScope()!==scope || owner() !== login || sequence !== state.sequence) return;
+      state = Object.assign(state, { owner: login, scope, source: id, dataset: data, result: null, config: config || (state.owner === login && state.source === id && state.config) || defaults(id) });
       renderPivot();
     } catch (e) {
-      if (sequence !== state.sequence || owner() !== login) return;
+      if (sequence !== state.sequence || owner() !== login || pivotScope()!==scope) return;
       state.dataset = null; state.result = null;
       host.innerHTML = `<div class="card"><h1>Сводная таблица</h1><p role="alert">${E(e.message === 'schema' ? 'Не распознана структура источника.' : errText(e.message))}</p><button type="button" class="chipb" id="pvRetry">Повторить загрузку</button></div>`;
       $tool('pvRetry').onclick = () => loadPivot(true, config);
     }
   }
   function renderPivot() {
-    if (!tm() || state.owner !== owner()) return;
+    if (!pivotCurrent()) return;
     const host = $tool('m-pivot'), d = state.dataset, c = state.config, metrics = Object.entries(d.metrics).map(([k, m]) => [k, m.label]);
     if (!d.metrics[c.metric]) c.metric = metrics[0][0];
     if (!d.metrics[c.metric].ops.includes(c.op)) c.op = d.metrics[c.metric].ops[0];
@@ -116,9 +133,9 @@
     $tool('pvReload').onclick = () => loadPivot(true, read());
     $tool('pvReset').onclick = () => { state.config = defaults(state.source); renderPivot(); };
     $tool('pvCsv').onclick = () => exportPivot();
-    $tool('pvCopy').onclick = async () => { try { await navigator.clipboard.writeText(P.tsv(matrix())); $tool('pvMessage').textContent = 'Таблица скопирована.'; } catch (e) { $tool('pvMessage').textContent = 'Не удалось скопировать. Используйте CSV.'; } };
+    $tool('pvCopy').onclick = async () => {if(!pivotReady())return;const scope=state.scope;try {await navigator.clipboard.writeText(P.tsv(matrix()));if(pivotCurrent()&&state.scope===scope&&$tool('pvMessage'))$tool('pvMessage').textContent = 'Таблица скопирована.';} catch (e) {if(pivotCurrent()&&state.scope===scope&&$tool('pvMessage'))$tool('pvMessage').textContent = 'Не удалось скопировать. Используйте CSV.';} };
     $tool('pvSave').onclick = () => {
-      if (!state.result) return;
+      if (!pivotReady()) return;
       const name = $tool('pvName').value.trim(); if (!name) { $tool('pvMessage').textContent = 'Укажите имя вида.'; return; }
       const views = savedViews().filter(v => v.name !== name); views.unshift({ name, config: read(), version: 1 });
       store.set('pivotViews:' + owner(), JSON.stringify(views.slice(0, 20))); state.config = read(); renderPivot(); $tool('pvMessage').textContent = 'Вид сохранён.';
@@ -161,6 +178,7 @@
     sync();
   }
   function buildPivot() {
+    if(!pivotCurrent()||!state.dataset)return;
     try {
       const r = P.build(state.dataset, state.config); state.result = r;
       $tool('pvError').textContent = '';
@@ -178,12 +196,12 @@
     fitPivotScroll_();
   }
   function matrix() {
-    const r = state.result; if (!r) return [];
+    const r = state.result; if (!pivotReady()) return [];
     return [[r.rowFields.map(k => P.dimensions[k]).join(' / ') || 'Группа', ...r.cols.map(([, key]) => key.join(' / ') || r.metric.label), 'Итого'],
       ...r.rows.map(([, key], i) => [key.join(' / ') || 'Итого', ...r.cells[i], r.rowTotals[i]]), ['Итого', ...r.colTotals, r.total]];
   }
   function exportPivot() {
-    if (!tm() || !state.result) return;
+    if (!pivotReady()) return;
     const url = URL.createObjectURL(new Blob([P.csv(matrix())], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
     a.href = url; a.download = 'Сводная_' + state.source + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -310,7 +328,7 @@
   globalThis.loadPivot = loadPivot;
   globalThis.loadTariffs = loadTariffs;
   globalThis.resetTmTools = function () {
-    state = { sequence: state.sequence + 1, source: 'sales', owner: '', dataset: null, result: null, config: null };
+    state = { sequence: state.sequence + 1, source: 'sales', owner: '', scope:'', dataset: null, result: null, config: null };
     tariffState = newTariffState(tariffState.sequence+1);
     ['m-pivot','m-tariffs'].forEach(id=>{const host=$tool(id);if(host)host.innerHTML='';});
   };
