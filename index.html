@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -4691,9 +4691,9 @@ window.TMBonus={
 <link rel="stylesheet" href="tm-control-auth.css?v=mobile-controls1">
 <link rel="stylesheet" href="site-spacing.css">
 <link rel="stylesheet" href="salon-near.css?v=near-kukmor1">
-<link rel="stylesheet" href="site-loader.css?v=sl-standard1">
+<link rel="stylesheet" href="site-loader.css?v=sha256-7e9a887477736510815d79f204f6633de188c69b389e28916f9489a62c6f0e20" integrity="sha256-fpqIdHdzZRCBXXnyBPZjPeGIxps4niiRb5SJpixvDiA=">
 <link rel="stylesheet" href="recon-design.css?v=recon-design1">
-<script src="site-loader.js?v=sl-standard1"></script>
+<script src="site-loader.js?v=sha256-604c344d96a87b23c9fe1a2de0a4d0a348e40e30fa678c03806f13066ecfe85d" integrity="sha256-YEw0TZaoeyPJ/hot4KTQo0jkDjD6Z4wDgG8TBm7P6F0="></script>
 <link rel="stylesheet" href="cards-compact.css?v=cards-comment2">
 <link rel="stylesheet" href="report-motion.css?v=report-motion3">
 <script src="report-motion.js?v=report-motion3"></script>
@@ -5581,7 +5581,7 @@ async function loadSeaBattle(){
   const host=$('#m-seabattle'),token=store.get('token');
   if(!host||ROLE!=='manager'||DATA?.roleTitle!=='ТМ'||!DATA?.canLinks)return;
   const current=reportRequest(host,()=>WRAP.dataset.tab==='seabattle'&&ROLE==='manager'&&DATA?.roleTitle==='ТМ'&&DATA?.canLinks);
-  host.innerHTML=reportWait('receipts','Загружаем Морской бой…');
+  host.innerHTML=reportWait('seabattle','Загружаем Морской бой…');
   let r;try{r=await api({action:'sea_battle',token});}catch(_){}
   if(!current())return;
   if(r?.error==='auth'){host.replaceChildren();return showLogin('Сессия истекла. Войдите снова.');}
@@ -11143,7 +11143,7 @@ async function loadReceiptDashboard(host){
 }
 async function loadAttachmentComments(host){
  const token=store.get('token'),current=reportRequest(host,()=>receiptDashVisible()&&WRAP.dataset.tab==='attach'&&ATTACH_PAGE==='comments');
- host.innerHTML=reportWait('receipts','Загружаем отправленные комментарии…');
+ host.innerHTML=reportWait('receiptcomments','Загружаем отправленные комментарии…');
  let r;try{r=await api({action:'attach_tasks',token});}catch(_){}
  if(!current())return;
  if(r?.error==='auth')return showLogin('Сессия истекла. Войдите снова.');

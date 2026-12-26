@@ -324,3 +324,17 @@ html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exit
 html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *,
 html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *::before,
 html[data-sl-paused] :is(.sl-report,.sl-screen):not(.sl5-entering):not(.sl5-exiting):not(.sl5-greeting) *::after{animation-play-state:paused!important}
+
+/* Readability-only: protect wrapping on narrow boot, inline wait and greeting. */
+.sl-surface > .sl-center{min-inline-size:0}
+.sl-surface > .sl-center > :is(.sl-job,.sl-status){
+  min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:normal;
+}
+.sl-screen:not(.sl-ready) > .sl-center{grid-template-columns:minmax(0,1fr)}
+.sl-screen .sl5-white{grid-template-columns:minmax(0,1fr)}
+.sl5-greeting-card,.sl5-greeting-copy{min-inline-size:0;overflow-wrap:anywhere}
+.sl-fallback > span{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+
+/* Constrain the outer grid track before resolving a compact notice's fit-content width. */
+.sl-surface{grid-template-columns:minmax(0,1fr)}
+[data-sl-progress] .sl-center{width:fit-content;max-inline-size:100%}
