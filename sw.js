@@ -2,7 +2,7 @@ importScripts('reference-stream-sw.js?v=sha256-b292592abf428dd028707017d9a4542be
 try { importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js'); } catch (e) {}   // push (OneSignal); без интернета оболочка работает как раньше
 // Кэшируется только «оболочка» приложения. Данные таблиц (Apps Script) не кэшируются здесь —
 // они хранятся в браузере самим приложением и обновляются раз в 30 минут.
-const RELEASE = 'tm-reference10-guide-recovered-speed-c2-vmr19-datefix1';
+const RELEASE = 'tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1';
 const HOME = new URL('index.html', self.registration.scope);
 const HOME_DIR = new URL('./', self.registration.scope);
 const CACHE_PREFIX = 'super-prodazhnik-shell:' + HOME_DIR.pathname + ':';

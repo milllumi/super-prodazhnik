@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -4751,7 +4751,7 @@ function mvmReset(){
 }
 function mvmFlush(){
   const scope=mvmScope(), token=store.get('token'), queued=mvmRecord();
-  if (!scope || queued?.state!=='pending' || navigator.onLine===false) return Promise.resolve(null);
+  if (!scope || (DATA&&DATA.role!=='manager') || queued?.state!=='pending' || navigator.onLine===false) return Promise.resolve(null);
   if (MVM_SEND?.token===token && MVM_SEND.scope===scope) return MVM_SEND.promise;
   clearTimeout(MVM_RETRY);
   const controller = new AbortController();
@@ -4946,11 +4946,8 @@ function showLogin(msg){referenceMountTicket++;globalThis.ReferenceGuide?.close(
   ['mainc','bonusc','pointc','ratingCard','vmrc','attc','newsView','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
   try{ NOTIFS = []; NOTIF_KNOWN.clear(); NOTIF_FIRST = true; bellDraw(); const np = $('#notifPanel'); if (np) np.hidden = true; }catch(e){}
   try{
-    MYVMR = null; ANCACHE = {}; RV_ROWS.length = 0;
-    MANUAL = null; MANUAL_REQ = null; MVLIST = []; MVF = {t:'all', m:'all', s:'all'};
-    MV_EMP_CACHE = null; MV_EMP_REQ = null; TASKS_PREF = false; TASK_TAB = null; TASK_VMR_SCOPE = ''; TASK_VMR_LIMIT = 25; TASK_VMR_FILTER = emptyTaskVmrFilter(); TASK_REVIEW_FILTER = emptyTaskVmrFilter(); VMR_REVIEW_SCOPE = ''; VMR_REVIEW_FILTER = {}; TASK_REVIEW_LIMIT = 20; TASK_VMR_FILTER_OPEN = false; TASK_REVIEW_FILTER_OPEN = false;
-    for (const modal of [...TASK_MODALS].reverse()) modal.dispatchEvent(new Event('close'));
-    document.querySelectorAll('.vm-modal').forEach(modal=>modal.dispatchEvent(new Event('close')));
+    MYVMR = null; ANCACHE = {};
+    vmrUiScopeReset_();
   }catch(e){}
   try{ WP_UI.vmr = {}; }catch(e){}
   resetEntryTheme_();
@@ -5634,10 +5631,11 @@ function paint(d){
   if(!accessChanged && DATA?.canLinks && DATA?.roleTitle==='ТМ' && (!d.canLinks || d.roleTitle!=='ТМ'))tmControlReset();
   if(accessChanged){
     vmrReadReset();
+    vmrUiScopeReset_();
     rpClear();tmControlReset();ATTR=null;TASK_RECEIPTS=null;MYVMR=null;ANCACHE={};TBD=DLB=DLBG=null;DLSRC=null;GRC=null;Object.keys(RP_MAN).forEach(k=>delete RP_MAN[k]);NEWS=null;NEWS_FORM=false;
     VMRS={tm:null,m:'all',sc:'all',tt:[],w:'all',dd:false};VMR_OWN=false;
     ['bonus:team','bonus:dl','bonus:dlg'].forEach(k=>store.del(k));
-    ['m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+    ['vmrc','m-dl','m-analytics','m-vmr','m-attach','m-reports','m-cards','m-recon','m-auth','m-access','m-pivot','m-tariffs','m-receiptquality','m-seabattle'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
     if(typeof resetTmTools==='function') resetTmTools();
   }
   if(d.calcRevision!==undefined && store.get('calcRevision:'+(store.get('login')||''))!==d.calcRevision){
@@ -10582,27 +10580,50 @@ const mvWeekAvg = r => {          // «Средний балл» за недел
   const s = same.map(x=>x.score).filter(v=>v!=null);
   return s.length ? s.reduce((a,b)=>a+b,0)/s.length : null;
 };
-let MANUAL_REQ = null;
+let MANUAL_REQ = null, MANUAL_SCOPE = '', VMR_UI_EPOCH = 0;
+function vmrUiScope_(){
+  return JSON.stringify([VMR_UI_EPOCH,vmrScopeKey(vmrRole()),!!DEMO,DATA?reportDataScope(DATA):'']);
+}
+function vmrUiScopeReset_(){
+  VMR_UI_EPOCH++;
+  MANUAL=null; MANUAL_REQ=null; MANUAL_SCOPE=''; MVLIST=[]; MVF={t:'all',m:'all',s:'all'};
+  MV_EMP_CACHE=null; MV_EMP_REQ=null; TASKS_PREF=false; TASK_TAB=null;
+  TASK_VMR_SCOPE=''; TASK_VMR_LIMIT=25; TASK_VMR_FILTER=emptyTaskVmrFilter(); TASK_REVIEW_FILTER=emptyTaskVmrFilter();
+  VMR_REVIEW_SCOPE=''; VMR_REVIEW_FILTER={}; TASK_REVIEW_LIMIT=20; TASK_VMR_FILTER_OPEN=false; TASK_REVIEW_FILTER_OPEN=false;
+  RV_ROWS.length=0; VMR_H=[];
+  // Close in stack order to restore inert/focus; close events never reopen former scope.
+  for(const modal of [...TASK_MODALS].reverse())modal.dispatchEvent(new Event('close'));
+  document.querySelectorAll('.vm-modal').forEach(modal=>modal.dispatchEvent(new Event('close')));
+  // A changed scope must not cause another attempt from the former role. Retain the
+  // existing same-account draft policy; the established seller/logout path clears it.
+  clearTimeout(MVM_RETRY);MVM_FAILS=0;MVM_SEND?.controller.abort();MVM_SEND=null;
+}
 function manualEnsure(force = false){
+  const scope=vmrUiScope_(),role=vmrRole();
+  if(MANUAL_SCOPE!==scope){MANUAL=null;MANUAL_REQ=null;MVLIST=[];MANUAL_SCOPE=scope;}
   if (MANUAL_REQ) return MANUAL_REQ;
   if (MANUAL && !force) return Promise.resolve(MANUAL);
   const token = store.get('token');
   const req = api({action:'vmr_manual_get', token}).then(r=>{
-    if (r && Array.isArray(r.items) && MANUAL_REQ===req && token===store.get('token')){
-      MANUAL = r;
-      MVLIST = r.items.slice().sort((a,b)=>mvDateKey(b.date).localeCompare(mvDateKey(a.date)) || mvDateKey(b.at).localeCompare(mvDateKey(a.at)));
-    }
+    if(MANUAL_REQ!==req||token!==store.get('token')||scope!==vmrUiScope_())return {error:'session_changed'};
+    if(r && Array.isArray(r.items)){
+      if((r.tm===true)!==(role==='tm')||(typeof r.canSend==='boolean'&&r.canSend!==(role!=='seller'))){
+        MANUAL=null;MVLIST=[];return {error:'scope_changed'};
+      }
+      MANUAL=r;
+      MVLIST=r.items.slice().sort((a,b)=>mvDateKey(b.date).localeCompare(mvDateKey(a.date)) || mvDateKey(b.at).localeCompare(mvDateKey(a.at)));
+    }else if(['auth','forbidden','no_access'].includes(r?.error)){MANUAL=null;MVLIST=[];}
     return r || {error:'net'};
-  }).catch(()=>({error:'net'})).finally(()=>{ if (MANUAL_REQ===req) MANUAL_REQ = null; });
+  }).catch(()=>({error:scope===vmrUiScope_()?'net':'session_changed'})).finally(()=>{ if (MANUAL_REQ===req) MANUAL_REQ = null; });
   MANUAL_REQ = req;
   return req;
 }
 async function loadManualVmr(force, host){
   host = host || $('#anManual'); if (!host) return;
-  const token = store.get('token');
+  const scope=vmrUiScope_();
   if (!MANUAL || force) host.innerHTML=reportWait('vmrmanual','Загружаем ручные замеры…');
   const r = await manualEnsure(force);
-  if (!host.isConnected || token!==store.get('token')) return;
+  if (!host.isConnected || scope!==vmrUiScope_()) return;
   if (r.error === 'auth') return showLogin('Сессия истекла. Войдите снова.');
   if (r.error || !Array.isArray(r.items)){
     host.innerHTML = '<div class="card empty">Не удалось загрузить ручные замеры. <button type="button" class="chipb">Повторить</button></div>';
@@ -10672,11 +10693,11 @@ let MV_EMP_CACHE = null, MV_EMP_REQ = null;
 function mvEmps(){          // список сотрудников для выбора (из отчёта «Сотрудники ДЛ»)
   if (MV_EMP_CACHE) return Promise.resolve(MV_EMP_CACHE);
   if (MV_EMP_REQ) return MV_EMP_REQ;
-  const token = store.get('token');
+  const token = store.get('token'), scope=vmrUiScope_();
   const request = (async()=>{
     let names = [];
     try { const r = await api({action:'tm_report', name:'dl', token}); const rows = r && r.grid ? anParseDL(r.grid) : null; if (rows) names = rows.map(x=>x.name).filter(Boolean); }catch(e){}
-    if (MV_EMP_REQ!==request || token!==store.get('token')) return [];
+    if (MV_EMP_REQ!==request || token!==store.get('token') || scope!==vmrUiScope_()) return [];
     try { if (!names.length && ANCACHE.vmrRows) names = ANCACHE.vmrRows.map(x=>x.fio).filter(Boolean); }catch(e){}
     const unique = [...new Set(names)];
     if (unique.length) MV_EMP_CACHE = unique;
@@ -10836,10 +10857,11 @@ async function dataUrlToPngBlob(dataUrl){
   return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ const c=document.createElement('canvas'); c.width=img.naturalWidth; c.height=img.naturalHeight; c.getContext('2d').drawImage(img,0,0); c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/png'); }; img.onerror=rej; img.src=dataUrl; });
 }
 async function copyManual(r, btn){
-  const tx = manualText(r);
+  const tx = manualText(r),scope=vmrUiScope_();
   if (r.img && navigator.clipboard && window.ClipboardItem){
-    try{ const png = await dataUrlToPngBlob(r.img); const it={'image/png': png, 'text/plain': new Blob([tx],{type:'text/plain'})}; await navigator.clipboard.write([new ClipboardItem(it)]); xToast('Скопировано: картинка и текст'); return; }catch(e){}
+    try{ const png = await dataUrlToPngBlob(r.img); if(scope!==vmrUiScope_())return; const it={'image/png': png, 'text/plain': new Blob([tx],{type:'text/plain'})}; await navigator.clipboard.write([new ClipboardItem(it)]); xToast('Скопировано: картинка и текст'); return; }catch(e){}
   }
+  if(scope!==vmrUiScope_())return;
   try{ await navigator.clipboard.writeText(tx); xToast('Текст скопирован'); }catch(e){ xToast('Не удалось скопировать'); }
 }
 
@@ -11000,7 +11022,7 @@ const mvUserKey = n => String(n || '').toLowerCase().replace(/ё/g,'е').replace
 function taskVmrScopes(feed, role, login) {
   const has = (x,k) => Object.prototype.hasOwnProperty.call(x,k);
   const items = Array.isArray(feed.items) ? feed.items : [];
-  const canSend = typeof feed.canSend === 'boolean' ? feed.canSend : role==='manager';
+  const canSend = role==='manager' && feed.canSend!==false;
   const mine = items.filter(r=>has(r,'mine') ? r.mine : r.key===mvUserKey(feed.key || login));
   const received = items.filter(r=>r.received);
   // До обновления сервера менеджер уже получает только авторские и привязанные к его ТТ замеры.
@@ -11037,40 +11059,40 @@ function showTaskVmrList(host, scopes, canSend) {
   const more=area.querySelector('[data-vmr-more]'); if (more) more.onclick=()=>{ TASK_VMR_LIMIT+=25; showTaskVmrList(host,scopes,canSend); area.querySelectorAll('[data-mvm]')[displayed.length]?.focus(); };
   area.querySelectorAll('[data-mvm]').forEach(btn=>btn.onclick=()=>{
     const r=MVLIST[Number(btn.dataset.mvm)]; if (!r) return;
-    const token=store.get('token'), login=store.get('login');
+    const token=store.get('token'), login=store.get('login'), scope=vmrUiScope_();
     $('#tasksModal')?.dispatchEvent(new Event('close'));
-    manualOpenView(r,()=>{ if (token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
+    manualOpenView(r,()=>{ if (scope===vmrUiScope_()&&token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
   });
 }
 async function tasksBodyVmr(host){
-  const token=store.get('token');
+  const token=store.get('token'),scope=vmrUiScope_();
   if (!MANUAL) host.innerHTML=reportWait('vmrmanual','Загружаем ручные замеры…');
   const r=await manualEnsure();
-  if (!taskActive(host,'vmr',token)) return;
+  if (!taskActive(host,'vmr',token)||scope!==vmrUiScope_()) return;
   if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
   if (r.error==='forbidden' && ROLE!=='manager'){ host.innerHTML='<div class="tk-empty">История полученных ручных замеров пока недоступна на сервере.</div>'; return; }
   if (!MANUAL){ host.innerHTML='<div class="tk-empty">Не удалось загрузить замеры. <button type="button" class="chipb">Повторить</button></div>'; host.querySelector('button').onclick=()=>tasksBodyVmr(host); return; }
   const tm = !!MANUAL.tm;
-  const canSend = typeof MANUAL.canSend==='boolean' ? MANUAL.canSend : ROLE==='manager';
+  const canSend = ROLE==='manager' && MANUAL.canSend!==false;
   const directed = tm || !!MANUAL.sendTargets;
   const ti=!directed && canSend ? mvOwnToday() : null;
   const label=tm ? 'Провести замер на сотрудника' : directed ? 'Провести замер' : ti ? 'Изменить сегодняшний замер' : 'Пройти чек-лист';
   const stat=MANUAL.sendTargets ? '<div class="sub">Выберите салон. Для персонального замера укажите сотрудника. Все ваши замеры доступны в «Отправленные мной».</div>' : ti ? `<div class="sub">Ваш сегодняшний замер: <b>${mvFmt(ti.score)}%</b></div>` : canSend && !tm ? '<div class="sub">Вы ещё не отправили сегодняшний замер.</div>' : '';
   host.innerHTML=`${canSend ? MANUAL.sendTargetsError ? '<div class="sub">Каталог салонов не загрузился. <button type="button" class="chipb" id="tkReloadVmr">Повторить</button></div>' : `${stat}<button type="button" class="btn" id="tkDoVmr">${label}</button>` : ''}<section data-vmr-history aria-label="История ручных замеров"></section>`;
-  const retry=host.querySelector('#tkReloadVmr'); if (retry) retry.onclick=async()=>{ retry.disabled=true; await manualEnsure(true); if (taskActive(host,'vmr',token)) tasksBodyVmr(host); };
+  const retry=host.querySelector('#tkReloadVmr'); if (retry) retry.onclick=async()=>{ retry.disabled=true; await manualEnsure(true); if (taskActive(host,'vmr',token)&&scope===vmrUiScope_()) tasksBodyVmr(host); };
   const b=host.querySelector('#tkDoVmr'); if (b) b.onclick=()=>manualOpenForm();
   vmrCoachMount(host);
   showTaskVmrList(host,taskVmrScopes(MANUAL,ROLE,store.get('login')),canSend);
 }
 async function manualVmrFromNotification(id) {
-  const token=store.get('token'), login=store.get('login');
+  const token=store.get('token'), login=store.get('login'), scope=vmrUiScope_();
   const r=await manualEnsure(true);
-  if (token!==store.get('token') || login!==store.get('login') || $('#app').hidden) return;
+  if (scope!==vmrUiScope_()||token!==store.get('token') || login!==store.get('login') || $('#app').hidden) return;
   if (r.error==='auth') return showLogin('Сессия истекла. Войдите снова.');
   const item=!r.error && MVLIST.find(row=>String(row.id)===id);
   if (!item) { xToast(r.error==='net'?'Нет связи. Попробуйте открыть уведомление ещё раз.':'Замер больше недоступен.'); return; }
   if(TASK_OPEN) $('#tasksModal')?.dispatchEvent(new Event('close'));
-  manualOpenView(item,()=>{ if(token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
+  manualOpenView(item,()=>{ if(scope===vmrUiScope_()&&token===store.get('token') && login===store.get('login') && !$('#app').hidden){ TASK_TAB='vmr'; tasksOpen(); } });
 }
 const receiptDashVisible = () => ROLE==='manager' && /^(ТМ|РТТ|УТТ)$/.test(DATA?.roleTitle||'');
 const receiptReasonChoices = () => globalThis.ReceiptReasons?.choices || {promoUnaware:'Не знал про акцию',promoForgot:'Забыл про акцию',refuse:'Клиент отказался'};
@@ -12340,10 +12362,10 @@ function pushAsk(){
 const RV_ROWS = [];
 function vmrCoachMount(container,review,row){
   const module=globalThis.VMRWorkflow;if(!module||!container)return;
-  const token=store.get('token'), login=store.get('login'), demo=DEMO, manager=vmrRole()!=='seller';
+  const token=store.get('token'), login=store.get('login'), demo=DEMO, manager=vmrRole()!=='seller', scope=vmrUiScope_();
   const labels=Object.fromEntries(VMR_CR);
   if(review?.source==='manual')Object.assign(labels,Object.fromEntries(MV_CR));
-  const options={review,manager,labels,valid:()=>DEMO===demo&&store.get('token')===token&&store.get('login')===login,request:body=>api({...body,token})};
+  const options={review,manager,labels,valid:()=>container.isConnected&&scope===vmrUiScope_()&&DEMO===demo&&store.get('token')===token&&store.get('login')===login,request:body=>scope===vmrUiScope_()?api({...body,token}):Promise.resolve({error:'session_changed'})};
   if(demo){
     const score=row?.score??row?.s, answers=row?.answers||row?.cr||{}, rawDate=row?.date||row?.d;
     const m=/^(\d{1,2})\.(\d{2})\.(\d{4})/.exec(rawDate||'');
@@ -12374,7 +12396,7 @@ function vmrOpen(r){
   m.querySelector('.icon-btn').onclick=close; m.querySelector('.icon-btn').focus({preventScroll:true});
   if (r.fio && r.d) vmrCoachMount(m.querySelector('.vm-mb'),{source:'official',tt:r.tt,fio:r.fio,date:r.d,scen:r.scen,score:r.s},r);
 }
-document.addEventListener('click', e=>{ const it = e.target.closest('.vm-ri[data-ri],button[data-ri]'); if (!it || e.target.closest('a')) return; const r = RV_ROWS[+it.dataset.ri]; if (r) vmrOpen(r); });
+document.addEventListener('click', e=>{ const it = e.target.closest('.vm-ri[data-ri],button[data-ri]'); if (!it || !it.isConnected || e.target.closest('a')) return; const r = RV_ROWS[+it.dataset.ri]; if (r) vmrOpen(r); });
 document.addEventListener('keydown', e=>{ if ((e.key==='Enter'||e.key===' ') && e.target.matches && e.target.matches('.vm-ri[data-ri]')){ e.preventDefault(); e.target.click(); } });
 
 /* =================== Рейтинг: общий и по направлениям, титулы лидеров =================== */
