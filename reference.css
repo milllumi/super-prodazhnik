@@ -58,3 +58,6 @@
 }
 
 #referenceView .ref-video-external{margin-top:8px;text-decoration:none}
+
+/* Keep reference isolated when a background KPI refresh re-renders reports. */
+#wrap[data-tab="reference"] #mgrView,#wrap[data-tab="reference"] #content{display:none!important}
