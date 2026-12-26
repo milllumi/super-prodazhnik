@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -4827,7 +4827,8 @@ async function api(body, opts){
   if (DEMO) return demoApi(body);
   try{ body.dev = devInfo(); }catch(e){}
   const callerSignal=opts?.signal;
-  const controller=(body.action==='reference_list'||(!callerSignal&&APP_READS.has(body.action)))?new AbortController():null;
+  const boundedReference=/^reference_(?:list|write|media_(?:begin|chunk|status)|play_(?:meta|chunk)|stream_(?:meta|part))$/.test(body.action);
+  const controller=(boundedReference||(!callerSignal&&APP_READS.has(body.action)))?new AbortController():null;
   const relay=controller&&callerSignal?()=>controller.abort(callerSignal.reason):null;
   if(relay){if(callerSignal.aborted)relay();else callerSignal.addEventListener('abort',relay,{once:true});}
   const deadline=controller?setTimeout(()=>controller.abort(),60000):0;
@@ -4836,7 +4837,7 @@ async function api(body, opts){
     for(let i=0;i<2;i++){
       let r;
       try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),...(/^reference_(?:play|stream)_/.test(body.action)?{cache:'no-store'}:{}),signal:controller?.signal||callerSignal});}
-      catch(e){if(opts?.signal||controller?.signal.aborted||!apiReplaySafe_(body))throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
+      catch(e){if(boundedReference||opts?.signal||controller?.signal.aborted||!apiReplaySafe_(body))throw e;last=e;if(i===0)await new Promise(resolve=>setTimeout(resolve,600));continue;}
       if(body.action==='cards_get'||body.action==='recon_get'){
         if(r.status===401||r.status===403)return {error:r.status===401?'auth':'forbidden'};
         if(!r.ok)return {error:r.status>=500||r.status===429?'report_unavailable':'report_rejected'};
@@ -5435,7 +5436,7 @@ function reportWait(key,text){
   return globalThis.SiteBootLoader?.wait?.(key,text) ?? '<div class="sl-fallback" role="status"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lg"/></svg><span>'+esc(text||'Загружаем данные…')+'</span></div>';
 }
 /* ---------- optional reference assets; no request before opening Reference ---------- */
-const REFERENCE_ASSET_GROUPS = [["reference.css?v=sha256-0f0c4eefeb492718b0b7f38e5f3b722979b9a5e604336fa95a87dc305b591881", "reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb", "reference-rich.css?v=sha256-df8c78fd58937f0899d425e3ee7f4e1a3c2b12cbccb30f930c8973717dcd743e"], ["reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637", "reference-stream.js?v=sha256-654fe99d83fd54933fc954affdfbb8474f863272c83149c86d9322ea98c889fe", "reference-rich.js?v=sha256-696f72c5ed338d540051261e048962c3ccd718b69181736b451f83e87cbfb3f2", "reference-upload.js?v=sha256-a1d17a09b2b94d1747c5342afdba52a5f41866aa4b0e8107eeee8e94d2cb376f"], ["reference.js?v=sha256-9410f23fe2b6a4d8af2e33010e7bddd7e61156045beeaf396d8bc2044126483f"]];
+const REFERENCE_ASSET_GROUPS = [["reference.css?v=sha256-0f0c4eefeb492718b0b7f38e5f3b722979b9a5e604336fa95a87dc305b591881", "reference-schema.js?v=sha256-3b5cc1f497bff1732a5483a9936a23706dc7abedd236fbe3ef22f373800495eb", "reference-rich.css?v=sha256-df8c78fd58937f0899d425e3ee7f4e1a3c2b12cbccb30f930c8973717dcd743e"], ["reference-playback.js?v=sha256-3ced50888c7c0bd93c39f1821612827d9669e90d5575c422755e1bb5ab719637", "reference-stream.js?v=sha256-654fe99d83fd54933fc954affdfbb8474f863272c83149c86d9322ea98c889fe", "reference-rich.js?v=sha256-cb739e0b56974afe3aa12e52af207e141c3e78b3ed43d888d40363b6295ef08e", "reference-upload.js?v=sha256-a1d17a09b2b94d1747c5342afdba52a5f41866aa4b0e8107eeee8e94d2cb376f"], ["reference.js?v=sha256-6b8002056c81a069bc22ddfd935dc95ba761ddcbb9487678ca9bd7ccad134d59"]];
 const referenceAssetLoads = new Map();
 let referenceAssetsJob = null, referenceMountTicket = 0;
 function referenceAsset_(url){

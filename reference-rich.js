@@ -44,7 +44,7 @@ function player(url,caption,access){
  const m=S.resolve(url);if(!m)return el('p',{class:'ref-rich-muted'},['Видео недоступно']);
  if(m.provider==='Google Drive'){const node=privateNode(m,'video','',access);if(caption)node.append(el('small',{class:'ref-rich-muted'},[caption]));return node}
  const wrap=el('div',{class:'ref-embed'}),stage=el('div',{class:'ref-embed-stage'}),open=el('a',{class:'ref-button ref-rich-link',href:m.href,target:'_blank',rel:'noopener noreferrer'},['Открыть отдельно ↗']);
- const load=()=>{stage.replaceChildren();if(m.kind==='iframe'){const f=el('iframe',{src:m.src,title:'Видео · '+m.provider,allow:'fullscreen; picture-in-picture; encrypted-media',allowfullscreen:'',loading:'lazy',referrerpolicy:'strict-origin-when-cross-origin'});stage.append(f)}
+ const load=()=>{if(access&&(access.signal?.aborted||!access.valid()))return;stage.replaceChildren();if(m.kind==='iframe'){const f=el('iframe',{src:m.src,title:'Видео · '+m.provider,allow:'fullscreen; picture-in-picture; encrypted-media',allowfullscreen:'',loading:'lazy',referrerpolicy:'strict-origin-when-cross-origin'});stage.append(f);access?.signal?.addEventListener('abort',()=>{f.removeAttribute('src');f.remove()},{once:true})}
  else if(m.kind==='video'){const f=el('video',{src:m.src,controls:'',playsinline:'',preload:'metadata'});stage.append(f);const detach=fitVideoStage(stage,f);access?.signal?.addEventListener('abort',()=>{detach();f.pause();f.removeAttribute('src');f.load();f.remove()},{once:true})}
  else stage.append(el('p',{},['Этот сайт открывается отдельно.']))};
  stage.append(el('span',{class:'ref-rich-provider'},[m.provider+' · внешний источник']),btn('▶ Смотреть видео','Смотреть видео',load));wrap.append(stage,open,el('small',{class:'ref-rich-muted'},['Права доступа к внешнему видео определяет его владелец.']));if(caption)wrap.append(el('small',{class:'ref-rich-muted'},[caption]));return wrap;
@@ -147,7 +147,7 @@ function mount(host,{body='',upload=null,onChange=()=>{},signal}={}){
  function closePanel(){if(insertBusy)return;panel.hidden=true;panel.replaceChildren();focus();follow()}
  function openPanel(kind){
   save();pinned=false;setMenu(false);panel.hidden=false;panel.replaceChildren(el('strong',{},[kind==='link'?'Добавить ссылку':kind==='img'?'Добавить изображение':'Добавить видео']));
-  const url=el('input',{type:'url',placeholder:'https://…','aria-label':'Ссылка'}),caption=el('input',{type:'text',placeholder:'Подпись (необязательно)','aria-label':'Подпись'}),error=el('p',{role:'status',class:'ref-rich-msg'}),row=el('div',{class:'ref-rich-insert-actions'});
+  const url=el('input',{type:'text',inputmode:'url',placeholder:'https://…','aria-label':'Ссылка'}),caption=el('input',{type:'text',placeholder:'Подпись (необязательно)','aria-label':'Подпись'}),error=el('p',{role:'status',class:'ref-rich-msg'}),row=el('div',{class:'ref-rich-insert-actions'});
   const apply=(raw)=>{
    if(kind==='link'){const href=S.cleanLink(raw);if(!href){error.textContent='Нужна корректная HTTPS-ссылка.';return;}focus();if(getSelection()?.isCollapsed){const a=el('a',{href},[href]);document.execCommand('insertHTML',false,a.outerHTML)}else document.execCommand('createLink',false,href);closePanel();changed();return}
    const value=kind==='img'?S.image(raw):S.resolve(raw)?.kind!=='external'&&S.resolve(raw)?.href;

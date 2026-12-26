@@ -315,7 +315,7 @@ function mount(host,opts){
   d.innerHTML='<div class="ref-modalhead">'+(video?'<button type="button" class="ref-button ref-video-back" data-close autofocus aria-label="Назад к справочнику">‹ Назад</button>':'')+'<b>'+e(title)+'</b>'+(!video?'<button type="button" class="ref-button" data-close>Закрыть ×</button>':'')+'</div><div class="ref-modalbody">'+body+'<p class="ref-msg" role="status"></p></div>';
   d.showModal();d.scrollTop=0;return d;
  }
- function mediaAccess(item){return item?.id&&mediaController?{materialId:item.id,signal:mediaController.signal,request:opts.request,valid,onAuth:()=>{mediaStop();opts.onAuth()}}:null;}
+ function mediaAccess(item,signal=mediaController?.signal){return signal?{materialId:item?.id||'',signal,request:opts.request,valid:()=>!signal.aborted&&valid(),onAuth:()=>{mediaStop();opts.onAuth()}}:null;}
  function renderBody(target,item,access=mediaAccess(item)){
   const rich=globalThis.ReferenceSchema?.unpack(item.body);
   if(rich||item.type==='article'){target.classList.add('ref-article');globalThis.ReferenceRich.render(target,rich||globalThis.ReferenceRich.oldDoc(item.body),{access})}
@@ -338,6 +338,7 @@ function mount(host,opts){
   d.classList.add('ref-editor-dialog');
   const form=d.querySelector('form'),schema=globalThis.ReferenceSchema;
   const abort=new AbortController(),closeSignal=mediaController.signal;closeSignal.addEventListener('abort',()=>abort.abort(),{once:true});d.addEventListener('close',()=>abort.abort(),{once:true,signal:closeSignal});
+  let previewController=null;abort.signal.addEventListener('abort',()=>previewController?.abort(),{once:true});
   let uploading=false,mode=x?.link?'link':'upload',selectedFileLink='';
   const activeVideoLink=()=>mode==='upload'?selectedFileLink:form.elements.link.value;
   const pageMsg=(message)=>{const a=d.querySelector('.ref-msg');if(a)a.textContent=message};
@@ -366,7 +367,7 @@ function mount(host,opts){
   }
   const submit=status=>{const o=fields(status);if(o)write('material_save',{...o,id:x?.id??uid(),status})};
   form.onsubmit=ev=>{ev.preventDefault();submit('published')};d.querySelector('[data-draft]').onclick=()=>submit('draft');
-  d.querySelector('[data-preview]').onclick=()=>{const o=fields('draft');if(!o)return;d.querySelector('.ref-preview')?.remove();const box=document.createElement('section');box.className=o.type==='article'?'ref-preview ref-story-document':'ref-card ref-preview';box.innerHTML='<small>Предпросмотр · не опубликовано</small><h2>'+e(o.title)+'</h2>'+(o.type==='article'?(o.author?'<p class="ref-byline">'+e(o.author)+'</p>':''):'<p>'+e(o.summary)+'</p>')+'<div data-preview-video></div><div data-preview-body></div>';if(o.type==='video'&&o.link)box.querySelector('[data-preview-video]').append(globalThis.ReferenceRich.player(o.link,null,mediaAccess(x)));renderBody(box.querySelector('[data-preview-body]'),o,mediaAccess(x));form.append(box);box.scrollIntoView({block:'nearest'});};
+  d.querySelector('[data-preview]').onclick=()=>{const o=fields('draft');if(!o)return;previewController?.abort();previewController=new AbortController();const previewAccess=mediaAccess(x,previewController.signal);d.querySelector('.ref-preview')?.remove();const box=document.createElement('section');box.className=o.type==='article'?'ref-preview ref-story-document':'ref-card ref-preview';box.innerHTML='<small>Предпросмотр · не опубликовано</small><h2>'+e(o.title)+'</h2>'+(o.type==='article'?(o.author?'<p class="ref-byline">'+e(o.author)+'</p>':''):'<p>'+e(o.summary)+'</p>')+'<div data-preview-video></div><div data-preview-body></div>';if(o.type==='video'&&o.link)box.querySelector('[data-preview-video]').append(globalThis.ReferenceRich.player(o.link,null,previewAccess));renderBody(box.querySelector('[data-preview-body]'),o,previewAccess);form.append(box);box.scrollIntoView({block:'nearest'});};
  }
  function categoryEditor(x){if(!state.canManage)return;const d=modal(x?'Переименовать категорию':'Новая категория','<form class="ref-form"><label>Название<input name="name" required maxlength="40" value="'+e(x?.[1])+'"></label><button class="ref-button ref-primary">Сохранить</button></form>');d.querySelector('form').onsubmit=ev=>{ev.preventDefault();write(x?'category_rename':'category_add',{id:x?.[0]??'cat-'+uid(),name:ev.currentTarget.elements.name.value})}}
  const handler=ev=>{const b=ev.target.closest('button');if(!b||!state||!valid())return;const d=b.dataset;
