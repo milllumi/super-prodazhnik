@@ -202,20 +202,33 @@ test('CSV export neutralizes formula-like labels, not negative numeric facts', (
   assert.ok(P.tsv([['=HYPERLINK("x")',-10]]).startsWith("'=HYPERLINK"));assert.ok(P.tsv([['a',-10]]).endsWith('\t-10'));
 });
 test('TM tools refuse non-TM before fetching and clear previous tool DOM on reset', () => {
-  const hosts = { 'm-pivot': { innerHTML: 'old' }, 'm-tariffs': { innerHTML: 'old' } };
+  const hosts = { 'm-pivot': { innerHTML: 'old', replaceChildren() { this.innerHTML = ''; } }, 'm-tariffs': { innerHTML: 'old' } };
+  const handlers = new Map(), storage = {};
   let requests = 0;
   const c = { SuperPivot: P, DATA: { roleTitle: 'РТТ', canLinks: false }, store: { get: () => 'manager' },
+    localStorage: storage, window: { addEventListener(type, fn) { assert.equal(typeof fn, 'function'); assert.ok(!handlers.has(type)); handlers.set(type, fn); } },
     document: { getElementById: id => hosts[id] || null }, api: () => { requests++; return Promise.resolve({}); } };
   vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(root, 'tm-tools.js'), 'utf8'), c);
   c.loadPivot(); c.loadTariffs();
   assert.equal(requests, 0); assert.ok(hosts['m-pivot'].innerHTML.includes('только ТМ'));
+  assert.ok(hosts['m-tariffs'].innerHTML.includes('только ТМ'));
+  const storageChanged = handlers.get('storage');
+  assert.equal(typeof storageChanged, 'function');
+  const el = hosts['m-pivot']; el.innerHTML = 'previous scope';
+  storageChanged({ storageArea: storage, key: 'theme', oldValue: 'a', newValue: 'b' }); assert.equal(el.innerHTML, 'previous scope');
+  storageChanged({ storageArea: {}, key: 'login', oldValue: 'a', newValue: 'b' }); assert.equal(el.innerHTML, 'previous scope');
+  storageChanged({ storageArea: storage, key: 'login', oldValue: 'a', newValue: 'a' }); assert.equal(el.innerHTML, 'previous scope');
+  storageChanged({ storageArea: storage, key: 'login', oldValue: 'a', newValue: 'b' }); assert.match(el.innerHTML, /Сеанс изменился/); assert.doesNotMatch(el.innerHTML, /previous scope/);
+  assert.equal(requests, 0);
   c.resetTmTools(); assert.equal(hosts['m-pivot'].innerHTML, ''); assert.equal(hosts['m-tariffs'].innerHTML, '');
 });
 test('VMR SVG instances have distinct gradient IDs and matching references', () => {
   const c = {window: {innerWidth: 1000}, REV_LOW: 80, fmt: value => value, MN_RU: []};
   vm.createContext(c);
   const quality = frontend.slice(frontend.indexOf('const vmrHasScore ='),frontend.indexOf('const vmrTT ='));
-  vm.runInContext(quality+'let vmrChartSerial = 0;\n' + frontFunction('vmrLine'), c);
+  const esc = frontend.match(/^const esc = .*$/m), tipA = frontend.match(/^const tipA = .*$/m);
+  assert.ok(esc, 'frontend esc helper'); assert.ok(tipA, 'frontend tipA helper');
+  vm.runInContext(esc[0]+'\n'+tipA[0]+'\n'+quality+'let vmrChartSerial = 0;\n' + frontFunction('vmrLine'), c);
   const points = [{m: 1, avg: 80, n: 1}, {m: 2, avg: 90, n: 2}];
   const first = c.vmrLine(points), second = c.vmrLine(points);
   const id = svg => svg.match(/linearGradient id="([^"]+)"/)[1];
@@ -223,6 +236,8 @@ test('VMR SVG instances have distinct gradient IDs and matching references', () 
   assert.match(first,/порог 80%/); assert.doesNotMatch(first,/85%/);
   assert.ok(first.includes(`url(#${id(first)})`));
   assert.ok(second.includes(`url(#${id(second)})`));
+  assert.equal((first.match(/class="rp-hit"/g)||[]).length, 2);
+  assert.ok(first.includes('Средняя оценка: 80%&#10;Проверок: 1'));
 });
 test('Chart presentation changes do not mutate data, limits or callbacks', () => {
   const colors={'--text':'#f2dce0','--muted':'#c49fa9','--line':'#8d3949','--card':'#190e17','--blue':'#ff6375'};

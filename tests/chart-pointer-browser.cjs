@@ -1,6 +1,80 @@
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises');
 const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
+// Opt-in diagnostic only. Never change pointer events, timing or chart state.
+function installChartPointerTrace(){
+ const cap=96, trace=[], ids=new WeakMap();let nextId=0,lastPointer=null,signature='',lastTip=null,diagnosticErrors=0;
+ const id=e=>e instanceof Element?(ids.has(e)?ids.get(e):(ids.set(e,++nextId),nextId)):null;
+ const element=e=>e instanceof Element?e:null;
+ const charts=[
+  ['recon','.rc-plot[data-rc-plot=main] svg.rc-big','.rp-hit'],
+  ['weekly','#m-analytics .an-svg','.rp-hit'],
+  ['bonus','#sb-chart-days','.chart-day[data-tip]'],
+  ['canvas','#canvas-pointer-fixture',null]
+ ];
+ const add=(type,data)=>{if(trace.length===cap)trace.shift();trace.push({t:Math.round(performance.now()),type,...data});};
+ const describe=node=>{
+  const e=element(node),point=e?.closest('[data-tip]'),svg=e?.closest('svg');
+  return e?{id:id(e),tag:e.localName,point:id(point),svg:id(svg),
+   hit:!!e.closest('.rp-hit'),day:!!e.closest('.chart-day'),
+   excluded:!!e.closest('.cc-chart,[data-cc-owned],[data-nocap],.print,.dl-export'),
+   disabled:!!e.closest('[hidden],[inert]'),boot:!!e.closest('#siteBoot'),
+   fixture:e.id==='canvas-pointer-fixture'}:null;
+ };
+ // Do not read geometry during mouse movement, observer callbacks or scrolling.
+ const inventory=()=>charts.map(([name,selector,point])=>[name,
+  Array.from(document.querySelectorAll(selector)).slice(0,4)
+   .map(e=>[id(e),point?id(e.querySelector(point)):null])]);
+ const recordTargets=()=>{const current=inventory(),key=JSON.stringify(current);
+  if(key!==signature){signature=key;add('chart-dom',{charts:current});}};
+ const tip=document.querySelector('#tip');
+ const tipOn=()=>!!tip?.classList.contains('on');
+ recordTargets();lastTip=tipOn();add('tip',{on:lastTip,id:id(tip)});
+ const safely=fn=>event=>{try{fn(event);}catch(_){diagnosticErrors++;}};
+ const passive={capture:true,passive:true};
+ document.addEventListener('pointermove',safely(e=>{
+  const target=describe(e.target);
+  const x=Math.round(e.clientX),y=Math.round(e.clientY),entry={x,y,pointer:e.pointerType,target};
+  if(!lastPointer||lastPointer.x!==x||lastPointer.y!==y||lastPointer.target?.id!==target?.id)
+   add('pointermove',entry);
+  lastPointer=entry;
+ }),passive);
+ for(const type of ['pointerover','pointerout','pointerdown','pointerup'])
+   document.addEventListener(type,safely(e=>{
+   const entry={x:Math.round(e.clientX),y:Math.round(e.clientY),pointer:e.pointerType,
+    target:describe(e.target),related:describe(e.relatedTarget)};
+   add(type,entry);
+   if(type==='pointerdown'||type==='pointerup')lastPointer=entry;
+  }),passive);
+ document.addEventListener('scroll',safely(e=>{
+  const el=element(e.target);add('scroll',{target:describe(el),
+   x:el?el.scrollLeft:window.scrollX,y:el?el.scrollTop:window.scrollY});
+ }),passive);
+ const app=document.querySelector('#app');
+ const observer=new MutationObserver(safely(records=>{
+  if(records.some(r=>r.type==='childList'))recordTargets();
+  for(const record of records)if(record.type==='attributes'&&record.target===tip){
+   const on=tipOn(),was=String(record.oldValue||'').split(/\s+/).includes('on');
+   if(was!==on||lastTip!==on){add('tip',{on,was});lastTip=on;}
+  }
+ }));
+ if(app)observer.observe(app,{childList:true,subtree:true});
+ if(tip)observer.observe(tip,{attributes:true,attributeFilter:['class'],attributeOldValue:true});
+ const box=e=>{if(!e)return null;const r=e.getBoundingClientRect(),css=getComputedStyle(e);
+  return {x:r.x,y:r.y,w:r.width,h:r.height,display:css.display,
+   visibility:css.visibility,pointerEvents:css.pointerEvents};};
+ window.__chartPointerTestTrace=()=>({
+  viewport:[innerWidth,innerHeight],lastPointer,diagnosticErrors,observing:{app:!!app,tip:!!tip},
+  hitAtLastPointer:lastPointer?describe(document.elementFromPoint(lastPointer.x,lastPointer.y)):null,
+  tip:{id:id(tip),connected:!!tip?.isConnected,on:tipOn(),rect:box(tip)},
+  boot:box(document.querySelector('#siteBoot .sl-screen')),
+  charts:charts.map(([name,selector,point])=>[name,
+   Array.from(document.querySelectorAll(selector)).slice(0,4)
+    .map(e=>{const p=point?e.querySelector(point):null;return {
+     chart:describe(e),rect:box(e),firstPoint:describe(p),pointRect:box(p)
+    };})]),events:trace.slice()
+ });
+}
 (async()=>{
  const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.png':'image/png'};
  const server=http.createServer(async(req,res)=>{try{
@@ -21,6 +95,10 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   if(await p.locator('#newsGate').isVisible()){const unread=p.locator('#newsGate [data-read]:enabled');while(await unread.count())await unread.first().click();await p.locator('#ngGo').click();}
   await p.evaluate(([pre,scheme])=>{store.set(themeKey(),JSON.stringify({pre,scheme,layout:true}));themeLoad();},[pre,scheme]);
   await p.locator('#siteBoot .sl-screen').waitFor({state:'hidden'});
+  const traceChartPointer=process.env.CHART_POINTER_TRACE==='1';
+  if(traceChartPointer)try{await p.evaluate(installChartPointerTrace);}
+   catch(err){console.error('CHART_POINTER_TRACE unavailable:',err.message);}
+  try{
   const tip=p.locator('#tip'),openTip=()=>p.waitForFunction(()=>document.querySelector('#tip.on'));
   const visit=async(tab)=>p.evaluate(tab=>{setTab(tab);},tab);
   if(role==='tm'||role==='manager'){
@@ -97,6 +175,19 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
   }
   assert.deepEqual(errors,[]);
   console.log('PASS',role,width,pre,scheme,'real charts, tracking, fixation, keyboard/touch, no stale floating detail');
+  }catch(error){
+   if(traceChartPointer){
+    let diagnosticTimer;
+    try{const detail=await Promise.race([
+      p.evaluate(()=>window.__chartPointerTestTrace?.()??null),
+      new Promise((_,reject)=>{diagnosticTimer=setTimeout(()=>reject(new Error('diagnostic snapshot unavailable')),1500);})
+     ]);
+     console.error('CHART_POINTER_TRACE',JSON.stringify({role,width,pre,scheme,detail}));}
+    catch(traceError){console.error('CHART_POINTER_TRACE unavailable:',traceError.message);}
+    finally{clearTimeout(diagnosticTimer);}
+   }
+   throw error;
+  }
   await c.close();
  }
  }finally{await browser.close();await new Promise(r=>server.close(r));}

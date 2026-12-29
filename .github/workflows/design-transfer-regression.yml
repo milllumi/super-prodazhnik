@@ -1,7 +1,7 @@
 name: Design transfer regression (no deploy)
 on:
   push:
-    branches: ['qa/tm-avatar-dep02-dep03-ci-r2-20261229']
+    branches: ['qa/tm-avatar-dep02-dep03-ci-r3-tests-20261229']
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,9 +56,10 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           GREETING_LATE_WHITE: ${{ matrix.version == 'candidate' && '1' || '0' }}
+          CHART_POINTER_TRACE: ${{ matrix.version == 'candidate' && matrix.shard == 12 && '1' || '0' }}
         shell: bash
         run: |
-          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" SHARD="$4" GREETING_LATE_WHITE="$5" bash .github/scripts/design-transfer-regression.sh' _ "$(id -un)" "$HOME" "$PATH" "$SHARD" "$GREETING_LATE_WHITE"
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" SHARD="$4" GREETING_LATE_WHITE="$5" CHART_POINTER_TRACE="$6" bash .github/scripts/design-transfer-regression.sh' _ "$(id -un)" "$HOME" "$PATH" "$SHARD" "$GREETING_LATE_WHITE" "$CHART_POINTER_TRACE"
       - name: Store test output
         if: always()
         uses: actions/upload-artifact@v4
