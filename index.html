@@ -2,7 +2,7 @@
 <html lang="ru" data-entry>
 <head>
 <meta charset="utf-8">
-<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1-refsearch2-ime1-inputscope1-exportscope1-pivotscope1-oldtablock3-closed-perf-avatar-c9e7dc8b70339eb4">
+<meta name="app-release" content="tm-reference10-guide-recovered-speed-c2-vmr19-datefix1-scope1-loaderui2-news1-refqa1-sealed-recovery1-registry1-refsearch2-ime1-inputscope1-exportscope1-pivotscope1-oldtablock3-closed-perf-avatar-c9e7dc8b70339eb4-diagnostic-without-dep02">
 <style>/* VMR review: the content, not the underlying page, scrolls. */
 .vm-modal .vm-mc{min-height:0;max-height:min(92vh,calc(100dvh - 24px))}
 .vm-modal .vm-mh{flex:0 0 auto}
@@ -8577,7 +8577,8 @@ const ICO_XL  = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" str
 const XSEL = '.card, .rp-mc, section.rp-mx, section.rp-ser';
 const XHAS = '[data-rp-lazy-grid],svg.rp-svg,.bars,.rp-sal,.rp-sbars,.rp-stack,.fbar,table,.rp-cards,.dr-tiles';
 function canXl(){ return !!(DATA && DATA.role==='manager'); }
-function _decorateCard(el){
+function decorate(root=document){
+  root.querySelectorAll(XSEL).forEach(el=>{
     if (el.classList.contains('hx') || el.classList.contains('empty')) return;
     // The day matrix has dedicated copy/export controls (including its loading guard).
     if (el.closest('[data-day-matrix]')) return;
@@ -8599,112 +8600,10 @@ function _decorateCard(el){
       }
     }
     el.insertBefore(xt, el.firstChild);
+  });
+  root.querySelectorAll('.hx > .xt').forEach(x=>{ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); globalThis.ReportButtons?.exportTools(x); });
 }
-function _decorateTool(x){ const has = !!x.querySelector('[data-x=xl]'), ht = !!x.parentElement.querySelector(XHAS); if (canXl() && ht && !has){ const b=document.createElement('button'); b.type='button'; b.dataset.x='xl'; b.title='Скачать в Excel'; b.innerHTML=ICO_XL; x.appendChild(b); } if (!canXl() && has) x.querySelector('[data-x=xl]').remove(); globalThis.ReportButtons?.exportTools(x); }
-function decorate(root=document){
-  root.querySelectorAll(XSEL).forEach(_decorateCard);
-  root.querySelectorAll('.hx > .xt').forEach(_decorateTool);
-}
-/* Coalesce only ordinary decorator work. Attribute records are deferred until the
-   next legacy childList trigger; no extra refresh is scheduled for an attribute. */
-const _dCard = XSEL+', .hx';
-const _dFind = XSEL+', .hx, .hx > .xt';
-const _dDetach = _dCard+', .xt, .rb-more, .rb-overflow-panel';
-const _dAttrs=['class','id','hidden','data-day-matrix','data-rp-lazy-grid','data-ctx','data-ui-controls','data-super-card','data-x','data-rb-tools','data-rb-label','data-rb-chart-name','data-rb-primary','data-ui-kind','aria-expanded','data-design','data-pre','data-theme','data-tab'];
-const _dRoots=new Set(), _dTargets=new Set(), _dRemoved=new Set(), _dExpanded=new Set();
-let _dq=0, _dFull=true, _dSettling=false, _dWatchingAttrs=false, _dLast=null, _dLastButtons=null;
-function _dClear(){_dRoots.clear();_dTargets.clear();_dRemoved.clear();}
-function _dAll(){_dFull=true;_dClear();}
-function _dKeep(set,el){
-  if(_dFull||el?.nodeType!==1)return;
-  set.add(el);
-  if(_dRoots.size+_dTargets.size+_dRemoved.size>256)_dAll();
-}
-function _dContext(){
-  const h=document.documentElement,b=document.body;
-  return JSON.stringify([canXl(),DATA?.role||'',renewedDesign(),h.className,h.dataset.pre,h.dataset.theme,h.dataset.design,b.className,WRAP.dataset.tab,window.innerWidth,window.innerHeight]);
-}
-function _dOrder(a,b){return a===b?0:a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;}
-function _dIsContext(el){return el===document.body||el===document.documentElement||el===WRAP||el.id==='app';}
-function _dDiscovery(){
-  const anchors=new Set(), tools=new Set(), seenAnc=new Set();
-  const add=el=>{if(el.matches(_dCard))anchors.add(el);if(el.matches('.hx > .xt'))tools.add(el);};
-  const ancestors=el=>{
-    for(let n=el;n&&!seenAnc.has(n);n=n.parentElement){seenAnc.add(n);if(n.matches(_dCard))anchors.add(n);}
-  };
-  // Removing or moving a card, toolbar, or menu keeps the old full pass (including detached-menu cleanup).
-  for(const el of _dRemoved){
-    if(el.matches(_dDetach)||(el.childElementCount&&el.querySelector(_dDetach)))return null;
-  }
-  for(const t of _dTargets)if(t.isConnected)ancestors(t);
-  for(const el of _dRoots){
-    if(!el.isConnected)continue;
-    if(_dIsContext(el)||el.matches('style,link[rel=stylesheet]'))return null;
-    ancestors(el);
-    // One discovery per outermost connected added/changed subtree, not per mutation or leaf.
-    let covered=false;
-    for(let p=el.parentElement;p;p=p.parentElement)if(_dRoots.has(p)){covered=true;break;}
-    if(covered)continue;
-    add(el);
-    if(el.childElementCount)el.querySelectorAll(_dFind).forEach(add);
-  }
-  return {anchors,tools};
-}
-function _dFlush(){
-  _dq=0;
-  const sig=_dContext(), buttons=globalThis.ReportButtons;
-  // ReportButtons can close a detached trigger outside the observed body.
-  for(const el of _dExpanded)if(el.getAttribute('aria-expanded')!=='true')_dExpanded.delete(el);
-  const full=_dFull||_dLast!==sig||_dLastButtons!==buttons||_dExpanded.size>0;
-  const list=full?null:_dDiscovery();
-  _dClear();_dFull=false;_dLast=sig;_dLastButtons=buttons;
-  if(!list){
-    // The full pass already covers startup and its own subtree mutations. Keep the
-    // subsequent legacy settling pass, without rediscovering hundreds of its nodes.
-    _dSettling=true;
-    try{decorate();}finally{
-      if(!_dWatchingAttrs){
-        // The first complete pass already sees pre-boot attributes. Start deferred
-        // attribute tracking only after it, retaining pending childList records.
-        _dObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeOldValue:true,attributeFilter:_dAttrs});
-        _dWatchingAttrs=true;
-        document.querySelectorAll('.rb-more[aria-expanded="true"]').forEach(el=>_dExpanded.add(el));
-      }
-      queueMicrotask(()=>{_dSettling=false;});
-    }
-    return;
-  }
-  const anchors=[...list.anchors].filter(el=>el.isConnected).sort(_dOrder);
-  for(const el of anchors)if(el.matches(XSEL))_decorateCard(el);
-  // The original second pass sees newly created toolbars too, in document order.
-  for(const el of anchors)if(el.matches('.hx'))for(const x of el.children)if(x.matches('.xt'))list.tools.add(x);
-  [...list.tools].filter(x=>x.isConnected&&x.matches('.hx > .xt')).sort(_dOrder).forEach(_decorateTool);
-}
-const _dObserver=new MutationObserver(records=>{
-  let child=false;
-  for(const m of records){
-    const el=m.target.nodeType===1?m.target:m.target.parentElement;
-    if(m.type==='attributes'){
-      const a=m.attributeName, value=el?.getAttribute(a);
-      if(a==='aria-expanded'&&(el?.matches('.rb-more')||_dExpanded.has(el))){
-        if(value==='true')_dExpanded.add(el);else _dExpanded.delete(el);
-      }
-      if(value===m.oldValue)continue;
-      if(_dSettling||_dIsContext(el))_dAll();
-      else{_dKeep(_dTargets,el);_dKeep(_dRoots,el);}
-      continue;
-    }
-    if(m.type!=='childList')continue;
-    child=true;
-    if(_dSettling||!el||el===document.body||el===document.documentElement)_dAll();
-    if(_dFull)continue;
-    _dKeep(_dTargets,el);
-    for(const n of m.addedNodes)_dKeep(_dRoots,n);
-    for(const n of m.removedNodes)_dKeep(_dRemoved,n);
-  }
-  if(child){clearTimeout(_dq);_dq=setTimeout(_dFlush,70);}
-});
-_dObserver.observe(document.body,{childList:true,subtree:true});
+let _dq=0; new MutationObserver(()=>{ clearTimeout(_dq); _dq=setTimeout(decorate,70); }).observe(document.body,{childList:true,subtree:true});
 document.addEventListener('click', e=>{
   const b = e.target.closest && e.target.closest('.xt button[data-x]'); if (!b) return;
   e.stopPropagation(); const card = b.closest('.hx');
