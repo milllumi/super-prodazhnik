@@ -9,7 +9,8 @@
     critical:['Сильное отставание','↓'],watch:['Ниже плана','↓'],met:['План выполнен','✓'],
     'no-plan':['Нет плана','—'],'no-data':['Нет данных','—']
   };
-  const n=(v,d=0)=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:d}).format(v);
+  let nf0,nf1;
+  const n=(v,d=0)=>(d===0?(nf0??=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0})):d===1?(nf1??=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1})):new Intl.NumberFormat('ru-RU',{maximumFractionDigits:d})).format(v);
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const keys=['phones','acc','serv','sim','ins'];
   const labels={phones:'Телефоны',acc:'Аксессуары',serv:'Услуги',sim:'SIM',ins:'Страховки'};
