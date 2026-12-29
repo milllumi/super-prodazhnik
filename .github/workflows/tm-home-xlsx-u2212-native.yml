@@ -1,0 +1,56 @@
+name: TM home + XLSX Unicode minus native (no deploy)
+on:
+  push:
+    branches: ['qa/tm-home-xlsx-u2212-native-20261229']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Seal exact baseline and candidate without repository writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p tm-home-xlsx-native-results
+          base=d1f3a4e61aa0ea6a6b38f079eb3551a8f46c1bb2
+          test "$(git rev-parse HEAD^)" = "$base"
+          test "$(git rev-parse "$base:index.html")" = 3a42475b6c7917923aad98516145989a3e9da9e2
+          test "$(git rev-parse HEAD:index.html)" = c984773e9a999dee264677f5df7bc78f986d7a51
+          printf '%s\n' .github/workflows/tm-home-xlsx-u2212-native.yml index.html tests/tm-home-xlsx-native.cjs tests/tm-home-xlsx-read.py | sort > "$RUNNER_TEMP/expected-paths"
+          git diff --name-only "$base" HEAD | sort > "$RUNNER_TEMP/actual-paths"
+          diff -u "$RUNNER_TEMP/expected-paths" "$RUNNER_TEMP/actual-paths"
+          mkdir "$RUNNER_TEMP/tm-home-base" "$RUNNER_TEMP/tm-home-candidate"
+          git archive "$base" | tar -xf - -C "$RUNNER_TEMP/tm-home-base"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/tm-home-candidate"
+          sha256sum "$RUNNER_TEMP/tm-home-base/index.html" "$RUNNER_TEMP/tm-home-candidate/index.html" > tm-home-xlsx-native-results/preflight.txt
+          git diff --stat "$base" HEAD >> tm-home-xlsx-native-results/preflight.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned test dependencies only
+        run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1 xlsx@0.18.5
+      - name: Install pinned Chromium and dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Check test syntax and fixture
+        run: |
+          node --check tests/tm-home-xlsx-native.cjs
+          node tests/tm-home-xlsx-native.cjs --fixture-check
+          python3 -c "import ast; ast.parse(open('tests/tm-home-xlsx-read.py').read())"
+      - name: Run one isolated browser diagnostic (no external network)
+        shell: bash
+        run: |
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" node tests/tm-home-xlsx-native.cjs "$4" "$5" "$6"' _ "$(id -un)" "$HOME" "$PATH" "$RUNNER_TEMP/tm-home-base" "$RUNNER_TEMP/tm-home-candidate" "$GITHUB_WORKSPACE/tm-home-xlsx-native-results"
+      - name: Retain one diagnostic result artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tm-home-xlsx-u2212-native-one-job
+          path: tm-home-xlsx-native-results/
+          if-no-files-found: warn
+          retention-days: 7
