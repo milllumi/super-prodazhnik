@@ -22,6 +22,7 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
  const knownMissing=()=>({ok:true,avatar:'',hasAvatar:false,missing:true});
  const knownPresent=()=>({ok:true,avatar:data.photo,hasAvatar:true,missing:false});
  const settle=p=>p.waitForTimeout(140);
+ const waitForRoute=async(p,ready,describe)=>{const end=Date.now()+7500;while(!ready()&&Date.now()<end)await p.waitForTimeout(25);assert.ok(ready(),describe());};
  const all=['unread','no-news-upload','existing','old-shape','unavailable','error-retry','news-retry','stale-relogin','do-not-interrupt','hidden-at-login','manager','demo'];
  const cases=process.env.AVATAR_CASES?all.filter(x=>process.env.AVATAR_CASES.split(',').includes(x)):all;
  await Promise.all(cases.map(async (mode,i)=>{
@@ -79,7 +80,10 @@ const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'applica
   if(mode==='unread'){
    await p.getByRole('dialog',{name:'Новости',exact:true}).waitFor();
    assert.equal(await p.locator('#siteBoot .sl-screen').isVisible(),false);
-   assert.equal(await prompt.count(),0);assert.equal(avatarCount,1);
+   assert.equal(await prompt.count(),0);
+   await waitForRoute(p,()=>avatarCount>0,()=>`Unread news: startup avatar_self route not observed (count=${avatarCount})`);
+   assert.equal(avatarCount,1);assert.equal(await prompt.count(),0);
+   assert.equal(await p.getByRole('dialog',{name:'Новости',exact:true}).isVisible(),true);
    await p.locator('#newsGate [data-read]').click();await p.locator('#ngGo').click();
    await p.locator('#ngMsg').getByText(/Не удалось сохранить/).waitFor();
    assert.equal(await prompt.count(),0);assert.equal(avatarCount,1);

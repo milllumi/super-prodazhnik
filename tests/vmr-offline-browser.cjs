@@ -23,14 +23,14 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
   const browser=await chromium.launch({...(process.env.CHROMIUM ? {executablePath:process.env.CHROMIUM} : {}),args:['--no-sandbox']});
   try{
     const c=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,colorScheme:'dark',reducedMotion:'reduce'});
-    let serverData, retries=[], commits=new Map();
+    let serverData, dataReads=0, retries=[], commits=new Map();
     await c.route('**/*',async r=>{
       const url=r.request().url();
       if(url.startsWith(origin+'/'))return r.continue();
       if(!/^https:\/\/script\.google\.com\/macros\//.test(url))return r.abort();
       const p=r.request().postDataJSON(); let payload={};
       const items=Array.from(commits.values());
-      if(p.action==='data')payload=serverData;
+      if(p.action==='data'){dataReads++;payload=serverData;}
       else if(p.action==='news_list' || p.action==='notif_list')payload={items:[]};
       else if(p.action==='vmr_manual_get')payload={items,canSend:true,key:'test manager',tm:false,shops:serverData.salons.map(x=>x.name)};
       else if(p.action==='vmr_manual_save'){
@@ -71,6 +71,7 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
     assert.equal(await p.locator('#mvmCm').inputValue(),'Работа в режиме плохой связи');
     assert.equal(await p.locator('#mvmFields').evaluate(el=>el.inert),true);
     assert.equal(retries.length,0);
+    const readsBeforeReconnect=dataReads;
     await c.setOffline(false);
     await p.waitForFunction(()=>mvmRecord()?.state==='pending' && !MVM_SEND);
     await p.waitForFunction(()=>/Подтверждения сервера пока нет/.test(document.querySelector('#mvmLocalState')?.textContent||''));
@@ -82,9 +83,11 @@ const MIME = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
     assert.equal(retries[0].requestId,retries[1].requestId);
     assert.equal(await p.locator('#mvmFields').count(),0);
     assert.equal(await p.evaluate(()=>mvmRecord()),null);
-    // App re-enters the manager view on its next successful data fetch.
-    await p.locator('#btnRefresh').click();
+    // РТТ has no manual site refresh; wait for the real online transition to rehydrate.
     await p.waitForFunction(()=>DATA?.roleTitle==='РТТ');
+    assert.ok(dataReads>readsBeforeReconnect,'reconnect must fetch scoped data anew');
+    assert.equal(await p.locator('#btnRefresh').isVisible(),false,'РТТ must not see the ТМ-only refresh');
+    assert.equal(await p.locator('#btnRefresh').isDisabled(),true,'РТТ must not invoke the ТМ-only refresh');
     await p.locator('#mnav [data-mt="__tasks"]').click();
     await p.locator('#tasksModal [data-tk="vmr"]').click();
     await p.locator('#tkDoVmr').click();

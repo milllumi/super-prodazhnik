@@ -6,10 +6,16 @@ const mimes={'.html':'text/html; charset=utf-8','.js':'application/javascript','
  const baseline=await fs.readFile(path.join(old,'sw.js'),'utf8'), next=await fs.readFile(path.join(candidate,'sw.js'),'utf8');
  // The public predecessor contains a repeated URL in its precache list. Seed an already working old
  // installation with its exact cache name and behavior, deduplicating only that historical fixture.
- const previousRelease=/const RELEASE = '([^']+)'/.exec(baseline)?.[1], oldMarker=previousRelease||'old';
- const oldWorking=previousRelease?baseline:baseline.replace(/c.addAll\(SHELL\)/,'c.addAll([...new Set(SHELL)])');
- const legacy=previousRelease?'super-prodazhnik-shell:'+scope+':'+previousRelease:/const V = '([^']+)'/.exec(baseline)?.[1];
+ const previousRelease=/const RELEASE = '([^']+)'/.exec(baseline)?.[1];
  const version=/const RELEASE = '([^']+)'/.exec(next)?.[1], fake=version+'-next';
+ // Default CI compares the same checkout. Seed a distinct, explicitly synthetic
+ // predecessor release label in that case, without changing its SW behavior.
+ const syntheticPredecessor=previousRelease===version;
+ const oldMarker=syntheticPredecessor?version+'-fixture-old':previousRelease||'old';
+ const oldWorking=previousRelease?(syntheticPredecessor?baseline.replace("const RELEASE = '"+previousRelease+"'","const RELEASE = '"+oldMarker+"'"):baseline):baseline.replace(/c.addAll\(SHELL\)/,'c.addAll([...new Set(SHELL)])');
+ const legacy=previousRelease?'super-prodazhnik-shell:'+scope+':'+oldMarker:/const V = '([^']+)'/.exec(baseline)?.[1];
+ assert.notEqual(oldMarker,version,'old HTML must differ from the installing worker release');
+ console.log('PWA predecessor fixture:',syntheticPredecessor?'synthetic old marker':'historical checkout');
  const index=await fs.readFile(path.join(candidate,'index.html'),'utf8');
  assert.ok(legacy&&version&&index.includes('<meta name="app-release" content="'+version+'">'));
  let state='old';

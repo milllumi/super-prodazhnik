@@ -181,8 +181,9 @@
     if(!name||!/^[\p{L}\p{M}][\p{L}\p{M}’'\-]{0,47}$/u.test(name))return false;
     current.greeted=true;
     const wordsOfGreeting='Привет, '+name;
-    let portrait=null;
-    Promise.resolve(avatar).then(img=>{if(active===current&&valid()&&img instanceof HTMLImageElement&&img.naturalWidth)portrait=img;}).catch(()=>{});
+    let portrait=null,greetingCard=null;
+    const addPortrait=()=>{if(!portrait||!greetingCard||greetingCard.querySelector('.sl5-avatar'))return;portrait.className='sl5-avatar';greetingCard.prepend(portrait);};
+    Promise.resolve(avatar).then(img=>{if(active===current&&valid()&&img instanceof HTMLImageElement&&img.naturalWidth){portrait=img;if(current.phase==='greeting'&&greetingCard?.isConnected)addPortrait();}}).catch(()=>{});
     const greeting=document.createElement('span');
     greeting.className='sl5-greeting-copy';
     greeting.append(document.createTextNode(wordsOfGreeting));
@@ -193,7 +194,7 @@
     const greetOnWhite=()=>{
       if(!allowed()){if(active===current)finish();return;}
       const card=document.createElement('div');card.className='sl5-greeting-card';
-      if(portrait){portrait.className='sl5-avatar';card.append(portrait);}
+      greetingCard=card;addPortrait();
       card.append(greeting);screen.querySelector('.sl5-white').replaceChildren(card);
       stage(current,'greeting');live.textContent=wordsOfGreeting;
       current.final=setTimeout(()=>{if(active===current)finish();},reduced.matches?360:890);

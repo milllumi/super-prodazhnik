@@ -63,7 +63,7 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript',
       await slice.getByRole('button',{name:'Проверка смены',exact:true}).click();
       assert.match(await p.locator('.vmr-toolbar-text').innerText(),/Последние 7 дней/);
       await p.evaluate(()=>{location.hash='slice=receipts&period=today&receiptStatus=pending';});
-      const tasks=p.getByRole('dialog',{name:'Задания'});
+      const tasks=p.getByRole('dialog',{name:role==='seller'?'Чеки без допов':'Задания'});
       await tasks.locator('[data-receipt-slices]').waitFor();
       assert.equal(await tasks.locator('[data-slice-receipt=period]').inputValue(),'today');
       assert.equal(await tasks.locator('[data-slice-receipt=receiptStatus]').inputValue(),'pending');
