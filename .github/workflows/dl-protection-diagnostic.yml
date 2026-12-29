@@ -1,0 +1,39 @@
+name: DL protection diagnostic (no deploy)
+on:
+  push:
+    branches: ['qa/tm-dl-without-dep02-20261229', 'qa/tm-dl-without-dep07-20261229']
+permissions:
+  contents: read
+jobs:
+  dl-protection-diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache pinned browser downloads and npm package cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: design-qa-${{ runner.os }}-${{ runner.arch }}-ubuntu24-node22-pw1.56.1-v1
+      - run: npm install --ignore-scripts --no-save --package-lock=false playwright@1.56.1
+      - name: Install and verify pinned Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright install chromium
+          smoke() { node -e "const {chromium}=require('playwright'); (async()=>{const b=await chromium.launch({args:['--no-sandbox']});try{const p=await b.newPage();await p.setContent('<h1>ready</h1>');if(await p.locator('h1').textContent()!=='ready')throw Error('Chromium smoke failed');}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)})"; }
+          if ! smoke; then
+            npx playwright install --with-deps chromium
+            smoke
+          fi
+      - name: Run unchanged eight-scenario DL regression with loopback-only network
+        shell: bash
+        run: |
+          sudo unshare --net bash -c 'ip link set lo up; exec runuser -u "$1" -- env HOME="$2" PATH="$3" timeout --kill-after=15s 600s node tests/dl-protection-browser.cjs' _ "$(id -un)" "$HOME" "$PATH"

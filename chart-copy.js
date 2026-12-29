@@ -23,7 +23,6 @@
   ];
   const vectors='svg[role="img"][viewBox],svg.rp-svg[viewBox],svg.an-svg[viewBox],svg.vm-svg[viewBox],svg.vm-donut[viewBox],canvas[role="img"]';
   const selectors=plots.map(row=>row[0]).concat(vectors).join(',');
-  const mutationScope=selectors+',.hx,.card,.rp-mc,.fc2-dir,.xt,[data-copy-chart-period],[data-chart-copy-control],style,script';
   const buttons=new WeakMap();
   let controlId=0;
   const maxArea=10000000,maxSide=8192;
@@ -88,7 +87,7 @@
       button.type='button';button.className='chart-copy-btn';button.setAttribute('aria-label','Скопировать диаграмму как PNG: '+label(el));
       button.title='Скопировать график, не всю карточку';
       button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M10 15l2-3 2 2 4-4M4 16V5a1 1 0 0 1 1-1h11"/></svg><span>График</span>';
-      button.addEventListener('click',event=>share(el,button,event));bar.append(button);
+      button.addEventListener('click',()=>share(el,button));bar.append(button);
       const paired=actionRail(el);
       const salesOutlets=el.matches('#m-reports .sd-card .rp-sal')?el.closest('.cc-shops')?.querySelector('.sd-shops-head'):null;
       if(salesOutlets){
@@ -119,27 +118,10 @@
     const hidden=!seen(el)||getComputedStyle(el).visibility==='hidden';
     if(bar.hidden!==hidden)bar.hidden=hidden;
   }
-  let pending=false,routeVersion=0;
+  let pending=false;
   function refresh(){
     if(pending)return;
     pending=true;requestAnimationFrame(()=>{pending=false;mount();});
-  }
-  function relevantMutation(record){
-    // Only skip text-child changes outside plot/card/rail/control context.
-    // Structural and visibility changes remain the original full pass: even a
-    // seemingly unrelated element can be a new chart, ancestor or action rail.
-    if(record.type!=='childList')return true;
-    const target=record.target;
-    if(!(target instanceof Element)||!target.isConnected)return true;
-    if([...record.addedNodes,...record.removedNodes].some(node=>node.nodeType!==Node.TEXT_NODE))return true;
-    return !!(target.closest(mutationScope)||target.querySelector(mutationScope));
-  }
-  function observeChanges(records){
-    // Do not restore an async keyboard action across route/session visibility changes,
-    // even if the user/navigator returns to the same route before the copy completes.
-    if(records.some(record=>record.type==='attributes'&&(
-      record.attributeName==='data-tab'||record.attributeName==='hidden'&&record.target.id==='app')))routeVersion++;
-    if(records.some(relevantMutation))refresh();
   }
 
   const svgStyles=['color','fill','fill-opacity','fill-rule','stroke','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin','stroke-dasharray',
@@ -456,45 +438,8 @@
     a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);
   }
-  function directKeyboardFocus(el,button,event){
-    // Overflow has its own return target (ReportButtons), and pointer users keep
-    // the original behavior. A disabled focused button may temporarily lose focus.
-    if(event?.detail!==0||document.activeElement!==button||button.closest('.rb-overflow-panel'))return null;
-    const app=document.getElementById('app'),bar=buttons.get(el)?.bar;
-    if(!app||!bar||!app.contains(el)||!app.contains(button)||!bar.contains(button))return null;
-    const route=app.querySelector('#wrap')||app,tab=route.getAttribute('data-tab'),version=routeVersion;
-    const plotParent=el.parentElement,barParent=bar.parentElement;
-    let moved=false;
-    const cancel=()=>{moved=true;};
-    const onFocus=event=>{
-      if(event.target!==button&&event.target!==document.body&&event.target!==document.documentElement)cancel();
-    };
-    const onVisibility=()=>{if(document.visibilityState==='hidden')cancel();};
-    document.addEventListener('focusin',onFocus,true);
-    document.addEventListener('pointerdown',cancel,true);
-    document.addEventListener('keydown',cancel,true);
-    document.addEventListener('visibilitychange',onVisibility);
-    addEventListener('blur',cancel);
-    return ()=>{
-      document.removeEventListener('focusin',onFocus,true);
-      document.removeEventListener('pointerdown',cancel,true);
-      document.removeEventListener('keydown',cancel,true);
-      document.removeEventListener('visibilitychange',onVisibility);
-      removeEventListener('blur',cancel);
-      const active=document.activeElement;
-      if(moved||active&&active!==document.body&&active!==document.documentElement)return;
-      if(document.getElementById('app')!==app||route!==(app.querySelector('#wrap')||app)||routeVersion!==version||tab!==route.getAttribute('data-tab')||
-        !app.contains(el)||!app.contains(button)||buttons.get(el)?.bar!==bar||!bar.contains(button)||
-        el.parentElement!==plotParent||bar.parentElement!==barParent||button.disabled||
-        button.closest('.rb-overflow-panel,[inert]')||el.closest('[inert]')||
-        !seen(el)||!seen(button)||getComputedStyle(el).visibility!=='visible'||getComputedStyle(button).visibility!=='visible'||
-        document.visibilityState==='hidden'||!document.hasFocus())return;
-      try{button.focus({preventScroll:true});}catch(_){} // Accessibility cleanup cannot change the copy result.
-    };
-  }
-  async function share(el,button,event){
+  async function share(el,button){
     if(button.disabled||!seen(el))return;
-    const restoreFocus=directKeyboardFocus(el,button,event);
     button.disabled=true;button.setAttribute('aria-busy','true');
     const result=png(el);
     result.catch(()=>{});
@@ -513,11 +458,11 @@
         download(content,(label(el).replace(/[\\/:*?"<>|]+/g,' ').slice(0,65)||'Диаграмма')+'.png');
         feedback('Диаграмма скачана как PNG');
       }catch{feedback('Не удалось сохранить диаграмму');}
-    }finally{button.disabled=false;button.removeAttribute('aria-busy');restoreFocus?.();}
+    }finally{button.disabled=false;button.removeAttribute('aria-busy');}
   }
   function init(){
     const app=document.getElementById('app');if(!app)return;
-    new MutationObserver(observeChanges).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-tab','open']});
+    new MutationObserver(refresh).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-tab','open']});
     document.addEventListener('app-chart-palette-change',refresh);
     addEventListener('resize',refresh,{passive:true});
     refresh();
